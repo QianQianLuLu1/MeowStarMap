@@ -684,6 +684,63 @@ describe('exportLogsAsZip', () => {
       return w ? (JSON.parse(w.buf.toString('utf-8')) as Record<string, unknown>) : null
     }
 
+    it('3.9–3.11 逐文件复制失败均在 manifest 登记 unreadable', async () => {
+      const userData = path.join(tmpRoot, 'user-data')
+      const nikkiDir = path.join(mockForensicsRoot, 'nikkisync')
+      const userNikkiDir = path.join(userData, 'nikkisync')
+      fs.mkdirSync(nikkiDir, { recursive: true })
+      fs.mkdirSync(userNikkiDir, { recursive: true })
+      fs.writeFileSync(path.join(nikkiDir, 'scan-status.json'), '{"ok":true}')
+      fs.writeFileSync(path.join(userNikkiDir, 'network-repair-journal.json'), '{}')
+      fs.writeFileSync(path.join(userNikkiDir, 'hotspot-state.json'), '{}')
+      fs.writeFileSync(path.join(tmpRoot, 'MeowStarMap-diag.log'), 'fallback diag')
+      vi.mocked(app.getPath).mockImplementation((name: string) =>
+        name === 'userData' ? userData : `/mock/${name}`
+      )
+      vi.spyOn(os, 'tmpdir').mockReturnValue(tmpRoot)
+      const writes: Array<{ dst: string; buf: Buffer }> = []
+      const realWrite = fs.promises.writeFile.bind(fs.promises)
+      const writeSpy = vi
+        .spyOn(fs.promises, 'writeFile')
+        .mockImplementation(async (file: unknown, data: unknown, ...rest: unknown[]) => {
+          writes.push({
+            dst: String(file),
+            buf: Buffer.isBuffer(data) ? data : Buffer.from(String(data))
+          })
+          return (realWrite as never)(file as never, data as never, ...(rest as never[]))
+        })
+      const unreadableNames = [
+        'nikkisync/scan-status.json',
+        'nikkisync-userdata/network-repair-journal.json',
+        'nikkisync-userdata/hotspot-state.json',
+        'fallback/tmp-diag.log'
+      ]
+      const realCopy = fs.promises.copyFile.bind(fs.promises)
+      const copySpy = vi
+        .spyOn(fs.promises, 'copyFile')
+        .mockImplementation(async (src: unknown, dst: unknown, ...rest: unknown[]) => {
+          const normalizedDst = String(dst).replaceAll('\\', '/')
+          if (unreadableNames.some((name) => normalizedDst.endsWith(name))) {
+            throw new Error('copy denied')
+          }
+          return (realCopy as never)(src as never, dst as never, ...(rest as never[]))
+        })
+
+      try {
+        const r = await exportLogsAsZip(path.join(tmpRoot, 'unreadable-diagnostics.zip'))
+        expect(r.success).toBe(true)
+        const manifest = readJson(writes, 'manifest.json')
+        expect(manifest?.missing).toEqual(
+          expect.arrayContaining(unreadableNames.map((name) => ({ name, reason: 'unreadable' })))
+        )
+      } finally {
+        copySpy.mockRestore()
+        writeSpy.mockRestore()
+        vi.mocked(app.getPath).mockImplementation((name: string) => `/mock/${name}`)
+        vi.mocked(os.tmpdir).mockRestore()
+      }
+    })
+
     it('system-info.json 含 gpu 段（探针摘要原样嵌入）', async () => {
       const { r, writes } = await exportWithCapture(path.join(tmpRoot, 'gpu.zip'))
       expect(r.success).toBe(true)

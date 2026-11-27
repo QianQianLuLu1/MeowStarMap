@@ -287,10 +287,10 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ onNavigate, onServerSt
         </span>
         <div className="sc-library-main">
           <p className="sc-library-label">{t('syncConsole.connect.stats.label')}</p>
-          {overview?.available ? (
+          {overview?.available && Number.isFinite(overview.assets) ? (
             <>
               <div className="sc-library-number">
-                <b>{overview.assets ?? 0}</b>
+                <b>{overview.assets}</b>
                 <span>{t('syncConsole.connect.stats.assetsUnit')}</span>
               </div>
               <p className="sc-library-caption">{t('syncConsole.connect.stats.caption')}</p>

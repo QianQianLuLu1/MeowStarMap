@@ -1,4 +1,4 @@
-// @core-change: 审查修复轮——诊断日志复制失败如实登记，高亮提取改为有界流式读取并保留轮转后的新尾部
+// @core-change: 诊断包逐文件复制失败统一登记 unreadable，避免 manifest 谎报完整取证
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -354,10 +354,13 @@ export async function exportLogsAsZip(
             await fs.promises.copyFile(src, path.join(nikkiDstDir, name))
           }
         } catch (err) {
+          unreadable.add(`nikkisync/${name}`)
           logger.warn(`diagnostic bundle: skipped nikkisync/${name}`, err)
         }
       }
-    } catch {}
+    } catch {
+      unreadable.add('nikkisync/')
+    }
 
     // 3.10 NikkiSync userData 侧两 JSON（网络修复日志/热点状态）：跨目录收集，不迁移写入点
     try {
@@ -371,10 +374,13 @@ export async function exportLogsAsZip(
             await fs.promises.copyFile(src, path.join(dstDir, name))
           }
         } catch (err) {
+          unreadable.add(`nikkisync-userdata/${name}`)
           logger.warn(`diagnostic bundle: skipped nikkisync-userdata/${name}`, err)
         }
       }
-    } catch {}
+    } catch {
+      unreadable.add('nikkisync-userdata/')
+    }
 
     // 3.11 应急落点（logger 极端兜底 / startup-diagnostic tmpdir 回落）：存在才收，来源登记进 manifest
     try {
@@ -387,10 +393,13 @@ export async function exportLogsAsZip(
             fallbackSources[cand.name] = cand.path
           }
         } catch (err) {
+          unreadable.add(`fallback/${cand.name}`)
           logger.warn(`diagnostic bundle: skipped fallback/${cand.name}`, err)
         }
       }
-    } catch {}
+    } catch {
+      unreadable.add('fallback/')
+    }
 
     // 4. 生成 system-info.json
     const systemInfo = await collectSystemInfo()

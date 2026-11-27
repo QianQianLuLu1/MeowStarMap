@@ -521,7 +521,7 @@ MeowStarMap/
 │   │   │   └── index.tsx
 │   │   ├── pages/                     # 11 个页面
 │   │   │   ├── settings/              # 设置页 sections（按分组拆分文件）
-│   │   │   ├── sync-gallery/          # 同步图库页面（SyncGalleryPage / SyncServicePage）
+│   │   │   ├── sync-gallery/          # 同步服务控制台（SyncConsoleLayout / Connect / Settings / Organizer 等视图）
 │   │   │   ├── GalleryPage.tsx
 │   │   │   ├── CategoriesPage.tsx
 │   │   │   ├── DetailPage.tsx
@@ -541,13 +541,12 @@ MeowStarMap/
 │   │   │   ├── search-service.ts      # 搜索服务
 │   │   │   ├── doc-builder.ts         # 文档构建器
 │   │   │   └── use-search-index.ts    # 搜索 hook
-│   │   ├── stores/                    # 7 个 Zustand store
+│   │   ├── stores/                    # 6 个 Zustand store
 │   │   │   ├── mediaStore.ts
 │   │   │   ├── uiStore.ts
 │   │   │   ├── themeStore.ts
 │   │   │   ├── operationHistoryStore.ts
 │   │   │   ├── resonanceStore.ts
-│   │   │   ├── syncGalleryStore.ts
 │   │   │   └── pluginStore.ts
 │   │   ├── styles/
 │   │   │   ├── globals.css            # 全局样式 + CSS 变量
@@ -1205,7 +1204,6 @@ windows-shell 上游外壳对齐（2026-11-13）交付的 opt-in 能力层。设
 | **operationHistoryStore** | 否（内存 + IPC 持久化到 operation_history 表） | 全局操作历史。50 上限、10 种 OperationType（本 store 自带的联合类型，含 `notes_update`，与 `src/shared/types/editor.ts` 那份 14 种的 `OperationType` **同名不同集**，勿混用）、按 type 分发的 UndoHandler 注册表（模块级 Map）、数据库写入失败回调 Set 订阅、loadFromDatabase 启动加载                                                                                                  |
 | **resonanceStore**        | 否（内存）                                     | 共鸣录数据（记录/衣橱/统计与导入导出状态），2.5.0 新增                                                                                                                                                                                                                                                                                                                                  |
 | **pluginStore**           | 否（内存）                                     | 插件运行时状态（已安装/启用插件列表、安装卸载等操作进行中标志与错误信息）                                                                                                                                                                                                                                                                                                               |
-| **syncGalleryStore**      | 否（内存）                                     | 同步图库数据（设备/配对状态、扫描进度、目录提案与图库条目等），2.5.6 新增                                                                                                                                                                                                                                                                                                               |
 
 ### 6.10 工具函数（utils/）
 

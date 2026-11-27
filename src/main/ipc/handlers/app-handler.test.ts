@@ -5,16 +5,28 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { IPC_ERROR_CODES } from '../../../shared/types/ipc-types'
+import { AppError } from '../../../shared/errors/app-error'
 import { makeCtx, getHandler } from './_test-helpers'
 
-const { handleMock, appRelaunchMock, appQuitMock, appGetVersionMock, collectGpuStatusMock } =
-  vi.hoisted(() => ({
-    handleMock: vi.fn(),
-    appRelaunchMock: vi.fn(),
-    appQuitMock: vi.fn(),
-    appGetVersionMock: vi.fn(),
-    collectGpuStatusMock: vi.fn()
-  }))
+const {
+  handleMock,
+  appRelaunchMock,
+  appQuitMock,
+  appGetVersionMock,
+  collectGpuStatusMock,
+  checkForUpdatesMock,
+  downloadUpdateMock,
+  quitAndInstallMock
+} = vi.hoisted(() => ({
+  handleMock: vi.fn(),
+  appRelaunchMock: vi.fn(),
+  appQuitMock: vi.fn(),
+  appGetVersionMock: vi.fn(),
+  collectGpuStatusMock: vi.fn(),
+  checkForUpdatesMock: vi.fn(async () => undefined),
+  downloadUpdateMock: vi.fn(async () => undefined),
+  quitAndInstallMock: vi.fn(async () => undefined)
+}))
 
 vi.mock('electron', () => ({
   app: {
@@ -26,6 +38,12 @@ vi.mock('electron', () => ({
 }))
 
 vi.mock('../validator', async () => await import('../../../../tests/mocks/mock-validator'))
+
+vi.mock('../../app/auto-update', () => ({
+  checkForUpdates: checkForUpdatesMock,
+  downloadUpdate: downloadUpdateMock,
+  quitAndInstall: quitAndInstallMock
+}))
 
 vi.mock('../../app/gpu-status', () => ({
   collectGpuStatus: collectGpuStatusMock
@@ -40,6 +58,9 @@ describe('registerAppHandlers', () => {
     appQuitMock.mockReset()
     appGetVersionMock.mockReset()
     collectGpuStatusMock.mockReset()
+    checkForUpdatesMock.mockReset().mockResolvedValue(undefined)
+    downloadUpdateMock.mockReset().mockResolvedValue(undefined)
+    quitAndInstallMock.mockReset().mockResolvedValue(undefined)
   })
 
   it('应注册 app:relaunch / app:getVersion channel', () => {
@@ -93,6 +114,7 @@ describe('registerAppHandlers', () => {
   })
 
   it('更新器未初始化时 app:update:download 返回 IPC_PRECONDITION_FAILED（不再返回 downloading:true）', async () => {
+    downloadUpdateMock.mockRejectedValueOnce(AppError.preconditionFailed('updater not initialized'))
     registerAppHandlers(makeCtx({}))
     const result = (await getHandler(handleMock, 'app:update:download')()) as {
       success: boolean
@@ -102,5 +124,18 @@ describe('registerAppHandlers', () => {
     expect(result.success).toBe(false)
     expect(result.error?.code).toBe(IPC_ERROR_CODES.PRECONDITION_FAILED)
     expect(result.data?.downloading).toBeUndefined()
+  })
+
+  it('安装器启动失败时 app:update:install 不得返回 installing:true', async () => {
+    quitAndInstallMock.mockRejectedValueOnce(new Error('spawn failed'))
+    registerAppHandlers(makeCtx({}))
+    const result = (await getHandler(handleMock, 'app:update:install')()) as {
+      success: boolean
+      data?: { installing: boolean }
+      error?: { code: string; message: string }
+    }
+    expect(result.success).toBe(false)
+    expect(result.data?.installing).toBeUndefined()
+    expect(result.error?.message).toBe('spawn failed')
   })
 })

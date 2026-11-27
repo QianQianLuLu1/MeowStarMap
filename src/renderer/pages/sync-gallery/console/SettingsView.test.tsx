@@ -101,6 +101,66 @@ describe('SettingsView StrictMode 生命周期', () => {
       container.remove()
     }
   })
+  it('StrictMode 重入后丢弃首轮旧目录与旧账号响应', async () => {
+    const directoryResolvers: Array<(value: unknown) => void> = []
+    const accountResolvers: Array<(value: unknown) => void> = []
+    serverApi.getExtraDirectories.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          directoryResolvers.push(resolve)
+        })
+    )
+    serverApi.getSyncAccounts.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          accountResolvers.push(resolve)
+        })
+    )
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => {
+        root.render(
+          <StrictMode>
+            <GlobalToastContext.Provider value={mockShowMessage}>
+              <SettingsView />
+            </GlobalToastContext.Provider>
+          </StrictMode>
+        )
+      })
+      await waitFor(() => {
+        expect(directoryResolvers).toHaveLength(2)
+        expect(accountResolvers).toHaveLength(2)
+      })
+      await act(async () => {
+        directoryResolvers[1]({
+          directories: [{ id: 'dir_new', path: 'D:\\NewPhotos', mode: 'native' }]
+        })
+        accountResolvers[1](
+          makeSyncAccounts({ accounts: [{ uid: '20002', count: 1, selected: true, samples: [] }] })
+        )
+      })
+      await screen.findByText('D:\\NewPhotos')
+      await screen.findByText('UID 20002')
+
+      await act(async () => {
+        directoryResolvers[0]({
+          directories: [{ id: 'dir_old', path: 'D:\\OldPhotos', mode: 'native' }]
+        })
+        accountResolvers[0](
+          makeSyncAccounts({ accounts: [{ uid: '10001', count: 1, selected: true, samples: [] }] })
+        )
+      })
+      expect(screen.queryByText('D:\\OldPhotos')).toBeNull()
+      expect(screen.queryByText('UID 10001')).toBeNull()
+      expect(screen.getByText('D:\\NewPhotos')).toBeInTheDocument()
+      expect(screen.getByText('UID 20002')).toBeInTheDocument()
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
 })
 
 describe('SettingsView 阶段 4：图库数据源开关（(j)-(l) 随迁）', () => {

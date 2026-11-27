@@ -55,7 +55,7 @@ const {
     appMock: { isPackaged: true, quit: vi.fn() },
     sendToRendererMock: vi.fn(),
     loggerMock: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
-    launchExternalInstallerMock: vi.fn(() => 4321),
+    launchExternalInstallerMock: vi.fn(async () => 4321),
     validateInstallerPathMock: vi.fn((value: string) => value)
   }
 })
@@ -73,7 +73,7 @@ vi.mock('./external-installer', () => ({
 const fakeCtx = { mainWindow: null } as unknown as AppContext
 
 beforeEach(() => {
-  launchExternalInstallerMock.mockClear()
+  launchExternalInstallerMock.mockReset().mockResolvedValue(4321)
   validateInstallerPathMock.mockReset().mockImplementation((value: string) => value)
   appMock.quit.mockClear()
 })
@@ -475,7 +475,7 @@ describe('事件透传与检查流程（回归锁：修复前后都应绿）', (
     autoUpdaterMock.downloadUpdate.mockResolvedValue(['C:/updates/MeowStarMap-Installer-2.5.8.exe'])
 
     await mod.downloadUpdate()
-    mod.quitAndInstall()
+    await mod.quitAndInstall()
 
     expect(validateInstallerPathMock).toHaveBeenCalledWith(
       'C:/updates/MeowStarMap-Installer-2.5.8.exe'
@@ -485,6 +485,92 @@ describe('事件透传与检查流程（回归锁：修复前后都应绿）', (
     )
     expect(appMock.quit).toHaveBeenCalledTimes(1)
     expect(autoUpdaterMock.quitAndInstall).not.toHaveBeenCalled()
+  })
+
+  it('安装器启动失败时不退出应用，并向渲染端推送错误', async () => {
+    const mod = await loadFresh()
+    mod.initAutoUpdater(fakeCtx)
+    emit('update-downloaded', {
+      version: '2.5.8',
+      downloadedFile: 'C:/updates/MeowStarMap-Installer-2.5.8.exe'
+    })
+    launchExternalInstallerMock.mockRejectedValueOnce(new Error('spawn failed'))
+
+    await expect(mod.quitAndInstall()).rejects.toThrow('spawn failed')
+
+    expect(appMock.quit).not.toHaveBeenCalled()
+    expect(lastPushedPayload()).toEqual(
+      expect.objectContaining({ stage: 'error', errorMessage: 'spawn failed' })
+    )
+  })
+
+  it('等待安装器 spawn 期间的重复安装请求只启动一个安装器', async () => {
+    const mod = await loadFresh()
+    mod.initAutoUpdater(fakeCtx)
+    emit('update-downloaded', {
+      version: '2.5.8',
+      downloadedFile: 'C:/updates/MeowStarMap-Installer-2.5.8.exe'
+    })
+    let finishSpawn: ((pid: number) => void) | undefined
+    launchExternalInstallerMock.mockImplementation(
+      () =>
+        new Promise<number>((resolve) => {
+          finishSpawn = resolve
+        })
+    )
+
+    const first = mod.quitAndInstall()
+    const second = mod.quitAndInstall()
+
+    expect(launchExternalInstallerMock).toHaveBeenCalledTimes(1)
+    finishSpawn!(4321)
+    await Promise.all([first, second])
+    expect(appMock.quit).toHaveBeenCalledTimes(1)
+  })
+
+  it('安装器成功启动后保持在途锁直到进程退出，后续请求不得再次启动', async () => {
+    const mod = await loadFresh()
+    mod.initAutoUpdater(fakeCtx)
+    emit('update-downloaded', {
+      version: '2.5.8',
+      downloadedFile: 'C:/updates/MeowStarMap-Installer-2.5.8.exe'
+    })
+
+    await mod.quitAndInstall()
+    await mod.quitAndInstall()
+
+    expect(launchExternalInstallerMock).toHaveBeenCalledTimes(1)
+    expect(appMock.quit).toHaveBeenCalledTimes(1)
+  })
+
+  it('并发启动失败后释放在途锁，允许重试且错误只推送一次', async () => {
+    const mod = await loadFresh()
+    mod.initAutoUpdater(fakeCtx)
+    emit('update-downloaded', {
+      version: '2.5.8',
+      downloadedFile: 'C:/updates/MeowStarMap-Installer-2.5.8.exe'
+    })
+    let failSpawn: ((error: Error) => void) | undefined
+    launchExternalInstallerMock.mockImplementationOnce(
+      () =>
+        new Promise<number>((_resolve, reject) => {
+          failSpawn = reject
+        })
+    )
+
+    const first = mod.quitAndInstall()
+    const second = mod.quitAndInstall()
+    failSpawn!(new Error('spawn failed'))
+    await expect(Promise.all([first, second])).rejects.toThrow('spawn failed')
+    expect(launchExternalInstallerMock).toHaveBeenCalledTimes(1)
+    expect(appMock.quit).not.toHaveBeenCalled()
+    expect(
+      sendToRendererMock.mock.calls.filter((call) => (call[2] as UpdatePayload).stage === 'error')
+    ).toHaveLength(1)
+
+    await mod.quitAndInstall()
+    expect(launchExternalInstallerMock).toHaveBeenCalledTimes(2)
+    expect(appMock.quit).toHaveBeenCalledTimes(1)
   })
 
   it('新一轮下载失败后不得复用上一轮的可信安装器路径', async () => {
@@ -498,7 +584,7 @@ describe('事件透传与检查流程（回归锁：修复前后都应绿）', (
     autoUpdaterMock.downloadUpdate.mockRejectedValueOnce(connectionRefusedError())
     await mod.downloadUpdate()
 
-    expect(() => mod.quitAndInstall()).toThrowError(
+    await expect(mod.quitAndInstall()).rejects.toThrowError(
       expect.objectContaining({ code: IPC_ERROR_CODES.PRECONDITION_FAILED })
     )
     expect(launchExternalInstallerMock).not.toHaveBeenCalled()
@@ -513,7 +599,7 @@ describe('事件透传与检查流程（回归锁：修复前后都应绿）', (
       version: '2.5.8',
       downloadedFile: 'C:/updates/MeowStarMap-Installer-2.5.8.exe'
     })
-    mod.quitAndInstall()
+    await mod.quitAndInstall()
 
     expect(launchExternalInstallerMock).toHaveBeenCalledWith(
       'C:/updates/MeowStarMap-Installer-2.5.8.exe'
@@ -525,7 +611,7 @@ describe('事件透传与检查流程（回归锁：修复前后都应绿）', (
     const mod = await loadFresh()
     mod.initAutoUpdater(fakeCtx)
 
-    expect(() => mod.quitAndInstall()).toThrowError(
+    await expect(mod.quitAndInstall()).rejects.toThrowError(
       expect.objectContaining({ code: IPC_ERROR_CODES.PRECONDITION_FAILED })
     )
     expect(launchExternalInstallerMock).not.toHaveBeenCalled()
@@ -594,7 +680,7 @@ describe('P6：更新生命周期日志（[Update]，含版本与 feed 信息）
       version: '2.5.8',
       downloadedFile: 'C:/updates/MeowStarMap-Installer-2.5.8.exe'
     })
-    mod.quitAndInstall()
+    await mod.quitAndInstall()
     expect(loggerMock.info).toHaveBeenCalledWith(expect.stringContaining('[Update] quitAndInstall'))
     expect(launchExternalInstallerMock).toHaveBeenCalledWith(
       'C:/updates/MeowStarMap-Installer-2.5.8.exe'

@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { EventEmitter } from 'node:events'
 
 const { spawnMock, unrefMock } = vi.hoisted(() => ({
   spawnMock: vi.fn(),
@@ -44,7 +45,7 @@ beforeEach(() => {
   tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nikki-installer-test-'))
   spawnMock.mockReset()
   unrefMock.mockReset()
-  spawnMock.mockReturnValue({ pid: 1234, unref: unrefMock })
+  spawnMock.mockReturnValue(Object.assign(new EventEmitter(), { pid: 1234, unref: unrefMock }))
 })
 
 afterEach(() => {
@@ -85,10 +86,14 @@ describe('validateInstallerPath', () => {
 })
 
 describe('launchExternalInstaller', () => {
-  it('以 --updated --force-run 启动并 unref（不阻塞应用退出）', () => {
+  it('以 --updated --force-run 启动并 unref（不阻塞应用退出）', async () => {
     const exe = path.join(tempDir, 'Setup.exe')
     fs.writeFileSync(exe, 'MZ')
-    const pid = launchExternalInstaller(exe)
+    const launching = launchExternalInstaller(exe)
+    const child = spawnMock.mock.results[0].value as EventEmitter
+    child.emit('spawn')
+
+    const pid = await launching
     expect(pid).toBe(1234)
     expect(spawnMock).toHaveBeenCalledTimes(1)
     const [command, args, options] = spawnMock.mock.calls[0] as [
@@ -102,19 +107,32 @@ describe('launchExternalInstaller', () => {
     expect(unrefMock).toHaveBeenCalledTimes(1)
   })
 
-  it('校验后到启动前文件身份变化时拒绝启动', () => {
+  it('子进程异步 error 必须拒绝启动，避免上层误报成功并退出', async () => {
+    const exe = path.join(tempDir, 'Setup.exe')
+    fs.writeFileSync(exe, 'MZ')
+    const launching = launchExternalInstaller(exe)
+    const child = spawnMock.mock.results[0].value as EventEmitter
+
+    child.emit('error', new Error('spawn failed'))
+
+    await expect(launching).rejects.toThrow('spawn failed')
+  })
+
+  it('校验后到启动前文件身份变化时拒绝启动', async () => {
     const exe = path.join(tempDir, 'Setup.exe')
     fs.writeFileSync(exe, 'MZ')
     const first = fs.lstatSync(exe)
-    const changed = { ...first, size: first.size + 1 }
+    const changed = Object.assign(Object.create(Object.getPrototypeOf(first)), first, {
+      size: first.size + 1
+    })
     vi.spyOn(fs, 'lstatSync').mockReturnValueOnce(first).mockReturnValueOnce(changed)
 
-    expect(() => launchExternalInstaller(exe)).toThrow()
+    await expect(launchExternalInstaller(exe)).rejects.toThrow()
     expect(spawnMock).not.toHaveBeenCalled()
   })
 
-  it('非法路径不启动子进程', () => {
-    expect(() => launchExternalInstaller(path.join(tempDir, 'missing.exe'))).toThrow()
+  it('非法路径不启动子进程', async () => {
+    await expect(launchExternalInstaller(path.join(tempDir, 'missing.exe'))).rejects.toThrow()
     expect(spawnMock).not.toHaveBeenCalled()
   })
 })

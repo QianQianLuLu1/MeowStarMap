@@ -16,7 +16,7 @@ import { SYNC_CONSOLE_HOST_VIEW } from './console-views'
 
 // 状态轮询间隔（上游 pc-companion DesktopPageScript 同款 2s）
 const STATUS_POLL_MS = 2000
-// K8：整理队列（批量删除）开关。默认关属破坏性能力的双保险之一；
+// K8：整理队列（批量删除）开关。默认值与主进程一致为开；
 // 关闭时三条 organizer 通道按契约回 PRECONDITION_FAILED（错误文案指向本开关）。
 const SETTING_ORGANIZER_ENABLED = 'nikkisync.organizerEnabled'
 
@@ -29,7 +29,7 @@ interface OrganizerViewProps {
  * T1/T10：最近删除视图（K8 整理队列自 SyncServicePage 原样迁入）。
  *
  * 行为契约由 console/OrganizerView.test.tsx 逐条钉住（原判据不重写）：
- * 开关默认关 / 11 态映射 / 确认弹窗拦截 / 单条 decide / 批量 approveMany
+ * 开关默认开 / 11 态映射 / 确认弹窗拦截 / 单条 decide / 批量 approveMany
  * （仅 actionable 且在线的 id）/ 空态与不可用态。
  *
  * T10 新增：
@@ -43,16 +43,16 @@ export const OrganizerView: React.FC<OrganizerViewProps> = ({ onEnabledChange })
   const { t } = useTranslation()
   const showMessage = useGlobalToast()
   const { showError } = useErrorToast()
-  /** 卸载后作废在途轮询：切走视图即卸载，慢响应不得回写已卸载组件。 */
-  const aliveRef = useRef(true)
+  const queueRequestRef = useRef(0)
   useEffect(() => {
-    aliveRef.current = true
+    queueRequestRef.current += 1
     return () => {
-      aliveRef.current = false
+      queueRequestRef.current += 1
     }
   }, [])
-  // K8：整理队列（破坏性能力，开关默认关）。null = 未拉到/不可用 ⇒ 队列区显示不可用而非报错
-  const [organizerEnabled, setOrganizerEnabled] = useState(false)
+  // K8：整理队列（破坏性能力，开关默认开）。null = 未拉到/不可用 ⇒ 队列区显示不可用而非报错
+  const [organizerEnabled, setOrganizerEnabled] = useState(true)
+  const [organizerSettingLoaded, setOrganizerSettingLoaded] = useState(false)
   const [organizerQueue, setOrganizerQueue] = useState<NikkiSyncOrganizerViewInfo | null>(null)
   const [organizerUnavailable, setOrganizerUnavailable] = useState(false)
   /** K8：待确认的批准目标（single=单条，batch=全部可批准项）；null = 无待确认。 */
@@ -65,18 +65,21 @@ export const OrganizerView: React.FC<OrganizerViewProps> = ({ onEnabledChange })
   const currentView = useUIStore((s) => s.currentView)
   const navigateTo = useUIStore((s) => s.navigateTo)
 
-  /** K8：开关读回。读不到一律保持关闭（破坏性能力绝不默认生效）。 */
+  /** K8：开关读回。默认值与主进程一致为开；读取失败也沿用该默认值。 */
   useEffect(() => {
     let alive = true
     void (async () => {
+      let enabled = true
       try {
-        const value = await window.electronAPI?.settings.get(SETTING_ORGANIZER_ENABLED, false)
-        if (alive) {
-          setOrganizerEnabled(value === true)
-          onEnabledChange?.(value === true)
-        }
+        const value = await window.electronAPI?.settings.get(SETTING_ORGANIZER_ENABLED, true)
+        enabled = value === true
       } catch {
-        // 静默：保持关闭态
+        // 静默：沿用主进程默认开启
+      }
+      if (alive) {
+        setOrganizerEnabled(enabled)
+        setOrganizerSettingLoaded(true)
+        onEnabledChange?.(enabled)
       }
     })()
     return () => {
@@ -89,13 +92,14 @@ export const OrganizerView: React.FC<OrganizerViewProps> = ({ onEnabledChange })
    * PRECONDITION_FAILED——这是预期内状态，降级为「不可用」提示而非错误弹窗。
    */
   const refreshOrganizerQueue = useCallback(async (): Promise<void> => {
+    const request = ++queueRequestRef.current
     try {
       const next = await window.electronAPI?.nikkisync.getOrganizerQueue()
-      if (!aliveRef.current) return
+      if (request !== queueRequestRef.current) return
       setOrganizerQueue(next ?? null)
       setOrganizerUnavailable(false)
     } catch {
-      if (!aliveRef.current) return
+      if (request !== queueRequestRef.current) return
       setOrganizerQueue(null)
       setOrganizerUnavailable(true)
     }
@@ -103,11 +107,12 @@ export const OrganizerView: React.FC<OrganizerViewProps> = ({ onEnabledChange })
 
   useEffect(() => {
     // 仅队列区可见（开关开 + 本页在前台）时轮询；否则不留后台定时器
-    if (!organizerEnabled || currentView !== SYNC_CONSOLE_HOST_VIEW) return
+    if (!organizerSettingLoaded || !organizerEnabled || currentView !== SYNC_CONSOLE_HOST_VIEW)
+      return
     void refreshOrganizerQueue()
     const timer = setInterval(() => void refreshOrganizerQueue(), STATUS_POLL_MS)
     return () => clearInterval(timer)
-  }, [organizerEnabled, currentView, refreshOrganizerQueue])
+  }, [organizerSettingLoaded, organizerEnabled, currentView, refreshOrganizerQueue])
 
   /** K8：开关切换。写入失败回滚开关态并报错；开启后立即拉一次队列。 */
   const handleOrganizerToggle = async (value: boolean): Promise<void> => {
@@ -116,6 +121,7 @@ export const OrganizerView: React.FC<OrganizerViewProps> = ({ onEnabledChange })
     const previous = organizerEnabled
     setBusy(true)
     setOrganizerEnabled(value)
+    setOrganizerSettingLoaded(true)
     onEnabledChange?.(value)
     try {
       await api.settings.set(SETTING_ORGANIZER_ENABLED, value)
@@ -207,7 +213,7 @@ export const OrganizerView: React.FC<OrganizerViewProps> = ({ onEnabledChange })
         </button>
       </div>
 
-      {/* K8：整理队列（批量删除；破坏性能力默认关，开关门由主进程三通道强制） */}
+      {/* K8：整理队列（批量删除；破坏性能力默认开，开关门由主进程三通道强制） */}
       <ConsoleSection titleAs="h2" title={t('syncService.organizer.title')}>
         <div className="space-y-2">
           <SettingsToggle

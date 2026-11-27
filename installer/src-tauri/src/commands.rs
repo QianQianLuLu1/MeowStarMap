@@ -13,7 +13,7 @@ pub struct InstallerState {
     pub payload_path: Option<String>,
     /// 默认安装目录（输入框兜底，避免空值）
     pub default_install_dir: String,
-    /// 是否由更新流程/命令行以静默模式启动（/S、--silent、-s）
+    /// 是否由更新流程/命令行以静默模式启动（/S、--silent、-s、--updated）
     pub silent: bool,
 }
 
@@ -70,17 +70,21 @@ pub async fn detect_state() -> Result<InstallerState, String> {
 enum InstallCompletion {
     Exit(i32, Result<InstallSummary, String>),
     Ui(Result<InstallSummary, String>),
+    LaunchAndExit(Result<InstallSummary, String>),
 }
 
 fn resolve_install_completion(
     silent: bool,
+    force_run: bool,
     result: Result<Result<InstallSummary, String>, String>,
 ) -> InstallCompletion {
     let result = result
         .map_err(|err| format!("安装线程异常: {err}"))
         .and_then(|result| result);
 
-    if silent {
+    if result.is_ok() && force_run {
+        InstallCompletion::LaunchAndExit(result)
+    } else if silent {
         let code = if result.is_ok() { 0 } else { 1 };
         InstallCompletion::Exit(code, result)
     } else {
@@ -101,9 +105,19 @@ pub async fn start_install(
             .await
             .map_err(|err| format!("安装线程异常: {err}"));
 
-    match resolve_install_completion(platform::is_silent(), result) {
+    let silent = platform::is_silent();
+    let force_run = platform::is_force_run();
+    match resolve_install_completion(silent, force_run, result) {
         InstallCompletion::Exit(code, result) => {
             app.exit(code);
+            result
+        }
+        InstallCompletion::LaunchAndExit(result) => {
+            let launch_result = platform::launch_app(app.clone());
+            if silent {
+                app.exit(if launch_result.is_ok() { 0 } else { 1 });
+            }
+            launch_result?;
             result
         }
         InstallCompletion::Ui(result) => result,
@@ -153,7 +167,7 @@ mod tests {
             Err("worker panicked".to_string());
 
         assert_eq!(
-            resolve_install_completion(true, result),
+            resolve_install_completion(true, false, result),
             InstallCompletion::Exit(1, Err("安装线程异常: worker panicked".to_string()))
         );
     }
@@ -165,7 +179,7 @@ mod tests {
             Ok(Err("磁盘空间不足".to_string()));
 
         assert_eq!(
-            resolve_install_completion(true, result),
+            resolve_install_completion(true, false, result),
             InstallCompletion::Exit(1, Err("磁盘空间不足".to_string()))
         );
     }
@@ -175,8 +189,39 @@ mod tests {
         let result: Result<Result<InstallSummary, String>, String> = Ok(Ok(successful_summary()));
 
         assert_eq!(
-            resolve_install_completion(true, result),
+            resolve_install_completion(true, false, result),
             InstallCompletion::Exit(0, Ok(successful_summary()))
+        );
+    }
+
+    #[test]
+    fn silent_update_success_requests_launch_then_exit() {
+        let result: Result<Result<InstallSummary, String>, String> = Ok(Ok(successful_summary()));
+
+        assert_eq!(
+            resolve_install_completion(true, true, result),
+            InstallCompletion::LaunchAndExit(Ok(successful_summary()))
+        );
+    }
+
+    #[test]
+    fn interactive_force_run_success_requests_launch_then_exit() {
+        let result: Result<Result<InstallSummary, String>, String> = Ok(Ok(successful_summary()));
+
+        assert_eq!(
+            resolve_install_completion(false, true, result),
+            InstallCompletion::LaunchAndExit(Ok(successful_summary()))
+        );
+    }
+
+    #[test]
+    fn silent_update_failure_exits_without_launching() {
+        let result: Result<Result<InstallSummary, String>, String> =
+            Ok(Err("磁盘空间不足".to_string()));
+
+        assert_eq!(
+            resolve_install_completion(true, true, result),
+            InstallCompletion::Exit(1, Err("磁盘空间不足".to_string()))
         );
     }
 
@@ -186,7 +231,7 @@ mod tests {
             Err("worker panicked".to_string());
 
         assert_eq!(
-            resolve_install_completion(false, result),
+            resolve_install_completion(false, false, result),
             InstallCompletion::Ui(Err("安装线程异常: worker panicked".to_string()))
         );
     }
@@ -197,7 +242,18 @@ mod tests {
             Ok(Err("磁盘空间不足".to_string()));
 
         assert_eq!(
-            resolve_install_completion(false, result),
+            resolve_install_completion(false, false, result),
+            InstallCompletion::Ui(Err("磁盘空间不足".to_string()))
+        );
+    }
+
+    #[test]
+    fn interactive_force_run_failure_returns_error_to_ui() {
+        let result: Result<Result<InstallSummary, String>, String> =
+            Ok(Err("磁盘空间不足".to_string()));
+
+        assert_eq!(
+            resolve_install_completion(false, true, result),
             InstallCompletion::Ui(Err("磁盘空间不足".to_string()))
         );
     }
@@ -207,7 +263,7 @@ mod tests {
         let result: Result<Result<InstallSummary, String>, String> = Ok(Ok(successful_summary()));
 
         assert_eq!(
-            resolve_install_completion(false, result),
+            resolve_install_completion(false, false, result),
             InstallCompletion::Ui(Ok(successful_summary()))
         );
     }

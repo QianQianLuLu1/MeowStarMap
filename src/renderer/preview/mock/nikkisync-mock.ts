@@ -37,6 +37,16 @@ const runtimeStatus = {
 // 同步服务状态：协议注释约定「句柄未装配时 { available: false }（不抛）」。
 const serverStatus = { available: false }
 
+let demoServerRunning = true
+const demoServerStatus = (): Record<string, unknown> => ({
+  ...demoSyncData.serverStatus,
+  running: demoServerRunning,
+  diagnostics: {
+    ...demoSyncData.serverStatus.diagnostics,
+    running: demoServerRunning
+  }
+})
+
 // 演示态可变量：微信图库状态随启停切换（waiting → closed）。
 const demoWechatWaiting = (): Record<string, unknown> => ({
   ...demoSyncData.wechat,
@@ -74,12 +84,21 @@ export const nikkisyncMock: Record<string, unknown> = {
   searchClothing: async () => ({ query: '', items: [] }),
   profileStats: async () => ({ libraryRevision: 0, topSuits: [], topClothing: [] }),
   // ---- 局域网同步服务 ----
-  getServerStatus: async () => (demoSync ? demoSyncData.serverStatus : serverStatus),
-  startServer: async () => (demoSync ? demoSyncData.serverStatus : serverStatus),
-  stopServer: async () => (demoSync ? demoSyncData.serverStatus : serverStatus),
+  getServerStatus: async () => (demoSync ? demoServerStatus() : serverStatus),
+  startServer: async () => {
+    if (demoSync) demoServerRunning = true
+    return demoSync ? demoServerStatus() : serverStatus
+  },
+  stopServer: async () => {
+    if (demoSync) demoServerRunning = false
+    return demoSync ? demoServerStatus() : serverStatus
+  },
   // T12：重启与 start/stop 同形（句柄未装配 ⇒ { available: false }，不抛）
-  restartServer: async () => (demoSync ? demoSyncData.serverStatus : serverStatus),
-  getPairingCode: async () => (demoSync ? demoPairingCode() : emptyRecord()),
+  restartServer: async () => {
+    if (demoSync) demoServerRunning = true
+    return demoSync ? demoServerStatus() : serverStatus
+  },
+  getPairingCode: async () => (demoSync && demoServerRunning ? demoPairingCode() : emptyRecord()),
   getPairedDevices: async () => (demoSync ? demoSyncData.pairedDevices : emptyList()),
   revokeDevice: async () => (demoSync ? [] : emptyList()),
   // ---- T12：同步控制台新增六通道（形状对齐 shared/types/electron-api.ts）----

@@ -240,6 +240,31 @@ describe('FeedbackDialog', () => {
     expect(writeText).toHaveBeenCalledTimes(1)
   })
 
+  it('剪贴板 Promise 拒绝前不显示成功，拒绝后显示失败', async () => {
+    let rejectWrite: ((reason: Error) => void) | undefined
+    const writeText = vi.fn(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectWrite = reject
+        })
+    )
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      writable: true,
+      configurable: true
+    })
+
+    render(<FeedbackDialog open={true} onClose={vi.fn()} />)
+    await act(async () => {
+      fireEvent.click(screen.getByText('common.feedbackDialog.qqGroupLabel'))
+    })
+    expect(screen.queryByText('common.feedbackDialog.copySuccess')).toBeNull()
+
+    await act(async () => rejectWrite?.(new Error('clipboard denied')))
+    expect(screen.getByText('common.feedbackDialog.copyFailed')).toBeInTheDocument()
+    expect(screen.queryByText('common.feedbackDialog.copySuccess')).toBeNull()
+  })
+
   it('点击 GitHub 按钮调用 clipboard.writeText', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', {

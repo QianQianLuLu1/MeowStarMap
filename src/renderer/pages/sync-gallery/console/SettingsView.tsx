@@ -64,12 +64,13 @@ export const SettingsView: React.FC = () => {
   const { t } = useTranslation()
   const showMessage = useGlobalToast()
   const { showError } = useErrorToast()
-  /** 卸载后作废在途拉取：切走子视图即卸载，慢响应不得回写已卸载组件。 */
-  const aliveRef = useRef(true)
+  const lifecycleRef = useRef(0)
+  const extraDirsRequestRef = useRef(0)
+  const accountsRequestRef = useRef(0)
   useEffect(() => {
-    aliveRef.current = true
+    lifecycleRef.current += 1
     return () => {
-      aliveRef.current = false
+      lifecycleRef.current += 1
     }
   }, [])
   const [gallerySource, setGallerySource] = useState<'local' | 'nikkisync'>('local')
@@ -409,11 +410,17 @@ export const SettingsView: React.FC = () => {
    * 这是预期内状态而非故障，降级为隐藏整节（不弹错误）。
    */
   const refreshExtraDirs = useCallback(async (): Promise<void> => {
+    const lifecycle = lifecycleRef.current
+    const request = ++extraDirsRequestRef.current
     try {
       const next = await window.electronAPI?.nikkisync.getExtraDirectories()
-      if (aliveRef.current) setExtraDirs(next ?? null)
+      if (lifecycle === lifecycleRef.current && request === extraDirsRequestRef.current) {
+        setExtraDirs(next ?? null)
+      }
     } catch {
-      if (aliveRef.current) setExtraDirs(null)
+      if (lifecycle === lifecycleRef.current && request === extraDirsRequestRef.current) {
+        setExtraDirs(null)
+      }
     }
   }, [])
 
@@ -427,16 +434,20 @@ export const SettingsView: React.FC = () => {
    * 降级为隐藏整节（不弹错误）。返回是否成功，供来源变更等调用点决定要不要提示。
    */
   const refreshAccounts = useCallback(async (): Promise<boolean> => {
+    const lifecycle = lifecycleRef.current
+    const request = ++accountsRequestRef.current
     try {
       const next = await window.electronAPI?.nikkisync.getSyncAccounts()
       if (!next) return false
-      if (!aliveRef.current) return false
+      if (lifecycle !== lifecycleRef.current || request !== accountsRequestRef.current) return false
       setSyncAccounts(next)
       setAllAccounts(next.all)
       setSelectedAccounts(next.accounts.filter((account) => account.selected).map((a) => a.uid))
       return true
     } catch {
-      if (aliveRef.current) setSyncAccounts(null)
+      if (lifecycle === lifecycleRef.current && request === accountsRequestRef.current) {
+        setSyncAccounts(null)
+      }
       return false
     }
   }, [])

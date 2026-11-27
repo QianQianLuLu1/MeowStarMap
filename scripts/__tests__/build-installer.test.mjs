@@ -13,7 +13,7 @@ afterEach(() => {
 
 describe('build-installer 载荷落点', () => {
   it('默认载荷输出必须在 release/ 下，不把 zip 与清单落进 installer/ 污染工作区', () => {
-    const source = fs.readFileSync(path.join(import.meta.dirname, '..', 'build-installer.mjs'), 'utf8')
+    const source = fs.readFileSync(new URL('../build-installer.mjs', import.meta.url), 'utf8')
     const defaultOut = /argValue\('out', '([^']+)'\)/.exec(source)
     expect(defaultOut, '未找到 --out 默认值').not.toBeNull()
     expect(defaultOut[1].replaceAll('\\', '/')).toMatch(/^release\//)

@@ -1,4 +1,4 @@
-// @core-change: 新增旧版 wxnn-photo-manager 数据合并（安装器写入标记后首启执行）
+// @core-change: 修复旧版 wxnn-photo-manager 数据迁移的分类层级、媒体引用与历史自然键丢失
 import fs from 'node:fs'
 import path from 'node:path'
 import { app } from 'electron'
@@ -93,8 +93,8 @@ export function runLegacyMigrationIfPending(): LegacyMigrationResult | null {
     importSimple(oldDb, newDb, 'character_profiles', 'uid', counter, issue)
     importSimple(oldDb, newDb, 'watermark_templates', 'name', counter, issue)
     importMedia(oldDb, newDb, categoryMap, mediaMap, counter, issue)
-    importSimple(oldDb, newDb, 'edit_history', 'created_at', counter, issue, mediaMap)
-    importSimple(oldDb, newDb, 'operation_history', 'created_at', counter, issue, mediaMap)
+    importSimple(oldDb, newDb, 'edit_history', null, counter, issue, mediaMap)
+    importSimple(oldDb, newDb, 'operation_history', null, counter, issue, mediaMap)
     importSimple(oldDb, newDb, 'pending_renames', 'old_path', counter, issue)
     importSimple(oldDb, newDb, 'scan_history', 'start_time', counter, issue)
     newDb.prepare("INSERT INTO media_fts(media_fts) VALUES('rebuild')").run()
@@ -162,6 +162,7 @@ function importCategories(
   const insert = newDb.prepare(
     'INSERT INTO categories (name, icon, color, sort_order, parent_id, is_system, created_at) VALUES (?, ?, ?, ?, NULL, ?, ?)'
   )
+  const importedIds = new Set<number>()
   for (const row of rows) {
     try {
       const byName = findByName.get(row.name) as { id: number } | undefined
@@ -183,8 +184,22 @@ function importCategories(
         row.is_system,
         row.created_at
       )
-      map.set(Number(row.id), Number(info.lastInsertRowid))
+      const categoryId = Number(info.lastInsertRowid)
+      map.set(Number(row.id), categoryId)
+      importedIds.add(categoryId)
       counter('categories').imported += 1
+    } catch (err) {
+      issue('categories', String(row.name), err)
+    }
+  }
+  const updateParent = newDb.prepare('UPDATE categories SET parent_id = ? WHERE id = ?')
+  for (const row of rows) {
+    if (row.parent_id === null || row.parent_id === undefined) continue
+    const parentId = map.get(Number(row.parent_id))
+    const categoryId = map.get(Number(row.id))
+    if (parentId === undefined || categoryId === undefined || !importedIds.has(categoryId)) continue
+    try {
+      updateParent.run(parentId, categoryId)
     } catch (err) {
       issue('categories', String(row.name), err)
     }
@@ -195,38 +210,45 @@ function importSimple(
   oldDb: Database.Database,
   newDb: Database.Database,
   table: string,
-  naturalKey: string,
+  naturalKey: string | null,
   counter: (table: string) => Counters,
   issue: (table: string, key: string, err: unknown) => void,
   mediaMap?: Map<number, number>
 ): void {
   const oldRows = oldDb.prepare(`SELECT * FROM ${table}`).all() as Array<Record<string, unknown>>
   const oldCols = new Set(columns(oldDb, table))
-  const newCols = columns(newDb, table).filter(
-    (col) => col !== 'id' && oldCols.has(col) && (!mediaMap || col !== 'media_id' || true)
+  const newCols = columns(newDb, table).filter((col) => col !== 'id' && oldCols.has(col))
+  const keyCols = naturalKey === null ? newCols : [naturalKey]
+  const find = newDb.prepare(
+    `SELECT 1 FROM ${table} WHERE ${keyCols.map((col) => `${col} IS ?`).join(' AND ')} LIMIT 1`
   )
-  const find = newDb.prepare(`SELECT 1 FROM ${table} WHERE ${naturalKey} = ? LIMIT 1`)
   const insert = newDb.prepare(
     `INSERT INTO ${table} (${newCols.join(', ')}) VALUES (${newCols.map(() => '?').join(', ')})`
   )
   for (const row of oldRows) {
     try {
-      if (find.get(row[naturalKey]) !== undefined) {
-        counter(table).skipped += 1
-        continue
-      }
       const values = newCols.map((col) => {
         if (mediaMap && col === 'media_id') {
+          if (row[col] === null || row[col] === undefined) return null
           const mapped = mediaMap.get(Number(row[col]))
-          if (!mapped) throw new Error(`media_id ${String(row[col])} 未映射`)
+          if (mapped === undefined) throw new Error(`media_id ${String(row[col])} 未映射`)
           return mapped
         }
         return row[col] ?? null
       })
+      const keyValues = keyCols.map((col) => {
+        const index = newCols.indexOf(col)
+        return index >= 0 ? values[index] : (row[col] ?? null)
+      })
+      if (find.get(...keyValues) !== undefined) {
+        counter(table).skipped += 1
+        continue
+      }
       insert.run(...values)
       counter(table).imported += 1
     } catch (err) {
-      issue(table, String(row[naturalKey]), err)
+      const key = keyCols.map((col) => String(row[col] ?? '')).join('|')
+      issue(table, key, err)
     }
   }
 }
@@ -244,11 +266,14 @@ function importMedia(
   >
   const oldCols = new Set(columns(oldDb, 'media_files'))
   const newCols = new Set(columns(newDb, 'media_files'))
-  const insertCols = [...oldCols].filter((col) => col !== 'id' && newCols.has(col))
+  const insertCols = [...oldCols].filter(
+    (col) => col !== 'id' && col !== 'original_id' && newCols.has(col)
+  )
   const insert = newDb.prepare(
     `INSERT INTO media_files (${insertCols.join(', ')}) VALUES (${insertCols.map(() => '?').join(', ')})`
   )
   const find = newDb.prepare('SELECT * FROM media_files WHERE file_path = ? LIMIT 1')
+  const importedIds = new Set<number>()
   const metaFields = [
     'tags',
     'rating',
@@ -270,7 +295,6 @@ function importMedia(
     'album_type',
     'media_source',
     'is_duplicate',
-    'original_id',
     'is_missing',
     'missing_count',
     'is_corrupted',
@@ -313,9 +337,23 @@ function importMedia(
           return row[col] ?? null
         })
         const info = insert.run(...values)
-        mediaMap.set(Number(row.id), Number(info.lastInsertRowid))
+        const mediaId = Number(info.lastInsertRowid)
+        mediaMap.set(Number(row.id), mediaId)
+        importedIds.add(mediaId)
         counter('media_files').imported += 1
       }
+    } catch (err) {
+      issue('media_files', String(row.file_path), err)
+    }
+  }
+  const updateOriginal = newDb.prepare('UPDATE media_files SET original_id = ? WHERE id = ?')
+  for (const row of oldRows) {
+    if (row.original_id === null || row.original_id === undefined) continue
+    const mediaId = mediaMap.get(Number(row.id))
+    const originalId = mediaMap.get(Number(row.original_id))
+    if (mediaId === undefined || originalId === undefined || !importedIds.has(mediaId)) continue
+    try {
+      updateOriginal.run(originalId, mediaId)
     } catch (err) {
       issue('media_files', String(row.file_path), err)
     }

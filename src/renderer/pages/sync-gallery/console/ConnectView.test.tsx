@@ -435,6 +435,14 @@ describe('T3：资产总览统计卡（useSyncOverview）', () => {
     expect(stats.textContent).toContain('7')
   })
 
+  it('available 但 assets 缺失时显示不可用，不伪造零素材', async () => {
+    installElectronApi({ overview: { available: true, pairedDevices: 0 } })
+    renderConnect()
+    const stats = await screen.findByTestId('sync-console-stats')
+    await waitFor(() => expect(stats.textContent).toContain('资产总览不可用'))
+    expect(stats.textContent).not.toContain('0素材')
+  })
+
   it('overviewReject ⇒ 不可用文案，不虚构计数', async () => {
     installElectronApi({ overviewReject: true })
     renderConnect()

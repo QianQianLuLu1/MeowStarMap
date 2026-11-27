@@ -227,7 +227,7 @@ MeowStarMap/
 │   │   │   ├── OutfitGalleryPage.tsx # Outfit gallery
 │   │   │   ├── ResonanceRecordsPage.tsx # Resonance Records (2.5.0)
 │   │   │   ├── settings/           # Settings sub-sections
-│   │   └── sync-gallery/       # Sync gallery (SyncGalleryPage / SyncServicePage / toolbar and asset drawer)
+│   │   └── sync-gallery/       # Sync Service console (Connect / Settings / Organizer / Inspiration / About)
 │   │   ├── hooks/             # Custom React Hooks
 │   │   ├── stores/            # Zustand state management
 │   │   ├── i18n/              # Internationalization (12 languages)

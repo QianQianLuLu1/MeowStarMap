@@ -54,9 +54,19 @@ pub fn request_cancel() {
     }
 }
 
+#[cfg(test)]
 fn reset_cancel() {
     CANCEL_REQUESTED.store(false, Ordering::SeqCst);
     COMMIT_POINT.store(false, Ordering::SeqCst);
+}
+
+fn begin_install() -> Result<(), String> {
+    COMMIT_POINT.store(false, Ordering::SeqCst);
+    if CANCEL_REQUESTED.swap(false, Ordering::SeqCst) {
+        Err("安装已取消".to_string())
+    } else {
+        Ok(())
+    }
 }
 
 fn is_cancel_requested() -> bool {
@@ -238,7 +248,11 @@ fn remove_shortcuts() -> Result<(), String> {
 }
 
 pub fn is_silent() -> bool {
-    has_silent_flag()
+    is_silent_for_args(&env::args().collect::<Vec<_>>())
+}
+
+pub fn is_force_run() -> bool {
+    is_force_run_for_args(&env::args().collect::<Vec<_>>())
 }
 
 fn default_install_dir() -> Option<PathBuf> {
@@ -284,7 +298,7 @@ pub fn detect_state() -> InstallerState {
         default_install_dir: default_install_dir()
             .map(|path| path.to_string_lossy().to_string())
             .unwrap_or_default(),
-        silent: has_silent_flag(),
+        silent: is_silent(),
     }
 }
 
@@ -298,7 +312,7 @@ pub fn install(options: InstallOptions, app: &AppHandle) -> Result<InstallSummar
     let installed_before = detect_state().installed;
     let mut steps: Vec<String> = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
-    reset_cancel();
+    begin_install()?;
     clear_log();
     log_line(format!("安装目录: {}", install_dir.display()));
     check_cancel()?;
@@ -311,13 +325,13 @@ pub fn install(options: InstallOptions, app: &AppHandle) -> Result<InstallSummar
 
     let payload = payload_path();
     if let Some(payload) = payload.as_ref() {
-        log_line(format!("载荷: {}", payload.display()));
-        let unpacked_size = verify_payload(payload, app)?;
+        log_line(format!("载荷: {}", payload.path.display()));
+        let unpacked_size = verify_payload(&payload.path, app)?;
         log_line("载荷 sha256/大小校验通过");
         let staging = staging_dir(&install_dir)?;
         let prepare_result: Result<(), String> = (|| {
             emit_progress(app, 20, "正在解包安装文件…");
-            extract_to(payload, &staging, app, unpacked_size)?;
+            extract_to(&payload.path, &staging, app, unpacked_size)?;
             check_cancel()?;
             emit_progress(app, 85, "安装文件已展开");
             emit_progress(app, 90, "正在替换安装目录…");
@@ -363,7 +377,7 @@ pub fn install(options: InstallOptions, app: &AppHandle) -> Result<InstallSummar
         .or_else(|| {
             payload
                 .as_ref()
-                .and_then(|path| payload_manifest_version(path))
+                .and_then(|payload| payload_manifest_version(&payload.path))
         })
         .or_else(|| query_reg_value(UNINSTALL_KEY, "DisplayVersion"))
         .unwrap_or_else(|| "0.0.0".to_string());
@@ -447,11 +461,17 @@ fn emit_progress(app: &AppHandle, percent: u8, message: &str) {
     );
 }
 
-fn has_silent_flag() -> bool {
-    env::args().any(|arg| {
-        let lower = arg.to_ascii_lowercase();
-        lower == "/s" || lower == "--silent" || lower == "-s"
+fn is_silent_for_args(args: &[String]) -> bool {
+    args.iter().any(|arg| {
+        ["/s", "--silent", "-s", "--updated"]
+            .iter()
+            .any(|flag| arg.eq_ignore_ascii_case(flag))
     })
+}
+
+fn is_force_run_for_args(args: &[String]) -> bool {
+    args.iter()
+        .any(|arg| arg.eq_ignore_ascii_case("--force-run"))
 }
 
 fn arg_value(prefix: &str) -> Option<String> {
@@ -571,21 +591,28 @@ fn has_embedded_payload() -> bool {
     .is_some()
 }
 
-fn payload_path() -> Option<PathBuf> {
+fn payload_path() -> Option<Payload> {
     if let Ok(custom) = env::var("MEOW_INSTALLER_PAYLOAD") {
         let path = PathBuf::from(custom);
         if path.exists() {
-            return Some(path);
+            return Some(Payload {
+                path,
+                temp_dir: None,
+            });
         }
     }
-    if let Some(path) = embedded_payload() {
-        return Some(path);
+    let exe = env::current_exe().ok()?;
+    if let Some(payload) = extract_embedded_payload(&exe, &env::temp_dir()) {
+        return Some(payload);
     }
-    let exe_dir = env::current_exe().ok()?.parent()?.to_path_buf();
+    let exe_dir = exe.parent()?.to_path_buf();
     for candidate in ["payload.zip", "payload"] {
         let path = exe_dir.join(candidate);
         if path.exists() {
-            return Some(path);
+            return Some(Payload {
+                path,
+                temp_dir: None,
+            });
         }
     }
     None
@@ -680,12 +707,24 @@ fn create_shortcut_script() -> String {
         .to_string()
 }
 
+struct Payload {
+    path: PathBuf,
+    temp_dir: Option<PathBuf>,
+}
+
+impl Drop for Payload {
+    fn drop(&mut self) {
+        if let Some(dir) = self.temp_dir.take() {
+            let _ = fs::remove_dir_all(dir);
+        }
+    }
+}
+
 /// 读取追加在安装器 exe 末尾的内嵌载荷：
 /// [zip][manifest json][zip_size u64 le][manifest_size u64 le][magic 8]，
-/// 解出 zip 与同名 .json 清单到临时目录，供校验/版本读取。
-fn embedded_payload() -> Option<PathBuf> {
-    let exe = env::current_exe().ok()?;
-    let mut file = File::open(&exe).ok()?;
+/// 解出 zip 与同名 .json 清单到独立临时目录，随 Payload 生命周期清理。
+fn extract_embedded_payload(exe: &Path, temp_root: &Path) -> Option<Payload> {
+    let mut file = File::open(exe).ok()?;
     let len = file.metadata().ok()?.len();
     if len <= PAYLOAD_TRAILER_LEN {
         return None;
@@ -705,14 +744,20 @@ fn embedded_payload() -> Option<PathBuf> {
     let manifest_size = u64::from_le_bytes(manifest_size_buf);
     let zip_offset = parse_payload_footer(len, zip_size, manifest_size)?;
     let manifest_offset = zip_offset.checked_add(zip_size)?;
-    let stem = env::temp_dir().join(format!("meow-installer-payload-{}", std::process::id()));
-    let zip_path = stem.with_extension("zip");
-    let manifest_path = stem.with_extension("zip.json");
+
+    let temp_dir = unique_path(temp_root, "meow-installer-payload");
+    fs::create_dir(&temp_dir).ok()?;
+    let mut payload = Payload {
+        path: PathBuf::new(),
+        temp_dir: Some(temp_dir.clone()),
+    };
+    payload.path = temp_dir.join("payload.zip");
+    let manifest_path = temp_dir.join("payload.zip.json");
     file.seek(SeekFrom::Start(zip_offset)).ok()?;
-    copy_range(&mut file, &zip_path, zip_size)?;
+    copy_range(&mut file, &payload.path, zip_size)?;
     file.seek(SeekFrom::Start(manifest_offset)).ok()?;
     copy_range(&mut file, &manifest_path, manifest_size)?;
-    Some(zip_path)
+    Some(payload)
 }
 
 fn copy_range(file: &mut File, target: &Path, mut remaining: u64) -> Option<()> {
@@ -1465,6 +1510,95 @@ mod tests {
         ));
         fs::create_dir_all(&path).unwrap();
         path
+    }
+
+    #[test]
+    fn cancellation_before_install_is_consumed_without_starting() {
+        let _guard = TEST_STATE_LOCK.lock().unwrap();
+        reset_cancel();
+        request_cancel();
+
+        let err = begin_install().unwrap_err();
+
+        assert_eq!(err, "安装已取消");
+        assert!(!is_cancel_requested());
+    }
+
+    #[test]
+    fn updated_flag_implies_silent_and_force_run_is_independent() {
+        let updated = vec!["--updated".to_string()];
+        let silent = vec!["--UPDATED".to_string()];
+        let force_run = vec!["--force-run".to_string()];
+        let interactive = vec!["--install-dir=C:\\MeowStarMap".to_string()];
+
+        assert!(is_silent_for_args(&updated));
+        assert!(is_silent_for_args(&silent));
+        assert!(!is_force_run_for_args(&updated));
+        assert!(!is_silent_for_args(&force_run));
+        assert!(is_force_run_for_args(&force_run));
+        assert!(!is_silent_for_args(&interactive));
+        assert!(!is_force_run_for_args(&interactive));
+    }
+
+    fn embedded_fixture(root: &Path) -> PathBuf {
+        let zip = b"zip";
+        let sha256 = format!("{:x}", Sha256::digest(zip));
+        let manifest =
+            format!(r#"{{"file":"payload.zip","format":"zip","size":3,"sha256":"{sha256}"}}"#);
+        let mut bytes = b"MZ".to_vec();
+        bytes.extend_from_slice(zip);
+        bytes.extend_from_slice(manifest.as_bytes());
+        let mut footer = [0u8; 24];
+        footer[..8].copy_from_slice(&(zip.len() as u64).to_le_bytes());
+        footer[8..16].copy_from_slice(&(manifest.len() as u64).to_le_bytes());
+        footer[16..].copy_from_slice(PAYLOAD_TRAILER_MAGIC);
+        bytes.extend_from_slice(&footer);
+        let exe = root.join("installer.exe");
+        fs::write(&exe, bytes).unwrap();
+        exe
+    }
+
+    #[test]
+    fn embedded_payload_matches_manifest_and_cleans_temp_dir_on_drop() {
+        let root = temp_dir("embedded-payload");
+        let exe = embedded_fixture(&root);
+        let temp_root = root.join("temp");
+        fs::create_dir_all(&temp_root).unwrap();
+
+        let payload = extract_embedded_payload(&exe, &temp_root).unwrap();
+
+        assert_eq!(
+            payload.path.file_name().and_then(|name| name.to_str()),
+            Some("payload.zip")
+        );
+        let manifest_path = PathBuf::from(format!("{}.json", payload.path.display()));
+        let manifest = read_payload_manifest(&manifest_path).unwrap();
+        assert_eq!(validate_payload_manifest(&manifest, &payload.path), Ok(()));
+        let cleanup_dir = payload.path.parent().unwrap().to_path_buf();
+        drop(payload);
+        assert!(!cleanup_dir.exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn embedded_payload_failure_cleans_temp_dir() {
+        let root = temp_dir("embedded-payload-failure");
+        let temp_root = root.join("temp");
+        fs::create_dir_all(&temp_root).unwrap();
+        let manifest = br#"{"file":"payload.zip"}"#;
+        let mut footer = [0u8; 24];
+        footer[..8].copy_from_slice(&10u64.to_le_bytes());
+        footer[8..16].copy_from_slice(&(manifest.len() as u64).to_le_bytes());
+        footer[16..].copy_from_slice(PAYLOAD_TRAILER_MAGIC);
+        let mut bytes = b"MZ".to_vec();
+        bytes.extend_from_slice(manifest);
+        bytes.extend_from_slice(&footer);
+        let exe = root.join("installer.exe");
+        fs::write(&exe, bytes).unwrap();
+
+        assert!(extract_embedded_payload(&exe, &temp_root).is_none());
+        assert_eq!(fs::read_dir(&temp_root).unwrap().count(), 0);
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

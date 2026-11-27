@@ -1,4 +1,4 @@
-// @core-change: 安装器路径校验收紧（绝对路径/拒绝 UNC 与符号链接）并接入 i18n
+// @core-change: 安装器启动等待 spawn 成功并接收异步 error，避免更新误报成功后退出
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -78,12 +78,12 @@ function sameInstallerIdentity(a: InstallerFileIdentity, b: InstallerFileIdentit
 
 /**
  * 启动外部安装器（detached，不等待退出）。
- * @returns 子进程 pid（拿不到时返回 -1）
+ * @returns 子进程成功 spawn 后的 pid（拿不到时返回 -1）
  */
-export function launchExternalInstaller(
+export async function launchExternalInstaller(
   installerPath: string,
   extraArgs: readonly string[] = []
-): number {
+): Promise<number> {
   const first = inspectInstallerPath(installerPath)
   const resolved = first.path
   const second = inspectInstallerPath(resolved)
@@ -91,12 +91,17 @@ export function launchExternalInstaller(
     throw AppError.validation(t('main.externalInstaller.invalidFile'), { path: resolved })
   }
   const args = [...EXTERNAL_INSTALLER_ARGS, ...extraArgs]
-  const child = spawn(resolved, args, {
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: false
+  return new Promise<number>((resolve, reject) => {
+    const child = spawn(resolved, args, {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: false
+    })
+    child.once('error', reject)
+    child.once('spawn', () => {
+      child.unref()
+      logger.info(`[external-installer] 已启动自定义安装器: ${resolved} ${args.join(' ')}`)
+      resolve(child.pid ?? -1)
+    })
   })
-  child.unref()
-  logger.info(`[external-installer] 已启动自定义安装器: ${resolved} ${args.join(' ')}`)
-  return child.pid ?? -1
 }

@@ -227,7 +227,7 @@ MeowStarMap/
 │   │   │   ├── OutfitGalleryPage.tsx # 套装图鉴页
 │   │   │   ├── ResonanceRecordsPage.tsx # 共鸣录（2.5.0）
 │   │   │   ├── settings/           # 设置页各分块
-│   │   └── sync-gallery/       # 同步图库（SyncGalleryPage / SyncServicePage / 工具栏与资产抽屉）
+│   │   └── sync-gallery/       # 同步服务控制台（连接 / 设置 / 最近删除 / 灵感库 / 关于）
 │   │   ├── hooks/             # 自定义 React Hooks
 │   │   ├── stores/            # Zustand 状态管理
 │   │   ├── i18n/              # 国际化（12 种语言）

@@ -94,7 +94,7 @@
     "owner": "QianQianLuLu1",
     "extra": ["github.com/your-repo/issues", "QQ群: 123456789", "QQ Group: 123456789"]
   },
-  "expectedTotal": 186,
+  "expectedTotal": 187,
   "allowed": {
     "ARCHITECTURE.en.md": {
       "reason": "模块导航表指称插件清单类型名 NikkiGalleryManifest（§1.2 禁改的类名，非产品自称）",
@@ -374,6 +374,12 @@
       "reason": "旧版迁移模块注释/路径约定必须写旧产品名与旧库名",
       "hits": {
         "wxnn-photo-manager": 1,
+        "wxnn_photo_manager": 1
+      }
+    },
+    "src/main/database/legacy-migration.test.ts": {
+      "reason": "真实 SQLite 迁移夹具必须使用旧版数据库文件名才能验证首启合并",
+      "hits": {
         "wxnn_photo_manager": 1
       }
     }

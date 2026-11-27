@@ -516,7 +516,7 @@ MeowStarMap/
 │   │   │   └── index.tsx
 │   │   ├── pages/                     # 11 pages
 │   │   │   ├── settings/              # Settings page sections (split by group)
-│   │   │   ├── sync-gallery/          # Sync gallery pages (SyncGalleryPage / SyncServicePage)
+│   │   │   ├── sync-gallery/          # Sync Service console (SyncConsoleLayout / Connect / Settings / Organizer views)
 │   │   │   ├── GalleryPage.tsx
 │   │   │   ├── CategoriesPage.tsx
 │   │   │   ├── DetailPage.tsx
@@ -536,13 +536,12 @@ MeowStarMap/
 │   │   │   ├── search-service.ts      # Search service
 │   │   │   ├── doc-builder.ts         # Document builder
 │   │   │   └── use-search-index.ts    # Search hook
-│   │   ├── stores/                    # 7 Zustand stores
+│   │   ├── stores/                    # 6 Zustand stores
 │   │   │   ├── mediaStore.ts
 │   │   │   ├── uiStore.ts
 │   │   │   ├── themeStore.ts
 │   │   │   ├── operationHistoryStore.ts
 │   │   │   ├── resonanceStore.ts
-│   │   │   ├── syncGalleryStore.ts
 │   │   │   └── pluginStore.ts
 │   │   ├── styles/
 │   │   │   ├── globals.css            # Global styles + CSS variables
@@ -1203,7 +1202,6 @@ Compliant integration of the upstream RanAxro/nikki_albums hot-update data (2026
 | **operationHistoryStore** | No (in-memory + IPC persists to operation_history table) | Global operation history. 50 cap, 10 OperationTypes (the store's own union, including `notes_update` — **same name, different set** from the 14-member `OperationType` in `src/shared/types/editor.ts`; do not conflate them), type-dispatched UndoHandler registry (module-level Map), database write failure callback Set subscription, loadFromDatabase startup load                                          |
 | **resonanceStore**        | No (in-memory)                                           | Resonance Records data (records / wardrobe / stats and import-export state); added in 2.5.0                                                                                                                                                                                                                                                                                                                      |
 | **pluginStore**           | No (in-memory)                                           | Plugin runtime state (installed/enabled plugin list, in-progress install/uninstall operation flags and error info)                                                                                                                                                                                                                                                                                               |
-| **syncGalleryStore**      | No (in-memory)                                           | Sync gallery data (device/pairing state, scan progress, directory proposals, gallery entries, etc.); added in 2.5.6                                                                                                                                                                                                                                                                                              |
 
 ### 6.10 Utility Functions (utils/)
 

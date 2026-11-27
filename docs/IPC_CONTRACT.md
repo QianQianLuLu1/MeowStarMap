@@ -1254,14 +1254,14 @@ preload 侧对应 `src/main/preload/api/shell.ts` 的 `electronAPI.shell` 命名
 
 拦截器行为（全程 fail-open，观测自身异常绝不影响业务响应）：
 
-| 情形                                                    | 动作                                                                            |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| 响应 `success === false` 且 `code === IPC_CANCELED`     | 静默（用户取消属正常交互）                                                      |
-| 响应 `success === false` 且 `code === VALIDATION_ERROR` | `logger.warn('[IPC] validation failed: <channel>', { code, message, details })` |
-| 响应 `success === false`（其余错误码）                  | `logFault('ipcError', Error(message), { channel, code, details })`              |
-| listener 抛错（wrap* 家族之外）                         | 记 `ipcError` fault 后**原样重抛**                                              |
-| 耗时 > 500ms（`IPC_SLOW_THRESHOLD_MS`）                 | `logger.warn('[IPC] slow: <channel> elapsed=<ms>ms')`                           |
-| 成功且 ≤500ms                                           | **零写盘**（热路径仅两次 `performance.now()`）                                  |
+| 情形                                                        | 动作                                                                            |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 响应 `success === false` 且 `code === IPC_CANCELED`         | 静默（用户取消属正常交互）                                                      |
+| 响应 `success === false` 且 `code === IPC_VALIDATION_ERROR` | `logger.warn('[IPC] validation failed: <channel>', { code, message, details })` |
+| 响应 `success === false`（其余错误码）                      | `logFault('ipcError', Error(message), { channel, code, details })`              |
+| listener 抛错（wrap* 家族之外）                             | 记 `ipcError` fault 后**原样重抛**                                              |
+| 耗时 > 500ms（`IPC_SLOW_THRESHOLD_MS`）                     | `logger.warn('[IPC] slow: <channel> elapsed=<ms>ms')`                           |
+| 成功且 ≤500ms                                               | **零写盘**（热路径仅两次 `performance.now()`）                                  |
 
 配套留痕点：
 
