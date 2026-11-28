@@ -121,6 +121,7 @@ export class MediaWorkerManager extends EventEmitter {
       }) => void)
     | null = null
   private pendingSimilarCandidates: SimilarCandidate[] = []
+  private disposed = false
 
   constructor(bridge: MediaWorkerBridge) {
     super()
@@ -179,6 +180,7 @@ export class MediaWorkerManager extends EventEmitter {
   /** 订阅 worker 事件，转发为 EventEmitter + 推送统一 task:progress */
   private subscribeBridgeEvents(): void {
     this.unsubscribe = this.bridge.onEvent((event) => {
+      if (this.disposed) return
       switch (event.type) {
         case 'THUMBNAIL_PROGRESS':
           this.emit('thumbnail:progress', { ...event.payload })
@@ -416,6 +418,9 @@ export class MediaWorkerManager extends EventEmitter {
     cacheDir: string
     thumbnailQuality?: ThumbnailQuality
   }): Promise<{ success: boolean; message: string; processed: number; total: number }> {
+    if (this.disposed) {
+      return { success: false, message: t('main.task.keyword.canceled'), processed: 0, total: 0 }
+    }
     if (this.isThumbnailRunning) {
       return {
         success: false,
@@ -483,6 +488,14 @@ export class MediaWorkerManager extends EventEmitter {
     total: number
     duplicatesResult?: { markedDuplicates: number; totalGroups: number }
   }> {
+    if (this.disposed) {
+      return {
+        success: false,
+        message: t('main.task.keyword.canceled'),
+        processed: 0,
+        total: 0
+      }
+    }
     if (this.isPhashRunning) {
       return {
         success: false,
@@ -544,6 +557,14 @@ export class MediaWorkerManager extends EventEmitter {
     markedDuplicates: number
     totalGroups: number
   }> {
+    if (this.disposed) {
+      return {
+        success: false,
+        message: t('main.task.keyword.canceled'),
+        markedDuplicates: 0,
+        totalGroups: 0
+      }
+    }
     if (this.isDuplicateRunning) {
       return {
         success: false,
@@ -607,6 +628,15 @@ export class MediaWorkerManager extends EventEmitter {
     rows: SimilarRowMeta[]
     candidates: SimilarCandidate[]
   }> {
+    if (this.disposed) {
+      return {
+        success: false,
+        message: t('main.task.keyword.canceled'),
+        cancelled: true,
+        rows: [],
+        candidates: []
+      }
+    }
     if (this.isSimilarRunning) {
       return {
         success: false,
@@ -717,23 +747,57 @@ export class MediaWorkerManager extends EventEmitter {
 
   /** 主进程退出前清理：清理所有未完成任务的 taskRegistry 注册项 */
   dispose(): void {
+    if (this.disposed) return
+    this.disposed = true
+    this.unsubscribe?.()
+    this.unsubscribe = null
+    const message = t('main.task.keyword.canceled')
+    this.pendingThumbnailComplete?.({
+      success: false,
+      message,
+      processed: 0,
+      total: 0
+    })
+    this.pendingThumbnailComplete = null
+    this.pendingPhashComplete?.({
+      success: false,
+      message,
+      processed: 0,
+      total: 0
+    })
+    this.pendingPhashComplete = null
+    this.pendingDuplicateComplete?.({
+      success: false,
+      message,
+      markedDuplicates: 0,
+      totalGroups: 0
+    })
+    this.pendingDuplicateComplete = null
+    this.pendingSimilarComplete?.({
+      success: false,
+      message,
+      cancelled: true,
+      rows: [],
+      candidates: []
+    })
+    this.pendingSimilarComplete = null
+    this.pendingSimilarCandidates = []
+    this.isThumbnailRunning = false
+    this.isPhashRunning = false
+    this.isDuplicateRunning = false
+    this.isSimilarRunning = false
+    this.thumbnailProgressNotifier = null
     for (const runtime of [
       this.thumbnailRuntime,
       this.phashRuntime,
       this.duplicateRuntime,
       this.similarRuntime
     ]) {
-      if (runtime.taskId) {
-        taskRegistry.unregister(runtime.taskId)
-        runtime.taskId = null
-        runtime.cancelRequested = false
-      }
+      if (runtime.taskId) taskRegistry.unregister(runtime.taskId)
+      runtime.taskId = null
+      runtime.cancelRequested = false
       runtime.progressThrottle.dispose()
       runtime.etaCalculator.reset()
-    }
-    if (this.pendingSimilarComplete) {
-      this.pendingSimilarComplete = null
-      this.pendingSimilarCandidates = []
     }
   }
 }

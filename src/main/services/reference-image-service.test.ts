@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
+import fsp from 'node:fs/promises'
 
 /**
  * @layer L2
@@ -22,7 +23,15 @@ vi.mock('../utils/logger', () => ({
 // ============================================================
 // Import after mock
 // ============================================================
-import { mkdtempSync, rmSync, readFileSync, writeFileSync, utimesSync, mkdirSync } from 'node:fs'
+import {
+  mkdtempSync,
+  rmSync,
+  readFileSync,
+  writeFileSync,
+  utimesSync,
+  mkdirSync,
+  existsSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
@@ -240,6 +249,45 @@ describe('resolveReferenceImage — 缓存过期与损坏恢复', () => {
     expect(second.path).toBe(first.path)
   })
 
+  it('删除过期缓存期间 dispose 后不得重新注册并启动旧代请求', async () => {
+    const first = await resolveReferenceImage('light', 100)
+    ageCacheFile(first.path!, 8)
+    const rmSpy = vi.spyOn(fsp, 'rm').mockImplementationOnce(async () => {
+      disposeReferenceImageService()
+      install()
+    })
+    try {
+      const result = await resolveReferenceImage('light', 100)
+      expect(result).toEqual({ path: null, status: 'error' })
+      expect(fetchMock).not.toHaveBeenCalled()
+    } finally {
+      rmSpy.mockRestore()
+    }
+  })
+
+  it('旧代写入完成后不得覆盖或删除新一代已落盘缓存', async () => {
+    const first = await resolveReferenceImage('light', 100)
+    ageCacheFile(first.path!, 8)
+    const newerBytes = Buffer.concat([WEBP_BYTES.subarray(0, 16), Buffer.alloc(13, 0x43)])
+    const realWrite = fsp.writeFile.bind(fsp)
+    const writeSpy = vi.spyOn(fsp, 'writeFile').mockImplementationOnce(async (...args) => {
+      await realWrite(...args)
+      disposeReferenceImageService()
+      install({ impl: () => jsonResponse(200, newerBytes) })
+      const newer = await resolveReferenceImage('light', 100)
+      expect(newer.status).toBe('fetched')
+      expect(readFileSync(newer.path!)).toEqual(newerBytes)
+    })
+    try {
+      const stale = await resolveReferenceImage('light', 100)
+      expect(stale).toEqual({ path: null, status: 'error' })
+      expect(existsSync(first.path!)).toBe(true)
+      expect(readFileSync(first.path!)).toEqual(newerBytes)
+    } finally {
+      writeSpy.mockRestore()
+    }
+  })
+
   it('边界：恰好 7 天内仍命中缓存（TTL 闭区间内不重取）', async () => {
     const first = await resolveReferenceImage('light', 100)
     ageCacheFile(first.path!, 6.9)
@@ -412,6 +460,61 @@ describe('resolveReferenceImage — 失败处理与退避', () => {
     const result = await resolveReferenceImage('light', 1)
     expect(result).toEqual({ path: null, status: 'error' })
     expect((await resolveReferenceImage('light', 1)).status).toBe('cooldown')
+  })
+
+  it('非 2xx 响应必须取消响应体，不能留下未消费连接', async () => {
+    const cancel = vi.fn().mockResolvedValue(undefined)
+    const body = new ReadableStream({ cancel })
+    install({ impl: () => new Response(body, { status: 404 }) })
+    expect(await resolveReferenceImage('light', 1)).toEqual({ path: null, status: 'not-found' })
+    expect(cancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('声明长度超限时必须取消响应体', async () => {
+    const cancel = vi.fn().mockResolvedValue(undefined)
+    const body = new ReadableStream({ cancel })
+    setReferenceImageConfig({ maxBytes: 4 })
+    install({
+      impl: () => new Response(body, { status: 200, headers: { 'content-length': '5' } })
+    })
+    expect((await resolveReferenceImage('light', 1)).status).toBe('error')
+    expect(cancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('未知长度响应按流式累计字节限流，超限即取消且不落盘', async () => {
+    const cancel = vi.fn().mockResolvedValue(undefined)
+    let pulls = 0
+    const body = new ReadableStream({
+      pull(controller) {
+        if (pulls === 0) controller.enqueue(new Uint8Array([0x89, 0x50, 0x4e, 0x47]))
+        else if (pulls === 1) controller.enqueue(new Uint8Array([1]))
+        pulls += 1
+      },
+      cancel
+    })
+    setReferenceImageConfig({ maxBytes: 4 })
+    install({ impl: () => new Response(body, { status: 200 }) })
+    expect((await resolveReferenceImage('light', 1)).status).toBe('error')
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(existsSync(cacheFilePath(sha256Of('light:1')))).toBe(false)
+  })
+
+  it('dispose 必须 abort 在途请求，迟到结果不得落盘', async () => {
+    let signal: AbortSignal | undefined
+    install({
+      fetcher: ((_url: unknown, init?: RequestInit) => {
+        signal = init?.signal ?? undefined
+        return new Promise<Response>((_resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(new Error('aborted')))
+        })
+      }) as unknown as typeof fetch
+    })
+    const pending = resolveReferenceImage('light', 1)
+    await vi.waitFor(() => expect(signal).toBeDefined())
+    disposeReferenceImageService()
+    expect(signal?.aborted).toBe(true)
+    expect((await pending).status).toBe('error')
+    expect(existsSync(cacheFilePath(sha256Of('light:1')))).toBe(false)
   })
 
   it('userData 不可用 → disabled，零网络、不抛错', async () => {

@@ -109,7 +109,7 @@ npm run build        # tauri build --no-bundle（产出独立 exe，不自动内
 - [x] 卸载器“自删除”边界（卸载器位于安装目录内时先复制到临时目录）
 - [ ] 覆盖安装“旧 NSIS 注册表”迁移联调
 - [ ] 旧客户端更新联调（2.5.6 实包 → 自定义安装器）
-- [x] 打包流程接入（`dist:win` 产载荷 → `build:installer` 构建并内嵌 → latest.yml）
+- [x] 打包流程接入（`dist:win` 产 NSIS 与同源构建标识 → `build:installer` 构建并内嵌 Tauri → latest.yml）
 
 ## 7. 复测记录（2026-11-25，dev `235ecfc`）
 
@@ -123,4 +123,4 @@ npm run build        # tauri build --no-bundle（产出独立 exe，不自动内
 | 进度                 | CDP 轮询读数 0/2/16/78%；UIA 树不暴露百分比文本（仅 API 可读）                     |
 | 日志/堆栈            | 安装器 stderr 为空；无崩溃事件                                                     |
 
-已知边界：运行期 `payload.zip.json` 缺失时会跳过哈希校验并告警；正式发布不允许缺清单，`npm run verify:release` 会强制校验 version/file/format/size/sha256、footer、内嵌字节与双 feed。UIA 读不到进度百分比属于可访问性限制，不影响 UI 显示。
+已知边界：运行期 `payload.zip.json` 缺失时会跳过哈希校验并告警；正式发布不允许缺清单，`npm run verify:release` 会强制校验 version/file/format/size/sha256、footer、内嵌字节、`build-identity.json` 同源标识与双 feed。UIA 读不到进度百分比属于可访问性限制，不影响 UI 显示。

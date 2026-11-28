@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
+import { createHash } from 'node:crypto'
 import { embedPayload } from '../installer-payload.mjs'
 
 const roots = []
@@ -22,7 +23,21 @@ function createBuildFixture({ validFeed = true } = {}) {
     fs.writeFileSync(file, content)
   }
   write('package.json', JSON.stringify({ version: '2.5.7' }))
-  write('release/win-unpacked/resources/app.asar', 'asar')
+  const appAsar = Buffer.from('asar')
+  const nsis = Buffer.from('NSIS fixture')
+  write('release/win-unpacked/resources/app.asar', appAsar)
+  write('release/MeowStarMap-Setup-2.5.7.exe', nsis)
+  write(
+    'release/build-identity.json',
+    JSON.stringify({
+      version: '2.5.7',
+      appAsarSize: appAsar.length,
+      appAsarSha256: createHash('sha256').update(appAsar).digest('hex'),
+      nsisSize: nsis.length,
+      nsisSha256: createHash('sha256').update(nsis).digest('hex'),
+      recordedAt: '2026-11-28T00:00:00.000Z'
+    })
+  )
   write(
     'installer/scripts/build-payload.mjs',
     `import fs from 'node:fs'
@@ -40,7 +55,9 @@ fs.writeFileSync(args.out + '.json', JSON.stringify({
   file: 'payload.zip',
   format: 'zip',
   size: payload.length,
-  sha256: createHash('sha256').update(payload).digest('hex')
+  sha256: createHash('sha256').update(payload).digest('hex'),
+  appAsarSize: fs.statSync(path.join(args.unpacked, 'resources', 'app.asar')).size,
+  appAsarSha256: createHash('sha256').update(fs.readFileSync(path.join(args.unpacked, 'resources', 'app.asar'))).digest('hex')
 }))
 `
   )
@@ -81,12 +98,8 @@ fs.writeFileSync(args.out, feed)
   return root
 }
 
-function runBuildInstaller(root) {
-  return spawnSync(
-    process.execPath,
-    [buildInstallerPath()],
-    { cwd: root, encoding: 'utf8' }
-  )
+function runBuildInstaller(root, args = []) {
+  return spawnSync(process.execPath, [buildInstallerPath(), ...args], { cwd: root, encoding: 'utf8' })
 }
 
 afterEach(() => {
@@ -115,6 +128,39 @@ describe('build-installer 发布校验', () => {
     expect(fs.readFileSync(path.join(root, 'release', 'latest.yml'), 'utf8')).toBe(
       fs.readFileSync(path.join(root, 'release', 'latest-installer.yml'), 'utf8')
     )
+  })
+
+  it('构建标识与当前 app.asar 不一致时必须在生成载荷前失败', () => {
+    const root = createBuildFixture()
+    const identityPath = path.join(root, 'release', 'build-identity.json')
+    const identity = JSON.parse(fs.readFileSync(identityPath, 'utf8'))
+    identity.appAsarSha256 = '0'.repeat(64)
+    fs.writeFileSync(identityPath, JSON.stringify(identity))
+
+    const result = runBuildInstaller(root)
+
+    expect(result.status).toBe(1)
+    expect(result.stderr).toMatch(/build identity|app\.asar/i)
+    expect(fs.existsSync(path.join(root, 'release', 'payload.zip'))).toBe(false)
+  })
+
+  it('记录模式只生成当前 NSIS 与 app.asar 的同源标识', () => {
+    const root = createBuildFixture()
+    const identityPath = path.join(root, 'release', 'build-identity.json')
+    fs.writeFileSync(identityPath, JSON.stringify({ version: '2.5.6' }))
+
+    const result = runBuildInstaller(root, ['--record-nsis-identity'])
+
+    expect(result.status, result.stderr).toBe(0)
+    const identity = JSON.parse(fs.readFileSync(identityPath, 'utf8'))
+    expect(identity).toMatchObject({
+      version: '2.5.7',
+      appAsarSize: 4,
+      appAsarSha256: createHash('sha256').update('asar').digest('hex'),
+      nsisSize: 12,
+      nsisSha256: createHash('sha256').update('NSIS fixture').digest('hex')
+    })
+    expect(fs.existsSync(path.join(root, 'release', 'payload.zip'))).toBe(false)
   })
 
   it('严格校验失败时不得打印完成或返回 0', () => {

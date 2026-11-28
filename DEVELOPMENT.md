@@ -768,7 +768,8 @@ npm run dist:win
 3. `npm run build`：`clean` → `electron-vite build` → 写入 `dist/main/package.json`（`{"type":"commonjs"}`）
 4. `npm run pre-dist-check`：三段串接——产物比源码新（已替代旧的 main vs renderer 时间戳差比较）、关键修复点、Git 工作区；README 中 Electron 版本与 `package.json` 一致；版本节的 CHANGELOG 补录义务
 5. `electron-builder --win --publish never`：打包 Windows NSIS 安装程序
-6. `npm run verify:dist`：校验 asar 内 VC++ 运行库等原生依赖已随包
+6. `node scripts/build-installer.mjs --record-nsis-identity`：记录本次 `app.asar` 与 NSIS 的大小/SHA-256 同源标识
+7. `npm run verify:dist`：校验 asar 内 VC++ 运行库等原生依赖已随包
 
 ### 7.3 分步执行（用于排错）
 

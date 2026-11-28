@@ -4,6 +4,7 @@
   专为「无限暖暖」玩家打造的本地相册管理软件 — 扫描、浏览、编辑、整理、分享，一站式完成
 
 A local photo album manager for <em>Infinity Nikki</em> players — scan, browse, edit, organize & share
+</p>
 
 <p align="center">  
   <img src="https://img.shields.io/badge/version-2.5.7-blue?style=flat-square">  

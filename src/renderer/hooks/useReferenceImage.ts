@@ -43,16 +43,20 @@ export function useReferenceImage(
     Number.isSafeInteger(id) &&
     id > 0
   const key = keyOf(kind, id)
-  const [src, setSrc] = useState<string | null>(() => (usable ? (settled.get(key) ?? null) : null))
+  const [entry, setEntry] = useState<{ key: string; src: string | null }>(() => ({
+    key,
+    src: usable ? (settled.get(key) ?? null) : null
+  }))
+  const src = entry.key === key ? entry.src : usable ? (settled.get(key) ?? null) : null
 
   useEffect(() => {
     if (!usable) {
-      setSrc(null)
+      setEntry({ key, src: null })
       return
     }
     const cached = settled.get(key)
     if (cached !== undefined) {
-      setSrc(cached)
+      setEntry({ key, src: cached })
       return
     }
     let cancelled = false
@@ -66,7 +70,7 @@ export function useReferenceImage(
       inflight.set(key, task)
     }
     void task.then((value) => {
-      if (!cancelled) setSrc(value)
+      if (!cancelled) setEntry({ key, src: value })
     })
     return () => {
       cancelled = true

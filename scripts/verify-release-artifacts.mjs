@@ -265,6 +265,24 @@ export async function verifyReleaseArtifacts(root, { requireNsis = false } = {})
   const payloadSha256 = await hashFile(payload, 'sha256')
   if (manifest.sha256 !== payloadSha256) fail('payload manifest SHA-256 mismatch')
 
+  const appAsar = path.join(releaseDir, 'win-unpacked', 'resources', 'app.asar')
+  const appAsarStat = await statFile(appAsar, 'win-unpacked app.asar')
+  const appAsarSha256 = await hashFile(appAsar, 'sha256')
+  if (
+    !Number.isSafeInteger(manifest.appAsarSize) ||
+    manifest.appAsarSize <= 0 ||
+    manifest.appAsarSize !== appAsarStat.size
+  ) {
+    fail('payload manifest app.asar size mismatch')
+  }
+  if (
+    typeof manifest.appAsarSha256 !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(manifest.appAsarSha256)
+  ) {
+    fail('payload manifest app.asar SHA-256 must be 64 lowercase hex characters')
+  }
+  if (manifest.appAsarSha256 !== appAsarSha256) fail('payload manifest app.asar SHA-256 mismatch')
+
   const footer = Buffer.alloc(24)
   const installerHandle = await fs.promises.open(installer, 'r')
   try {
@@ -322,9 +340,31 @@ export async function verifyReleaseArtifacts(root, { requireNsis = false } = {})
   }
 
   let nsisReport = null
+  let buildIdentityReport = null
   if (requireNsis) {
     const nsisStat = await statFile(nsis, 'required NSIS installer')
-    nsisReport = { file: nsisName, size: nsisStat.size, sha256: await hashFile(nsis, 'sha256') }
+    const nsisSha256 = await hashFile(nsis, 'sha256')
+    const identityFile = path.join(releaseDir, 'build-identity.json')
+    let identity
+    try {
+      identity = JSON.parse(await fs.promises.readFile(identityFile, 'utf8'))
+    } catch (err) {
+      fail(`missing or invalid build identity: ${identityFile} (${err.message})`)
+    }
+    if (!identity || typeof identity !== 'object' || Array.isArray(identity)) {
+      fail('build identity must be an object')
+    }
+    if (identity.version !== version) fail('build identity version mismatch')
+    if (identity.appAsarSize !== appAsarStat.size) fail('build identity app.asar size mismatch')
+    if (identity.appAsarSha256 !== appAsarSha256) fail('build identity app.asar SHA-256 mismatch')
+    if (identity.nsisSize !== nsisStat.size) fail('build identity NSIS size mismatch')
+    if (identity.nsisSha256 !== nsisSha256) fail('build identity NSIS SHA-256 mismatch')
+    nsisReport = { file: nsisName, size: nsisStat.size, sha256: nsisSha256 }
+    buildIdentityReport = {
+      file: 'build-identity.json',
+      appAsarSha256,
+      nsisSha256
+    }
   }
 
   return {
@@ -332,6 +372,7 @@ export async function verifyReleaseArtifacts(root, { requireNsis = false } = {})
     payload: { file: 'payload.zip', size: payloadStat.size, sha256: payloadSha256 },
     installer: { file: installerName, size: installerStat.size, sha512: installerSha512 },
     nsis: nsisReport,
+    buildIdentity: buildIdentityReport,
     feed: { file: 'latest.yml', sha512: installerSha512, releaseDate: feed.releaseDate }
   }
 }

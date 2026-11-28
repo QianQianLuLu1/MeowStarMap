@@ -251,7 +251,11 @@ export async function quitAndInstall(): Promise<void> {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       logger.error('[Update] installWithExternalInstaller failed', err)
-      pushUpdate({ stage: 'error', errorKind: classifyUpdateError(err), errorMessage: message })
+      pushUpdate({
+        stage: 'error',
+        errorKind: classifyUpdateError(err, 'install'),
+        errorMessage: message
+      })
       throw err
     }
   })()

@@ -12,6 +12,7 @@ const fs = hostRequire('node:fs')
 const os = hostRequire('node:os')
 const path = hostRequire('node:path')
 const { spawnSync } = hostRequire('node:child_process')
+const { createHash } = hostRequire('node:crypto')
 const script = hostRequire.resolve('./build-payload.mjs')
 const projectRoot = path.dirname(path.dirname(path.dirname(script)))
 
@@ -46,9 +47,55 @@ describe('build-payload', () => {
       expect(result.status, result.stderr || result.stdout).toBe(0)
       expect(fs.existsSync(`${out}.json`)).toBe(true)
       const manifest = JSON.parse(fs.readFileSync(`${out}.json`, 'utf8'))
-      expect(manifest).toMatchObject({ file: 'payload.zip', format: 'zip', version: '2.5.8' })
+      expect(manifest).toMatchObject({
+        file: 'payload.zip',
+        format: 'zip',
+        version: '2.5.8',
+        appAsarSize: 4,
+        appAsarSha256: createHash('sha256').update('asar').digest('hex')
+      })
     } finally {
       fs.rmSync(temp, { recursive: true, force: true })
     }
   })
+
+  it.runIf(process.platform === 'win32')(
+    'Windows 优先使用 System32 tar.exe，避免 Git Bash GNU tar',
+    () => {
+      const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'build-payload-tar-test-'))
+      try {
+        const unpacked = path.join(temp, 'win-unpacked')
+        fs.mkdirSync(path.join(unpacked, 'resources'), { recursive: true })
+        fs.writeFileSync(path.join(unpacked, 'resources', 'app.asar'), 'asar')
+        const out = path.join(temp, 'payload.zip')
+        const capture = path.join(temp, 'tar-command.json')
+        const hook = path.join(temp, 'capture-tar.cjs')
+        fs.writeFileSync(
+          hook,
+          `const fs = require('node:fs'); const cp = require('node:child_process'); cp.execFileSync = (command, args) => { fs.writeFileSync(${JSON.stringify(capture)}, JSON.stringify(command)); fs.writeFileSync(args[3], 'zip'); }; require('node:module').syncBuiltinESMExports();`
+        )
+
+        const result = spawnSync(
+          process.execPath,
+          [script, `--unpacked=${unpacked}`, `--out=${out}`, '--version=2.5.7'],
+          {
+            cwd: projectRoot,
+            encoding: 'utf8',
+            env: {
+              ...process.env,
+              NODE_OPTIONS:
+                `${process.env.NODE_OPTIONS ?? ''} --require=${hook.replaceAll('\\', '/')}`.trim()
+            }
+          }
+        )
+
+        expect(result.status, result.stderr || result.stdout).toBe(0)
+        expect(JSON.parse(fs.readFileSync(capture, 'utf8'))).toBe(
+          path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
+        )
+      } finally {
+        fs.rmSync(temp, { recursive: true, force: true })
+      }
+    }
+  )
 })

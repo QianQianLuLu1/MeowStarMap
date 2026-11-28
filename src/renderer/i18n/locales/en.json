@@ -1309,6 +1309,7 @@
       "updateTitle": "Update",
       "updateNetworkBusy": "Network is busy. Click OK to open the official site.",
       "updateSourceUnavailable": "Couldn't load update info. Click OK to open the official site.",
+      "updateInstallerLaunchFailed": "The installer could not start. Please retry or run it manually.",
       "updateNoNewVersion": "You are already on the latest version",
       "contactDesc": "GitHub repo, QQ group, and social media",
       "contactTitle": "Contact",
@@ -3796,6 +3797,7 @@
         "phashStartFailed": "",
         "indexingFailed": "",
         "sceneAnalysisNone": "",
+        "sceneAnalysisTimedOut": "Scene time analysis timed out",
         "sceneAnalysisFailed": "",
         "orphanCleanupFailed": "",
         "readPendingRenamesFailed": "",
@@ -4079,7 +4081,8 @@
       "invalidFile": "Installer path is not a valid file",
       "mustBeAbsolute": "Installer path must be absolute",
       "uncNotAllowed": "Network share paths are not allowed",
-      "symlinkNotAllowed": "Installer must not be a symbolic link"
+      "symlinkNotAllowed": "Installer must not be a symbolic link",
+      "launchFailed": "The installer could not start. Please retry or run it manually."
     },
     "installManifest": {
       "logWriteFailed": "[install-manifest] failed to write: {{target}}",

@@ -647,6 +647,34 @@ describe('runPostScanIndexing watchdog', () => {
     }
   })
 
+  it('W5. 场景分析内部超时使索引链进入 error 且不广播场景成功', async () => {
+    vi.useFakeTimers()
+    try {
+      const rows = Array.from({ length: 100 }, (_, index) => ({
+        id: index + 1,
+        file_path: `/img/${index + 1}.jpg`
+      }))
+      const db = makeDb({ mediaRows: rows })
+      const mainWindow = makeMainWindow()
+      const mwm = makeMediaWorkerManager()
+      const ctx = makeAppCtx({
+        db,
+        mainWindow,
+        mediaWorkerManager: injectMediaWorkerManager(mwm)
+      })
+      analyzeSceneBrightnessMock.mockReturnValue(new Promise<string>(() => {}))
+
+      const pending = runPostScanIndexing(ctx, 0)
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      await pending
+
+      expect(loggerErrorMock).toHaveBeenCalledWith('[Startup] 索引任务失败:', expect.any(Error))
+      expect(mainWindow.webContents.send).not.toHaveBeenCalledWith('media:updated')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('W3. 缩略图进度分母统计 SQL 含 GamePlayPhotos 归一化排除条件（与 media-worker 口径一致）', () => {
     const db = makeDb({ scanHistoryCount: 0 })
     const scannerManager = {
@@ -783,6 +811,29 @@ describe('autoAnalyzeSceneTime', () => {
     expect(mainWindow.webContents.send).toHaveBeenCalledWith('media:updated')
   })
 
+  it('16b. 整体超时必须 reject 且不得广播 media:updated', async () => {
+    vi.useFakeTimers()
+    try {
+      const rows = Array.from({ length: 100 }, (_, index) => ({
+        id: index + 1,
+        file_path: `/img/${index + 1}.jpg`
+      }))
+      const db = makeDb({ mediaRows: rows })
+      const mainWindow = makeMainWindow()
+      const ctx = makeAppCtx({ db, mainWindow })
+      analyzeSceneBrightnessMock.mockReturnValue(new Promise<string>(() => {}))
+
+      const pending = autoAnalyzeSceneTime(ctx)
+      const advancing = vi.advanceTimersByTimeAsync(5 * 60_000)
+      await expect(pending).rejects.toThrow('场景时段分析超时')
+      await advancing
+
+      expect(mainWindow.webContents.send).not.toHaveBeenCalledWith('media:updated')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('16. 单张图片分析抛错时不影响其他图片（runWithConcurrency 内部处理）', async () => {
     const rows = [
       { id: 1, file_path: '/img/1.jpg' },
@@ -872,6 +923,47 @@ describe('cleanupOrphanThumbnails', () => {
 })
 
 describe('cleanupAndRepairDatabase', () => {
+  it('17. abort 后迟到的分析结果不得写入数据库或上报进度', async () => {
+    const rows = [{ id: 1, file_path: '/img/cancelled.jpg' }]
+    const updateRun = vi.fn()
+    {
+      const db = makeDb({ mediaRows: rows })
+      db.prepare.mockImplementation((sql: string) => {
+        if (sql.includes('UPDATE media_files SET scene_time')) {
+          return { get: vi.fn(), all: vi.fn(), run: updateRun }
+        }
+        return { get: vi.fn(), all: vi.fn(() => rows), run: vi.fn() }
+      })
+      const ctx = makeAppCtx({ db, mainWindow: makeMainWindow() })
+      let finish!: (value: string) => void
+      analyzeSceneBrightnessMock.mockReturnValue(
+        new Promise<string>((resolve) => (finish = resolve))
+      )
+      const controller = new AbortController()
+      const report = vi.fn()
+      const pending = autoAnalyzeSceneTime(ctx, { signal: controller.signal, report })
+      await vi.waitFor(() => expect(analyzeSceneBrightnessMock).toHaveBeenCalledTimes(1))
+      controller.abort()
+      finish('day')
+      await pending
+      expect(updateRun).not.toHaveBeenCalled()
+      expect(report).not.toHaveBeenCalled()
+    }
+  })
+
+  it('18. 每张图片分析结束后必须清除单图超时定时器', async () => {
+    vi.useFakeTimers()
+    try {
+      const rows = [{ id: 1, file_path: '/img/timer.jpg' }]
+      const db = makeDb({ mediaRows: rows })
+      const ctx = makeAppCtx({ db, mainWindow: makeMainWindow() })
+      await autoAnalyzeSceneTime(ctx)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('19. 第一阶段缺失记录标记为 is_missing=1（markMissingStmt.run 被调用）', async () => {
     const rows = [
       {

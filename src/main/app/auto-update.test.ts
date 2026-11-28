@@ -500,7 +500,11 @@ describe('事件透传与检查流程（回归锁：修复前后都应绿）', (
 
     expect(appMock.quit).not.toHaveBeenCalled()
     expect(lastPushedPayload()).toEqual(
-      expect.objectContaining({ stage: 'error', errorMessage: 'spawn failed' })
+      expect.objectContaining({
+        stage: 'error',
+        errorKind: 'install',
+        errorMessage: 'spawn failed'
+      })
     )
   })
 

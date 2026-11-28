@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useContext } from 'react'
+import React, { useEffect, useState, useContext, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SectionShell, GlobalToastContext, SettingsToggle, SettingsCard } from './shared'
 import { SliderControl } from '../../components/common/SliderControl'
@@ -17,6 +17,7 @@ export const GeneralStartupSection: React.FC = () => {
   const [discreteGpu, setDiscreteGpu] = useState(true)
   const [launchAtLogin, setLaunchAtLogin] = useState(true)
   const showMessage = useContext(GlobalToastContext)
+  const saveSeq = useRef({ autoScan: 0, launchAtLogin: 0, hardwareAccel: 0, discreteGpu: 0 })
 
   useEffect(() => {
     let cancelled = false
@@ -49,17 +50,29 @@ export const GeneralStartupSection: React.FC = () => {
   }, [showMessage])
 
   const saveAutoScan = async (value: boolean) => {
+    const previous = autoScan
+    const seq = ++saveSeq.current.autoScan
     setAutoScan(value)
-    if (window.electronAPI) await window.electronAPI.settings.set('autoScanOnStartup', value)
-    showMessage(value ? t('toast.autoScanOn') : t('toast.autoScanOff'))
+    try {
+      if (window.electronAPI) await window.electronAPI.settings.set('autoScanOnStartup', value)
+      if (seq === saveSeq.current.autoScan) {
+        showMessage(value ? t('toast.autoScanOn') : t('toast.autoScanOff'))
+      }
+    } catch (err) {
+      if (seq !== saveSeq.current.autoScan) return
+      setAutoScan(previous)
+      showMessage(extractUserMessage(err), 'error')
+    }
   }
 
   const saveLaunchAtLogin = async (value: boolean) => {
     const previous = launchAtLogin
+    const seq = ++saveSeq.current.launchAtLogin
     setLaunchAtLogin(value)
     try {
       if (!window.electronAPI) throw AppError.validation(t('toast.launchAtLoginSaveFailed'))
       const res = await window.electronAPI.settings.set(SETTING_KEY_LAUNCH_AT_LOGIN, value)
+      if (seq !== saveSeq.current.launchAtLogin) return
       // 部分成功（saved:false）与无响应都必须走回滚，不能弹成功 toast
       if (!res || res.saved !== true) {
         throw AppError.validation(t('toast.launchAtLoginSaveFailed'))
@@ -71,6 +84,7 @@ export const GeneralStartupSection: React.FC = () => {
       }
       showMessage(value ? t('toast.launchAtLoginOn') : t('toast.launchAtLoginOff'))
     } catch (err) {
+      if (seq !== saveSeq.current.launchAtLogin) return
       setLaunchAtLogin(previous)
       // F22：错误走全局 Toast 的 error 级别；文案用 AppError 口径的用户可读消息，
       // 而非 String(err) 的 "Error: …" 全串
@@ -79,8 +93,18 @@ export const GeneralStartupSection: React.FC = () => {
   }
 
   const saveHardwareAccel = async (value: boolean) => {
+    const previous = hardwareAccel
+    const seq = ++saveSeq.current.hardwareAccel
     setHardwareAccel(value)
-    if (window.electronAPI) await window.electronAPI.settings.set('hardwareAcceleration', value)
+    try {
+      if (window.electronAPI) await window.electronAPI.settings.set('hardwareAcceleration', value)
+    } catch (err) {
+      if (seq !== saveSeq.current.hardwareAccel) return
+      setHardwareAccel(previous)
+      showMessage(extractUserMessage(err), 'error')
+      return
+    }
+    if (seq !== saveSeq.current.hardwareAccel) return
     showMessage(value ? t('toast.gpuOn') : t('toast.gpuOff'))
     // 修改需重启生效：询问是否立即重启（按钮 0 = 立即重启）
     if (window.electronAPI?.dialog?.showMessageBox && window.electronAPI?.app?.relaunch) {
@@ -95,12 +119,22 @@ export const GeneralStartupSection: React.FC = () => {
   }
 
   const saveDiscreteGpu = async (value: boolean) => {
+    const previous = discreteGpu
+    const seq = ++saveSeq.current.discreteGpu
     setDiscreteGpu(value)
-    if (window.electronAPI)
-      await window.electronAPI.settings.set(
-        'gpu.discretePreference',
-        value ? 'high-performance' : 'auto'
-      )
+    try {
+      if (window.electronAPI)
+        await window.electronAPI.settings.set(
+          'gpu.discretePreference',
+          value ? 'high-performance' : 'auto'
+        )
+    } catch (err) {
+      if (seq !== saveSeq.current.discreteGpu) return
+      setDiscreteGpu(previous)
+      showMessage(extractUserMessage(err), 'error')
+      return
+    }
+    if (seq !== saveSeq.current.discreteGpu) return
     showMessage(value ? t('toast.gpuDiscreteOn') : t('toast.gpuDiscreteOff'))
     // 注册表偏好由下次启动应用：询问是否立即重启（按钮 0 = 立即重启）
     if (window.electronAPI?.dialog?.showMessageBox && window.electronAPI?.app?.relaunch) {

@@ -80,6 +80,26 @@ describe('writeFileAtomic（N2 原子落盘）', () => {
     expect(tmpResidue()).toHaveLength(0)
   })
 
+  it('边界：提交前代次失效 → 只清临时文件，旧最终文件保持完整', async () => {
+    fs.mkdirSync(tmpRoot, { recursive: true })
+    const oldBytes = Buffer.alloc(64, 0xff)
+    fs.writeFileSync(finalPath, oldBytes)
+    let current = true
+
+    const committed = await writeFileAtomic(
+      finalPath,
+      async (tmp) => {
+        fs.writeFileSync(tmp, Buffer.alloc(8, 0x33))
+        current = false
+      },
+      () => current
+    )
+
+    expect(committed).toBe(false)
+    expect(fs.readFileSync(finalPath).equals(oldBytes)).toBe(true)
+    expect(tmpResidue()).toHaveLength(0)
+  })
+
   it('tempSiblingPath：与最终路径同目录、含 .tmp- 标记', () => {
     const tmp = tempSiblingPath(path.join(tmpRoot, 'abc.jpg'))
     expect(path.dirname(tmp)).toBe(tmpRoot)

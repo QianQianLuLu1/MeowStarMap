@@ -208,7 +208,10 @@ describe('与真实 package.json 的 lint-staged 配置契约', () => {
       'node scripts/verify-release-artifacts.mjs --require-nsis'
     )
     expect(getPrettierKeys(pkg['lint-staged'])).toEqual(expect.arrayContaining(mjsFiles))
-    for (const file of mjsFiles) expect(pkg.scripts['format:check']).toContain(file)
+    for (const file of mjsFiles) {
+      expect(pkg.scripts['format:check']).toContain(file)
+      expect(pkg.scripts.format).toContain(file)
+    }
   })
 
   it('钩子会格式化的路径全部命中', () => {

@@ -8,7 +8,7 @@
  * 主进程侧已有磁盘缓存/负缓存/冷却，渲染层收敛优先，会话内不重试。
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 
 type HookModule = typeof import('./useReferenceImage')
 
@@ -85,7 +85,9 @@ describe('useReferenceImage — 异常', () => {
   it('window.electronAPI 缺失 → src=null 且不抛错', async () => {
     delete (window as unknown as { electronAPI?: unknown }).electronAPI
     const { result } = renderHook(() => useReferenceImage('nikkiPose', 42))
-    await Promise.resolve()
+    await act(async () => {
+      await Promise.resolve()
+    })
     expect(result.current.src).toBeNull()
   })
 
@@ -104,6 +106,17 @@ describe('useReferenceImage — 边界', () => {
     await Promise.resolve()
     expect(result.current.src).toBeNull()
     expect(resolveImage).not.toHaveBeenCalled()
+  })
+
+  it('切到未缓存 key 的首次 render 立即为 null，不短暂展示上一张图', async () => {
+    resolveImage.mockResolvedValue({ path: CACHE_PATH, status: 'cached' })
+    const { result, rerender } = renderHook(({ id }) => useReferenceImage('nikkiPose', id), {
+      initialProps: { id: 1 }
+    })
+    await waitFor(() => expect(result.current.src).toBe(EXPECTED_SRC))
+    rerender({ id: 2 })
+    expect(result.current.src).toBeNull()
+    await waitFor(() => expect(result.current.src).toBe(EXPECTED_SRC))
   })
 
   it('kind/id 切换竞态：慢的旧结果不得覆盖快的新结果', async () => {

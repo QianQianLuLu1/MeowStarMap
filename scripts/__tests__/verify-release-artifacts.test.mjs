@@ -40,6 +40,19 @@ function createFixture() {
   fs.mkdirSync(release, { recursive: true })
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version }))
 
+  const appAsar = Buffer.from('app.asar fixture')
+  fs.mkdirSync(path.join(release, 'win-unpacked', 'resources'), { recursive: true })
+  fs.writeFileSync(path.join(release, 'win-unpacked', 'resources', 'app.asar'), appAsar)
+  const nsis = Buffer.from('NSIS fixture')
+  const buildIdentity = {
+    version,
+    appAsarSize: appAsar.length,
+    appAsarSha256: sha256(appAsar),
+    nsisSize: nsis.length,
+    nsisSha256: sha256(nsis),
+    recordedAt: '2026-11-28T00:00:00.000Z'
+  }
+
   const payload = Buffer.alloc(256 * 1024 + 17)
   for (let index = 0; index < payload.length; index++) payload[index] = index % 251
   const manifest = {
@@ -49,6 +62,8 @@ function createFixture() {
     size: payload.length,
     unpackedSize: payload.length * 2,
     sha256: sha256(payload),
+    appAsarSize: appAsar.length,
+    appAsarSha256: sha256(appAsar),
     createdAt: '2026-11-28T00:00:00.000Z'
   }
   const manifestBytes = Buffer.from(JSON.stringify(manifest, null, 2))
@@ -58,16 +73,29 @@ function createFixture() {
   footer.writeBigUInt64LE(BigInt(manifestBytes.length), 8)
   footer.write('MEOWPAY1', 16, 'ascii')
   const installer = Buffer.concat([base, payload, manifestBytes, footer])
-  const nsis = Buffer.from('NSIS fixture')
 
   fs.writeFileSync(path.join(release, 'payload.zip'), payload)
   fs.writeFileSync(path.join(release, 'payload.zip.json'), manifestBytes)
   fs.writeFileSync(path.join(release, installerName), installer)
   fs.writeFileSync(path.join(release, nsisName), nsis)
+  fs.writeFileSync(
+    path.join(release, 'build-identity.json'),
+    JSON.stringify(buildIdentity, null, 2)
+  )
   fs.writeFileSync(path.join(release, 'latest.yml'), feedFor(installer))
   fs.writeFileSync(path.join(release, 'latest-installer.yml'), feedFor(installer))
 
-  return { root, release, payload, manifest, manifestBytes, installer, nsis }
+  return {
+    root,
+    release,
+    payload,
+    manifest,
+    manifestBytes,
+    installer,
+    nsis,
+    appAsar,
+    buildIdentity
+  }
 }
 
 function rewriteManifestBytes(fixture, bytes) {
@@ -146,6 +174,45 @@ describe('verifyReleaseArtifacts', () => {
     expect(report.nsis).toBeNull()
     await expect(verifyReleaseArtifacts(fixture.root, { requireNsis: true })).rejects.toThrow(
       /NSIS/
+    )
+  })
+
+  it('拒绝缺失的双包同源构建标识', async () => {
+    const fixture = createFixture()
+    fs.rmSync(path.join(fixture.release, 'build-identity.json'))
+
+    await expect(verifyReleaseArtifacts(fixture.root, { requireNsis: true })).rejects.toThrow(
+      /build identity|build-identity/i
+    )
+  })
+
+  it('拒绝 NSIS 与构建标识中的哈希不一致', async () => {
+    const fixture = createFixture()
+    fs.writeFileSync(path.join(fixture.release, nsisName), Buffer.from('stale NSIS fixture'))
+
+    await expect(verifyReleaseArtifacts(fixture.root, { requireNsis: true })).rejects.toThrow(
+      /NSIS.*SHA-256|build identity/i
+    )
+  })
+
+  it('拒绝 app.asar 与 payload 清单及构建标识不一致', async () => {
+    const fixture = createFixture()
+    fs.writeFileSync(
+      path.join(fixture.release, 'win-unpacked', 'resources', 'app.asar'),
+      Buffer.from('newer app.asar')
+    )
+
+    await expect(verifyReleaseArtifacts(fixture.root, { requireNsis: true })).rejects.toThrow(
+      /app\.asar|build identity/i
+    )
+  })
+
+  it('拒绝 payload 清单伪造 app.asar 哈希', async () => {
+    const fixture = createFixture()
+    rewriteManifest(fixture, () => ({ appAsarSha256: '0'.repeat(64) }))
+
+    await expect(verifyReleaseArtifacts(fixture.root, { requireNsis: true })).rejects.toThrow(
+      /app\.asar.*SHA-256|SHA-256.*app\.asar/i
     )
   })
 

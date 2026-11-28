@@ -147,6 +147,38 @@ describe('GeneralStartupSection — 独显优先开关', () => {
   })
 })
 
+describe('GeneralStartupSection — 保存失败回滚', () => {
+  it('自动扫描 IPC reject 时回滚并显示错误，不产生未处理 rejection', async () => {
+    installElectronApi({ autoScanOnStartup: true })
+    settingsSet.mockRejectedValue(new Error('disk full'))
+    render(
+      <GlobalToastContext.Provider value={mockShowMessage}>
+        <GeneralStartupSection />
+      </GlobalToastContext.Provider>
+    )
+    const sw = await screen.findByRole('switch', { name: '启动时自动扫描' })
+    fireEvent.click(sw)
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'false'))
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'))
+    await waitFor(() => expect(mockShowMessage).toHaveBeenCalledWith('disk full', 'error'))
+  })
+
+  it('独显偏好 IPC reject 时回滚并显示错误', async () => {
+    installElectronApi({ 'gpu.discretePreference': 'auto' })
+    settingsSet.mockRejectedValue(new Error('registry denied'))
+    render(
+      <GlobalToastContext.Provider value={mockShowMessage}>
+        <GeneralStartupSection />
+      </GlobalToastContext.Provider>
+    )
+    const sw = await screen.findByRole('switch', { name: '优先使用独立显卡' })
+    fireEvent.click(sw)
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'))
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'false'))
+    await waitFor(() => expect(mockShowMessage).toHaveBeenCalledWith('registry denied', 'error'))
+  })
+})
+
 // ===== 本次需求：设置板块「开机自启动」开关（默认开启）=====
 describe('GeneralStartupSection — 开机自启动开关', () => {
   const renderStartup = () =>
@@ -193,6 +225,29 @@ describe('GeneralStartupSection — 开机自启动开关', () => {
     // F22：错误反馈走全局 Toast，文案取 AppError 口径的用户可读消息（非 "Error: …" 全串），
     // 且以 error 级别呈现（此前 String(err) 落成默认 success 绿 toast）
     await waitFor(() => expect(mockShowMessage).toHaveBeenCalledWith('disk full', 'error'))
+  })
+
+  it('G8 边界：旧保存失败不得回滚较新的成功保存', async () => {
+    installElectronApi()
+    let rejectOld!: (reason: Error) => void
+    settingsSet
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectOld = reject
+          })
+      )
+      .mockResolvedValueOnce({ saved: true })
+    renderStartup()
+    const sw = await screen.findByRole('switch', { name: '开机自启动' })
+    fireEvent.click(sw)
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'false'))
+    fireEvent.click(sw)
+    await waitFor(() => expect(settingsSet).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'))
+    rejectOld(new Error('late failure'))
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'))
+    expect(mockShowMessage).not.toHaveBeenCalledWith('late failure', 'error')
   })
 
   it('G4 边界：settings.get 返回 null 脏值时开关仍与默认值一致（开启）', async () => {

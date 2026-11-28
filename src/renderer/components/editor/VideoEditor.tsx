@@ -85,6 +85,8 @@ export const VideoEditor: React.FC<VideoEditorProps> = ({ media, onExit }) => {
   const [watermark, setWatermark] = useState<WatermarkConfig | null>(null)
   // 任务进度（订阅 task:progress 通道，仅匹配 video-edit / watermark taskType）
   const [taskProgress, setTaskProgress] = useState<TaskProgress | null>(null)
+  const progressTimerRef = useRef<number | null>(null)
+  const activeTaskIdRef = useRef<string | null>(null)
   const { messages, showMessage, dismiss } = useToast()
   const refreshMedia = useRefreshMedia()
   const { t } = useTranslation()
@@ -98,11 +100,21 @@ export const VideoEditor: React.FC<VideoEditorProps> = ({ media, onExit }) => {
     const unsubscribe = window.electronAPI.task.onProgress((p) => {
       if (p.taskType !== 'video-edit' && p.taskType !== 'watermark') return
       setTaskProgress(p)
+      activeTaskIdRef.current = p.taskId
+      if (progressTimerRef.current) clearTimeout(progressTimerRef.current)
       if (p.phase === 'done' || p.phase === 'cancelled' || p.phase === 'error') {
-        window.setTimeout(() => setTaskProgress(null), 3000)
+        const taskId = p.taskId
+        progressTimerRef.current = window.setTimeout(() => {
+          progressTimerRef.current = null
+          if (activeTaskIdRef.current === taskId) setTaskProgress(null)
+        }, 3000)
       }
     })
-    return unsubscribe
+    return () => {
+      unsubscribe()
+      if (progressTimerRef.current) clearTimeout(progressTimerRef.current)
+      progressTimerRef.current = null
+    }
   }, [])
 
   // 加载视频元数据

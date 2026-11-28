@@ -57,30 +57,42 @@ fs.rmSync(out, { force: true })
 fs.mkdirSync(path.dirname(out), { recursive: true })
 
 console.log(`[build-payload] 打包 ${unpacked} -> ${out}`)
+// Git Bash 的 GNU tar 会把 Windows 盘符当作远程主机，Windows 上优先使用系统 bsdtar。
+const systemTar =
+  process.platform === 'win32'
+    ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
+    : null
+const tarCommand = systemTar && fs.existsSync(systemTar) ? systemTar : 'tar'
 execFileSync(
-  'tar',
+  tarCommand,
   ['-a', '-c', '-f', out.replaceAll('\\', '/'), '-C', unpacked.replaceAll('\\', '/'), '.'],
   { stdio: 'inherit' }
 )
 
-const fd = fs.openSync(out, 'r')
-let sha256
-try {
-  const size = fs.fstatSync(fd).size
-  const hash = createHash('sha256')
-  const buffer = Buffer.allocUnsafe(1024 * 1024)
-  let position = 0
-  while (position < size) {
-    const read = fs.readSync(fd, buffer, 0, Math.min(buffer.length, size - position), position)
-    if (read <= 0) throw new Error(`读取载荷失败: ${out}`)
-    hash.update(buffer.subarray(0, read))
-    position += read
+function sha256File(file) {
+  const fd = fs.openSync(file, 'r')
+  try {
+    const size = fs.fstatSync(fd).size
+    const hash = createHash('sha256')
+    const buffer = Buffer.allocUnsafe(1024 * 1024)
+    let position = 0
+    while (position < size) {
+      const read = fs.readSync(fd, buffer, 0, Math.min(buffer.length, size - position), position)
+      if (read <= 0) throw new Error(`读取文件失败: ${file}`)
+      hash.update(buffer.subarray(0, read))
+      position += read
+    }
+    return hash.digest('hex')
+  } finally {
+    fs.closeSync(fd)
   }
-  sha256 = hash.digest('hex')
-} finally {
-  fs.closeSync(fd)
 }
+
+const appAsar = path.join(unpacked, 'resources', 'app.asar')
+const appAsarSize = fs.statSync(appAsar).size
+const appAsarSha256 = sha256File(appAsar)
 const payloadSize = fs.statSync(out).size
+const sha256 = sha256File(out)
 
 function directorySize(dir) {
   let total = 0
@@ -99,6 +111,8 @@ const manifest = {
   size: payloadSize,
   unpackedSize: directorySize(unpacked),
   sha256,
+  appAsarSize,
+  appAsarSha256,
   createdAt: new Date().toISOString()
 }
 fs.writeFileSync(`${out}.json`, JSON.stringify(manifest, null, 2), 'utf8')

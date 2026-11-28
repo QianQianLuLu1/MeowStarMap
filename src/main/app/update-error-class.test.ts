@@ -14,6 +14,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { classifyUpdateError } from './update-error-class'
+import { ERROR_CODES } from '../../shared/errors/error-codes'
 
 /** 构造带 code 的错误（builder-util-runtime 的 newError(msg, code) 形态） */
 function errWithCode(message: string, code?: string): Error {
@@ -201,6 +202,19 @@ describe('classifyUpdateError —— 传输层无码信号与包装状态码（2
         )
       )
     ).toBe('source')
+  })
+})
+
+describe('classifyUpdateError —— 安装器启动失败', () => {
+  it('安装上下文优先于网络信号，始终归为 install', () => {
+    expect(classifyUpdateError(new Error('connect ECONNRESET'), 'install')).toBe('install')
+  })
+
+  it('默认上下文遇到安装器启动错误码也归为 install', () => {
+    const err = Object.assign(new Error('spawn failed'), {
+      code: ERROR_CODES.INSTALLER_LAUNCH_FAILED
+    })
+    expect(classifyUpdateError(err)).toBe('install')
   })
 })
 

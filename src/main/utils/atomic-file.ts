@@ -35,12 +35,18 @@ export async function removeTempFileQuietly(tmpPath: string): Promise<void> {
  */
 export async function writeFileAtomic(
   finalPath: string,
-  write: (tmpPath: string) => Promise<unknown>
-): Promise<void> {
+  write: (tmpPath: string) => Promise<unknown>,
+  isCurrent?: () => boolean
+): Promise<boolean> {
   const tmpPath = tempSiblingPath(finalPath)
   try {
     await write(tmpPath)
+    if (isCurrent && !isCurrent()) {
+      await removeTempFileQuietly(tmpPath)
+      return false
+    }
     await fsp.rename(tmpPath, finalPath)
+    return true
   } catch (err) {
     await removeTempFileQuietly(tmpPath)
     throw err

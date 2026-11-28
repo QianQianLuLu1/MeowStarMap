@@ -115,7 +115,25 @@ describe('launchExternalInstaller', () => {
 
     child.emit('error', new Error('spawn failed'))
 
-    await expect(launching).rejects.toThrow('spawn failed')
+    await expect(launching).rejects.toMatchObject({
+      name: 'InstallerLaunchError',
+      code: 'APP_INSTALLER_LAUNCH_FAILED',
+      cause: expect.any(Error)
+    })
+  })
+
+  it('spawn 同步抛错也必须归一为安装器启动失败', async () => {
+    const exe = path.join(tempDir, 'Setup.exe')
+    fs.writeFileSync(exe, 'MZ')
+    spawnMock.mockImplementationOnce(() => {
+      throw new Error('spawn threw')
+    })
+
+    await expect(launchExternalInstaller(exe)).rejects.toMatchObject({
+      name: 'InstallerLaunchError',
+      code: 'APP_INSTALLER_LAUNCH_FAILED',
+      cause: expect.any(Error)
+    })
   })
 
   it('校验后到启动前文件身份变化时拒绝启动', async () => {
@@ -131,8 +149,11 @@ describe('launchExternalInstaller', () => {
     expect(spawnMock).not.toHaveBeenCalled()
   })
 
-  it('非法路径不启动子进程', async () => {
-    await expect(launchExternalInstaller(path.join(tempDir, 'missing.exe'))).rejects.toThrow()
+  it('非法路径不启动子进程且归一为安装器启动失败', async () => {
+    await expect(launchExternalInstaller(path.join(tempDir, 'missing.exe'))).rejects.toMatchObject({
+      name: 'InstallerLaunchError',
+      code: 'APP_INSTALLER_LAUNCH_FAILED'
+    })
     expect(spawnMock).not.toHaveBeenCalled()
   })
 })

@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IconWarning, IconRefresh, IconFolderOpen, IconCopy } from '../../icons'
 
@@ -28,6 +28,16 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({ error, onRetry, co
   const { t } = useTranslation()
   const [showDetail, setShowDetail] = useState(false)
   const [copied, setCopied] = useState(false)
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current)
+    }
+  }, [])
 
   const handleCopy = async () => {
     const text = [
@@ -38,8 +48,13 @@ export const ErrorFallback: React.FC<ErrorFallbackProps> = ({ error, onRetry, co
     ].join('\n')
     try {
       await navigator.clipboard.writeText(text)
+      if (!mountedRef.current) return
       setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current)
+      copiedTimerRef.current = setTimeout(() => {
+        copiedTimerRef.current = null
+        if (mountedRef.current) setCopied(false)
+      }, 2000)
     } catch {
       // 剪贴板不可用时降级为选中文本
     }

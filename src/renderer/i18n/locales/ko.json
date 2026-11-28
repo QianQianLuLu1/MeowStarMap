@@ -1362,6 +1362,7 @@
       "updateTitle": "업데이트",
       "updateNetworkBusy": "네트워크가 혼잡합니다. 확인을 눌러 공식 사이트로 이동하세요.",
       "updateSourceUnavailable": "업데이트 정보를 불러올 수 없습니다. 확인을 눌러 공식 사이트로 이동하세요.",
+      "updateInstallerLaunchFailed": "설치 관리자를 시작할 수 없습니다. 다시 시도하거나 수동으로 실행하세요.",
       "updateNoNewVersion": "이미 최신 버전입니다",
       "depDescTodo": {
         "gongeous": "(This acknowledgment entry is a placeholder in English, pending translation)"
@@ -3790,6 +3791,7 @@
         "phashStartFailed": "",
         "indexingFailed": "",
         "sceneAnalysisNone": "",
+        "sceneAnalysisTimedOut": "장면 시간대 분석 시간이 초과되었습니다",
         "sceneAnalysisFailed": "",
         "orphanCleanupFailed": "",
         "readPendingRenamesFailed": "",
@@ -4079,7 +4081,8 @@
       "invalidFile": "Installer path is not a valid file",
       "mustBeAbsolute": "Installer path must be absolute",
       "uncNotAllowed": "Network share paths are not allowed",
-      "symlinkNotAllowed": "Installer must not be a symbolic link"
+      "symlinkNotAllowed": "Installer must not be a symbolic link",
+      "launchFailed": "설치 관리자를 시작할 수 없습니다. 다시 시도하거나 수동으로 실행하세요."
     },
     "installManifest": {
       "logWriteFailed": "[install-manifest] failed to write: {{target}}",

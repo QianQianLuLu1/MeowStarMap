@@ -1,4 +1,5 @@
 import type { UpdateErrorKind } from '../../shared/types/electron-api'
+import { ERROR_CODES } from '../../shared/errors/error-codes'
 
 /**
  * 更新错误归类：把 electron-updater 抛出的任意失败分成「连不上更新源」与「连得上但更新源未就绪」。
@@ -127,8 +128,17 @@ function statusOf(err: unknown): number | null {
 }
 
 /** 归类一次更新失败；入参形状不受限（Error / 字符串 / null / 裸对象都不抛） */
-export function classifyUpdateError(err: unknown): UpdateErrorKind {
+export function classifyUpdateError(
+  err: unknown,
+  context: 'update' | 'install' = 'update'
+): UpdateErrorKind {
+  if (context === 'install') return 'install'
   const nodes: unknown[] = [err, ...causeChain(err).slice(1)]
+  if (
+    nodes.some((node) => safeGet(asRecord(node), 'code') === ERROR_CODES.INSTALLER_LAUNCH_FAILED)
+  ) {
+    return 'install'
+  }
   const haystack = nodes.map(textOf).join(' ').toUpperCase()
 
   // 1) 传输层信号（含整条 cause 链）——先于更新器自己的错误码判定

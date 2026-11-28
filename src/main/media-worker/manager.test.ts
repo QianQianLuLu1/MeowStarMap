@@ -61,6 +61,15 @@ type BridgeEvent =
       payload: { level: 'info' | 'warn' | 'error'; message: string; args?: unknown[] }
     }
   | { type: 'WORKER_ERROR'; payload: { message: string; stack?: string } }
+  | {
+      type: 'SIMILAR_COMPLETE'
+      payload: {
+        success: boolean
+        message: string
+        cancelled: boolean
+        rows: never[]
+      }
+    }
 
 /**
  * 创建 mock bridge 对象
@@ -74,6 +83,7 @@ function createMockBridge() {
       vi.fn<(dbPath: string, cacheDir: string, q: 'low' | 'standard' | 'high') => Promise<void>>(),
     startPhashBatch: vi.fn<(dbPath: string) => Promise<void>>(),
     startDuplicateMark: vi.fn<(dbPath: string) => Promise<void>>(),
+    startSimilarFind: vi.fn<(dbPath: string, threshold: number) => Promise<void>>(),
     stopThumbnailBatch: vi.fn(),
     stopPhashBatch: vi.fn(),
     stopDuplicateMark: vi.fn(),
@@ -106,6 +116,7 @@ describe('MediaWorkerManager', () => {
     bridge.startThumbnailBatch.mockResolvedValue(undefined)
     bridge.startPhashBatch.mockResolvedValue(undefined)
     bridge.startDuplicateMark.mockResolvedValue(undefined)
+    bridge.startSimilarFind.mockResolvedValue(undefined)
     manager = new MediaWorkerManager(bridge as unknown as MediaWorkerBridge)
   })
 
@@ -379,6 +390,50 @@ describe('MediaWorkerManager', () => {
       await p
       expect(manager.isDuplicateMarkRunning()).toBe(false)
     })
+  })
+
+  it('dispose 必须终结四类在途任务，并忽略迟到完成事件', async () => {
+    manager.setDbPath('/db')
+    const thumbnailListener = vi.fn()
+    manager.on('thumbnail:complete', thumbnailListener)
+    const tasks = [
+      manager.startThumbnailBatch({ cacheDir: '/cache' }),
+      manager.startPhashBatch(),
+      manager.startDuplicateMark(),
+      manager.startSimilarFind({ threshold: 0.9 })
+    ]
+    manager.dispose()
+    const outcomes = await Promise.race([
+      Promise.all(tasks),
+      new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), 50))
+    ])
+    expect(outcomes).not.toBe('timeout')
+    expect(outcomes).toEqual([
+      expect.objectContaining({ success: false }),
+      expect.objectContaining({ success: false }),
+      expect.objectContaining({ success: false }),
+      expect.objectContaining({ success: false })
+    ])
+    expect(manager.isThumbnailBatchRunning()).toBe(false)
+    expect(manager.isPhashBatchRunning()).toBe(false)
+    expect(manager.isDuplicateMarkRunning()).toBe(false)
+    manager.dispose()
+    emitBridgeEvent({
+      type: 'THUMBNAIL_COMPLETE',
+      payload: { success: true, message: 'late', processed: 1, total: 1 }
+    })
+    expect(thumbnailListener).not.toHaveBeenCalled()
+    const afterDispose = await Promise.all([
+      manager.startThumbnailBatch({ cacheDir: '/cache' }),
+      manager.startPhashBatch(),
+      manager.startDuplicateMark(),
+      manager.startSimilarFind({ threshold: 0.9 })
+    ])
+    expect(afterDispose.every((result) => !result.success)).toBe(true)
+    expect(bridge.startThumbnailBatch).toHaveBeenCalledTimes(1)
+    expect(bridge.startPhashBatch).toHaveBeenCalledTimes(1)
+    expect(bridge.startDuplicateMark).toHaveBeenCalledTimes(1)
+    expect(bridge.startSimilarFind).toHaveBeenCalledTimes(1)
   })
 
   // ============ stop 方法 ============

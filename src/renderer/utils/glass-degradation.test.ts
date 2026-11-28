@@ -83,6 +83,25 @@ describe('detectSoftwareRendering', () => {
     expect(await detectSoftwareRendering()).toBe(false)
   })
 
+  it('异常：探针抛错但 <html> 带主进程预注入 glass-lite → true（2026-11-25 闪屏修复回归）', async () => {
+    // 模拟主进程协议层按兼容档位注入的初始类（applyGlassMode 尚未执行）
+    document.documentElement.classList.add('glass-lite')
+    installApi(async () => {
+      throw new Error('ipc down')
+    })
+    expect(await detectSoftwareRendering()).toBe(true)
+    // 后续 applyGlassMode('rich') 不得移除预注入类（软件渲染强制 lite）
+    applyGlassMode('rich')
+    expect(document.documentElement.classList.contains('glass-lite')).toBe(true)
+  })
+
+  it('异常：探针抛错且无预注入类 → 保持 false（硬件设备不被误降级）', async () => {
+    installApi(async () => {
+      throw new Error('ipc down')
+    })
+    expect(await detectSoftwareRendering()).toBe(false)
+  })
+
   it('异常：electronAPI 缺失（预览版）→ false', async () => {
     expect(await detectSoftwareRendering()).toBe(false)
   })

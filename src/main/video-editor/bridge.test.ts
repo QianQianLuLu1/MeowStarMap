@@ -114,6 +114,31 @@ describe('VideoEditorBridge 并发互斥（组16-1）', () => {
     ).rejects.toThrow('已有视频编辑任务正在进行')
   })
 
+  it('EDIT_START 的 postMessage 同步抛错时必须 reject 并清理任务，下次编辑可启动', async () => {
+    mockWorker.postMessage.mockImplementationOnce(() => {
+      throw new Error('channel closed')
+    })
+    const failed = bridge.editSingle(makeTask('/out/failed.mp4'))
+    mockWorker.emit('message', { type: 'WORKER_READY' })
+    await expect(failed).rejects.toThrow('channel closed')
+
+    const internal = bridge as unknown as {
+      pendingResolvers: Map<number, unknown>
+      currentTaskId: string | null
+      isEditing: boolean
+    }
+    expect(internal.pendingResolvers.size).toBe(0)
+    expect(internal.currentTaskId).toBeNull()
+    expect(internal.isEditing).toBe(false)
+
+    const { promise } = await startPendingEdit('/out/retry.mp4')
+    mockWorker.emit('message', {
+      type: 'EDIT_COMPLETE',
+      payload: { success: true, message: 'ok', index: 0, outputPath: '/out/retry.mp4' }
+    })
+    await expect(promise).resolves.toBe('/out/retry.mp4')
+  })
+
   it('前一个任务完成后互斥解除，可再次编辑', async () => {
     const { promise: first } = await startPendingEdit('/out/first.mp4')
     mockWorker.emit('message', {

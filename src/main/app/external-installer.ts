@@ -1,8 +1,9 @@
-// @core-change: 安装器启动等待 spawn 成功并接收异步 error，避免更新误报成功后退出
+// @core-change: 将本地安装器路径、同步 spawn 与异步 error 统一归类为启动失败
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { AppError } from '../../shared/errors/app-error'
+import { ERROR_CODES } from '../../shared/errors/error-codes'
 import { t } from '../i18n'
 import { logger } from '../utils/logger'
 
@@ -22,6 +23,17 @@ interface InstallerFileIdentity {
   ino: number
   size: number
   mtimeMs: number
+}
+
+export class InstallerLaunchError extends AppError {
+  constructor(message: string, cause?: unknown) {
+    super(ERROR_CODES.INSTALLER_LAUNCH_FAILED, message, undefined, {
+      cause,
+      userMessage: t('main.externalInstaller.launchFailed')
+    })
+    this.name = 'InstallerLaunchError'
+    Object.setPrototypeOf(this, InstallerLaunchError.prototype)
+  }
 }
 
 function inspectInstallerPath(raw: unknown): { path: string; identity: InstallerFileIdentity } {
@@ -84,20 +96,36 @@ export async function launchExternalInstaller(
   installerPath: string,
   extraArgs: readonly string[] = []
 ): Promise<number> {
-  const first = inspectInstallerPath(installerPath)
-  const resolved = first.path
-  const second = inspectInstallerPath(resolved)
-  if (!sameInstallerIdentity(first.identity, second.identity)) {
-    throw AppError.validation(t('main.externalInstaller.invalidFile'), { path: resolved })
+  let first: ReturnType<typeof inspectInstallerPath>
+  let resolved: string
+  try {
+    first = inspectInstallerPath(installerPath)
+    resolved = first.path
+    const second = inspectInstallerPath(resolved)
+    if (!sameInstallerIdentity(first.identity, second.identity)) {
+      throw AppError.validation(t('main.externalInstaller.invalidFile'), { path: resolved })
+    }
+  } catch (error) {
+    throw new InstallerLaunchError(error instanceof Error ? error.message : String(error), error)
   }
   const args = [...EXTERNAL_INSTALLER_ARGS, ...extraArgs]
   return new Promise<number>((resolve, reject) => {
-    const child = spawn(resolved, args, {
-      detached: true,
-      stdio: 'ignore',
-      windowsHide: false
+    let child: ReturnType<typeof spawn>
+    try {
+      child = spawn(resolved, args, {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: false
+      })
+    } catch (error) {
+      reject(
+        new InstallerLaunchError(error instanceof Error ? error.message : String(error), error)
+      )
+      return
+    }
+    child.once('error', (error) => {
+      reject(new InstallerLaunchError(error.message, error))
     })
-    child.once('error', reject)
     child.once('spawn', () => {
       child.unref()
       logger.info(`[external-installer] 已启动自定义安装器: ${resolved} ${args.join(' ')}`)

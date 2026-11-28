@@ -9,11 +9,13 @@
  * 用法（仓库根目录）：
  *   node scripts/build-installer.mjs
  *   node scripts/build-installer.mjs --payload-only
+ *   node scripts/build-installer.mjs --record-nsis-identity
  *   node scripts/build-installer.mjs --unpacked=release/win-unpacked --out=release/payload.zip
  *
  * 说明：本机 Rust 未写 PATH，脚本会自动前置 %USERPROFILE%\.cargo\bin。
  */
 import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
@@ -29,9 +31,17 @@ function argValue(name, fallback) {
   return hit === undefined ? fallback : hit.slice(prefix.length)
 }
 
+const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version
+if (typeof version !== 'string' || version.length === 0) fail('package.json 缺少 version')
+
 const payloadOnly = process.argv.includes('--payload-only')
+const recordNsisIdentity = process.argv.includes('--record-nsis-identity')
 const unpacked = path.resolve(root, argValue('unpacked', 'release/win-unpacked'))
 const payloadOut = path.resolve(root, argValue('out', 'release/payload.zip'))
+const releaseDir = path.join(root, 'release')
+const appAsar = path.join(unpacked, 'resources', 'app.asar')
+const nsis = path.join(releaseDir, `MeowStarMap-Setup-${version}.exe`)
+const identityPath = path.join(releaseDir, 'build-identity.json')
 
 function fail(message) {
   console.error(`[build-installer] ✗ ${message}`)
@@ -48,17 +58,91 @@ function run(command, args, options = {}) {
   }
 }
 
-const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version
-if (typeof version !== 'string' || version.length === 0) fail('package.json 缺少 version')
-
-if (!fs.existsSync(path.join(installerDir, 'node_modules'))) {
-  fail('installer/node_modules 不存在，请先执行 `cd installer && npm install`')
+function hashFile(file) {
+  const handle = fs.openSync(file, 'r')
+  const hash = createHash('sha256')
+  const buffer = Buffer.allocUnsafe(1024 * 1024)
+  try {
+    const size = fs.fstatSync(handle).size
+    let position = 0
+    while (position < size) {
+      const bytesRead = fs.readSync(
+        handle,
+        buffer,
+        0,
+        Math.min(buffer.length, size - position),
+        position
+      )
+      if (bytesRead <= 0) fail(`读取文件失败: ${file}`)
+      hash.update(buffer.subarray(0, bytesRead))
+      position += bytesRead
+    }
+  } finally {
+    fs.closeSync(handle)
+  }
+  return hash.digest('hex')
 }
 
-if (!fs.existsSync(path.join(unpacked, 'resources', 'app.asar'))) {
+function recordBuildIdentity() {
+  if (!fs.existsSync(nsis)) fail(`缺少 NSIS 安装器: ${nsis}`)
+  const identity = {
+    version,
+    appAsarSize: fs.statSync(appAsar).size,
+    appAsarSha256: hashFile(appAsar),
+    nsisSize: fs.statSync(nsis).size,
+    nsisSha256: hashFile(nsis),
+    recordedAt: new Date().toISOString()
+  }
+  fs.mkdirSync(releaseDir, { recursive: true })
+  const staging = `${identityPath}.tmp`
+  fs.writeFileSync(staging, `${JSON.stringify(identity, null, 2)}\n`, 'utf8')
+  fs.renameSync(staging, identityPath)
+  console.log(`[build-installer] ✓ 同源构建标识: ${path.relative(root, identityPath)}`)
+}
+
+function verifyBuildIdentity() {
+  if (!fs.existsSync(identityPath)) {
+    console.log('[build-installer] 未找到 build-identity.json；本次不声明 NSIS/Tauri 同源')
+    return
+  }
+  let identity
+  try {
+    identity = JSON.parse(fs.readFileSync(identityPath, 'utf8'))
+  } catch (err) {
+    fail(`build identity 无法解析: ${err.message}`)
+  }
+  const appAsarStat = fs.statSync(appAsar)
+  if (identity?.version !== version) fail('build identity version mismatch')
+  if (identity.appAsarSize !== appAsarStat.size) fail('build identity app.asar size mismatch')
+  if (identity.appAsarSha256 !== hashFile(appAsar)) {
+    fail('build identity app.asar SHA-256 mismatch')
+  }
+  if (
+    typeof identity.nsisSha256 !== 'string' ||
+    typeof identity.nsisSize !== 'number' ||
+    !fs.existsSync(nsis)
+  ) {
+    fail('build identity 缺少有效 NSIS 标识')
+  }
+  const nsisStat = fs.statSync(nsis)
+  if (identity.nsisSize !== nsisStat.size) fail('build identity NSIS size mismatch')
+  if (identity.nsisSha256 !== hashFile(nsis)) fail('build identity NSIS SHA-256 mismatch')
+}
+
+if (!fs.existsSync(appAsar)) {
   fail(
     `win-unpacked 不存在或缺 resources/app.asar（${unpacked}）；请先执行 npm run build 并 electron-builder --win --dir`
   )
+}
+
+if (recordNsisIdentity) {
+  recordBuildIdentity()
+  process.exit(0)
+}
+verifyBuildIdentity()
+
+if (!fs.existsSync(path.join(installerDir, 'node_modules'))) {
+  fail('installer/node_modules 不存在，请先执行 `cd installer && npm install`')
 }
 
 console.log(`[build-installer] 载荷源: ${unpacked}`)
@@ -100,7 +184,6 @@ if (!fs.existsSync(builtExe)) {
   fail(`未找到构建产物: ${builtExe}`)
 }
 
-const releaseDir = path.join(root, 'release')
 fs.mkdirSync(releaseDir, { recursive: true })
 const installerExe = path.join(releaseDir, `MeowStarMap-Installer-${version}.exe`)
 const stagingExe = `${installerExe}.staging`
