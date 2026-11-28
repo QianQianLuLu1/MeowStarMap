@@ -424,11 +424,38 @@ describe('事件透传与检查流程（回归锁：修复前后都应绿）', (
     const mod = await loadFresh()
     mod.initAutoUpdater(fakeCtx)
 
-    emit('update-downloaded', { version: '9.9.9', releaseNotes: null, releaseName: null })
+    emit('update-downloaded', {
+      version: '9.9.9',
+      downloadedFile: 'C:/updates/MeowStarMap-Installer-9.9.9.exe',
+      releaseNotes: null,
+      releaseName: null
+    })
 
     expect(lastPushedPayload()).toEqual(
       expect.objectContaining({ stage: 'downloaded', readyToInstall: true })
     )
+  })
+
+  it('update-downloaded 的路径不可信时不得进入可安装状态，并推送 install 错误', async () => {
+    const mod = await loadFresh()
+    mod.initAutoUpdater(fakeCtx)
+    validateInstallerPathMock.mockImplementationOnce(() => {
+      throw new Error('untrusted installer')
+    })
+
+    emit('update-downloaded', {
+      version: '9.9.9',
+      downloadedFile: 'C:/updates/untrusted.exe'
+    })
+
+    expect(lastPushedPayload()).toEqual(
+      expect.objectContaining({ stage: 'error', errorKind: 'install' })
+    )
+    expect(
+      sendToRendererMock.mock.calls.some(
+        (call) => (call[2] as UpdatePayload).stage === 'downloaded'
+      )
+    ).toBe(false)
   })
 
   it('检查抛错且本次未收到 error 事件时，checkForUpdates 兜底推 1 条 error、也不往外抛', async () => {
@@ -621,6 +648,12 @@ describe('事件透传与检查流程（回归锁：修复前后都应绿）', (
     expect(launchExternalInstallerMock).not.toHaveBeenCalled()
     expect(appMock.quit).not.toHaveBeenCalled()
     expect(autoUpdaterMock.quitAndInstall).not.toHaveBeenCalled()
+    expect(lastPushedPayload()).toEqual(
+      expect.objectContaining({ stage: 'error', errorKind: 'install' })
+    )
+    expect(
+      sendToRendererMock.mock.calls.filter((call) => (call[2] as UpdatePayload).stage === 'error')
+    ).toHaveLength(1)
   })
 })
 

@@ -1283,7 +1283,7 @@ function checkUnpackedNativeBinaries(): void {
 // 本闸门在打包前（Node 环境）校验：声明版本与已安装版本恒等、npmRebuild 开启、asarUnpack 覆盖关键原生模块。
 // 注：pre-dist-check 以 tsx(Node) 运行，此时 process.versions.modules 是构建 Node 的 ABI，并非 Electron ABI，
 // 故不能在此直接比较 process.versions.modules 与 Electron ABI（否则必误报）；改用 Electron 版本恒等作为等价断言。
-// 运行时真正的 ABI 一致性由 electron-builder 按该精确 Electron 重建原生模块 + asarUnpack 解包共同保证。
+// dist 脚本先运行 rebuild:electron（--force）处理 better-sqlite3，再由 electron-builder 打包并解包原生模块。
 function unpackedCovers(unpack: unknown, mod: string): boolean {
   if (!Array.isArray(unpack)) return false
   return (unpack as string[]).some((p) => typeof p === 'string' && p.includes(mod))

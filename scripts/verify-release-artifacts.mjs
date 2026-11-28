@@ -5,6 +5,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { TextDecoder } from 'node:util'
+import { computeUnpackedManifest } from './unpacked-manifest.mjs'
 
 const HASH_CHUNK = 1024 * 1024
 const COMPARE_CHUNK = 64 * 1024
@@ -266,6 +267,29 @@ export async function verifyReleaseArtifacts(root, { requireNsis = false } = {})
   if (manifest.sha256 !== payloadSha256) fail('payload manifest SHA-256 mismatch')
 
   const appAsar = path.join(releaseDir, 'win-unpacked', 'resources', 'app.asar')
+  const unpackedRoot = path.join(releaseDir, 'win-unpacked')
+  const unpackedManifest = computeUnpackedManifest(unpackedRoot)
+  if (
+    typeof manifest.unpackedTreeSha256 !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(manifest.unpackedTreeSha256)
+  ) {
+    fail('payload manifest unpacked tree SHA-256 must be 64 lowercase hex characters')
+  }
+  if (
+    !Number.isSafeInteger(manifest.unpackedFileCount) ||
+    manifest.unpackedFileCount < 0 ||
+    !Number.isSafeInteger(manifest.unpackedSize) ||
+    manifest.unpackedSize < 0
+  ) {
+    fail('payload manifest unpacked tree counts must be non-negative safe integers')
+  }
+  if (
+    manifest.unpackedTreeSha256 !== unpackedManifest.unpackedTreeSha256 ||
+    manifest.unpackedFileCount !== unpackedManifest.unpackedFileCount ||
+    manifest.unpackedSize !== unpackedManifest.unpackedSize
+  ) {
+    fail('payload manifest unpacked tree mismatch')
+  }
   const appAsarStat = await statFile(appAsar, 'win-unpacked app.asar')
   const appAsarSha256 = await hashFile(appAsar, 'sha256')
   if (
@@ -357,12 +381,20 @@ export async function verifyReleaseArtifacts(root, { requireNsis = false } = {})
     if (identity.version !== version) fail('build identity version mismatch')
     if (identity.appAsarSize !== appAsarStat.size) fail('build identity app.asar size mismatch')
     if (identity.appAsarSha256 !== appAsarSha256) fail('build identity app.asar SHA-256 mismatch')
+    if (
+      identity.unpackedTreeSha256 !== unpackedManifest.unpackedTreeSha256 ||
+      identity.unpackedFileCount !== unpackedManifest.unpackedFileCount ||
+      identity.unpackedSize !== unpackedManifest.unpackedSize
+    ) {
+      fail('build identity unpacked tree mismatch')
+    }
     if (identity.nsisSize !== nsisStat.size) fail('build identity NSIS size mismatch')
     if (identity.nsisSha256 !== nsisSha256) fail('build identity NSIS SHA-256 mismatch')
     nsisReport = { file: nsisName, size: nsisStat.size, sha256: nsisSha256 }
     buildIdentityReport = {
       file: 'build-identity.json',
       appAsarSha256,
+      unpackedTreeSha256: unpackedManifest.unpackedTreeSha256,
       nsisSha256
     }
   }

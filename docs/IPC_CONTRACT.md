@@ -1041,7 +1041,10 @@ HTTP/协议）：本机控制页根路径 `/` 免 token 返回内嵌 token 的�
   主进程只保存 electron-updater `downloadUpdate()` 返回或 `update-downloaded.downloadedFile` 提供的可信路径，
   经 `src/main/app/external-installer.ts` 校验（绝对路径、拒绝 UNC 与符号链接、`.exe`、存在且非空，并在 spawn 前
   再次核对 dev/ino/size/mtime）后，以 `--updated --force-run` 启动 Tauri 安装器。无可信下载文件时返回
-  `IPC_PRECONDITION_FAILED`（`main.error.updateInstallerNotReady`），不再调用 electron-updater 的 `quitAndInstall()`。
+  `IPC_PRECONDITION_FAILED`（`main.error.updateInstallerNotReady`），并推送一次 `errorKind: 'install'` 错误，不再调用 electron-updater 的 `quitAndInstall()`。
+- **安装器启动失败错误码**：路径校验、同步 spawn 异常与子进程异步 error 统一归一为
+  `APP_INSTALLER_LAUNCH_FAILED`（`InstallerLaunchError`，`ErrorCategory.Internal`）；渲染端通过可选
+  `errorKind: 'install'` 选择安装专属文案。旧事件缺少 `errorKind` 时仍按 `network` 兼容处理。
 - **载荷变更**：`UpdatePayload`（真相源 `src/shared/types/electron-api.ts`）新增**可选**字段
   `errorKind?: 'network' | 'source' | 'install'`，仅在 `stage: 'error'` 时有意义。通道名、方法签名、
   `IpcResponse`/`IpcError` 结构、其余字段语义均不变；旧事件不带 `errorKind` 时渲染层按 `network`

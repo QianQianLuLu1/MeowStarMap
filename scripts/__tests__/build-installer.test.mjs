@@ -5,7 +5,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
+import { pathToFileURL } from 'node:url'
 import { embedPayload } from '../installer-payload.mjs'
+import { computeUnpackedManifest } from '../unpacked-manifest.mjs'
 
 const roots = []
 const require_ = createRequire(import.meta.url)
@@ -27,12 +29,14 @@ function createBuildFixture({ validFeed = true } = {}) {
   const nsis = Buffer.from('NSIS fixture')
   write('release/win-unpacked/resources/app.asar', appAsar)
   write('release/MeowStarMap-Setup-2.5.7.exe', nsis)
+  const tree = computeUnpackedManifest(path.join(root, 'release', 'win-unpacked'))
   write(
     'release/build-identity.json',
     JSON.stringify({
       version: '2.5.7',
       appAsarSize: appAsar.length,
       appAsarSha256: createHash('sha256').update(appAsar).digest('hex'),
+      ...tree,
       nsisSize: nsis.length,
       nsisSha256: createHash('sha256').update(nsis).digest('hex'),
       recordedAt: '2026-11-28T00:00:00.000Z'
@@ -43,6 +47,7 @@ function createBuildFixture({ validFeed = true } = {}) {
     `import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
+import { computeUnpackedManifest } from ${JSON.stringify(pathToFileURL(path.join(path.dirname(buildInstallerPath()), 'unpacked-manifest.mjs')).href)}
 const args = Object.fromEntries(process.argv.slice(2).map((arg) => {
   const index = arg.indexOf('=')
   return [arg.slice(2, index), arg.slice(index + 1)]
@@ -55,6 +60,7 @@ fs.writeFileSync(args.out + '.json', JSON.stringify({
   file: 'payload.zip',
   format: 'zip',
   size: payload.length,
+  ...computeUnpackedManifest(args.unpacked),
   sha256: createHash('sha256').update(payload).digest('hex'),
   appAsarSize: fs.statSync(path.join(args.unpacked, 'resources', 'app.asar')).size,
   appAsarSha256: createHash('sha256').update(fs.readFileSync(path.join(args.unpacked, 'resources', 'app.asar'))).digest('hex')
@@ -99,7 +105,10 @@ fs.writeFileSync(args.out, feed)
 }
 
 function runBuildInstaller(root, args = []) {
-  return spawnSync(process.execPath, [buildInstallerPath(), ...args], { cwd: root, encoding: 'utf8' })
+  return spawnSync(process.execPath, [buildInstallerPath(), ...args], {
+    cwd: root,
+    encoding: 'utf8'
+  })
 }
 
 afterEach(() => {

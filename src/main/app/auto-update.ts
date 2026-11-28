@@ -40,13 +40,16 @@ function logUpdate(message: string): void {
   }
 }
 
-function rememberTrustedInstaller(raw: unknown): void {
-  if (typeof raw !== 'string') return
+function rememberTrustedInstaller(raw: unknown): string | null {
+  if (typeof raw !== 'string') return 'missing installer path'
   try {
     trustedInstallerPath = validateInstallerPath(raw)
+    return null
   } catch (err) {
     trustedInstallerPath = null
-    logUpdate(`[Update] 拒绝不可信安装器路径: ${err instanceof Error ? err.message : String(err)}`)
+    const message = err instanceof Error ? err.message : String(err)
+    logUpdate(`[Update] 拒绝不可信安装器路径: ${message}`)
+    return message
   }
 }
 
@@ -142,8 +145,12 @@ export function initAutoUpdater(ctx: AppContext): void {
   })
 
   autoUpdater.on('update-downloaded', (info) => {
-    rememberTrustedInstaller(info.downloadedFile)
+    const installerError = rememberTrustedInstaller(info.downloadedFile)
     logUpdate(`[Update] update-downloaded version=${info.version} feed=${feedUrlForLog}`)
+    if (installerError !== null) {
+      pushUpdate({ stage: 'error', errorKind: 'install', errorMessage: installerError })
+      return
+    }
     pushUpdate({
       stage: 'downloaded',
       version: info.version,
@@ -240,7 +247,13 @@ export async function downloadUpdate(): Promise<void> {
 export async function quitAndInstall(): Promise<void> {
   if (installInFlight !== null) return installInFlight
   if (trustedInstallerPath === null) {
-    throw AppError.preconditionFailed(t('main.error.updateInstallerNotReady'))
+    const err = AppError.preconditionFailed(t('main.error.updateInstallerNotReady'))
+    pushUpdate({
+      stage: 'error',
+      errorKind: 'install',
+      errorMessage: err.message
+    })
+    throw err
   }
   const installerPath = trustedInstallerPath
   const pending = (async (): Promise<void> => {

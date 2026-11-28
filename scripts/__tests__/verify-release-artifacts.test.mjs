@@ -18,6 +18,38 @@ function sha512(buffer) {
   return createHash('sha512').update(buffer).digest('base64')
 }
 
+function unpackedTreeManifest(dir) {
+  const hash = createHash('sha256')
+  let fileCount = 0
+  let totalSize = 0
+  const walk = (current, prefix = '') => {
+    for (const entry of fs
+      .readdirSync(current, { withFileTypes: true })
+      .sort((a, b) => a.name.localeCompare(b.name))) {
+      const relative = prefix ? `${prefix}/${entry.name}` : entry.name
+      const full = path.join(current, entry.name)
+      hash.update(relative)
+      hash.update('\0')
+      if (entry.isDirectory()) {
+        walk(full, relative)
+      } else if (entry.isFile()) {
+        const bytes = fs.readFileSync(full)
+        hash.update(String(bytes.length))
+        hash.update('\0')
+        hash.update(bytes)
+        fileCount += 1
+        totalSize += bytes.length
+      }
+    }
+  }
+  walk(dir)
+  return {
+    unpackedTreeSha256: hash.digest('hex'),
+    unpackedFileCount: fileCount,
+    unpackedSize: totalSize
+  }
+}
+
 function feedFor(installer, releaseDate = '2026-11-28T00:00:00.000Z') {
   const hash = sha512(installer)
   return [
@@ -43,11 +75,14 @@ function createFixture() {
   const appAsar = Buffer.from('app.asar fixture')
   fs.mkdirSync(path.join(release, 'win-unpacked', 'resources'), { recursive: true })
   fs.writeFileSync(path.join(release, 'win-unpacked', 'resources', 'app.asar'), appAsar)
+  fs.writeFileSync(path.join(release, 'win-unpacked', 'runtime-extra.bin'), Buffer.from('runtime'))
+  const tree = unpackedTreeManifest(path.join(release, 'win-unpacked'))
   const nsis = Buffer.from('NSIS fixture')
   const buildIdentity = {
     version,
     appAsarSize: appAsar.length,
     appAsarSha256: sha256(appAsar),
+    ...tree,
     nsisSize: nsis.length,
     nsisSha256: sha256(nsis),
     recordedAt: '2026-11-28T00:00:00.000Z'
@@ -60,7 +95,7 @@ function createFixture() {
     file: 'payload.zip',
     format: 'zip',
     size: payload.length,
-    unpackedSize: payload.length * 2,
+    ...tree,
     sha256: sha256(payload),
     appAsarSize: appAsar.length,
     appAsarSha256: sha256(appAsar),
@@ -203,7 +238,19 @@ describe('verifyReleaseArtifacts', () => {
     )
 
     await expect(verifyReleaseArtifacts(fixture.root, { requireNsis: true })).rejects.toThrow(
-      /app\.asar|build identity/i
+      /app\.asar|unpacked tree|build identity/i
+    )
+  })
+
+  it('拒绝 app.asar 之外的 unpacked 文件发生变化', async () => {
+    const fixture = createFixture()
+    fs.writeFileSync(
+      path.join(fixture.release, 'win-unpacked', 'runtime-extra.bin'),
+      Buffer.from('stale runtime')
+    )
+
+    await expect(verifyReleaseArtifacts(fixture.root, { requireNsis: true })).rejects.toThrow(
+      /unpacked tree|unpackedFileCount|unpackedSize/i
     )
   })
 

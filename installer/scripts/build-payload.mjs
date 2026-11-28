@@ -15,6 +15,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { execFileSync } from 'node:child_process'
+import { computeUnpackedManifest } from '../../scripts/unpacked-manifest.mjs'
 
 function parseArgs(argv) {
   const out = {}
@@ -94,22 +95,12 @@ const appAsarSha256 = sha256File(appAsar)
 const payloadSize = fs.statSync(out).size
 const sha256 = sha256File(out)
 
-function directorySize(dir) {
-  let total = 0
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name)
-    if (entry.isDirectory()) total += directorySize(full)
-    else if (entry.isFile()) total += fs.statSync(full).size
-  }
-  return total
-}
-
 const manifest = {
   version,
   file: path.basename(out),
   format: 'zip',
   size: payloadSize,
-  unpackedSize: directorySize(unpacked),
+  ...computeUnpackedManifest(unpacked),
   sha256,
   appAsarSize,
   appAsarSha256,

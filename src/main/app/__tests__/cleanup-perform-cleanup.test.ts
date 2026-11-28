@@ -26,6 +26,7 @@ const {
   backupDisposeMock,
   disposeDecryptionServiceMock,
   disposeReferenceDataServiceMock,
+  waitForReferenceDataIdleMock,
   disposeReferenceImageServiceMock,
   getFaultLogPathMock
 } = vi.hoisted(() => ({
@@ -39,6 +40,7 @@ const {
   backupDisposeMock: vi.fn(),
   disposeDecryptionServiceMock: vi.fn(),
   disposeReferenceDataServiceMock: vi.fn(),
+  waitForReferenceDataIdleMock: vi.fn(async () => undefined),
   disposeReferenceImageServiceMock: vi.fn(),
   getFaultLogPathMock: vi.fn(() => '/mock/forensics/logs/faults-2026-11-17.jsonl')
 }))
@@ -104,7 +106,8 @@ vi.mock('../../services/decryption-service', () => ({
 }))
 
 vi.mock('../../services/reference-data-service', () => ({
-  disposeReferenceDataService: disposeReferenceDataServiceMock
+  disposeReferenceDataService: disposeReferenceDataServiceMock,
+  waitForReferenceDataIdle: waitForReferenceDataIdleMock
 }))
 
 vi.mock('../../services/reference-image-service', () => ({
@@ -149,6 +152,7 @@ beforeEach(() => {
   backupDisposeMock.mockReset()
   disposeDecryptionServiceMock.mockReset()
   disposeReferenceDataServiceMock.mockReset()
+  waitForReferenceDataIdleMock.mockReset().mockResolvedValue(undefined)
   disposeReferenceImageServiceMock.mockReset()
 
   appGetPathMock.mockReturnValue('/mock/userData')
@@ -399,6 +403,27 @@ describe('performCleanup', () => {
     expect(disposeReferenceImageServiceMock.mock.invocationCallOrder[0]).toBeLessThan(
       appReleaseSingleInstanceLockMock.mock.invocationCallOrder[0]!
     )
+    expect(waitForReferenceDataIdleMock.mock.invocationCallOrder[0]).toBeLessThan(
+      appReleaseSingleInstanceLockMock.mock.invocationCallOrder[0]!
+    )
+  })
+
+  it('15.3 参考数据在途更新结束前不得释放单实例锁', async () => {
+    const ctx = makeAppCtx({ scannerManager: makeScannerManagerStub() })
+    let finishIdle: (() => void) | undefined
+    waitForReferenceDataIdleMock.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishIdle = resolve
+        })
+    )
+
+    const pending = performCleanup(ctx)
+    await vi.waitFor(() => expect(waitForReferenceDataIdleMock).toHaveBeenCalledTimes(1))
+    expect(appReleaseSingleInstanceLockMock).not.toHaveBeenCalled()
+    finishIdle!()
+    await pending
+    expect(appReleaseSingleInstanceLockMock).toHaveBeenCalledTimes(1)
   })
 
   it('16. fault 日志经 buildFaultRecord 统一构造后同步写入（含 recentLogs/环境字段），落点走 getFaultLogPath', async () => {

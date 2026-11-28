@@ -195,14 +195,15 @@ describe('与真实 package.json 的 lint-staged 配置契约', () => {
     expect(unparsed).toEqual([])
   })
 
-  it('发布校验脚本与三个 mjs 文件显式纳入格式和提交门禁', () => {
+  it('发布校验脚本与四个 mjs 文件显式纳入格式和提交门禁', () => {
     const pkg = JSON.parse(
       readFileSync(new URL('../../package.json', import.meta.url), 'utf-8')
     ) as { scripts: Record<string, string>; 'lint-staged': Record<string, string | string[]> }
     const mjsFiles = [
       'scripts/build-installer.mjs',
       'scripts/verify-release-artifacts.mjs',
-      'scripts/__tests__/verify-release-artifacts.test.mjs'
+      'scripts/__tests__/verify-release-artifacts.test.mjs',
+      'scripts/unpacked-manifest.mjs'
     ]
     expect(pkg.scripts['verify:release']).toBe(
       'node scripts/verify-release-artifacts.mjs --require-nsis'

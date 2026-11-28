@@ -2141,12 +2141,12 @@ Theme switching with zero JS re-render.
 
 ### C.3 Test Scale
 
-- **Test file count (statically verifiable, no run needed)**: Vitest 5.0, **562 test files** = src 506 + scripts 47 + e2e 6 + installer 3
+- **Test file count (statically verifiable, no run needed)**: Vitest 5.0, **566 test files** = src 509 + scripts 48 + e2e 6 + installer 3
   (per-directory count of tracked and newly added `*.test.ts` / `*.test.tsx` / `*.test.mjs` files; rechecked on 2026-11-28). Versus the 2026-11-05
-  snapshot of 471 this is +91, from suites added by the windows-shell alignment, reference-data CDN pipeline, gallery-count fix, sync console and strict release verification rounds.
+  snapshot of 471 this is +95, from suites added by the windows-shell alignment, reference-data CDN pipeline, gallery-count fix, sync console and strict release verification rounds.
 - **Passing case count (only quotable from an actual run)**: full `npm test` on 2026-10-30 from this machine —
   `Test Files 454 passed (454)`, `Tests 7094 passed | 12 skipped (7106)`, 53.45s (host `win32 / node-v26.3.0 / vitest 5.0.3`).
-  That reading corresponds to the then-static count 454 = 421+28+5, since grown to the 562 above; kept here as the latest
+  That reading corresponds to the then-static count 454 = 421+28+5, since grown to the 566 above; kept here as the latest
   full-run snapshot and not refreshed with the static count.
 - **Historical CI-host-emulation reading (2026-10-30, reference only)**: `npm run test:ci-linux` then reported
   32 failed | 422 passed (454), against 33 failed | 421 passed (454) on the pre-round baseline `a678393`. Those failures

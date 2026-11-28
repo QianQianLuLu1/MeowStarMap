@@ -20,6 +20,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { embedPayload } from './installer-payload.mjs'
+import { computeUnpackedManifest } from './unpacked-manifest.mjs'
 import { verifyReleaseArtifacts } from './verify-release-artifacts.mjs'
 
 const root = process.cwd()
@@ -89,6 +90,7 @@ function recordBuildIdentity() {
     version,
     appAsarSize: fs.statSync(appAsar).size,
     appAsarSha256: hashFile(appAsar),
+    ...computeUnpackedManifest(unpacked),
     nsisSize: fs.statSync(nsis).size,
     nsisSha256: hashFile(nsis),
     recordedAt: new Date().toISOString()
@@ -116,6 +118,14 @@ function verifyBuildIdentity() {
   if (identity.appAsarSize !== appAsarStat.size) fail('build identity app.asar size mismatch')
   if (identity.appAsarSha256 !== hashFile(appAsar)) {
     fail('build identity app.asar SHA-256 mismatch')
+  }
+  const unpackedManifest = computeUnpackedManifest(unpacked)
+  if (
+    identity.unpackedTreeSha256 !== unpackedManifest.unpackedTreeSha256 ||
+    identity.unpackedFileCount !== unpackedManifest.unpackedFileCount ||
+    identity.unpackedSize !== unpackedManifest.unpackedSize
+  ) {
+    fail('build identity unpacked tree mismatch')
   }
   if (
     typeof identity.nsisSha256 !== 'string' ||

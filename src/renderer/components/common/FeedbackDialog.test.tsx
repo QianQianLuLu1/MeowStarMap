@@ -358,6 +358,28 @@ describe('FeedbackDialog', () => {
     expect(screen.queryByText(/common\.feedbackDialog\.copySuccess/)).not.toBeInTheDocument()
   })
 
+  it('卸载后旧剪贴板 Promise 拒绝被安全吞掉', async () => {
+    let rejectWrite: ((reason: Error) => void) | undefined
+    const writeText = vi.fn(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectWrite = reject
+        })
+    )
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      writable: true,
+      configurable: true
+    })
+
+    const { unmount } = render(<FeedbackDialog open={true} onClose={vi.fn()} />)
+    fireEvent.click(screen.getByText('common.feedbackDialog.qqGroupLabel'))
+    unmount()
+
+    await act(async () => rejectWrite?.(new Error('clipboard denied after unmount')))
+    expect(screen.queryByText(/common\.feedbackDialog\.copy/)).not.toBeInTheDocument()
+  })
+
   it('点击关闭按钮触发 onClose', () => {
     const onClose = vi.fn()
     render(<FeedbackDialog open={true} onClose={onClose} />)

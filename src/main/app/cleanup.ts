@@ -172,8 +172,13 @@ export async function performCleanup(ctx: AppContext): Promise<void> {
   // 外部参考数据（总计划阶段 1）：清空内存索引与在途状态（缓存文件保留，下次启动懒加载复用）
   // 必须在释放单实例锁前完成，避免新实例已启动时旧代请求仍可注册或写共享缓存。
   try {
-    const { disposeReferenceDataService } = await import('../services/reference-data-service')
+    const { disposeReferenceDataService, waitForReferenceDataIdle } =
+      await import('../services/reference-data-service')
     disposeReferenceDataService()
+    await Promise.race([
+      waitForReferenceDataIdle(),
+      new Promise<void>((resolve) => setTimeout(resolve, 1000))
+    ])
   } catch {
     /* 服务未加载，忽略 */
   }
