@@ -27,6 +27,7 @@
 npm run dist:win
 npm run build:installer
 npm run verify:dist
+npm run verify:release
 ```
 
 - NSIS：`release/MeowStarMap-Setup-<version>.exe`
@@ -37,8 +38,10 @@ npm run verify:dist
 
 `latest.yml` 的 SHA512 使用 base64，size 为 Tauri 安装器实际字节数；两个安装器必须来自同一次最终 `win-unpacked`。
 
+`build:installer` 在双 feed 写入后自动执行严格校验（不要求 NSIS，兼容 `--payload-only` 之外的独立安装器构建）；`verify:release` 额外要求 NSIS 存在。校验器流式计算 SHA-256/SHA-512，以 64 KiB 区间逐字节比较内嵌 payload，核对 24 字节 `MEOWPAY1` footer、安全整数偏移、不超过 1 MiB 的 manifest、单 file 条目、64 字节 SHA-512 base64、可解析 `releaseDate` 与双 feed 逐字一致；任一不一致退出 1。
+
 ## 4. 验证
 
 - Rust：`cargo test`、`cargo fmt --check`、`cargo clippy -- -D warnings`。
 - 应用侧：更新路径、外部安装器二次校验、原子清单与 IPC 无参契约测试。
-- 打包后：`verify:dist`、Playwright 冒烟、性能基线、payload footer/哈希/版本与 feed 一致性校验。
+- 打包后：`verify:dist`、`verify:release`、Playwright 冒烟、性能基线；`verify:release` 覆盖 payload footer/内嵌字节/哈希/版本与双 feed 一致性。

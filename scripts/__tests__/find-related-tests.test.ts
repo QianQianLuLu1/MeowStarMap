@@ -63,6 +63,34 @@ describe('findRelatedTests', () => {
       expect(r.tests).toEqual([join('src', 'foo.test.tsx')])
       expect(r.missing).toEqual([])
     })
+
+    it('无精确同名套件时命中同目录全部 <base>.<行为>.test.ts(x)', () => {
+      makeTree([
+        'src/foo.tsx',
+        'src/foo.softDelete.test.tsx',
+        'src/foo.favorite.test.tsx',
+        'src/foo.test.tsx'
+      ])
+      const r = findRelatedTests(root, ['src/foo.tsx'])
+      expect(r.tests).toEqual([join('src', 'foo.test.tsx')])
+      expect(r.missing).toEqual([])
+    })
+
+    it('只有行为套件时同目录与 __tests__/ 均按文件名排序收集', () => {
+      makeTree([
+        'src/foo.tsx',
+        'src/foo.zeta.test.tsx',
+        'src/foo.alpha.test.ts',
+        'src/__tests__/foo.beta.test.tsx'
+      ])
+      const r = findRelatedTests(root, ['src/foo.tsx'])
+      expect(r.tests).toEqual([
+        join('src', 'foo.alpha.test.ts'),
+        join('src', 'foo.zeta.test.tsx'),
+        join('src', '__tests__', 'foo.beta.test.tsx')
+      ])
+      expect(r.missing).toEqual([])
+    })
   })
 
   describe('优先级', () => {

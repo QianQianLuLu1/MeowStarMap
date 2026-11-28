@@ -998,7 +998,7 @@ windows-shell 上游外壳对齐（2026-11-13）交付的 opt-in 能力层。设
 
 #### `App.tsx`
 
-- **自定义视图路由**（非 React Router），通过 `useUIStore.currentView` 切换 11 个视图：`gallery / detail / editor / categories / settings / recycle-bin / favorites / duplicates / launcher-cache / resonance-records / screenshots`
+- **自定义视图路由**（非 React Router），通过 `useUIStore.currentView` 切换 12 个视图：`gallery / detail / editor / categories / settings / recycle-bin / favorites / duplicates / launcher-cache / resonance-records / screenshots / sync-gallery`
 - **keep-alive 模式**：`ALL_VIEWS` 数组 + `visitedViews` Set，已访问页面保持挂载、用 `display:none` 隐藏，避免视图切换丢失滚动/重复触发 `fetchMediaFromDatabase`
 - **视图层级映射**：`VIEW_LEVEL_MAP` 将视图分为 3 级（一级视图 / detail / editor），用于毛玻璃分层
 - **页面切换动画**：`page-enter` CSS 类（8px 右移 + 淡入，220ms），`onAnimationEnd` 移除 `will-change`
@@ -1686,7 +1686,7 @@ components / pages (展示)
 "dist:win": "npm run build:recycle-helper && npm run stage:nikkisync-pc && npm run build && npm run pre-dist-check && electron-builder --win --publish never && npm run verify:dist",
 "pre-dist-check": "tsx scripts/pre-dist-check.ts && tsx scripts/check-doc-versions.ts && tsx scripts/check-changelog-release.ts",
 "verify:dist": "tsx scripts/pre-dist-check.ts --verify-asar",
-"typecheck": "tsc -b && tsc -p tsconfig.scripts.json",
+"typecheck": "tsc -b && tsc -p tsconfig.scripts.json && tsc --noEmit -p installer/tsconfig.json",
 "typecheck:e2e": "tsc --noEmit -p e2e",
 "lint / lint:fix": "eslint .（--fix 自动修复）",
 "format / format:check": "prettier（覆盖 src / scripts / .storybook / 根目录）",
@@ -2138,23 +2138,20 @@ DB 写 / 扫描 / 缩略图+pHash+重复检测 / sharp 缩放 / 视频编辑 各
 
 ### C.2 质量门禁脚本
 
-- `typecheck`（tsc -b）、`lint`（eslint）、`test`（vitest run）、`format`（prettier）、`i18n:check`、`preview:check`、`pre-dist-check`。
+- `typecheck`（`tsc -b` + scripts + installer）、`lint`（eslint）、`test`（vitest run）、`format`（prettier）、`i18n:check`、`preview:check`、`pre-dist-check`、`verify:release`。
 
 ### C.3 测试规模
 
-- **测试文件数（静态可核，不必实跑）**：Vitest 5.0，**520 个测试文件** = src 474 + scripts 41 + e2e 5
-  （`git ls-files '*.test.ts' '*.test.tsx'` 分目录计数；2026-11-14 盘点静态复核）。相对 2026-11-05 那颗 471
-  是 +49，来自 windows-shell 对齐、参考数据 CDN 管道、图库计数修复等轮次的新增套件。
+- **测试文件数（静态可核，不必实跑）**：Vitest 5.0，**562 个测试文件** = src 506 + scripts 47 + e2e 6 + installer 3
+  （`git ls-files '*.test.ts' '*.test.tsx' '*.test.mjs'` 分目录计数；2026-11-28 盘点静态复核）。相对 2026-11-05 那颗 471
+  是 +91，来自 windows-shell 对齐、参考数据 CDN 管道、图库计数修复、同步控制台与严格发布校验等轮次的新增套件。
 - **用例通过数（必须实跑才有资格写）**：2026-10-30 本机全量 `npm test` 实跑
   `Test Files 454 passed (454)`、`Tests 7094 passed | 12 skipped (7106)`，耗时 53.45s
   （宿主 `win32 / node-v26.3.0 / vitest 5.0.3`）。该读数对应当时静态计数 454 = 421+28+5，其后文件数已增至
-  上行的 520，此处保留为最近一次全量实跑快照、不随静态计数刷新。
-- **装置侧（`npm run test:ci-linux`）本机不可达全绿，终判在 CI**：同一命令本机跑出 32 failed | 422 passed (454)，
-  轮前基线 `a678393` 为 33 failed | 421 passed (454)——**本轮 0 新增红**。红项集中在两类装载期失败：
-  sharp/better-sqlite3 的原生二进制按模拟 Linux 宿主去取（`Could not load the "sharp" module using the linuxnull-x64 runtime`）、
-  以及 `execFileSync('git', …, {cwd: ROOT})` 的 cwd 经轴 4e 翻成 `/home/runner/…` 而本机不存在 ⇒ `spawnSync git ENOENT`
-  （后者已由 `docs/plans/2026-10-20-fix-ci-linux-path-semantics-round2.md` 记为已知限制）。
-  另注意 `scripts/__tests__/logger-escape-ledger.test.ts` 两次同命令跑出不同结果，属时序敏感 flaky，不得当改善或回归读。
+  上行的 562，此处保留为最近一次全量实跑快照、不随静态计数刷新。
+- **装置侧历史读数（2026-10-30，仅供对照）**：同一 `npm run test:ci-linux` 当时跑出 32 failed | 422 passed (454)，
+  轮前基线 `a678393` 为 33 failed | 421 passed (454)。红项集中在模拟 Linux 宿主原生二进制解析与被改写的 Git 工作目录；
+  这是历史环境读数，不代表当前环境结论。
 - 历史读数（仅供对照，勿沿用）：**453 / 7063 + 12（54.14s）为 2026-10-28 全量实跑快照**（下文的「本轮」
   均指 2026-10-28 那一轮，不指当前）。452 / 7046 + 12 为 2026-10-28 同轮第一颗快照（53.60s）。本轮相对它 +1 文件 / +17 例，逐项闭合为：+1 文件 / +15 例来自新增闸门 `scripts/__tests__/logger-escape-ledger.test.ts`，+1 例来自 `src/main/utils/logger.enforce.test.ts` 新加的环境卫生探针，+1 例来自 `src/main/utils/dir-manager.test.ts` 新加的同类探针（452+1=453、7046+15+1+1=7063，`12 skipped` 未变）。再往前：450 / 7021 + 12 为 2026-10-27 快照——其静态构成把 `60cfe96`（2026-10-27）新增的 `e2e/__tests__/launch-env.test.ts` 漏计成「e2e 4」，按实跑对齐为 5；该轮相对 450 快照 +1 文件 / +19 例来自 `scripts/__tests__/lock-advisory-floor.test.ts`，+1 例来自 `connection.test.ts` 的探针，余 +1 文件 / +5 例即上述漏计件（450+1+1=452、7021+19+1+5=7046）。437 / 6737 + 12 为 2026-10-24 快照，408 / 6312 + 2 为 2026-10-17 快照，337 / 5331 为 2026-10-10 快照（见 `docs/plans/2026-10-10-markdown-inventory-and-corrections.md` §8.10）。
 - 历史基线中的两个环境性失败（`path-safety.test.ts` 只读目录用例、`GalleryStackOverflow.test.tsx`）已在 2.5.0 修复，当前无既有失败。

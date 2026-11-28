@@ -1,4 +1,4 @@
-// @core-change: 修复旧版 wxnn-photo-manager 数据迁移的分类层级、媒体引用与历史自然键丢失
+// @core-change: 修复旧版 wxnn-photo-manager 数据迁移的分类层级、媒体引用、历史自然键丢失与重试空关系补全
 import fs from 'node:fs'
 import path from 'node:path'
 import { app } from 'electron'
@@ -162,7 +162,6 @@ function importCategories(
   const insert = newDb.prepare(
     'INSERT INTO categories (name, icon, color, sort_order, parent_id, is_system, created_at) VALUES (?, ?, ?, ?, NULL, ?, ?)'
   )
-  const importedIds = new Set<number>()
   for (const row of rows) {
     try {
       const byName = findByName.get(row.name) as { id: number } | undefined
@@ -186,18 +185,20 @@ function importCategories(
       )
       const categoryId = Number(info.lastInsertRowid)
       map.set(Number(row.id), categoryId)
-      importedIds.add(categoryId)
       counter('categories').imported += 1
     } catch (err) {
       issue('categories', String(row.name), err)
     }
   }
+  const findParent = newDb.prepare('SELECT parent_id FROM categories WHERE id = ?')
   const updateParent = newDb.prepare('UPDATE categories SET parent_id = ? WHERE id = ?')
   for (const row of rows) {
     if (row.parent_id === null || row.parent_id === undefined) continue
     const parentId = map.get(Number(row.parent_id))
     const categoryId = map.get(Number(row.id))
-    if (parentId === undefined || categoryId === undefined || !importedIds.has(categoryId)) continue
+    if (parentId === undefined || categoryId === undefined) continue
+    const current = findParent.get(categoryId) as { parent_id: number | null } | undefined
+    if (!current || (current.parent_id !== null && current.parent_id !== undefined)) continue
     try {
       updateParent.run(parentId, categoryId)
     } catch (err) {
@@ -273,7 +274,6 @@ function importMedia(
     `INSERT INTO media_files (${insertCols.join(', ')}) VALUES (${insertCols.map(() => '?').join(', ')})`
   )
   const find = newDb.prepare('SELECT * FROM media_files WHERE file_path = ? LIMIT 1')
-  const importedIds = new Set<number>()
   const metaFields = [
     'tags',
     'rating',
@@ -339,19 +339,21 @@ function importMedia(
         const info = insert.run(...values)
         const mediaId = Number(info.lastInsertRowid)
         mediaMap.set(Number(row.id), mediaId)
-        importedIds.add(mediaId)
         counter('media_files').imported += 1
       }
     } catch (err) {
       issue('media_files', String(row.file_path), err)
     }
   }
+  const findOriginal = newDb.prepare('SELECT original_id FROM media_files WHERE id = ?')
   const updateOriginal = newDb.prepare('UPDATE media_files SET original_id = ? WHERE id = ?')
   for (const row of oldRows) {
     if (row.original_id === null || row.original_id === undefined) continue
     const mediaId = mediaMap.get(Number(row.id))
     const originalId = mediaMap.get(Number(row.original_id))
-    if (mediaId === undefined || originalId === undefined || !importedIds.has(mediaId)) continue
+    if (mediaId === undefined || originalId === undefined) continue
+    const current = findOriginal.get(mediaId) as { original_id: number | null } | undefined
+    if (!current || (current.original_id !== null && current.original_id !== undefined)) continue
     try {
       updateOriginal.run(originalId, mediaId)
     } catch (err) {

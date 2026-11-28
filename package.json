@@ -48,7 +48,7 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,json,css,md}\" \"scripts/**/*.{ts,js}\" \".storybook/**/*.{ts,tsx}\" \"*.{ts,js,json,md}\"",
-    "format:check": "prettier --check --end-of-line auto \"src/**/*.{ts,tsx,js,jsx,json,css,md}\" \"scripts/**/*.{ts,js}\" \".storybook/**/*.{ts,tsx}\" \"*.{ts,js,json,md}\"",
+    "format:check": "prettier --check --end-of-line auto \"src/**/*.{ts,tsx,js,jsx,json,css,md}\" \"scripts/**/*.{ts,js}\" \"scripts/build-installer.mjs\" \"scripts/verify-release-artifacts.mjs\" \"scripts/__tests__/verify-release-artifacts.test.mjs\" \".storybook/**/*.{ts,tsx}\" \"*.{ts,js,json,md}\"",
     "typecheck": "tsc -b && tsc -p tsconfig.scripts.json && tsc --noEmit -p installer/tsconfig.json",
     "test": "vitest run",
     "test:precommit": "tsx scripts/run-precommit-tests.ts",
@@ -75,6 +75,7 @@
     "debt:issues": "tsx scripts/debt/create-github-issues.ts",
     "debt:check": "tsx scripts/debt/check-debt-fix.ts",
     "verify:dist": "tsx scripts/pre-dist-check.ts --verify-asar",
+    "verify:release": "node scripts/verify-release-artifacts.mjs --require-nsis",
     "verify:nikkisync": "tsx scripts/verify-nikkisync-link.ts",
     "generate:update-feed": "tsx scripts/generate-update-feed.ts",
     "link:nikkisync": "tsx scripts/link-nikkisync.ts",
@@ -118,6 +119,15 @@
       "prettier --write"
     ],
     "scripts/**/*.{ts,js}": [
+      "prettier --write"
+    ],
+    "scripts/build-installer.mjs": [
+      "prettier --write"
+    ],
+    "scripts/verify-release-artifacts.mjs": [
+      "prettier --write"
+    ],
+    "scripts/__tests__/verify-release-artifacts.test.mjs": [
       "prettier --write"
     ],
     "*.{ts,js,json,md}": [

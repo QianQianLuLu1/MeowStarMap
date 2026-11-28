@@ -59,7 +59,7 @@ installer/
 1. Rust stable（发布构建使用 `x86_64-pc-windows-msvc`）；
 2. Visual Studio Build Tools（C++ 工作负载）+ Windows SDK；
 3. Node 22+ / pnpm 或 npm；
-4. 主仓库已 `npm run build`（保证 `dist/renderer` 等产物存在，用于打载荷）。
+4. 主仓库已执行 `npm run dist:win`，保证 `release/win-unpacked/resources/app.asar` 存在，用于打载荷。
 
 > 本机 Rust 位于 `%USERPROFILE%\.cargo`，未写入系统/用户 PATH；运行 `tauri` 前在会话临时前置 PATH：
 > `$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"`（bash：`export PATH="$HOME/.cargo/bin:$PATH"`）。
@@ -72,6 +72,7 @@ installer/
 npm run dist:win
 npm run build:installer
 npm run verify:dist
+npm run verify:release
 
 # 仅开发安装器前端/后端
 cd installer
@@ -86,7 +87,7 @@ npm run build        # tauri build --no-bundle（产出独立 exe，不自动内
 - [x] 工具链（Rust 1.96.1 / Windows SDK 10.0.26100）；MSVC C++ 构建工具为本机待补齐项
 - [x] 向导 UI 本机启动截图验证（欢迎页/侧边栏步骤）
 - [x] `detect_state` 读取旧安装（注册表/install-manifest）
-- [x] 载荷 sha256/size 校验（`payload.zip.json` 清单，缺失时跳过并告警）
+- [x] 载荷 sha256/size 校验（`payload.zip.json` 清单；运行期允许缺清单并告警，正式发布由 `verify:release` 强制清单完整）
 - [x] 子进程统一 CREATE_NO_WINDOW，安装过程不闪 cmd/控制台窗口
 - [x] 安装目录内生成 `Uninstall.exe`（截取安装器 PE 本体，约 10MB），UninstallString 指向它；卸载时先复制到临时目录避免自删失败
 - [x] 关闭按钮走 `close_installer`/app.exit(0)；启动应用成功后约 800ms 自动关闭安装器
@@ -122,4 +123,4 @@ npm run build        # tauri build --no-bundle（产出独立 exe，不自动内
 | 进度                 | CDP 轮询读数 0/2/16/78%；UIA 树不暴露百分比文本（仅 API 可读）                     |
 | 日志/堆栈            | 安装器 stderr 为空；无崩溃事件                                                     |
 
-已知边界：`payload.zip.json` 缺失时会跳过哈希校验；UIA 读不到进度百分比属于可访问性限制，不影响 UI 显示。
+已知边界：运行期 `payload.zip.json` 缺失时会跳过哈希校验并告警；正式发布不允许缺清单，`npm run verify:release` 会强制校验 version/file/format/size/sha256、footer、内嵌字节与双 feed。UIA 读不到进度百分比属于可访问性限制，不影响 UI 显示。

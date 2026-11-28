@@ -18,6 +18,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { embedPayload } from './installer-payload.mjs'
+import { verifyReleaseArtifacts } from './verify-release-artifacts.mjs'
 
 const root = process.cwd()
 const installerDir = path.join(root, 'installer')
@@ -132,6 +133,7 @@ try {
 const releasePayload = path.join(releaseDir, 'payload.zip')
 if (fs.existsSync(payloadOut) && path.resolve(payloadOut) !== path.resolve(releasePayload)) {
   fs.copyFileSync(payloadOut, releasePayload)
+  fs.copyFileSync(`${payloadOut}.json`, `${releasePayload}.json`)
   console.log(`[build-installer] ✓ 载荷: ${path.relative(root, releasePayload)}`)
 }
 
@@ -147,6 +149,7 @@ run(process.execPath, [
   `--out=${latestYml}`
 ])
 fs.copyFileSync(latestYml, legacyLatestYml)
+await verifyReleaseArtifacts(root, { requireNsis: false })
 console.log(`[build-installer] ✓ 正式更新元数据: ${path.relative(root, latestYml)}`)
 console.log(`[build-installer] ✓ 兼容更新元数据: ${path.relative(root, legacyLatestYml)}`)
 console.log('[build-installer] 完成')

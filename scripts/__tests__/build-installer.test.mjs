@@ -1,10 +1,93 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { createRequire } from 'node:module'
 import { embedPayload } from '../installer-payload.mjs'
 
 const roots = []
+const require_ = createRequire(import.meta.url)
+
+function buildInstallerPath() {
+  return require_.resolve('../build-installer.mjs')
+}
+
+function createBuildFixture({ validFeed = true } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'build-installer-flow-'))
+  roots.push(root)
+  const write = (relative, content) => {
+    const file = path.join(root, relative)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, content)
+  }
+  write('package.json', JSON.stringify({ version: '2.5.7' }))
+  write('release/win-unpacked/resources/app.asar', 'asar')
+  write(
+    'installer/scripts/build-payload.mjs',
+    `import fs from 'node:fs'
+import path from 'node:path'
+import { createHash } from 'node:crypto'
+const args = Object.fromEntries(process.argv.slice(2).map((arg) => {
+  const index = arg.indexOf('=')
+  return [arg.slice(2, index), arg.slice(index + 1)]
+}))
+const payload = Buffer.from('payload')
+fs.mkdirSync(path.dirname(args.out), { recursive: true })
+fs.writeFileSync(args.out, payload)
+fs.writeFileSync(args.out + '.json', JSON.stringify({
+  version: args.version,
+  file: 'payload.zip',
+  format: 'zip',
+  size: payload.length,
+  sha256: createHash('sha256').update(payload).digest('hex')
+}))
+`
+  )
+  write(
+    'installer/node_modules/@tauri-apps/cli/tauri.js',
+    `const fs = require('node:fs')
+const path = require('node:path')
+const out = path.join(process.cwd(), 'src-tauri', 'target', 'release', 'meowstarmap-installer.exe')
+fs.mkdirSync(path.dirname(out), { recursive: true })
+fs.writeFileSync(out, 'MZfixture')
+`
+  )
+  write(
+    'node_modules/tsx/dist/cli.mjs',
+    `import fs from 'node:fs'
+import { createHash } from 'node:crypto'
+const args = Object.fromEntries(process.argv.slice(2).map((arg) => {
+  const index = arg.indexOf('=')
+  return [arg.slice(2, index), arg.slice(index + 1)]
+}))
+const installer = fs.readFileSync(args.installer)
+const name = args.installer.split(/[\\\\/]/).pop()
+const hash = ${validFeed ? "createHash('sha512').update(installer).digest('base64')" : "'A'.repeat(88)"}
+const feed = [
+  'version: ' + args.version,
+  'files:',
+  '  - url: ' + name,
+  '    sha512: ' + hash,
+  '    size: ' + installer.length,
+  'path: ' + name,
+  'sha512: ' + hash,
+  "releaseDate: '2026-11-28T00:00:00.000Z'",
+  ''
+].join('\\n')
+fs.writeFileSync(args.out, feed)
+`
+  )
+  return root
+}
+
+function runBuildInstaller(root) {
+  return spawnSync(
+    process.execPath,
+    [buildInstallerPath()],
+    { cwd: root, encoding: 'utf8' }
+  )
+}
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -17,6 +100,31 @@ describe('build-installer 载荷落点', () => {
     const defaultOut = /argValue\('out', '([^']+)'\)/.exec(source)
     expect(defaultOut, '未找到 --out 默认值').not.toBeNull()
     expect(defaultOut[1].replaceAll('\\', '/')).toMatch(/^release\//)
+  })
+})
+
+describe('build-installer 发布校验', () => {
+  it('正常双 feed 在严格校验通过后打印完成', () => {
+    const root = createBuildFixture()
+
+    const result = runBuildInstaller(root)
+
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain('[build-installer] 完成')
+    expect(fs.existsSync(path.join(root, 'release', 'MeowStarMap-Installer-2.5.7.exe'))).toBe(true)
+    expect(fs.readFileSync(path.join(root, 'release', 'latest.yml'), 'utf8')).toBe(
+      fs.readFileSync(path.join(root, 'release', 'latest-installer.yml'), 'utf8')
+    )
+  })
+
+  it('严格校验失败时不得打印完成或返回 0', () => {
+    const root = createBuildFixture({ validFeed: false })
+
+    const result = runBuildInstaller(root)
+
+    expect(result.status).toBe(1)
+    expect(result.stdout).not.toContain('[build-installer] 完成')
+    expect(result.stderr).toContain('SHA-512')
   })
 })
 

@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useUIStore, type SlideshowConfig } from '../../stores/uiStore'
 import { useMediaStore, toFileUrl, type MediaFile } from '../../stores/mediaStore'
+import type { AssetMediaFile } from '../../utils/assetViewModel'
 import { needsAnonymousCors } from '../../utils/file'
 import { getLastFullscreenSource, whenTransitionSettled } from '../../utils/view-transition'
 import { useToast } from '../../hooks/useToast'
@@ -32,6 +33,7 @@ import { PhotographyPanel } from '../common/PhotographyPanel'
 import { NikkiInfoPanel } from '../common/NikkiInfoPanel'
 import { OutfitPanel } from '../common/OutfitPanel'
 import { InteractionPanel } from '../common/InteractionPanel'
+import { extractUserMessage } from '../../../shared/errors/app-error'
 
 /** 缺陷1：左右边缘鼠标热区宽度——12% 视口宽、最大 120px（够宽好点，又不侵占媒体区） */
 const HOTZONE_WIDTH = 'min(12%, 120px)'
@@ -237,28 +239,31 @@ export const FullscreenViewer: React.FC<FullscreenViewerProps> = ({ filteredFile
           try {
             // 回收站语义修复：删除 = 软删除（纯 DB 标记，文件保留在原路径，可从回收站恢复）。
             // 不再 file.delete 搬文件 + mediaAction.delete 硬删记录（同 DetailPage）。
-            const result = await window.electronAPI.mediaAction.softDelete([Number(file.id)])
-            if (result.success) {
-              deleteMediaFiles([file.id])
-              // P1-C10：从 store 获取最新 index，避免闭包中 fullscreenIndex 过期
-              // 同时基于当前 filteredFiles.length 计算剩余（props 可能未更新，但有 useEffect 兜底）
-              const currentIndex = useUIStore.getState().fullscreenIndex
-              const remaining = activeFiles.length - 1
-              if (remaining <= 0) {
-                closeFullscreen()
-              } else {
-                // 当前 index 超出剩余范围时回退到上一张
-                const newIndex = Math.min(currentIndex, remaining - 1)
-                useUIStore.setState({ fullscreenIndex: newIndex })
-              }
+            const assetId = (file as AssetMediaFile).nikkisync?.assetId
+            if (assetId) {
+              await window.electronAPI.assetEdits.set(assetId, { isHidden: true })
             } else {
-              showMessage(result.message || t('detail.actions.deleteFailed'), 'error')
+              const result = await window.electronAPI.mediaAction.softDelete([Number(file.id)])
+              if (!result.success) {
+                showMessage(result.message || t('detail.actions.deleteFailed'), 'error')
+                setConfirm(null)
+                return
+              }
+            }
+            deleteMediaFiles([file.id])
+            // P1-C10：从 store 获取最新 index，避免闭包中 fullscreenIndex 过期
+            // 同时基于当前 filteredFiles.length 计算剩余（props 可能未更新，但有 useEffect 兜底）
+            const currentIndex = useUIStore.getState().fullscreenIndex
+            const remaining = activeFiles.length - 1
+            if (remaining <= 0) {
+              closeFullscreen()
+            } else {
+              // 当前 index 超出剩余范围时回退到上一张
+              const newIndex = Math.min(currentIndex, remaining - 1)
+              useUIStore.setState({ fullscreenIndex: newIndex })
             }
           } catch (error) {
-            showMessage(
-              error instanceof Error ? error.message : t('detail.actions.deleteFailed'),
-              'error'
-            )
+            showMessage(extractUserMessage(error, t('detail.actions.deleteFailed')), 'error')
           }
           setConfirm(null)
         }

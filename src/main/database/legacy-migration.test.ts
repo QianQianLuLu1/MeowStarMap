@@ -167,6 +167,46 @@ describe('legacy migration relational integrity', () => {
     expect(duplicate.original_id).toBe(100)
   })
 
+  it('重试迁移补全已有分类的空 parent_id', () => {
+    newDb.prepare('INSERT INTO categories (id, name) VALUES (?, ?)').run(100, 'parent')
+    newDb
+      .prepare('INSERT INTO categories (id, name, parent_id) VALUES (?, ?, ?)')
+      .run(200, 'child', null)
+    oldDb
+      .prepare('INSERT INTO categories (id, name, parent_id) VALUES (?, ?, ?)')
+      .run(10, 'parent', null)
+    oldDb
+      .prepare('INSERT INTO categories (id, name, parent_id) VALUES (?, ?, ?)')
+      .run(20, 'child', 10)
+
+    const result = runLegacyMigrationIfPending()
+
+    expect(result?.errors).toEqual([])
+    expect(newDb.prepare("SELECT parent_id FROM categories WHERE name = 'child'").get()).toEqual({
+      parent_id: 100
+    })
+  })
+
+  it('重试迁移补全已有媒体的空 original_id', () => {
+    newDb.prepare('INSERT INTO media_files (id, file_path) VALUES (?, ?)').run(100, 'parent.jpg')
+    newDb
+      .prepare('INSERT INTO media_files (id, file_path, original_id) VALUES (?, ?, ?)')
+      .run(200, 'duplicate.jpg', null)
+    oldDb.prepare('INSERT INTO media_files (id, file_path) VALUES (?, ?)').run(1, 'parent.jpg')
+    oldDb
+      .prepare('INSERT INTO media_files (id, file_path, original_id) VALUES (?, ?, ?)')
+      .run(2, 'duplicate.jpg', 1)
+
+    const result = runLegacyMigrationIfPending()
+
+    expect(result?.errors).toEqual([])
+    expect(
+      newDb.prepare("SELECT original_id FROM media_files WHERE file_path = 'duplicate.jpg'").get()
+    ).toEqual({
+      original_id: 100
+    })
+  })
+
   it('同一秒的 edit_history 按完整行区分，不误去重', () => {
     oldDb.prepare('INSERT INTO media_files (id, file_path) VALUES (?, ?)').run(1, 'parent.jpg')
     oldDb

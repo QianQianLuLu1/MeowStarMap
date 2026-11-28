@@ -2,9 +2,9 @@ use std::env;
 use std::fs::{self, File};
 use std::io::{BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -263,19 +263,23 @@ fn default_install_dir() -> Option<PathBuf> {
 
 fn is_sane_install_path(path: &Path) -> bool {
     let text = path.to_string_lossy();
-    !text.is_empty()
+    !text.trim().is_empty()
+        && path.is_absolute()
+        && path.file_name().is_some()
         && !text
             .chars()
             .any(|ch| ch.is_control() || matches!(ch, '?' | '*' | '<' | '>' | '|' | '"'))
 }
 
+fn normalized_install_path(value: String) -> Option<PathBuf> {
+    let path = PathBuf::from(value.trim());
+    is_sane_install_path(&path).then_some(path)
+}
+
 pub fn detect_state() -> InstallerState {
-    let registry_dir = read_install_dir().filter(|path| is_sane_install_path(path));
-    let override_dir = arg_value("--install-dir=").or_else(|| arg_value("/D="));
-    let install_dir = override_dir
-        .map(PathBuf::from)
-        .or(registry_dir)
-        .or_else(default_install_dir);
+    let args = env::args().collect::<Vec<_>>();
+    let install_dir =
+        resolve_launch_install_dir(read_install_dir(), &args).or_else(default_install_dir);
 
     let installed = install_dir
         .as_ref()
@@ -432,8 +436,8 @@ fn wait_for_successful_start(mut child: Child, observe_for: Duration) -> Result<
 }
 
 pub fn launch_app(app: AppHandle) -> Result<(), String> {
-    let install_dir = read_install_dir()
-        .or_else(|| arg_value("--install-dir=").map(PathBuf::from))
+    let args = env::args().collect::<Vec<_>>();
+    let install_dir = resolve_launch_install_dir(read_install_dir(), &args)
         .ok_or("未找到安装目录".to_string())?;
     let exe = find_app_exe(&install_dir).ok_or("安装目录中未找到应用可执行文件".to_string())?;
     let child = Command::new(exe)
@@ -474,8 +478,8 @@ fn is_force_run_for_args(args: &[String]) -> bool {
         .any(|arg| arg.eq_ignore_ascii_case("--force-run"))
 }
 
-fn arg_value(prefix: &str) -> Option<String> {
-    env::args().find_map(|arg| {
+fn arg_value_from_args(args: &[String], prefix: &str) -> Option<String> {
+    args.iter().find_map(|arg| {
         let lower = arg.to_ascii_lowercase();
         let prefix_lower = prefix.to_ascii_lowercase();
         if lower.starts_with(&prefix_lower) {
@@ -484,6 +488,17 @@ fn arg_value(prefix: &str) -> Option<String> {
             None
         }
     })
+}
+
+fn resolve_launch_install_dir(registry: Option<PathBuf>, args: &[String]) -> Option<PathBuf> {
+    ["--install-dir=", "/D="]
+        .iter()
+        .find_map(|prefix| arg_value_from_args(args, prefix).and_then(normalized_install_path))
+        .or_else(|| {
+            registry
+                .map(|path| path.to_string_lossy().into_owned())
+                .and_then(normalized_install_path)
+        })
 }
 
 fn read_install_dir() -> Option<PathBuf> {
@@ -1122,6 +1137,76 @@ fn staging_dir(install_dir: &Path) -> Result<PathBuf, String> {
     Ok(unique_path(&parent, &format!(".{name}.staging")))
 }
 
+fn wait_for_child_output(
+    child: &mut Child,
+    cancelled: &dyn Fn() -> bool,
+    mut on_wait: impl FnMut(),
+) -> Result<(ExitStatus, String), String> {
+    const MAX_OUTPUT: usize = 1024 * 1024;
+
+    let output = Arc::new(Mutex::new(Vec::new()));
+    let mut readers = Vec::new();
+    let pipes = [
+        child
+            .stdout
+            .take()
+            .map(|pipe| Box::new(pipe) as Box<dyn Read + Send>),
+        child
+            .stderr
+            .take()
+            .map(|pipe| Box::new(pipe) as Box<dyn Read + Send>),
+    ];
+    for pipe in pipes.into_iter().flatten() {
+        let output = Arc::clone(&output);
+        readers.push(thread::spawn(move || {
+            let mut reader = BufReader::new(pipe);
+            let mut buffer = [0u8; 8192];
+            loop {
+                match reader.read(&mut buffer) {
+                    Ok(0) => break,
+                    Ok(count) => {
+                        let mut output = output.lock().unwrap_or_else(|err| err.into_inner());
+                        let remaining = MAX_OUTPUT.saturating_sub(output.len());
+                        if remaining > 0 {
+                            output.extend_from_slice(&buffer[..count.min(remaining)]);
+                        }
+                    }
+                    Err(_) => break,
+                }
+            }
+        }));
+    }
+
+    let mut cancelled_by_user = false;
+    let result = loop {
+        if cancelled() {
+            cancelled_by_user = true;
+            break Err("安装已取消".to_string());
+        }
+        match child.try_wait() {
+            Ok(Some(status)) => break Ok(status),
+            Ok(None) => {
+                on_wait();
+                thread::sleep(Duration::from_millis(200));
+            }
+            Err(err) => break Err(format!("等待解包进程失败: {err}")),
+        }
+    };
+    if result.is_err() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    for reader in readers {
+        let _ = reader.join();
+    }
+    if cancelled_by_user {
+        log_line("用户取消：已终止解包进程");
+    }
+    let status = result?;
+    let bytes = output.lock().unwrap_or_else(|err| err.into_inner()).clone();
+    Ok((status, String::from_utf8_lossy(&bytes).into_owned()))
+}
+
 fn extract_to(
     payload: &Path,
     staging: &Path,
@@ -1159,44 +1244,22 @@ fn extract_to(
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|err| format!("调用 PowerShell 解包失败: {err}"))?;
-        loop {
-            if is_cancel_requested() {
-                let _ = child.kill();
-                let _ = child.wait();
-                log_line("用户取消：已终止解包进程");
-                return Err("安装已取消".to_string());
+        let (status, output) = wait_for_child_output(&mut child, &is_cancel_requested, || {
+            if let Some(expected) = expected_unpacked.filter(|value| *value > 0) {
+                let extracted = dir_size(staging);
+                let percent =
+                    20 + ((extracted.min(expected) as f64 / expected as f64) * 65.0) as u8;
+                emit_progress(app, percent.min(84), "正在解包安装文件…");
             }
-            match child.try_wait() {
-                Ok(Some(status)) => {
-                    let mut output = String::new();
-                    if let Some(mut stdout) = child.stdout.take() {
-                        let _ = stdout.read_to_string(&mut output);
-                    }
-                    if let Some(mut stderr) = child.stderr.take() {
-                        let _ = stderr.read_to_string(&mut output);
-                    }
-                    for line in output.lines().filter(|line| !line.trim().is_empty()) {
-                        log_line(format!("[unzip] {line}"));
-                    }
-                    if !status.success() {
-                        log_line("解包失败");
-                        return Err("解包安装文件失败".to_string());
-                    }
-                    log_line("解包完成");
-                    break;
-                }
-                Ok(None) => {
-                    if let Some(expected) = expected_unpacked.filter(|value| *value > 0) {
-                        let extracted = dir_size(staging);
-                        let percent =
-                            20 + ((extracted.min(expected) as f64 / expected as f64) * 65.0) as u8;
-                        emit_progress(app, percent.min(84), "正在解包安装文件…");
-                    }
-                    thread::sleep(Duration::from_millis(200))
-                }
-                Err(err) => return Err(format!("等待解包进程失败: {err}")),
-            }
+        })?;
+        for line in output.lines().filter(|line| !line.trim().is_empty()) {
+            log_line(format!("[unzip] {line}"));
         }
+        if !status.success() {
+            log_line("解包失败");
+            return Err("解包安装文件失败".to_string());
+        }
+        log_line("解包完成");
         Ok(())
     })();
     let _ = fs::remove_file(script_path);
@@ -1510,6 +1573,118 @@ mod tests {
         ));
         fs::create_dir_all(&path).unwrap();
         path
+    }
+
+    #[test]
+    fn launch_install_dir_prefers_explicit_long_option() {
+        let registry = Some(PathBuf::from(r"C:\old"));
+        let args = vec!["--install-dir=C:\\new".to_string()];
+        assert_eq!(
+            resolve_launch_install_dir(registry, &args),
+            Some(PathBuf::from(r"C:\new"))
+        );
+    }
+
+    #[test]
+    fn launch_install_dir_accepts_nsis_d_option_case_insensitively() {
+        let registry = Some(PathBuf::from(r"C:\old"));
+        let args = vec!["/d=C:\\new".to_string()];
+        assert_eq!(
+            resolve_launch_install_dir(registry, &args),
+            Some(PathBuf::from(r"C:\new"))
+        );
+    }
+
+    #[test]
+    fn launch_install_dir_falls_back_for_empty_or_invalid_explicit_value() {
+        let registry = Some(PathBuf::from(r"C:\old"));
+        assert_eq!(
+            resolve_launch_install_dir(registry.clone(), &["--install-dir=".to_string()]),
+            registry
+        );
+        assert_eq!(
+            resolve_launch_install_dir(registry.clone(), &["/D=C:\\bad?".to_string()]),
+            registry
+        );
+        assert_eq!(
+            resolve_launch_install_dir(registry.clone(), &["--install-dir=   ".to_string()]),
+            registry
+        );
+        assert_eq!(
+            resolve_launch_install_dir(
+                registry.clone(),
+                &["--install-dir=relative\\path".to_string()]
+            ),
+            registry
+        );
+        assert_eq!(
+            resolve_launch_install_dir(registry.clone(), &["/D=C:\\".to_string()]),
+            registry
+        );
+    }
+
+    #[test]
+    fn launch_install_dir_uses_registry_without_override() {
+        let registry = Some(PathBuf::from(r"C:\old"));
+        assert_eq!(
+            resolve_launch_install_dir(registry, &[]),
+            Some(PathBuf::from(r"C:\old"))
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn child_output_is_drained_while_process_runs() {
+        use std::sync::Arc;
+
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let timer_flag = Arc::clone(&cancelled);
+        thread::spawn(move || {
+            thread::sleep(Duration::from_secs(3));
+            timer_flag.store(true, Ordering::SeqCst);
+        });
+        let mut child = hidden_command("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-Command"])
+            .arg("$out = 'O' * 140000 + '<STDOUT-END>'; $err = 'E' * 140000 + '<STDERR-END>'; [Console]::Out.Write($out); [Console]::Error.Write($err);")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+
+        let result = wait_for_child_output(&mut child, &|| cancelled.load(Ordering::SeqCst), || {});
+
+        assert!(
+            result.is_ok(),
+            "large child output blocked: {:?}",
+            result.as_ref().err()
+        );
+        let (status, output) = result.unwrap();
+        assert!(status.success());
+        assert!(output.contains("<STDOUT-END>"));
+        assert!(output.contains("<STDERR-END>"));
+        assert!(output.len() > 280_000);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn cancellation_kills_and_reaps_long_running_child() {
+        let started = Instant::now();
+        let mut child = hidden_command("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-Command"])
+            .arg("Start-Sleep -Seconds 30")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+
+        let result = wait_for_child_output(
+            &mut child,
+            &|| started.elapsed() >= Duration::from_millis(100),
+            || {},
+        );
+
+        assert_eq!(result.unwrap_err(), "安装已取消");
+        assert!(matches!(child.try_wait(), Ok(Some(_))));
     }
 
     #[test]

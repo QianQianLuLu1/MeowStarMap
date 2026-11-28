@@ -64,6 +64,17 @@ describe('parseFormatScopeKey', () => {
       })
     })
 
+    it('字面文件路径只匹配自身', () => {
+      expect(parseFormatScopeKey('README.md')).toEqual({
+        dir: null,
+        exts: ['md'],
+        file: 'README.md'
+      } satisfies FormatScopeRule)
+      expect(selectFormatTargets(['README.md', 'docs/README.md'], ['README.md'])).toEqual([
+        'README.md'
+      ])
+    })
+
     it('根作用域单扩展名形态', () => {
       expect(parseFormatScopeKey('*.json')).toEqual({ dir: null, exts: ['json'] })
     })
@@ -80,7 +91,6 @@ describe('parseFormatScopeKey', () => {
     it.each([
       ['缺省文件名', 'src/**'],
       ['否定形态', '!src/**/*.ts'],
-      ['纯字面路径', 'README.md'],
       ['花括号未闭合', 'src/**/*.{ts,tsx'],
       ['后缀带额外片段', 'src/**/*.d.ts'],
       ['空字符串', '']
@@ -185,6 +195,22 @@ describe('与真实 package.json 的 lint-staged 配置契约', () => {
     expect(unparsed).toEqual([])
   })
 
+  it('发布校验脚本与三个 mjs 文件显式纳入格式和提交门禁', () => {
+    const pkg = JSON.parse(
+      readFileSync(new URL('../../package.json', import.meta.url), 'utf-8')
+    ) as { scripts: Record<string, string>; 'lint-staged': Record<string, string | string[]> }
+    const mjsFiles = [
+      'scripts/build-installer.mjs',
+      'scripts/verify-release-artifacts.mjs',
+      'scripts/__tests__/verify-release-artifacts.test.mjs'
+    ]
+    expect(pkg.scripts['verify:release']).toBe(
+      'node scripts/verify-release-artifacts.mjs --require-nsis'
+    )
+    expect(getPrettierKeys(pkg['lint-staged'])).toEqual(expect.arrayContaining(mjsFiles))
+    for (const file of mjsFiles) expect(pkg.scripts['format:check']).toContain(file)
+  })
+
   it('钩子会格式化的路径全部命中', () => {
     const keys = getPrettierKeys(lintStaged)
     expect(
@@ -198,7 +224,10 @@ describe('与真实 package.json 的 lint-staged 配置契约', () => {
           'src/renderer/styles/globals.css',
           'AGENTS.md',
           'CHANGELOG.md',
-          'package.json'
+          'package.json',
+          'scripts/build-installer.mjs',
+          'scripts/verify-release-artifacts.mjs',
+          'scripts/__tests__/verify-release-artifacts.test.mjs'
         ],
         keys
       )
@@ -211,7 +240,10 @@ describe('与真实 package.json 的 lint-staged 配置契约', () => {
       'src/renderer/styles/globals.css',
       'AGENTS.md',
       'CHANGELOG.md',
-      'package.json'
+      'package.json',
+      'scripts/build-installer.mjs',
+      'scripts/verify-release-artifacts.mjs',
+      'scripts/__tests__/verify-release-artifacts.test.mjs'
     ])
   })
 

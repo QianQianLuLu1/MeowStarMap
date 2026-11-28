@@ -60,7 +60,7 @@ A local photo album manager for <em>Infinity Nikki</em> players — scan, browse
 ### 下载安装
 
 - **GitHub Releases**：前往 [Releases 页面](https://github.com/QianQianLuLu1/MeowStarMap/releases) 获取安装包
-- **版本 tag 说明**：仓库已打过 11 个 tag，但**均不带 `v` 前缀**（`2.3.6`、`2.5.0` 与一批以旧项目名开头的 tag），`v2.5.5` 等 `v` 前缀 tag 尚未建立，故 CHANGELOG 中的 compare 链接暂不可用，请以 Releases 页面实际条目为准
+- **版本 tag 说明**：仓库已打过 12 个 tag，但**均不带 `v` 前缀**（`2.3.6`、`2.5.0` 与一批以旧项目名开头的 tag），`v2.5.5` 等 `v` 前缀 tag 尚未建立，故 CHANGELOG 中的 compare 链接暂不可用，请以 Releases 页面实际条目为准
 - **其他渠道**：抖音 / B站 搜索「纤璐不会玩摄影」获取下载指引
 
 **系统要求**：Windows 10 (1803+) / Windows 11，x64 架构
@@ -193,7 +193,7 @@ A **Windows desktop** photo album manager designed for _Infinity Nikki_ players.
 ### Download
 
 - **GitHub Releases**: Visit the [Releases page](https://github.com/QianQianLuLu1/MeowStarMap/releases) for the installer
-- **Version tags**: the repo has 11 tags, but **none carry the `v` prefix** (`2.3.6`, `2.5.0`, and a batch of legacy-project-name-prefixed tags); `v`-prefixed tags such as `v2.5.5` do not exist yet, so the CHANGELOG compare links are unavailable — rely on the actual Releases entries
+- **Version tags**: the repo has 12 tags, but **none carry the `v` prefix** (`2.3.6`, `2.5.0`, and a batch of legacy-project-name-prefixed tags); `v`-prefixed tags such as `v2.5.5` do not exist yet, so the CHANGELOG compare links are unavailable — rely on the actual Releases entries
 - **Other channels**: Search "纤璐不会玩摄影" on Douyin / Bilibili for download guides
 
 **Requirements**: Windows 10 (1803+) / Windows 11, x64 architecture

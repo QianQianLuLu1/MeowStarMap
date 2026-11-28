@@ -4,16 +4,17 @@
  * 供 scripts/verify-changes.ts 与 scripts/run-precommit-tests.ts 共用，
  * 保证两条入口的匹配规则一致、不再分叉。
  *
- * 匹配策略（每个源文件按序取首个命中，最多匹配一个测试文件）：
+ * 匹配策略（每个源文件按序取首个命中）：
  *   1. <源文件目录>/<base>.test.ts
  *   2. <源文件目录>/<base>.test.tsx
  *   3. <源文件目录>/__tests__/<base>.test.ts
  *   4. <源文件目录>/__tests__/<base>.test.tsx
+ *   5. 无精确同名套件时，收集同目录与 __tests__/ 下全部 <base>.<行为>.test.ts(x)
  * 测试文件自身（*.test.ts(x)）直接作为待运行测试收集，不要求存在同名源文件。
  * .d.ts 与 *.stories.* 及非 TS/TSX 文件不参与匹配。
  */
 
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 
 export interface RelatedTestsResult {
@@ -57,6 +58,24 @@ export function findRelatedTests(cwd: string, files: string[]): RelatedTestsResu
         }
       }
       if (matched) break
+    }
+    if (!matched) {
+      for (const location of [dir, join(dir, '__tests__')]) {
+        if (!existsSync(location)) continue
+        const behaviorTests = readdirSync(location, { withFileTypes: true })
+          .filter(
+            (entry) =>
+              entry.isFile() &&
+              entry.name.startsWith(`${base}.`) &&
+              TEST_SUFFIXES.some((suffix) => entry.name.endsWith(suffix))
+          )
+          .map((entry) => entry.name)
+          .sort()
+        for (const name of behaviorTests) {
+          tests.add(relative(cwd, join(location, name)))
+          matched = true
+        }
+      }
     }
     if (!matched) missing.push(f)
   }
