@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -71,6 +72,18 @@ function createFixture() {
   const release = path.join(root, 'release')
   fs.mkdirSync(release, { recursive: true })
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ version }))
+  for (const args of [
+    ['init'],
+    ['add', 'package.json'],
+    ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.test', 'commit', '-m', 'fixture']
+  ]) {
+    const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' })
+    if (result.status !== 0) throw new Error(result.stderr)
+  }
+  const packagedInputsHead = spawnSync('git', ['rev-parse', 'HEAD'], {
+    cwd: root,
+    encoding: 'utf8'
+  }).stdout.trim()
 
   const appAsar = Buffer.from('app.asar fixture')
   fs.mkdirSync(path.join(release, 'win-unpacked', 'resources'), { recursive: true })
@@ -80,6 +93,8 @@ function createFixture() {
   const nsis = Buffer.from('NSIS fixture')
   const buildIdentity = {
     version,
+    packagedInputsHead,
+    worktreeDirty: false,
     appAsarSize: appAsar.length,
     appAsarSha256: sha256(appAsar),
     ...tree,
@@ -209,6 +224,28 @@ describe('verifyReleaseArtifacts', () => {
     expect(report.nsis).toBeNull()
     await expect(verifyReleaseArtifacts(fixture.root, { requireNsis: true })).rejects.toThrow(
       /NSIS/
+    )
+  })
+
+  it('拒绝构建标识的打包输入 HEAD 漂移', async () => {
+    const fixture = createFixture()
+    const file = path.join(fixture.release, 'build-identity.json')
+    const identity = JSON.parse(fs.readFileSync(file, 'utf8'))
+    identity.packagedInputsHead = '0'.repeat(40)
+    fs.writeFileSync(file, JSON.stringify(identity))
+    await expect(verifyReleaseArtifacts(fixture.root, { requireNsis: true })).rejects.toThrow(
+      /packaged inputs HEAD/
+    )
+  })
+
+  it('拒绝构建时工作区不干净的标识', async () => {
+    const fixture = createFixture()
+    const file = path.join(fixture.release, 'build-identity.json')
+    const identity = JSON.parse(fs.readFileSync(file, 'utf8'))
+    identity.worktreeDirty = true
+    fs.writeFileSync(file, JSON.stringify(identity))
+    await expect(verifyReleaseArtifacts(fixture.root, { requireNsis: true })).rejects.toThrow(
+      /worktree dirty/
     )
   })
 

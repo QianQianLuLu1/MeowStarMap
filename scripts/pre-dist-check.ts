@@ -28,6 +28,7 @@ import {
 } from './nikkisync-external-deps'
 import { PHOTO_FILTER_ICON_IDS } from './stage-nikkisync-pc-assets'
 import { checkHotlinkPolicy } from './hotlink-policy'
+import { verifyAsarContent } from './verify-asar-content'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.join(__dirname, '..')
@@ -1507,6 +1508,15 @@ function main(): void {
     checkNoAdminManifest()
     checkArtifactOldNames()
     checkUpdateFeedArtifacts()
+    const asarTarget = resolveVerifyAsarTarget(process.argv, path.join(ROOT, 'release'))
+    if (!asarTarget.asarPath) {
+      fail(asarTarget.reason)
+    } else {
+      for (const problem of verifyAsarContent({ root: ROOT, asarPath: asarTarget.asarPath })) {
+        fail(problem)
+      }
+      if (!failed) pass(`应用内容与 dist 逐字节一致：${path.relative(ROOT, asarTarget.asarPath)}`)
+    }
     console.log('')
     if (failed) {
       console.error('[pre-dist-check] ❌ 解包产物校验失败，禁止发布。\n')

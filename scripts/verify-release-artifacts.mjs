@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
@@ -10,6 +11,28 @@ const HASH_CHUNK = 1024 * 1024
 const COMPARE_CHUNK = 64 * 1024
 const MAX_MANIFEST = 1024 * 1024
 const FOOTER_MAGIC = 'MEOWPAY1'
+const PACKAGED_INPUT_PATHS = [
+  'src',
+  'resources',
+  'package.json',
+  'package-lock.json',
+  'electron.vite.config.ts',
+  'installer',
+  'scripts',
+  '.github'
+]
+
+function verifyPackagedInputs(root, identity) {
+  const git = (args) => {
+    const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' })
+    if (result.status !== 0) fail(`cannot verify packaged inputs: ${result.stderr}`)
+    return result.stdout.trim()
+  }
+  const head = git(['log', '-1', '--format=%H', '--', ...PACKAGED_INPUT_PATHS])
+  const dirty = git(['status', '--porcelain', '--', ...PACKAGED_INPUT_PATHS]) !== ''
+  if (identity.packagedInputsHead !== head) fail('build identity packaged inputs HEAD mismatch')
+  if (identity.worktreeDirty !== false || dirty) fail('build identity worktree dirty')
+}
 
 function fail(message) {
   throw new Error(message)
@@ -378,6 +401,7 @@ export async function verifyReleaseArtifacts(root, { requireNsis = false } = {})
       fail('build identity must be an object')
     }
     if (identity.version !== version) fail('build identity version mismatch')
+    verifyPackagedInputs(root, identity)
     if (identity.appAsarSize !== appAsarStat.size) fail('build identity app.asar size mismatch')
     if (identity.appAsarSha256 !== appAsarSha256) fail('build identity app.asar SHA-256 mismatch')
     if (

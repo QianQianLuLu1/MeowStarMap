@@ -24,6 +24,14 @@ function createBuildFixture({ validFeed = true } = {}) {
     fs.writeFileSync(file, content)
   }
   write('package.json', JSON.stringify({ version: '2.5.7' }))
+  for (const args of [
+    ['init'],
+    ['add', 'package.json'],
+    ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.test', 'commit', '-m', 'fixture']
+  ]) {
+    const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' })
+    if (result.status !== 0) throw new Error(result.stderr)
+  }
   const appAsar = Buffer.from('asar')
   const nsis = Buffer.from('NSIS fixture')
   write('release/win-unpacked/resources/app.asar', appAsar)

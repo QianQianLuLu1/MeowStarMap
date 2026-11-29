@@ -236,16 +236,30 @@ jobs:
       - name: Build Tauri installer from the same win-unpacked
         run: npm run build:installer
       - name: Verify final dual-package feed and asar
-        run: npm run verify:dist
+        run: |
+          npm run verify:dist
+          npm run verify:release
+      - name: Isolate packaged E2E tree from release artifacts
+        run: |
+          New-Item -ItemType Directory -Force .cache/e2e-packaged | Out-Null
+          Copy-Item release/win-unpacked .cache/e2e-packaged/win-unpacked -Recurse -Force
       # 打包产物运行时冒烟（清单见 docs/manual-smoke-checklist.md；原方案文档已归档至
       # docs/archive/plans/e2e-smoke-playwright.md，该目录被 .gitignore 排除、不入仓，仅本机留存）：
       # tag 发布与 PR 两条分支的两个构建步骤之后都会到达此 step，发布前必须冒烟通过
-      - name: E2E smoke test on win-unpacked
+      - name: E2E smoke test on isolated win-unpacked copy
         run: npm run e2e:smoke
+        env:
+          MEOWSTARMAP_E2E_PACKAGED_DIR: .cache/e2e-packaged/win-unpacked
       # 性能基准回归（docs/perf-regression.md）：冷启动/扫描入库/列表加载/重复检测/缓存统计，
       # 对照入库基线 e2e/perf-baseline.json 判定，超阈或明显劣化则失败；结果始终归档便于追踪趋势与更新基线
       - name: Performance baseline regression
         run: npm run e2e:perf
+        env:
+          MEOWSTARMAP_E2E_PACKAGED_DIR: .cache/e2e-packaged/win-unpacked
+      - name: Verify canonical release tree remains unchanged
+        run: |
+          npm run verify:dist
+          npm run verify:release
       # 采样读数回流：固化 ci 段基线需要多次采样，而 artifact 下载与 step 日志正文都要鉴权。
       # check-run annotations 免鉴权可读，故把本次读数压成一行 notice；if: always() 保证
       # 判红的那次运行也能出数（否则补样必须等一次绿运行）。

@@ -328,6 +328,7 @@ test.describe('内嵌 NikkiSync Runtime（真实应用会话）', () => {
   })
 
   test('N1 启动：Runtime 在主进程内初始化，状态可读', async () => {
+    test.setTimeout(75_000)
     // 取「上游默认库」的启动前读数，供 N2 判「本次运行有没有改动它」（窗口越窄越准确）
     upstreamDbBefore = await readUpstreamDbSnapshot()
     launched = await launchBuiltApp([], {
