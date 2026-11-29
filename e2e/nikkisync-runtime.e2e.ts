@@ -360,7 +360,8 @@ test.describe('内嵌 NikkiSync Runtime（真实应用会话）', () => {
             last = await callBridge<RuntimeStatus>({ method: 'status' })
             return last.state
           },
-          { timeout: 30_000 }
+          // 目录发现已声明支持慢盘/多盘，30s 会与其最坏路径同时耗尽；判据保持不变。
+          { timeout: 60_000 }
         )
         .toMatch(/^(running|degraded)$/)
     } catch (error) {
