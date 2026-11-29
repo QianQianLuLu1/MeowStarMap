@@ -794,9 +794,9 @@ describe('autoAnalyzeSceneTime', () => {
     await autoAnalyzeSceneTime(ctx)
 
     expect(analyzeSceneBrightnessMock).toHaveBeenCalledTimes(3)
-    expect(analyzeSceneBrightnessMock).toHaveBeenCalledWith('/img/1.jpg')
-    expect(analyzeSceneBrightnessMock).toHaveBeenCalledWith('/img/2.jpg')
-    expect(analyzeSceneBrightnessMock).toHaveBeenCalledWith('/img/3.jpg')
+    expect(analyzeSceneBrightnessMock).toHaveBeenCalledWith('/img/1.jpg', 10_000)
+    expect(analyzeSceneBrightnessMock).toHaveBeenCalledWith('/img/2.jpg', 10_000)
+    expect(analyzeSceneBrightnessMock).toHaveBeenCalledWith('/img/3.jpg', 10_000)
     expect(updateRun).toHaveBeenCalledTimes(3)
   })
 

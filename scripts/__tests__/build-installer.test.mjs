@@ -132,6 +132,31 @@ afterEach(() => {
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true })
 })
 
+describe('unpacked manifest 确定性', () => {
+  it('树哈希不得依赖 localeCompare', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'unpacked-manifest-'))
+    roots.push(root)
+    fs.mkdirSync(path.join(root, 'a'))
+    fs.writeFileSync(path.join(root, 'A.txt'), 'A')
+    fs.writeFileSync(path.join(root, 'ä.txt'), 'a')
+    fs.writeFileSync(path.join(root, 'a', 'z.txt'), 'z')
+    const baseline = computeUnpackedManifest(root)
+    const localeCompare = vi.spyOn(String.prototype, 'localeCompare').mockImplementation(() => {
+      throw new Error('localeCompare must not be used')
+    })
+
+    let stable
+    try {
+      stable = computeUnpackedManifest(root)
+      expect(localeCompare).not.toHaveBeenCalled()
+    } finally {
+      localeCompare.mockRestore()
+    }
+
+    expect(stable).toEqual(baseline)
+  })
+})
+
 describe('build-installer 载荷落点', () => {
   it('默认载荷输出必须在 release/ 下，不把 zip 与清单落进 installer/ 污染工作区', () => {
     const source = fs.readFileSync(new URL('../build-installer.mjs', import.meta.url), 'utf8')

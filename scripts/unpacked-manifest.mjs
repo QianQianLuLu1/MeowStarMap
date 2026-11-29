@@ -13,7 +13,7 @@ export function computeUnpackedManifest(root) {
   const walk = (dir, prefix = '') => {
     const entries = fs
       .readdirSync(dir, { withFileTypes: true })
-      .sort((a, b) => a.name.localeCompare(b.name))
+      .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     for (const entry of entries) {
       const relative = prefix ? `${prefix}/${entry.name}` : entry.name
       const full = path.join(dir, entry.name)

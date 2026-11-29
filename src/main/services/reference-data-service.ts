@@ -1,4 +1,4 @@
-// @core-change: 参考数据更新按代次取消并在退出锁释放前排空，防止新旧实例争写共享缓存
+// @core-change: 参考数据下载改为流式限量并取消早退响应体，防止未知长度响应耗尽内存
 
 /**
  * 外部参考数据管道：manifest 检查 → 下载（完整性校验）→ aes-gcm-filebox 解密 →
@@ -731,16 +731,43 @@ async function fetchBytes(
       redirect: 'error',
       headers: { 'User-Agent': `MeowStarMap/${deps.getAppVersion()}` }
     })
-    if (!res.ok) throw new ReferenceDataHttpError(res.status)
+    const cancelBody = async (): Promise<void> => {
+      try {
+        await res.body?.cancel()
+      } catch {}
+    }
+    if (!res.ok) {
+      await cancelBody()
+      throw new ReferenceDataHttpError(res.status)
+    }
     const declaredLength = Number(res.headers.get('content-length') ?? NaN)
     if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      await cancelBody()
       throw new ReferenceDataProtocolError(`响应体超过大小上限（${declaredLength}B）`)
     }
-    const bytes = Buffer.from(await res.arrayBuffer())
-    if (bytes.length > maxBytes) {
-      throw new ReferenceDataProtocolError(`响应体超过大小上限（${bytes.length}B）`)
+    if (!res.body) return Buffer.alloc(0)
+
+    const reader = res.body.getReader()
+    const chunks: Buffer[] = []
+    let received = 0
+    try {
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        received += value.byteLength
+        if (received > maxBytes) {
+          await reader.cancel().catch(() => undefined)
+          throw new ReferenceDataProtocolError(`响应体超过大小上限（${received}B）`)
+        }
+        chunks.push(Buffer.from(value))
+      }
+    } catch (err) {
+      await reader.cancel().catch(() => undefined)
+      throw err
+    } finally {
+      reader.releaseLock()
     }
-    return bytes
+    return Buffer.concat(chunks, received)
   } finally {
     clearTimeout(timer)
     signal?.removeEventListener('abort', onAbort)

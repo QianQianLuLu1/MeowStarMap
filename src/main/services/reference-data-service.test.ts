@@ -501,6 +501,61 @@ describe('reference-data-service 异常场景', () => {
     const status = await checkForUpdate()
     expect(status.lastError).toContain('大小上限')
   })
+
+  it('未知长度响应按流式累计限量，超限即取消且不继续读取', async () => {
+    setReferenceDataConfig({ manifestMaxBytes: 4 })
+    const cancel = vi.fn()
+    let pulls = 0
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (pulls === 0) controller.enqueue(new Uint8Array([1, 2, 3, 4]))
+        else if (pulls < 10) controller.enqueue(new Uint8Array([pulls]))
+        else controller.close()
+        pulls += 1
+      },
+      cancel
+    })
+    installDeps((url) => {
+      if (url === MANIFEST_PATH_URL) return new Response(body)
+      throw new Error(`unexpected url: ${url}`)
+    })
+
+    const status = await checkForUpdate()
+
+    expect(status.lastError).toContain('大小上限')
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(pulls).toBeLessThan(10)
+  })
+
+  it('非 2xx 响应必须取消响应体', async () => {
+    const cancel = vi.fn()
+    const body = new ReadableStream({ cancel })
+    installDeps((url) => {
+      if (url === MANIFEST_PATH_URL) return new Response(body, { status: 503 })
+      throw new Error(`unexpected url: ${url}`)
+    })
+
+    const status = await checkForUpdate()
+
+    expect(status.lastError).toContain('503')
+    expect(cancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('声明长度超限时必须取消响应体', async () => {
+    setReferenceDataConfig({ manifestMaxBytes: 4 })
+    const cancel = vi.fn()
+    const body = new ReadableStream({ cancel })
+    installDeps((url) => {
+      if (url === MANIFEST_PATH_URL)
+        return new Response(body, { headers: { 'content-length': '5' } })
+      throw new Error(`unexpected url: ${url}`)
+    })
+
+    const status = await checkForUpdate()
+
+    expect(status.lastError).toContain('大小上限')
+    expect(cancel).toHaveBeenCalledTimes(1)
+  })
 })
 
 // ============================================================

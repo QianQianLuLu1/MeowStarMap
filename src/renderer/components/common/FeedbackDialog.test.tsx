@@ -133,6 +133,9 @@ describe('FeedbackDialog', () => {
       fireEvent.click(screen.getByText('common.feedbackDialog.exportButton'))
     })
     expect(screen.getByText('common.feedbackDialog.exportSuccess')).toBeTruthy()
+    expect(screen.getByText('common.feedbackDialog.exportSuccess').style.background).toBe(
+      'var(--success-bg)'
+    )
   })
 
   it('导出时传递描述与勾选到 IPC', async () => {
@@ -299,8 +302,9 @@ describe('FeedbackDialog', () => {
 
     expect(screen.getByText('common.feedbackDialog.exportSuccess')).toBeInTheDocument()
     expect(
-      screen.getByText('common.feedbackDialog.copySuccess:common.feedbackDialog.qqGroupName')
-    ).toBeInTheDocument()
+      screen.getByText('common.feedbackDialog.copySuccess:common.feedbackDialog.qqGroupName').style
+        .background
+    ).toBe('var(--success-bg)')
   })
 
   it('连续复制时旧请求不得覆盖新来源反馈', async () => {

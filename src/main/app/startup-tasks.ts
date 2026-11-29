@@ -460,7 +460,7 @@ export async function autoAnalyzeSceneTime(
           SCENE_PER_IMAGE_TIMEOUT_MS
         )
         timer.unref?.()
-        Promise.resolve(analyzeSceneBrightness(filePath))
+        Promise.resolve(analyzeSceneBrightness(filePath, SCENE_PER_IMAGE_TIMEOUT_MS))
           .then((v) => finish({ ok: true, value: v }))
           .catch(() => finish({ ok: false, value: 'unknown' }))
       })

@@ -203,7 +203,7 @@ export const FeedbackDialog: React.FC<FeedbackDialogProps> = ({ open, onClose })
           <div
             className="text-xs p-2 rounded"
             style={{
-              background: exportResult.success ? 'rgba(34, 197, 94, 0.1)' : 'var(--danger-bg)',
+              background: exportResult.success ? 'var(--success-bg)' : 'var(--danger-bg)',
               color: exportResult.success ? 'var(--success-deep)' : 'var(--danger-hover)'
             }}
           >
@@ -263,7 +263,7 @@ export const FeedbackDialog: React.FC<FeedbackDialogProps> = ({ open, onClose })
           <div
             className="text-xs p-2 rounded"
             style={{
-              background: copyResult.success ? 'rgba(34, 197, 94, 0.1)' : 'var(--danger-bg)',
+              background: copyResult.success ? 'var(--success-bg)' : 'var(--danger-bg)',
               color: copyResult.success ? 'var(--success-deep)' : 'var(--danger-hover)'
             }}
           >

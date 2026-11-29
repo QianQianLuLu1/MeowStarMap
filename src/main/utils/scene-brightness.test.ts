@@ -11,13 +11,19 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 let mockStats: () => Promise<{
   channels: Array<{ mean: number }>
 }>
+const { mockTimeout } = vi.hoisted(() => ({ mockTimeout: vi.fn() }))
 
 vi.mock('sharp', () => {
   const sharpFn = vi.fn(() => {
-    return {
+    const pipeline = {
       resize: vi.fn().mockReturnThis(),
+      timeout: vi.fn().mockImplementation((options: { seconds: number }) => {
+        mockTimeout(options)
+        return pipeline
+      }),
       stats: () => mockStats()
     }
+    return pipeline
   })
   return { default: sharpFn }
 })
@@ -34,6 +40,7 @@ import { analyzeSceneBrightness, analyzeSceneBrightnessBatch } from './scene-bri
 
 describe('scene-brightness', () => {
   beforeEach(() => {
+    mockTimeout.mockReset()
     mockStats = async () => ({ channels: [{ mean: 128 }, { mean: 128 }, { mean: 128 }] })
   })
 
@@ -126,6 +133,18 @@ describe('scene-brightness', () => {
       const sharp = (await import('sharp')).default
       await analyzeSceneBrightness('/fake/path.jpg')
       expect(sharp).toHaveBeenCalledWith('/fake/path.jpg')
+    })
+
+    it('按毫秒超时向上取整设置 sharp 原生超时', async () => {
+      await analyzeSceneBrightness('/fake/timeout.jpg', 10_000)
+      expect(mockTimeout).toHaveBeenCalledWith({ seconds: 10 })
+    })
+
+    it('非法超时回落默认 10 秒，1ms 也不会被舍为 0', async () => {
+      await analyzeSceneBrightness('/fake/default-timeout.jpg', 0)
+      await analyzeSceneBrightness('/fake/min-timeout.jpg', 1)
+      expect(mockTimeout).toHaveBeenNthCalledWith(1, { seconds: 10 })
+      expect(mockTimeout).toHaveBeenNthCalledWith(2, { seconds: 1 })
     })
 
     it('BT.601 加权亮度计算正确（极红图像高亮度）', async () => {

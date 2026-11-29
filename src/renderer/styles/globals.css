@@ -101,6 +101,7 @@
   --danger-hover: #dc2626;
   --danger-bg: rgba(239, 68, 68, 0.12);
   --success: #10b981;
+  --success-bg: rgba(34, 197, 94, 0.1);
   /* P2-U2：收藏/喜爱色与成功深色统一为变量，消除多处硬编码 */
   --favorite: #fd79a8;
   --success-deep: #16a34a;
