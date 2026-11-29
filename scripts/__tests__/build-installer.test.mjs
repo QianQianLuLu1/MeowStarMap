@@ -5,7 +5,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
-import { pathToFileURL } from 'node:url'
 import { embedPayload } from '../installer-payload.mjs'
 import { computeUnpackedManifest } from '../unpacked-manifest.mjs'
 
@@ -42,12 +41,29 @@ function createBuildFixture({ validFeed = true } = {}) {
       recordedAt: '2026-11-28T00:00:00.000Z'
     })
   )
+  // 装置无关：把真实 unpacked-manifest.mjs 复制进 fixture 的仓库同构位置，
+  // 载荷脚本用与真实 build-payload.mjs 相同的相对 import。此前用 pathToFileURL(...).href
+  // 生成跨进程 import，在 ci-linux 装置（轴 4e 把 pathToFileURL mock 成 CI 形态）下会写出
+  // file:///home/runner/... URL，spawnSync 子进程（真实宿主）在 Windows 解析必抛
+  // ERR_INVALID_FILE_URL_PATH（2026-11-29 实测 2 failed）。
+  // 读源文件必须走 createRequire 的真实 fs/path（装置轴 1/4 只 mock 测试图里的
+  // import，require 拿到的是真实宿主绑定——见 tests/ci-linux-node.setup.ts 头注），
+  // 否则 posix 形态的 path.dirname 处理 Windows 路径会拼出错误路径（ENOENT）。
+  const realFs = require_('fs')
+  const realPath = require_('path')
+  write(
+    'scripts/unpacked-manifest.mjs',
+    realFs.readFileSync(
+      realPath.join(realPath.dirname(buildInstallerPath()), 'unpacked-manifest.mjs'),
+      'utf8'
+    )
+  )
   write(
     'installer/scripts/build-payload.mjs',
     `import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
-import { computeUnpackedManifest } from ${JSON.stringify(pathToFileURL(path.join(path.dirname(buildInstallerPath()), 'unpacked-manifest.mjs')).href)}
+import { computeUnpackedManifest } from '../../scripts/unpacked-manifest.mjs'
 const args = Object.fromEntries(process.argv.slice(2).map((arg) => {
   const index = arg.indexOf('=')
   return [arg.slice(2, index), arg.slice(index + 1)]
