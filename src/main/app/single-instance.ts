@@ -115,7 +115,8 @@ export async function acquireSingleInstanceLockOrHandleFailure(): Promise<boolea
     // 新鲜 ack = 赢家事件循环活着（健康运行/启动中），静默让位不弹框。
     if (hasFreshSecondInstanceAck()) {
       diagLog('BOOT', 'fresh second-instance ack: winner alive, yielding silently without dialog')
-      app.quit()
+      // 输家尚无窗口/数据库/worker，quit 可被 before-quit 取消，故无资源清理的让位直接 exit。
+      app.exit(0)
       return false
     }
     // P0-5：已有实例运行（可能是僵尸进程持锁），提供三选项对话框
