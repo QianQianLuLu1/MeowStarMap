@@ -37,7 +37,7 @@
     "build:recycle-helper": "node scripts/build-recycle-helper.cjs",
     "preview": "electron-vite preview",
     "dist": "npm run rebuild:electron && npm run build && npm run pre-dist-check && electron-builder --publish never && npm run verify:dist",
-    "dist:win": "npm run rebuild:electron && npm run build:recycle-helper && npm run stage:nikkisync-pc && npm run build && npm run pre-dist-check && electron-builder --win --publish never && node scripts/build-installer.mjs --record-nsis-identity && npm run verify:dist && npm run verify:release",
+    "dist:win": "npm run rebuild:electron && npm run build:recycle-helper && npm run stage:nikkisync-pc && npm run build && npm run pre-dist-check && electron-builder --win --publish never && node scripts/build-installer.mjs --record-nsis-identity && npm run verify:dist",
     "dist:win:installer": "npm run rebuild:electron && npm run build && npm run pre-dist-check && electron-builder --win --dir && node scripts/build-installer.mjs",
     "build:installer": "node scripts/build-installer.mjs",
     "rebuild:electron": "electron-rebuild --force --only better-sqlite3",

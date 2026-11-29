@@ -16,8 +16,9 @@ describe('发布链契约', () => {
     expect(pkg.scripts[name]).toContain('npm run pre-dist-check')
   })
 
-  it('完整 Windows 链必须经过严格发布校验', () => {
-    expect(pkg.scripts['dist:win']).toContain('npm run verify:release')
+  it('完整 Windows 链必须经过 asar 校验，严格发布校验在安装器生成后执行', () => {
+    expect(pkg.scripts['dist:win']).toContain('npm run verify:dist')
+    expect(pkg.scripts['dist:win']).not.toContain('npm run verify:release')
   })
 
   it('E2E 副本写入诊断文件时 canonical 树哈希不变且日志保留', () => {
