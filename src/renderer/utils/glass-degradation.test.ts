@@ -152,6 +152,72 @@ describe('detectSoftwareRendering', () => {
     await expect(detectSoftwareRendering()).resolves.toBe(true)
     expect(getGpuStatus).toHaveBeenCalledTimes(1)
   })
+
+  // ===== 缺陷回归：探针缺失 / 载荷格式异常必须按探针失败处理 =====
+  // 原实现用可选链调用探针：探针缺失返回 undefined、载荷 null/非对象/缺
+  // hardwareAcceleration 时 Boolean(status && …) 直接得 false，被静默判为
+  // 「GPU 正常」，绕过预注入 glass-lite 兜底——软件渲染设备会被打回 rich 白闪。
+  const installApiWithoutProbe = () => {
+    ;(window as unknown as { electronAPI: unknown }).electronAPI = { app: {} }
+  }
+
+  it('(缺陷回归) 探针缺失（app.getGpuStatus 不存在）+ 预注入 glass-lite → true', async () => {
+    document.documentElement.classList.add('glass-lite')
+    installApiWithoutProbe()
+    expect(await detectSoftwareRendering()).toBe(true)
+  })
+
+  it('探针缺失且无预注入类 → false（fail-open 语义不变）', async () => {
+    installApiWithoutProbe()
+    expect(await detectSoftwareRendering()).toBe(false)
+  })
+
+  it('(缺陷回归) electronAPI 整体缺失 + 预注入 glass-lite → true（探针缺失按探针失败处理）', async () => {
+    document.documentElement.classList.add('glass-lite')
+    expect(await detectSoftwareRendering()).toBe(true)
+  })
+
+  it('(缺陷回归) 载荷 null + 预注入 glass-lite → true（格式异常按探针失败处理）', async () => {
+    document.documentElement.classList.add('glass-lite')
+    installApi(async () => null as unknown as GpuStatusLike)
+    expect(await detectSoftwareRendering()).toBe(true)
+  })
+
+  it('(缺陷回归) 载荷非对象 + 预注入 glass-lite → true', async () => {
+    document.documentElement.classList.add('glass-lite')
+    installApi(async () => 'gpu-ok' as unknown as GpuStatusLike)
+    expect(await detectSoftwareRendering()).toBe(true)
+  })
+
+  it('(缺陷回归) 缺 hardwareAcceleration + 预注入 glass-lite → true', async () => {
+    document.documentElement.classList.add('glass-lite')
+    installApi(async () => ({ fallback: { compatLevel: 0 } }) as unknown as GpuStatusLike)
+    expect(await detectSoftwareRendering()).toBe(true)
+  })
+
+  it('(缺陷回归) hardwareAcceleration.enabled 非布尔 + 预注入 glass-lite → true', async () => {
+    document.documentElement.classList.add('glass-lite')
+    installApi(
+      async () => ({ hardwareAcceleration: { enabled: 'yes' } }) as unknown as GpuStatusLike
+    )
+    expect(await detectSoftwareRendering()).toBe(true)
+  })
+
+  it('载荷格式异常且无预注入类 → false（不误降级硬件设备）', async () => {
+    installApi(async () => null as unknown as GpuStatusLike)
+    expect(await detectSoftwareRendering()).toBe(false)
+  })
+
+  it('(缺陷回归) compatLevel 非数字 → 按探针失败处理（原实现字符串比较会误判软件渲染）', async () => {
+    installApi(
+      async () =>
+        ({
+          hardwareAcceleration: { enabled: true },
+          fallback: { compatLevel: '2' }
+        }) as unknown as GpuStatusLike
+    )
+    expect(await detectSoftwareRendering()).toBe(false)
+  })
 })
 
 describe('applyGlassMode', () => {

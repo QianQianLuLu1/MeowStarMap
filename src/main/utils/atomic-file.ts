@@ -32,6 +32,10 @@ export async function removeTempFileQuietly(tmpPath: string): Promise<void> {
  * @param write 目标写入函数，入参为同目录临时文件路径；必须把完整内容写入该路径，
  *   抛错时本函数自动清理临时文件并向上抛出，最终路径保持原状不被触碰。
  *   返回值仅用于 await 完成时机（如 sharp toFile 的 OutputInfo），不参与 rename 逻辑。
+ * @param isCurrent 可选代次校验：rename 之前与**完成之后**各校验一次——后者覆盖
+ *   rename 的异步等待窗口，等待期间代次变化时不得把过期代次报告为已提交。
+ * @returns true = 已提交且完成时仍为当前代次；false = 因代次失效未提交/提交已过期
+ *   （调用方按未提交处理，不得把本次内容当作当前状态）。
  */
 export async function writeFileAtomic(
   finalPath: string,
@@ -46,6 +50,12 @@ export async function writeFileAtomic(
       return false
     }
     await fsp.rename(tmpPath, finalPath)
+    // 代次校验必须覆盖 rename 的异步等待窗口：预检通过后、rename 完成前
+    // 代次可能变化，完成后复检，过期代次不得报告为已提交（tmp 已 rename 走，
+    // 无临时文件可清，仅改写返回值让调用方按未提交处理）。
+    if (isCurrent && !isCurrent()) {
+      return false
+    }
     return true
   } catch (err) {
     await removeTempFileQuietly(tmpPath)

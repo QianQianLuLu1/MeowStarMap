@@ -10,6 +10,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import fs from 'fs'
+import fsp from 'fs/promises'
 import os from 'os'
 import path from 'path'
 import { writeFileAtomic, writeFileAtomicSync, tempSiblingPath } from './atomic-file'
@@ -97,6 +98,55 @@ describe('writeFileAtomic（N2 原子落盘）', () => {
 
     expect(committed).toBe(false)
     expect(fs.readFileSync(finalPath).equals(oldBytes)).toBe(true)
+    expect(tmpResidue()).toHaveLength(0)
+  })
+
+  // ===== 缺陷回归：代次校验必须覆盖 rename 的异步等待窗口 =====
+  // 原实现只在 rename 之前检查 isCurrent：检查通过后、rename 完成前代次变化
+  // 会漏检，过期代次仍被报告为「已提交」（true），调用方会把过期内容当作当前缓存。
+  it('(缺陷回归) rename 等待窗口内代次失效 → 返回 false，不得把过期代次报告为已提交', async () => {
+    fs.mkdirSync(tmpRoot, { recursive: true })
+    let current = true
+    const realRename = fsp.rename.bind(fsp)
+    const spy = vi.spyOn(fsp, 'rename').mockImplementation(((
+      from: Parameters<typeof fsp.rename>[0],
+      to: Parameters<typeof fsp.rename>[1]
+    ) => {
+      // 模拟 rename 异步等待期间新代次提交（预检已通过，此处才翻转）
+      current = false
+      return realRename(from, to)
+    }) as unknown as typeof fsp.rename)
+    try {
+      const committed = await writeFileAtomic(
+        finalPath,
+        async (tmp) => {
+          fs.writeFileSync(tmp, Buffer.alloc(8, 0x33))
+        },
+        () => current
+      )
+      // 修复前：检查点只在 rename 之前 → true（漏检）；修复后：rename 完成后复检 → false
+      expect(committed).toBe(false)
+    } finally {
+      spy.mockRestore()
+    }
+    // rename 本身已完成：内容完整落盘、无临时残留；但调用方得知「未提交」
+    expect(fs.existsSync(finalPath)).toBe(true)
+    expect(fs.statSync(finalPath).size).toBe(8)
+    expect(tmpResidue()).toHaveLength(0)
+  })
+
+  it('边界：rename 完成后代次仍有效 → 返回 true（钉住提交契约）', async () => {
+    fs.mkdirSync(tmpRoot, { recursive: true })
+    const current = true
+    const committed = await writeFileAtomic(
+      finalPath,
+      async (tmp) => {
+        fs.writeFileSync(tmp, Buffer.alloc(8, 0x33))
+      },
+      () => current
+    )
+    expect(committed).toBe(true)
+    expect(fs.existsSync(finalPath)).toBe(true)
     expect(tmpResidue()).toHaveLength(0)
   })
 
