@@ -46,7 +46,7 @@
 
 【同步】（2026-10-30 新增，对应 2.5.6-beta 的路径裁剪定版）
 [ ] 设置页开启同步服务后，手机扫码可完成配对；同步图库能加载出缩略图与元数据
-[ ] 开发者工具 Network/IPC 响应里**不含本机绝对路径**（无 `D:\` / `C:\Users\` 形态的 `sourcePath`/`sourceFolder`）——委托层裁键是本版本的交付判据，肉眼复核一次
+[ ] 查询 DTO 保持上游零转换，本仓不额外追加 `sourcePath`/`sourceFolder`；`get-resource-records mode='path'` 可按设计返回本机绝对路径用于 `media://` 授权，但不得把该路径映射写入同步 Network 载荷（`/v1/assets` 的 `sourcePath`/`sourceFolder` 属上游协议字段，不与本地授权表混为一谈）
 [ ] 停止同步服务后配对码不可得、设备列表按前置条件失败（不留可用的旧会话）
 
 【托盘】（2026-11-14 新增，对应 2.5.7 的 windows-shell 对齐；打包模式执行）

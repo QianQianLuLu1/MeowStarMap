@@ -421,9 +421,10 @@ export type UpdateStage =
  * 更新失败的归类（2026-11-05 新增，可选字段，旧客户端忽略即可）：
  *   - `network`：连不上更新源（DNS / 拒连 / 超时 / TLS 证书 / 5xx / 429）
  *   - `source`：连得上，但更新源未就绪（缺 latest.yml / 无已发布版本 / feed 解析失败 / 4xx）
- * 渲染层据此区分「当前网络繁忙」与「未获取到可用的更新信息」，避免把发布问题报成用户网络问题。
+ *   - `install`：更新包已下载，但本地安装器启动失败
+ * 渲染层据此区分网络、更新源与安装器启动问题，避免把本地故障报成用户网络问题。
  */
-export type UpdateErrorKind = 'network' | 'source'
+export type UpdateErrorKind = 'network' | 'source' | 'install'
 
 /** 主进程 → 渲染端 的更新事件载荷（app:update 通道） */
 export interface UpdatePayload {

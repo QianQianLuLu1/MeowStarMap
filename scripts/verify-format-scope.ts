@@ -4,8 +4,8 @@
 // prettier 的范围"，让只读的格式检查与实际提交闸门保持同一口径——钩子不格式化的路径
 // （如 docs/**、.qoder/**、scripts/AGENTS.md）也不会在这里被判失败。
 //
-// 设计取舍：不引入 micromatch / picomatch 依赖，只解析仓库实际使用的四种键形态：
-//   目录作用域 + 花括号多扩展名 / 目录作用域 + 单扩展名 / 根作用域花括号 / 根作用域单扩展名
+// 设计取舍：不引入 micromatch / picomatch 依赖，只解析仓库实际使用的键形态：
+//   目录作用域 + 花括号多扩展名 / 目录作用域 + 单扩展名 / 根作用域花括号 / 根作用域单扩展名 / 字面文件路径
 // 遇到无法解析的键返回 null，由调用方输出 ⚠ 告警（宁可显式提示，不做静默猜测）；
 // scripts/__tests__/verify-format-scope.test.ts 中的配置契约测试会在键形态漂移时先失败。
 //
@@ -17,12 +17,16 @@ export interface FormatScopeRule {
   dir: string | null
   /** 允许的扩展名（不含点，小写） */
   exts: string[]
+  /** 字面文件路径；存在时只匹配该文件 */
+  file?: string
 }
 
 // 目录作用域：`<dir>/**/*.{a,b}` 或 `<dir>/**/*.a`；dir 允许多级与以点开头的目录名
 const DIR_SCOPED = /^([^/]*(?:\/[^/]+)*)\/\*\*\/\*\.(?:\{([A-Za-z0-9,]+)\}|([A-Za-z0-9]+))$/
 // 根作用域：`*.{a,b}` 或 `*.a`（键中不含 `/`，故只匹配仓库根一层）
 const ROOT_SCOPED = /^\*\.(?:\{([A-Za-z0-9,]+)\}|([A-Za-z0-9]+))$/
+// 字面文件路径：`README.md` 或 `scripts/build-installer.mjs`
+const EXACT_FILE = /^([^/]*(?:\/[^/]+)*)\.([A-Za-z0-9]+)$/
 
 function splitExts(raw: string | undefined): string[] {
   if (!raw) return []
@@ -34,7 +38,7 @@ function splitExts(raw: string | undefined): string[] {
 
 /**
  * 解析单个 lint-staged 键为格式作用域规则。
- * @returns 规则；键形态不受支持（否定 glob、无 glob 的字面路径、未闭合花括号等）时返回 null
+ * @returns 规则；键形态不受支持（否定 glob、无扩展名字面路径、未闭合花括号等）时返回 null
  */
 export function parseFormatScopeKey(key: string): FormatScopeRule | null {
   if (typeof key !== 'string') return null
@@ -50,6 +54,16 @@ export function parseFormatScopeKey(key: string): FormatScopeRule | null {
   const rootScoped = ROOT_SCOPED.exec(k)
   if (rootScoped) {
     return { dir: null, exts: splitExts(rootScoped[1] ?? rootScoped[2]) }
+  }
+
+  const exactFile = EXACT_FILE.exec(k)
+  if (exactFile && !/[*?{}[\]]/.test(k)) {
+    const slash = exactFile[1].lastIndexOf('/')
+    return {
+      dir: slash < 0 ? null : exactFile[1].slice(0, slash),
+      exts: splitExts(exactFile[2]),
+      file: k
+    }
   }
 
   return null
@@ -78,6 +92,7 @@ function toPosix(p: string): string {
 }
 
 function matchesRule(rule: FormatScopeRule, file: string): boolean {
+  if (rule.file !== undefined) return file === rule.file
   const dot = file.lastIndexOf('.')
   if (dot < 0) return false
   const ext = file.slice(dot + 1).toLowerCase()

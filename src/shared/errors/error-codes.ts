@@ -1,3 +1,4 @@
+// @core-change: 新增本地安装器启动失败固定错误码以支持更新错误独立归类
 /**
  * 错误码集中定义
  *
@@ -42,7 +43,9 @@ export const ERROR_CODES = {
   /** 数据库异常（连接失败 / SQL 错误 / 事务冲突 / 数据损坏） */
   DATABASE_ERROR: 'APP_DATABASE_ERROR',
   /** 文件系统异常（读写失败 / 权限不足 / 磁盘满 / 路径不存在） */
-  FILE_SYSTEM_ERROR: 'APP_FILE_SYSTEM_ERROR'
+  FILE_SYSTEM_ERROR: 'APP_FILE_SYSTEM_ERROR',
+  /** 外部安装器启动失败（spawn / 路径校验 / 子进程异步 error） */
+  INSTALLER_LAUNCH_FAILED: 'APP_INSTALLER_LAUNCH_FAILED'
 } as const
 
 /** 错误码字面量类型 */
@@ -82,6 +85,7 @@ export const CODE_TO_CATEGORY: Readonly<Record<string, ErrorCategory>> = Object.
   [ERROR_CODES.UNAUTHORIZED]: ErrorCategory.Permission,
   [ERROR_CODES.DATABASE_ERROR]: ErrorCategory.Database,
   [ERROR_CODES.FILE_SYSTEM_ERROR]: ErrorCategory.FileSystem,
+  [ERROR_CODES.INSTALLER_LAUNCH_FAILED]: ErrorCategory.Internal,
   [ERROR_CODES.INTERNAL_ERROR]: ErrorCategory.Internal,
   [ERROR_CODES.CONFLICT]: ErrorCategory.Internal,
   [ERROR_CODES.CANCELED]: ErrorCategory.Internal,

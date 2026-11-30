@@ -227,7 +227,7 @@ MeowStarMap/
 │   │   │   ├── OutfitGalleryPage.tsx # Outfit gallery
 │   │   │   ├── ResonanceRecordsPage.tsx # Resonance Records (2.5.0)
 │   │   │   ├── settings/           # Settings sub-sections
-│   │   └── sync-gallery/       # Sync gallery (SyncGalleryPage / SyncServicePage / toolbar and asset drawer)
+│   │   └── sync-gallery/       # Sync Service console (Connect / Settings / Organizer / Inspiration / About)
 │   │   ├── hooks/             # Custom React Hooks
 │   │   ├── stores/            # Zustand state management
 │   │   ├── i18n/              # Internationalization (12 languages)
@@ -350,7 +350,7 @@ Use [DB Browser for SQLite](https://sqlitebrowser.org/) to open and inspect it.
 npm run typecheck
 ```
 
-Runs TypeScript type-checking across the project; emits no files.
+Runs TypeScript type-checking across the project: `tsc -b` checks the src layers and emits to `.cache/tsmain` (isolated from `dist/main`), `tsc -p tsconfig.scripts.json` checks the scripts tooling, and `tsc --noEmit -p installer/tsconfig.json` checks the installer frontend.
 
 ### 4.7 Lint
 
@@ -802,9 +802,11 @@ npx electron-builder --win --publish never
 > npm run pre-dist-check
 > npx electron-builder --win --publish never
 > npm run verify:dist
+> npm run build:installer # reuse the same win-unpacked for payload, Tauri exe and dual feeds; strict verification runs automatically
+> npm run verify:release  # require NSIS/Tauri/payload/manifest/dual feeds to agree again
 > ```
 >
-> `npm run dist:win` is equivalent to the six steps above (`npm run build` = `clean` + `electron-vite build` + writing `dist/main/package.json`; the `clean` step may fail on this machine due to the Safe-Delete gateway — see [2.6](#26-build-artifacts-no-installer)).
+> `npm run dist:win` is equivalent to the first six steps above (`npm run build` = `clean` + `electron-vite build` + writing `dist/main/package.json`; the `clean` step may fail on this machine due to the Safe-Delete gateway — see [2.6](#26-build-artifacts-no-installer)). A formal dual-package release must reuse that single `release/win-unpacked`; do not use `dist:win:installer`, which rebuilds the directory.
 
 ### 7.4 Output Location
 
@@ -812,8 +814,13 @@ After packaging:
 
 ```
 release/
-├── MeowStarMap-Setup-2.5.7.exe  # NSIS installer (artifactName: MeowStarMap-Setup-${version}.${ext})
-└── builder-effective-config.yaml             # build config snapshot
+├── MeowStarMap-Setup-2.5.7.exe      # NSIS installer (artifactName: MeowStarMap-Setup-${version}.${ext})
+├── MeowStarMap-Installer-2.5.7.exe  # Tauri single-file installer with embedded payload
+├── payload.zip                      # payload from the same win-unpacked
+├── payload.zip.json                 # version/file/format/size/sha256 manifest
+├── latest.yml                       # official update metadata pointing to the Tauri exe
+├── latest-installer.yml             # byte-identical compatibility metadata
+└── builder-effective-config.yaml    # electron-builder config snapshot
 ```
 
 ### 7.5 Build Config (`build` field in `package.json`)

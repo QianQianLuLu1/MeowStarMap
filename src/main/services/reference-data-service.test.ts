@@ -581,6 +581,34 @@ describe('reference-data-service 边界场景', () => {
     expect(callCount(MANIFEST_PATH_URL)).toBe(1)
   })
 
+  it('dispose 后旧代更新不得提交包或 meta，避免与新实例争写共享缓存', async () => {
+    const dbBytes = encryptFileboxForTest(buildDbBytes())
+    let releaseManifest: ((response: Response) => void) | undefined
+    installDeps((url) => {
+      if (url === MANIFEST_PATH_URL) {
+        return new Promise<Response>((resolve) => {
+          releaseManifest = resolve
+        })
+      }
+      if (url === DB_URL) return jsonResponse(dbBytes)
+      if (url === BIN_URL) return jsonResponse(Buffer.from('bin'))
+      throw new Error(`unexpected url: ${url}`)
+    })
+
+    const pending = checkForUpdate()
+    await vi.waitFor(() => expect(callCount(MANIFEST_PATH_URL)).toBe(1))
+    disposeReferenceDataService()
+    installDeps((url) => {
+      if (url === MANIFEST_PATH_URL) return jsonResponse(manifestBody([]))
+      throw new Error(`unexpected url: ${url}`)
+    })
+    releaseManifest!(jsonResponse(manifestBody(defaultManifest(dbBytes))))
+    await pending
+
+    expect(existsSync(path.join(root, 'reference-data', 'packages', 'nuan5_database'))).toBe(false)
+    expect(existsSync(path.join(root, 'reference-data', 'meta.json'))).toBe(false)
+  })
+
   it('并发 checkForUpdate 串行执行（下载不并发写同一包目录）', async () => {
     const dbBytes = encryptFileboxForTest(buildDbBytes())
     let inFlight = 0

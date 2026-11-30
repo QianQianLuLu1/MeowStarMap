@@ -17,8 +17,9 @@ export const Histogram: React.FC<HistogramProps> = ({ imageSrc, className = '' }
   const [error, setError] = useState(false)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const imgRef = useRef<HTMLImageElement | null>(null)
+  const generationRef = useRef(0)
 
-  const drawHistogram = (img: HTMLImageElement) => {
+  const drawHistogram = (img: HTMLImageElement, generation: number) => {
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
@@ -75,11 +76,13 @@ export const Histogram: React.FC<HistogramProps> = ({ imageSrc, className = '' }
       drawChannel(b, CHANNEL_COLORS.b.stroke)
       drawChannel(l, CHANNEL_COLORS.rgb.stroke)
     } catch {
-      setError(true)
+      if (generationRef.current === generation) setError(true)
     }
   }
 
   useEffect(() => {
+    const generation = ++generationRef.current
+    setError(false)
     if (timerRef.current) {
       clearTimeout(timerRef.current)
       timerRef.current = null
@@ -109,10 +112,12 @@ export const Histogram: React.FC<HistogramProps> = ({ imageSrc, className = '' }
       }
       imgRef.current = img
       img.onload = () => {
-        drawHistogram(img)
-        imgRef.current = null
+        if (generationRef.current !== generation) return
+        drawHistogram(img, generation)
+        if (generationRef.current === generation) imgRef.current = null
       }
       img.onerror = () => {
+        if (generationRef.current !== generation) return
         setError(true)
         imgRef.current = null
       }
@@ -120,6 +125,7 @@ export const Histogram: React.FC<HistogramProps> = ({ imageSrc, className = '' }
     }, DEBOUNCE_MS)
 
     return () => {
+      generationRef.current += 1
       if (timerRef.current) {
         clearTimeout(timerRef.current)
       }

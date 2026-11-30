@@ -1,4 +1,4 @@
-// @core-change: 图片类别去除类型强转，改用 shared 守卫做 fail-closed 校验
+// @core-change: 参考数据更新按代次取消并在退出锁释放前排空，防止新旧实例争写共享缓存
 
 /**
  * 外部参考数据管道：manifest 检查 → 下载（完整性校验）→ aes-gcm-filebox 解密 →
@@ -134,6 +134,13 @@ class ReferenceDataChecksumError extends Error {
   }
 }
 
+class ReferenceDataDisposedError extends Error {
+  constructor() {
+    super('reference data service disposed')
+    this.name = 'ReferenceDataDisposedError'
+  }
+}
+
 interface ManifestFile {
   path: string
   downloadLink: string
@@ -173,6 +180,13 @@ let updating = false
 let lastFailedAt = 0
 /** 更新串行链（对齐上游 `_updateTail`：并发调用排队执行） */
 let updateTail: Promise<ReferenceDataStatus> = Promise.resolve(buildStatus())
+let activeUpdate: Promise<ReferenceDataStatus> | null = null
+let activeAbort: AbortController | null = null
+let generation = 0
+
+function assertCurrentGeneration(expected: number): void {
+  if (generation !== expected) throw new ReferenceDataDisposedError()
+}
 
 // ============================================================
 // 路径布局（<userData>/reference-data/…）
@@ -247,8 +261,18 @@ export function checkForUpdate(opts?: {
   manifestBaseUrl?: string
 }): Promise<ReferenceDataStatus> {
   // 串行链：前一次完成（无论成败）后才发起下一次，防并发下载写同一包目录
-  const next = updateTail.catch(() => undefined).then(() => updateOnce(opts ?? {}))
+  const currentGeneration = generation
+  const controller = new AbortController()
+  activeAbort = controller
+  const next = updateTail
+    .catch(() => undefined)
+    .then(() => updateOnce(opts ?? {}, currentGeneration, controller.signal))
+    .finally(() => {
+      if (activeAbort === controller) activeAbort = null
+      if (activeUpdate === next) activeUpdate = null
+    })
   updateTail = next
+  activeUpdate = next
   return next
 }
 
@@ -266,6 +290,9 @@ export function getNetworkImageTemplates(): NetworkImageTemplateInfo[] {
 
 /** 清空内存状态并恢复默认配置/注入；应用退出与测试重置用 */
 export function disposeReferenceDataService(): void {
+  generation += 1
+  activeAbort?.abort(new ReferenceDataDisposedError())
+  activeAbort = null
   index = null
   indexLoaded = false
   installedVersions.clear()
@@ -276,6 +303,11 @@ export function disposeReferenceDataService(): void {
   updateTail = Promise.resolve(buildStatus())
   deps = { ...DEFAULT_DEPS }
   config = { ...DEFAULT_REFERENCE_DATA_CONFIG }
+}
+
+/** 退出锁释放前等待已被 dispose 取消的更新结束；调用方负责超时兜底。 */
+export async function waitForReferenceDataIdle(): Promise<void> {
+  await activeUpdate?.catch(() => undefined)
 }
 
 // ============================================================
@@ -363,10 +395,15 @@ function loadIndexFromDiskSync(): boolean {
 // 更新主流程（串行链内执行）
 // ============================================================
 
-async function updateOnce(opts: {
-  force?: boolean
-  manifestBaseUrl?: string
-}): Promise<ReferenceDataStatus> {
+async function updateOnce(
+  opts: {
+    force?: boolean
+    manifestBaseUrl?: string
+  },
+  currentGeneration: number,
+  signal: AbortSignal
+): Promise<ReferenceDataStatus> {
+  assertCurrentGeneration(currentGeneration)
   ensureDiskStateSync()
 
   if (!opts.force && deps.now() - lastFailedAt < config.retryCooldownMs) {
@@ -378,29 +415,38 @@ async function updateOnce(opts: {
   // 若在 finally 中复位会让返回的状态恒为 updating:true
   updating = true
   try {
-    await runUpdate(opts)
+    await runUpdate(opts, currentGeneration, signal)
+    assertCurrentGeneration(currentGeneration)
   } catch (err) {
+    if (currentGeneration !== generation) return buildStatus()
     // 失败簿记集中在此；串行链要求本函数永不 reject
     lastFailedAt = deps.now()
     lastCheckedAt = new Date(deps.now()).toISOString()
     lastError = describeError(err)
     logger.warn(`[ReferenceData] 更新失败，沿用本地缓存（降级）：${lastError}`)
-    await writeMeta()
+    await writeMeta(currentGeneration)
   } finally {
-    updating = false
+    if (currentGeneration === generation) updating = false
   }
   return buildStatus()
 }
 
 /** 更新主体（可抛错；簿记由 updateOnce 的 catch 统一收口） */
-async function runUpdate(opts: { force?: boolean; manifestBaseUrl?: string }): Promise<void> {
+async function runUpdate(
+  opts: { force?: boolean; manifestBaseUrl?: string },
+  currentGeneration: number,
+  signal: AbortSignal
+): Promise<void> {
   const manifestBaseUrl = (opts.manifestBaseUrl ?? '').trim() || config.defaultManifestBaseUrl
-  const packages = await fetchManifest(manifestBaseUrl)
+  const packages = await fetchManifest(manifestBaseUrl, currentGeneration, signal)
+  assertCurrentGeneration(currentGeneration)
 
   let nuan5Changed = false
   for (const pkg of packages) {
+    assertCurrentGeneration(currentGeneration)
     if (installedVersions.get(pkg.id) === pkg.versionId) continue // 命中缓存：标记文件存在即版本就绪
-    await installPackage(pkg)
+    await installPackage(pkg, currentGeneration, signal)
+    assertCurrentGeneration(currentGeneration)
     installedVersions.set(pkg.id, pkg.versionId)
     if (pkg.id === NUAN5_DATABASE_PACKAGE_ID) nuan5Changed = true
   }
@@ -408,25 +454,31 @@ async function runUpdate(opts: { force?: boolean; manifestBaseUrl?: string }): P
   // 索引就绪：nuan5_database 变更后重建；存在已装版本但索引未加载时兜底加载。
   // 加载失败（数据损坏）→ loadIndexFromDiskSync 已删包自愈并记 lastError
   if ((nuan5Changed || !index) && installedVersions.get(NUAN5_DATABASE_PACKAGE_ID)) {
+    assertCurrentGeneration(currentGeneration)
     if (!loadIndexFromDiskSync()) {
       throw new ReferenceDataProtocolError(lastError ?? `v1.db 加载失败`)
     }
   }
 
+  assertCurrentGeneration(currentGeneration)
   lastError = null
   lastCheckedAt = new Date(deps.now()).toISOString()
-  await writeMeta()
+  await writeMeta(currentGeneration)
   logger.debug(`[ReferenceData] 检查完成：${packages.length} 包`)
 }
 
 /** 诊断信息落盘（版本真相源在标记文件，这里只存 lastCheckedAt/lastError） */
-async function writeMeta(): Promise<void> {
+async function writeMeta(currentGeneration: number): Promise<void> {
   try {
+    assertCurrentGeneration(currentGeneration)
     await fsp.mkdir(rootDir(), { recursive: true })
+    assertCurrentGeneration(currentGeneration)
     await writeFileAtomic(metaPath(), async (tmpPath) => {
+      assertCurrentGeneration(currentGeneration)
       await fsp.writeFile(tmpPath, JSON.stringify({ lastCheckedAt, lastError }, null, 2), 'utf-8')
     })
   } catch (err) {
+    if (currentGeneration !== generation || err instanceof ReferenceDataDisposedError) return
     logger.warn(`[ReferenceData] meta.json 写入失败（忽略）：${describeError(err)}`)
   }
 }
@@ -435,10 +487,15 @@ async function writeMeta(): Promise<void> {
 // manifest 获取与校验
 // ============================================================
 
-async function fetchManifest(manifestBaseUrl: string): Promise<ManifestPackage[]> {
+async function fetchManifest(
+  manifestBaseUrl: string,
+  currentGeneration: number,
+  signal: AbortSignal
+): Promise<ManifestPackage[]> {
   const url = `${manifestBaseUrl.replace(/\/+$/, '')}${config.manifestPath}`
   try {
-    const body = await fetchBytes(url, config.manifestTimeoutMs, config.manifestMaxBytes)
+    const body = await fetchBytes(url, config.manifestTimeoutMs, config.manifestMaxBytes, signal)
+    assertCurrentGeneration(currentGeneration)
     const parsed: unknown = JSON.parse(body.toString('utf-8'))
     return parseManifest(parsed)
   } catch (err) {
@@ -546,19 +603,29 @@ function validateSha256(value: unknown): string | null {
 // 下载与原子提交（staging 目录 → 标记文件 → rename，对齐上游 `_downloadUpdate`/`_commitUpdate`）
 // ============================================================
 
-async function installPackage(pkg: ManifestPackage): Promise<void> {
+async function installPackage(
+  pkg: ManifestPackage,
+  currentGeneration: number,
+  signal: AbortSignal
+): Promise<void> {
+  assertCurrentGeneration(currentGeneration)
   await fsp.mkdir(packagesDir(), { recursive: true })
+  assertCurrentGeneration(currentGeneration)
   const staging = await fsp.mkdtemp(path.join(packagesDir(), `.${pkg.id}.staging-`))
+  assertCurrentGeneration(currentGeneration)
   let committed = false
   try {
     for (const file of pkg.files) {
+      assertCurrentGeneration(currentGeneration)
       const target = path.join(staging, file.path)
       await fsp.mkdir(path.dirname(target), { recursive: true })
-      await downloadFileWithRetry(file, target)
+      await downloadFileWithRetry(file, target, currentGeneration, signal)
     }
+    assertCurrentGeneration(currentGeneration)
     // 版本标记随 staging 一起提交：标记存在 = 该版本文件齐全
     await fsp.writeFile(path.join(staging, pkg.versionId), '', 'utf-8')
-    await commitPackage(staging, pkg.id)
+    assertCurrentGeneration(currentGeneration)
+    await commitPackage(staging, pkg.id, currentGeneration)
     committed = true
   } finally {
     if (!committed) {
@@ -568,18 +635,26 @@ async function installPackage(pkg: ManifestPackage): Promise<void> {
 }
 
 /** 原子提交：旧目录先改名 backup，staging rename 就位后删除 backup；回滚失败如实上抛 */
-async function commitPackage(staging: string, id: string): Promise<void> {
+async function commitPackage(
+  staging: string,
+  id: string,
+  currentGeneration: number
+): Promise<void> {
   const finalDir = packageDir(id)
+  assertCurrentGeneration(currentGeneration)
   if (!(await pathExists(finalDir))) {
+    assertCurrentGeneration(currentGeneration)
     await fsp.rename(staging, finalDir)
     return
   }
+  assertCurrentGeneration(currentGeneration)
   const backup = path.join(
     packagesDir(),
     `.${id}.backup-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   )
   await fsp.rename(finalDir, backup)
   try {
+    assertCurrentGeneration(currentGeneration)
     await fsp.rename(staging, finalDir)
   } catch (err) {
     try {
@@ -594,10 +669,22 @@ async function commitPackage(staging: string, id: string): Promise<void> {
 }
 
 /** 单文件下载 + sha256 校验（字段存在时；不符重下一次，对齐总计划 §8.3） */
-async function downloadFileWithRetry(file: ManifestFile, savePath: string): Promise<void> {
+async function downloadFileWithRetry(
+  file: ManifestFile,
+  savePath: string,
+  currentGeneration: number,
+  signal: AbortSignal
+): Promise<void> {
   for (let attempt = 1; attempt <= 2; attempt++) {
     try {
-      const bytes = await fetchBytes(file.downloadLink, config.fileTimeoutMs, config.fileMaxBytes)
+      assertCurrentGeneration(currentGeneration)
+      const bytes = await fetchBytes(
+        file.downloadLink,
+        config.fileTimeoutMs,
+        config.fileMaxBytes,
+        signal
+      )
+      assertCurrentGeneration(currentGeneration)
       if (file.sha256) {
         const actual = createHash('sha256').update(bytes).digest('hex')
         if (actual !== file.sha256) {
@@ -623,9 +710,17 @@ async function downloadFileWithRetry(file: ManifestFile, savePath: string): Prom
 // 字节获取与解密解码
 // ============================================================
 
-async function fetchBytes(url: string, timeoutMs: number, maxBytes: number): Promise<Buffer> {
+async function fetchBytes(
+  url: string,
+  timeoutMs: number,
+  maxBytes: number,
+  signal?: AbortSignal
+): Promise<Buffer> {
   assertSafeRemoteUrl(url)
   const controller = new AbortController()
+  const onAbort = (): void => controller.abort(signal?.reason)
+  if (signal?.aborted) onAbort()
+  else signal?.addEventListener('abort', onAbort, { once: true })
   const timer = setTimeout(
     () => controller.abort(new ReferenceDataProtocolError(`请求超时`)),
     timeoutMs
@@ -648,6 +743,7 @@ async function fetchBytes(url: string, timeoutMs: number, maxBytes: number): Pro
     return bytes
   } finally {
     clearTimeout(timer)
+    signal?.removeEventListener('abort', onAbort)
   }
 }
 

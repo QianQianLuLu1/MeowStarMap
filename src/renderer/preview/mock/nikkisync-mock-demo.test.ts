@@ -38,6 +38,15 @@ describe('nikkisync-mock 演示态（URL ?demo=sync）', () => {
     expect(status.available).toBe(true)
   })
 
+  it('停止服务后状态与配对能力同步关闭', async () => {
+    const ns = await loadDemoMock()
+    await ns.startServer()
+    await ns.stopServer()
+
+    expect(await ns.getServerStatus()).toMatchObject({ available: true, running: false })
+    expect(await ns.getPairingCode()).toEqual({})
+  })
+
   it('正常：previewSyncAccount 按 assetId 返回单个契约对象（非数组——页面读 preview?.sourcePath）', async () => {
     const ns = await loadDemoMock()
     const preview = (await ns.previewSyncAccount({ assetId: 'demo-asset-s1' })) as Record<

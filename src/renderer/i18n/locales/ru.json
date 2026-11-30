@@ -1362,6 +1362,7 @@
       "updateTitle": "Обновление",
       "updateNetworkBusy": "Сеть перегружена. Нажмите OK, чтобы открыть официальный сайт.",
       "updateSourceUnavailable": "Не удалось получить данные об обновлении. Нажмите OK, чтобы открыть официальный сайт.",
+      "updateInstallerLaunchFailed": "Не удалось запустить установщик. Повторите попытку или запустите его вручную.",
       "updateNoNewVersion": "У вас уже установлена последняя версия",
       "depDescTodo": {
         "gongeous": "(This acknowledgment entry is a placeholder in English, pending translation)"
@@ -2925,6 +2926,7 @@
     "error": {
       "mainWindowNotInit": "",
       "updaterNotInit": "Автоматический обновитель не инициализирован (в dev-сборках пропускается по умолчанию)",
+      "updateInstallerNotReady": "Установщик обновления не готов. Скачайте обновление повторно.",
       "databaseNotInit": ""
     },
     "favorites": {
@@ -3789,6 +3791,7 @@
         "phashStartFailed": "",
         "indexingFailed": "",
         "sceneAnalysisNone": "",
+        "sceneAnalysisTimedOut": "Время анализа периода сцены истекло",
         "sceneAnalysisFailed": "",
         "orphanCleanupFailed": "",
         "readPendingRenamesFailed": "",
@@ -4078,7 +4081,8 @@
       "invalidFile": "Installer path is not a valid file",
       "mustBeAbsolute": "Installer path must be absolute",
       "uncNotAllowed": "Network share paths are not allowed",
-      "symlinkNotAllowed": "Installer must not be a symbolic link"
+      "symlinkNotAllowed": "Installer must not be a symbolic link",
+      "launchFailed": "Не удалось запустить установщик. Повторите попытку или запустите его вручную."
     },
     "installManifest": {
       "logWriteFailed": "[install-manifest] failed to write: {{target}}",

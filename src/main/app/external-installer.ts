@@ -1,8 +1,9 @@
-// @core-change: 安装器路径校验收紧（绝对路径/拒绝 UNC 与符号链接）并接入 i18n
+// @core-change: 将本地安装器路径、同步 spawn 与异步 error 统一归类为启动失败
 import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { AppError } from '../../shared/errors/app-error'
+import { ERROR_CODES } from '../../shared/errors/error-codes'
 import { t } from '../i18n'
 import { logger } from '../utils/logger'
 
@@ -17,8 +18,25 @@ import { logger } from '../utils/logger'
  */
 export const EXTERNAL_INSTALLER_ARGS = ['--updated', '--force-run'] as const
 
-/** 校验并规范化安装器路径；非法输入抛 AppError。 */
-export function validateInstallerPath(raw: unknown): string {
+interface InstallerFileIdentity {
+  dev: number
+  ino: number
+  size: number
+  mtimeMs: number
+}
+
+export class InstallerLaunchError extends AppError {
+  constructor(message: string, cause?: unknown) {
+    super(ERROR_CODES.INSTALLER_LAUNCH_FAILED, message, undefined, {
+      cause,
+      userMessage: t('main.externalInstaller.launchFailed')
+    })
+    this.name = 'InstallerLaunchError'
+    Object.setPrototypeOf(this, InstallerLaunchError.prototype)
+  }
+}
+
+function inspectInstallerPath(raw: unknown): { path: string; identity: InstallerFileIdentity } {
   if (typeof raw !== 'string' || raw.trim() === '') {
     throw AppError.validation(t('main.externalInstaller.pathRequired'))
   }
@@ -26,7 +44,11 @@ export function validateInstallerPath(raw: unknown): string {
   if (!path.isAbsolute(input)) {
     throw AppError.validation(t('main.externalInstaller.mustBeAbsolute'), { path: input })
   }
-  if (input.startsWith('\\\\')) {
+  // UNC 判据走纯字符串形态（与 isBareDirectoryRoot 同口径：不依赖 path 语义、不触盘，
+  // Windows 真宿主与 CI posix 装置同判据，无需在 path-semantics-guard 登记）：
+  // Windows API 同样接受正斜杠 UNC，`//server/share/x.exe` 与 `\\server\share\x.exe`
+  // 指同一个网络共享，只查 `\\` 前缀会放行正斜杠形态（同型绕过见 isBareDirectoryRoot F3）。
+  if (input.startsWith('\\\\') || input.startsWith('//')) {
     throw AppError.validation(t('main.externalInstaller.uncNotAllowed'), { path: input })
   }
   const resolved = path.normalize(input)
@@ -46,25 +68,68 @@ export function validateInstallerPath(raw: unknown): string {
   if (!linkStat.isFile() || linkStat.size <= 0) {
     throw AppError.validation(t('main.externalInstaller.invalidFile'), { path: resolved })
   }
-  return resolved
+  return {
+    path: resolved,
+    identity: {
+      dev: linkStat.dev,
+      ino: linkStat.ino,
+      size: linkStat.size,
+      mtimeMs: linkStat.mtimeMs
+    }
+  }
+}
+
+/** 校验并规范化安装器路径；非法输入抛 AppError。 */
+export function validateInstallerPath(raw: unknown): string {
+  return inspectInstallerPath(raw).path
+}
+
+function sameInstallerIdentity(a: InstallerFileIdentity, b: InstallerFileIdentity): boolean {
+  return a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs
 }
 
 /**
  * 启动外部安装器（detached，不等待退出）。
- * @returns 子进程 pid（拿不到时返回 -1）
+ * @returns 子进程成功 spawn 后的 pid（拿不到时返回 -1）
  */
-export function launchExternalInstaller(
+export async function launchExternalInstaller(
   installerPath: string,
   extraArgs: readonly string[] = []
-): number {
-  const resolved = validateInstallerPath(installerPath)
+): Promise<number> {
+  let first: ReturnType<typeof inspectInstallerPath>
+  let resolved: string
+  try {
+    first = inspectInstallerPath(installerPath)
+    resolved = first.path
+    const second = inspectInstallerPath(resolved)
+    if (!sameInstallerIdentity(first.identity, second.identity)) {
+      throw AppError.validation(t('main.externalInstaller.invalidFile'), { path: resolved })
+    }
+  } catch (error) {
+    throw new InstallerLaunchError(error instanceof Error ? error.message : String(error), error)
+  }
   const args = [...EXTERNAL_INSTALLER_ARGS, ...extraArgs]
-  const child = spawn(resolved, args, {
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: false
+  return new Promise<number>((resolve, reject) => {
+    let child: ReturnType<typeof spawn>
+    try {
+      child = spawn(resolved, args, {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: false
+      })
+    } catch (error) {
+      reject(
+        new InstallerLaunchError(error instanceof Error ? error.message : String(error), error)
+      )
+      return
+    }
+    child.once('error', (error) => {
+      reject(new InstallerLaunchError(error.message, error))
+    })
+    child.once('spawn', () => {
+      child.unref()
+      logger.info(`[external-installer] 已启动自定义安装器: ${resolved} ${args.join(' ')}`)
+      resolve(child.pid ?? -1)
+    })
   })
-  child.unref()
-  logger.info(`[external-installer] 已启动自定义安装器: ${resolved} ${args.join(' ')}`)
-  return child.pid ?? -1
 }

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useUIStore } from '../../../stores/uiStore'
 import type { NikkiSyncServerStatusInfo } from '../../../../shared/types/electron-api'
@@ -59,9 +59,12 @@ export const SyncConsoleLayout: React.FC = () => {
   const { t } = useTranslation()
   const currentView = useUIStore((s) => s.currentView)
   const [view, setView] = useState<ConsoleView>(readStoredView)
-  const [organizerEnabled, setOrganizerEnabled] = useState(false)
+  const [organizerEnabled, setOrganizerEnabled] = useState(true)
+  const [organizerSettingLoaded, setOrganizerSettingLoaded] = useState(false)
   const [pendingCount, setPendingCount] = useState(0)
   const [serverStatus, setServerStatus] = useState<NikkiSyncServerStatusInfo | null>(null)
+  // Layout 初始快照与 Connect 刷新共用请求代次，乱序旧响应不得覆盖新状态。
+  const statusRequestRef = useRef(0)
   const [brandImageFailed, setBrandImageFailed] = useState(false)
 
   // 子视图持久化：切换即落盘，返回/重进恢复上次停留位
@@ -73,15 +76,20 @@ export const SyncConsoleLayout: React.FC = () => {
     }
   }, [view])
 
-  // 开关读回（OrganizerView 未挂载时角标门控也要有真相）；读不到一律视为关
+  // 开关读回（OrganizerView 未挂载时角标门控也要有真相）；默认值与主进程一致为开
   useEffect(() => {
     let alive = true
     void (async () => {
+      let enabled = true
       try {
-        const value = await window.electronAPI?.settings.get(SETTING_ORGANIZER_ENABLED, false)
-        if (alive) setOrganizerEnabled(value === true)
+        const value = await window.electronAPI?.settings.get(SETTING_ORGANIZER_ENABLED, true)
+        enabled = value === true
       } catch {
-        // 静默：保持关闭态
+        // 静默：沿用主进程默认开启
+      }
+      if (alive) {
+        setOrganizerEnabled(enabled)
+        setOrganizerSettingLoaded(true)
       }
     })()
     return () => {
@@ -99,17 +107,23 @@ export const SyncConsoleLayout: React.FC = () => {
       setServerStatus(null)
       return
     }
+    const request = ++statusRequestRef.current
     void getStatus()
       .then((next) => {
-        if (alive) setServerStatus(next ?? null)
+        if (alive && request === statusRequestRef.current) setServerStatus(next ?? null)
       })
       .catch(() => {
-        if (alive) setServerStatus(null)
+        // 刷新失败保留上次成功快照，避免把瞬时 IPC 故障误报为组件未就绪。
       })
     return () => {
       alive = false
     }
   }, [currentView])
+
+  const handleServerStatusChange = useCallback((next: NikkiSyncServerStatusInfo | null): void => {
+    statusRequestRef.current += 1
+    setServerStatus(next)
+  }, [])
 
   const handleNavigate = useCallback((next: ConsoleView): void => {
     setView(next)
@@ -122,7 +136,7 @@ export const SyncConsoleLayout: React.FC = () => {
   // T10：待批角标 5s 轮询。门控关闭时清零计数且不留定时器；
   // 计数口径 = 上游 activeStates（含 executing），与 OrganizerPanel.ts:14 逐字一致。
   useEffect(() => {
-    if (currentView !== SYNC_CONSOLE_HOST_VIEW || !organizerEnabled) {
+    if (currentView !== SYNC_CONSOLE_HOST_VIEW || !organizerSettingLoaded || !organizerEnabled) {
       setPendingCount(0)
       return
     }
@@ -147,7 +161,7 @@ export const SyncConsoleLayout: React.FC = () => {
       alive = false
       clearInterval(timer)
     }
-  }, [currentView, organizerEnabled])
+  }, [currentView, organizerSettingLoaded, organizerEnabled])
 
   const chipState = !serverStatus
     ? 'unavailable'
@@ -245,7 +259,10 @@ export const SyncConsoleLayout: React.FC = () => {
             </header>
 
             {view === 'connect' && (
-              <ConnectView onNavigate={handleNavigate} onServerStatusChange={setServerStatus} />
+              <ConnectView
+                onNavigate={handleNavigate}
+                onServerStatusChange={handleServerStatusChange}
+              />
             )}
             {view === 'settings' && <SettingsView />}
             {view === 'organizer' && (

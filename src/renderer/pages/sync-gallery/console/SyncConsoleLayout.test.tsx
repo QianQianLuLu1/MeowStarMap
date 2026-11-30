@@ -16,7 +16,8 @@ import {
   makeOrganizerItem,
   makeOrganizerView,
   makeStatus,
-  serverApi
+  serverApi,
+  settingsGet
 } from './sync-console-test-utils'
 import { useUIStore } from '../../../stores/uiStore'
 
@@ -92,6 +93,51 @@ describe('T1：五视图骨架与切换', () => {
     const unavailableChip = await screen.findByTestId('sync-console-status-chip')
     await waitFor(() => expect(unavailableChip).toHaveAttribute('data-state', 'unavailable'))
     expect(unavailableChip).toHaveTextContent('同步组件未就绪')
+  })
+
+  it('状态刷新失败保留上次成功快照，不把运行中误报为未就绪', async () => {
+    installElectronApi()
+    serverApi.getServerStatus
+      .mockResolvedValueOnce(makeStatus())
+      .mockRejectedValueOnce(new Error('status unavailable'))
+    window.localStorage.setItem('syncConsole.view', 'about')
+    renderLayout()
+    const chip = await screen.findByTestId('sync-console-status-chip')
+    await waitFor(() => expect(chip).toHaveAttribute('data-state', 'ready'))
+
+    act(() => useUIStore.setState({ currentView: 'gallery' }))
+    act(() => useUIStore.setState({ currentView: 'sync-gallery' }))
+    await waitFor(() => expect(serverApi.getServerStatus).toHaveBeenCalledTimes(2))
+
+    expect(chip).toHaveAttribute('data-state', 'ready')
+    expect(chip).toHaveTextContent('同步服务运行中')
+  })
+
+  it('初始状态请求乱序返回时，不得覆盖更新的 Connect 刷新结果', async () => {
+    const resolvers: Array<(value: unknown) => void> = []
+    serverApi.getServerStatus.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvers.push(resolve)
+        })
+    )
+    window.localStorage.setItem('syncConsole.view', 'about')
+    renderLayout()
+    await waitFor(() => expect(serverApi.getServerStatus).toHaveBeenCalledTimes(1))
+
+    fireEvent.click(screen.getByTestId('sync-console-nav-connect'))
+    await waitFor(() => expect(serverApi.getServerStatus).toHaveBeenCalledTimes(2))
+    const chip = screen.getByTestId('sync-console-status-chip')
+    await act(async () => {
+      resolvers[1](makeStatus({ running: false }))
+    })
+    await waitFor(() => expect(chip).toHaveAttribute('data-state', 'offline'))
+
+    await act(async () => {
+      resolvers[0](makeStatus({ running: true }))
+    })
+    expect(chip).toHaveAttribute('data-state', 'offline')
+    expect(chip).toHaveTextContent('同步服务已停止')
   })
 
   it('状态通道缺席 / 返回 null ⇒ chip 未就绪，不臆造运行中', async () => {
@@ -184,6 +230,22 @@ describe('T1：五视图骨架与切换', () => {
 })
 
 describe('T10：待批角标（Layout 自持 5s 轮询）', () => {
+  it('设置键缺席时沿用主进程默认开启，并拉取待批角标', async () => {
+    vi.useFakeTimers()
+    try {
+      installElectronApi({ organizerQueue: makeOrganizerView() })
+      renderLayout()
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(settingsGet).toHaveBeenCalledWith('nikkisync.organizerEnabled', true)
+      expect(serverApi.getOrganizerQueue).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('sync-console-organizer-badge')).toHaveTextContent('1')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('开关开 + 队列 3 条待批 ⇒ 角标 3；全部批准后下一轮归零消失', async () => {
     vi.useFakeTimers()
     try {

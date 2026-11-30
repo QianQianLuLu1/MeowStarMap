@@ -1,4 +1,4 @@
-// @core-change: 修复打包态模板源落空：兄弟服务已 bundling 进同 chunk，运行时 require 无兄弟文件可解析致全 unauthorized，改静态导入
+// @core-change: 参考图片生命周期收口：dispose abort 在途请求，响应体有界流式读取并取消早退连接
 /**
  * 参考数据 CDN 图片：应用层磁盘缓存 + 按需取图（阶段 5）。
  *
@@ -124,11 +124,16 @@ interface EntryState {
 
 const entryStates = new Map<string, EntryState>()
 const inflight = new Map<string, Promise<ReferenceImageResolveResult>>()
+const inflightControllers = new Map<string, AbortController>()
+let serviceGeneration = 0
 
 /** 清空内存状态并恢复默认配置/注入；应用退出与测试重置用 */
 export function disposeReferenceImageService(): void {
-  entryStates.clear()
+  serviceGeneration += 1
+  for (const controller of inflightControllers.values()) controller.abort()
+  inflightControllers.clear()
   inflight.clear()
+  entryStates.clear()
   deps = { ...DEFAULT_DEPS }
   config = { ...DEFAULT_REFERENCE_IMAGE_CONFIG }
 }
@@ -242,6 +247,7 @@ export async function resolveReferenceImage(
   id: number,
   opts?: { mirrorBaseUrl?: string }
 ): Promise<ReferenceImageResolveResult> {
+  const generation = serviceGeneration
   const resolved = resolveNetworkImageUrl({
     kind,
     id,
@@ -257,10 +263,12 @@ export async function resolveReferenceImage(
 
   // 1. 缓存优先：命中即零网络返回；过期/损坏先清掉再走取图（损坏恢复只重取一次）
   const entry = await readCacheEntry(file)
+  if (generation !== serviceGeneration) return { path: null, status: 'error' }
   if (entry === 'fresh') return { path: file, status: 'cached' }
   if (entry === 'stale' || entry === 'corrupt') {
     logger.debug(`[RefImage] 缓存不可用（${entry}），删除后重取 key=${shortKey(resolved)}`)
     await removeQuietly(file)
+    if (generation !== serviceGeneration) return { path: null, status: 'error' }
   }
 
   // 2. 内存闸门：负缓存与失败冷却期内刻意不发请求（#20 条款 4 禁高频）
@@ -279,11 +287,20 @@ export async function resolveReferenceImage(
   const existing = inflight.get(resolved.cacheKey)
   if (existing) return existing
 
-  const task: Promise<ReferenceImageResolveResult> = fetchAndStore(resolved, dir, file).finally(
-    () => {
-      if (inflight.get(resolved.cacheKey) === task) inflight.delete(resolved.cacheKey)
+  const controller = new AbortController()
+  inflightControllers.set(resolved.cacheKey, controller)
+  const task: Promise<ReferenceImageResolveResult> = fetchAndStore(
+    resolved,
+    dir,
+    file,
+    controller,
+    generation
+  ).finally(() => {
+    if (inflight.get(resolved.cacheKey) === task) inflight.delete(resolved.cacheKey)
+    if (inflightControllers.get(resolved.cacheKey) === controller) {
+      inflightControllers.delete(resolved.cacheKey)
     }
-  )
+  })
   inflight.set(resolved.cacheKey, task)
   return task
 }
@@ -327,10 +344,12 @@ function clearState(cacheKey: string): void {
 async function fetchAndStore(
   resolved: ResolvedReferenceImage,
   dir: string,
-  file: string
+  file: string,
+  controller: AbortController,
+  generation: number
 ): Promise<ReferenceImageResolveResult> {
   const { cacheKey, fetchUrl } = resolved
-  const controller = new AbortController()
+  const current = (): boolean => generation === serviceGeneration && !controller.signal.aborted
   const timer = setTimeout(() => controller.abort(new Error(`请求超时`)), config.fetchTimeoutMs)
   try {
     const res = await deps.fetcher(fetchUrl, {
@@ -343,13 +362,23 @@ async function fetchAndStore(
       }
     })
 
+    if (!current()) return { path: null, status: 'error' }
+    const cancelBody = async (): Promise<void> => {
+      try {
+        await res.body?.cancel()
+      } catch {}
+    }
     // 404/403/410 = 资源不存在或不允许取用 → 负缓存，避免每次展示都打网络
     if (res.status === 404 || res.status === 403 || res.status === 410) {
+      await cancelBody()
+      if (!current()) return { path: null, status: 'error' }
       markMiss(cacheKey)
       logger.debug(`[RefImage] 资源不存在（HTTP ${res.status}）key=${shortKey(resolved)}`)
       return { path: null, status: 'not-found' }
     }
     if (!res.ok) {
+      await cancelBody()
+      if (!current()) return { path: null, status: 'error' }
       markFailed(cacheKey)
       logger.warn(`[RefImage] 取图失败（HTTP ${res.status}）key=${shortKey(resolved)}`)
       return { path: null, status: 'error' }
@@ -357,12 +386,38 @@ async function fetchAndStore(
 
     const declaredLength = Number(res.headers.get('content-length') ?? NaN)
     if (Number.isFinite(declaredLength) && declaredLength > config.maxBytes) {
+      await cancelBody()
+      if (!current()) return { path: null, status: 'error' }
       markFailed(cacheKey)
       logger.warn(`[RefImage] 响应体超过上限（${declaredLength}B）key=${shortKey(resolved)}`)
       return { path: null, status: 'error' }
     }
 
-    const bytes = Buffer.from(await res.arrayBuffer())
+    if (!res.body) return { path: null, status: 'error' }
+    const reader = res.body.getReader()
+    const chunks: Buffer[] = []
+    let received = 0
+    try {
+      while (true) {
+        const { done, value } = await reader.read()
+        if (!current()) {
+          await reader.cancel().catch(() => undefined)
+          return { path: null, status: 'error' }
+        }
+        if (done) break
+        received += value.byteLength
+        if (received > config.maxBytes) {
+          await reader.cancel().catch(() => undefined)
+          markFailed(cacheKey)
+          logger.warn(`[RefImage] 响应体超过上限（${received}B）key=${shortKey(resolved)}`)
+          return { path: null, status: 'error' }
+        }
+        chunks.push(Buffer.from(value))
+      }
+    } finally {
+      reader.releaseLock()
+    }
+    const bytes = Buffer.concat(chunks, received)
     if (bytes.length === 0 || bytes.length > config.maxBytes) {
       markFailed(cacheKey)
       logger.warn(`[RefImage] 响应体异常（${bytes.length}B）key=${shortKey(resolved)}`)
@@ -375,14 +430,23 @@ async function fetchAndStore(
       return { path: null, status: 'error' }
     }
 
+    if (!current()) return { path: null, status: 'error' }
     await fsp.mkdir(dir, { recursive: true })
-    await writeFileAtomic(file, (tmpPath) => fsp.writeFile(tmpPath, bytes))
+    if (!current()) return { path: null, status: 'error' }
+    const committed = await writeFileAtomic(
+      file,
+      (tmpPath) => fsp.writeFile(tmpPath, bytes),
+      current
+    )
+    if (!committed || !current()) return { path: null, status: 'error' }
     clearState(cacheKey)
     logger.debug(`[RefImage] 已缓存 key=${shortKey(resolved)} bytes=${bytes.length}`)
     return { path: file, status: 'fetched' }
   } catch (err) {
-    markFailed(cacheKey)
-    logger.warn(`[RefImage] 取图异常（降级占位）key=${shortKey(resolved)}：${describeError(err)}`)
+    if (generation === serviceGeneration) {
+      markFailed(cacheKey)
+      logger.warn(`[RefImage] 取图异常（降级占位）key=${shortKey(resolved)}：${describeError(err)}`)
+    }
     return { path: null, status: 'error' }
   } finally {
     clearTimeout(timer)

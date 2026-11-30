@@ -1362,6 +1362,7 @@
       "updateTitle": "Mise à jour",
       "updateNetworkBusy": "Le réseau est occupé. Cliquez sur OK pour ouvrir le site officiel.",
       "updateSourceUnavailable": "Impossible de récupérer les informations de mise à jour. Cliquez sur OK pour ouvrir le site officiel.",
+      "updateInstallerLaunchFailed": "Impossible de démarrer l’installateur. Réessayez ou lancez-le manuellement.",
       "updateNoNewVersion": "Vous utilisez déjà la dernière version",
       "depDescTodo": {
         "gongeous": "(This acknowledgment entry is a placeholder in English, pending translation)"
@@ -2925,6 +2926,7 @@
     "error": {
       "mainWindowNotInit": "",
       "updaterNotInit": "L'outil de mise à jour automatique n'est pas initialisé (ignoré par défaut dans les versions de développement)",
+      "updateInstallerNotReady": "Le programme d’installation de la mise à jour n’est pas prêt. Veuillez la télécharger à nouveau.",
       "databaseNotInit": ""
     },
     "favorites": {
@@ -3789,6 +3791,7 @@
         "phashStartFailed": "",
         "indexingFailed": "",
         "sceneAnalysisNone": "",
+        "sceneAnalysisTimedOut": "L’analyse de la période de la scène a expiré",
         "sceneAnalysisFailed": "",
         "orphanCleanupFailed": "",
         "readPendingRenamesFailed": "",
@@ -4078,7 +4081,8 @@
       "invalidFile": "Installer path is not a valid file",
       "mustBeAbsolute": "Installer path must be absolute",
       "uncNotAllowed": "Network share paths are not allowed",
-      "symlinkNotAllowed": "Installer must not be a symbolic link"
+      "symlinkNotAllowed": "Installer must not be a symbolic link",
+      "launchFailed": "Impossible de démarrer l’installateur. Réessayez ou lancez-le manuellement."
     },
     "installManifest": {
       "logWriteFailed": "[install-manifest] failed to write: {{target}}",

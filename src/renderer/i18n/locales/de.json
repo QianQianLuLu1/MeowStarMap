@@ -1309,6 +1309,7 @@
       "updateTitle": "Aktualisierung",
       "updateNetworkBusy": "Netzwerk ist ausgelastet. Klicken Sie auf OK, um zur Website zu gelangen.",
       "updateSourceUnavailable": "Keine Update-Informationen verfügbar. Klicken Sie auf OK, um zur Website zu gelangen.",
+      "updateInstallerLaunchFailed": "Das Installationsprogramm konnte nicht gestartet werden. Bitte erneut versuchen oder manuell ausführen.",
       "updateNoNewVersion": "Sie verwenden bereits die neueste Version",
       "contactDesc": "GitHub-Repository, QQ-Gruppe und soziale Medien",
       "contactTitle": "Kontakt",
@@ -2925,6 +2926,7 @@
     "error": {
       "mainWindowNotInit": "",
       "updaterNotInit": "Auto-Updater ist nicht initialisiert (in Entwicklungsversionen standardmäßig übersprungen)",
+      "updateInstallerNotReady": "Der Update-Installer ist noch nicht bereit. Bitte laden Sie das Update erneut herunter.",
       "databaseNotInit": ""
     },
     "favorites": {
@@ -3789,6 +3791,7 @@
         "phashStartFailed": "",
         "indexingFailed": "",
         "sceneAnalysisNone": "",
+        "sceneAnalysisTimedOut": "Die Zeitanalyse der Szene hat das Zeitlimit überschritten",
         "sceneAnalysisFailed": "",
         "orphanCleanupFailed": "",
         "readPendingRenamesFailed": "",
@@ -4078,7 +4081,8 @@
       "invalidFile": "Installer path is not a valid file",
       "mustBeAbsolute": "Installer path must be absolute",
       "uncNotAllowed": "Network share paths are not allowed",
-      "symlinkNotAllowed": "Installer must not be a symbolic link"
+      "symlinkNotAllowed": "Installer must not be a symbolic link",
+      "launchFailed": "Das Installationsprogramm konnte nicht gestartet werden. Bitte erneut versuchen oder manuell ausführen."
     },
     "installManifest": {
       "logWriteFailed": "[install-manifest] failed to write: {{target}}",

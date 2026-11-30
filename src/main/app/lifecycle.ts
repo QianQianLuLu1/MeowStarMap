@@ -280,13 +280,8 @@ export async function bootstrapApplication(ctx: AppContext): Promise<void> {
     // scanner / media worker 为惰性启动，启动期 worker 为 null，stopWorkerForRestore 同样是安全的 no-op。
     ctx.dbManager.setScannerWorkerBridge(ctx.scannerWorkerBridge)
     ctx.dbManager.setMediaWorkerBridge(ctx.mediaWorkerBridge)
-    // 旧版（wxnn-photo-manager）数据迁移：安装器写入标记后，在数据库初始化前合并旧库
+    // 旧版（wxnn-photo-manager）数据迁移：安装器写入标记后，在数据库初始化完成后合并旧库
     let legacyMigration: LegacyMigrationResult | null = null
-    try {
-      legacyMigration = runLegacyMigrationIfPending()
-    } catch (err) {
-      logStartupError('legacyMigration', err)
-    }
     try {
       bootMark('before dbManager.initialize()')
       await ctx.dbManager.initialize()
@@ -303,6 +298,11 @@ export async function bootstrapApplication(ctx: AppContext): Promise<void> {
       throw dbErr
     }
     bootMark('dbManager.initialize done')
+    try {
+      legacyMigration = runLegacyMigrationIfPending()
+    } catch (err) {
+      logStartupError('legacyMigration', err)
+    }
     // 补查 dbManager.initialize() 期间的恢复事件（监听器已注册，但 initialize 内部触发的事件已存入 lastRecovery）
     checkPendingDatabaseRecovery(ctx)
 

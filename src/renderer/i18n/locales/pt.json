@@ -1362,6 +1362,7 @@
       "updateTitle": "Atualização",
       "updateNetworkBusy": "A rede está ocupada. Clique em OK para abrir o site oficial.",
       "updateSourceUnavailable": "Não foi possível obter as informações de atualização. Clique em OK para abrir o site oficial.",
+      "updateInstallerLaunchFailed": "Não foi possível iniciar o instalador. Tente novamente ou execute-o manualmente.",
       "updateNoNewVersion": "Você já está na versão mais recente",
       "depDescTodo": {
         "gongeous": "(This acknowledgment entry is a placeholder in English, pending translation)"
@@ -2925,6 +2926,7 @@
     "error": {
       "mainWindowNotInit": "",
       "updaterNotInit": "O atualizador automático não está inicializado (ignorado por padrão em versões de desenvolvimento)",
+      "updateInstallerNotReady": "O instalador da atualização não está pronto. Baixe a atualização novamente.",
       "databaseNotInit": ""
     },
     "favorites": {
@@ -3789,6 +3791,7 @@
         "phashStartFailed": "",
         "indexingFailed": "",
         "sceneAnalysisNone": "",
+        "sceneAnalysisTimedOut": "A análise do período da cena excedeu o tempo limite",
         "sceneAnalysisFailed": "",
         "orphanCleanupFailed": "",
         "readPendingRenamesFailed": "",
@@ -4078,7 +4081,8 @@
       "invalidFile": "Installer path is not a valid file",
       "mustBeAbsolute": "Installer path must be absolute",
       "uncNotAllowed": "Network share paths are not allowed",
-      "symlinkNotAllowed": "Installer must not be a symbolic link"
+      "symlinkNotAllowed": "Installer must not be a symbolic link",
+      "launchFailed": "Não foi possível iniciar o instalador. Tente novamente ou execute-o manualmente."
     },
     "installManifest": {
       "logWriteFailed": "[install-manifest] failed to write: {{target}}",

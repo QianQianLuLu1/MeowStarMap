@@ -178,6 +178,28 @@ describe('CameraInfoPanel', () => {
     mockGameParamsResult.error = null
   })
 
+  it('重复复制不得被旧定时器提前清除，卸载后定时器归零', async () => {
+    vi.useFakeTimers()
+    try {
+      mockGameParamsResult.data = { camera: makeCamera() }
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: vi.fn().mockResolvedValue(undefined) },
+        writable: true,
+        configurable: true
+      })
+      const { unmount } = render(<CameraInfoPanel file={makeFile()} />)
+      await act(async () => fireEvent.click(screen.getByTestId('copy-btn')))
+      act(() => vi.advanceTimersByTime(750))
+      await act(async () => fireEvent.click(screen.getByTestId('copy-btn')))
+      act(() => vi.advanceTimersByTime(750))
+      expect(screen.getByTestId('copied-flag').textContent).toBe('true')
+      unmount()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('file_type 非 image 时返回 null', () => {
     const { container } = render(<CameraInfoPanel file={makeFile({ file_type: 'video' })} />)
     expect(container.firstChild).toBeNull()

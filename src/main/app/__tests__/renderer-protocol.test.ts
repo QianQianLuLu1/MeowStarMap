@@ -14,11 +14,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // 共享 mock - 用 vi.hoisted 保证在 vi.mock 提升前创建
-const { protocolHandleMock, appIsReadyMock, fsExistsSyncMock, fsReadFileMock } = vi.hoisted(() => ({
+const {
+  protocolHandleMock,
+  appIsReadyMock,
+  fsExistsSyncMock,
+  fsReadFileMock,
+  currentBootLevelMock
+} = vi.hoisted(() => ({
   protocolHandleMock: vi.fn(),
   appIsReadyMock: vi.fn(),
   fsExistsSyncMock: vi.fn(),
-  fsReadFileMock: vi.fn()
+  fsReadFileMock: vi.fn(),
+  currentBootLevelMock: vi.fn()
 }))
 
 vi.mock('electron', () => ({
@@ -28,6 +35,10 @@ vi.mock('electron', () => ({
   app: {
     isReady: appIsReadyMock
   }
+}))
+
+vi.mock('../gpu-fallback', () => ({
+  currentBootLevel: currentBootLevelMock
 }))
 
 vi.mock('node:fs', () => ({
@@ -55,6 +66,9 @@ describe('registerRendererProtocol', () => {
     appIsReadyMock.mockReset()
     fsExistsSyncMock.mockReset()
     fsReadFileMock.mockReset()
+    currentBootLevelMock.mockReset()
+    // 默认硬件加速（0 级）：既有用例语义不变；注入用例单独覆写
+    currentBootLevelMock.mockReturnValue(0)
   })
 
   it('1. app 就绪后注册成功 -> protocol.handle 被调用 1 次，scheme 为 app，处理器为 function', async () => {
@@ -164,5 +178,133 @@ describe('registerRendererProtocol', () => {
     const response = await handler(makeAppRequest('/50%off.js'))
     expect(response).toBeInstanceOf(Response)
     expect(response.status).toBe(404)
+  })
+
+  // ---- GPU 兼容模式首帧预降级（2026-11-25 视图闪屏修复）----
+
+  it('8. 兼容模式(level>=1) + index.html -> 注入 glass-lite 类，Content-Length 按注入后重算', async () => {
+    appIsReadyMock.mockReturnValue(true)
+    currentBootLevelMock.mockReturnValue(1)
+    fsExistsSyncMock.mockReturnValue(true)
+    const html =
+      '<!DOCTYPE html>\n<html lang="zh-CN">\n<head><title>喵星图</title></head>\n<body></body>\n</html>'
+    fsReadFileMock.mockResolvedValue(Buffer.from(html))
+
+    const { registerRendererProtocol } = await import('../renderer-protocol')
+    registerRendererProtocol()
+
+    const handler = protocolHandleMock.mock.calls[0]?.[1]
+    expect(handler).toBeDefined()
+
+    const response = await handler(makeAppRequest('/index.html'))
+    expect(response.status).toBe(200)
+    const body = Buffer.from(await response.arrayBuffer()).toString('utf8')
+    // <html> 开标签被注入 glass-lite，其余内容原样保留
+    expect(body).toContain('<html lang="zh-CN" class="glass-lite">')
+    expect(body).not.toContain('<html lang="zh-CN">')
+    expect(body).toContain('<title>喵星图</title>')
+    // 关键回归点：Content-Length 必须等于注入后的 body 字节数（错值会 ERR_FAILED 白屏）
+    expect(response.headers.get('Content-Length')).toBe(String(Buffer.byteLength(body)))
+  })
+
+  it('9. 硬件加速(level=0) -> 不注入，body 原样', async () => {
+    appIsReadyMock.mockReturnValue(true)
+    currentBootLevelMock.mockReturnValue(0)
+    fsExistsSyncMock.mockReturnValue(true)
+    const html = '<!DOCTYPE html><html lang="zh-CN"><body></body></html>'
+    fsReadFileMock.mockResolvedValue(Buffer.from(html))
+
+    const { registerRendererProtocol } = await import('../renderer-protocol')
+    registerRendererProtocol()
+
+    const handler = protocolHandleMock.mock.calls[0]?.[1]
+    const response = await handler(makeAppRequest('/index.html'))
+    const body = Buffer.from(await response.arrayBuffer()).toString('utf8')
+    expect(body).toBe(html)
+    expect(body).not.toContain('glass-lite')
+  })
+
+  it('10. 兼容模式但非 index.html -> 不注入（仅根文档预降级）', async () => {
+    appIsReadyMock.mockReturnValue(true)
+    currentBootLevelMock.mockReturnValue(2)
+    fsExistsSyncMock.mockReturnValue(true)
+    const html = '<!DOCTYPE html><html><body>sub</body></html>'
+    fsReadFileMock.mockResolvedValue(Buffer.from(html))
+
+    const { registerRendererProtocol } = await import('../renderer-protocol')
+    registerRendererProtocol()
+
+    const handler = protocolHandleMock.mock.calls[0]?.[1]
+    const response = await handler(makeAppRequest('/other.html'))
+    const body = Buffer.from(await response.arrayBuffer()).toString('utf8')
+    expect(body).toBe(html)
+  })
+
+  it('11. 幂等：html 已含 glass-lite -> 不重复注入', async () => {
+    appIsReadyMock.mockReturnValue(true)
+    currentBootLevelMock.mockReturnValue(1)
+    fsExistsSyncMock.mockReturnValue(true)
+    const html = '<!DOCTYPE html><html lang="zh-CN" class="glass-lite"><body></body></html>'
+    fsReadFileMock.mockResolvedValue(Buffer.from(html))
+
+    const { registerRendererProtocol } = await import('../renderer-protocol')
+    registerRendererProtocol()
+
+    const handler = protocolHandleMock.mock.calls[0]?.[1]
+    const response = await handler(makeAppRequest('/index.html'))
+    const body = Buffer.from(await response.arrayBuffer()).toString('utf8')
+    expect(body).toBe(html)
+    expect(body.match(/glass-lite/g)).toHaveLength(1)
+  })
+
+  it('12. html 已有其它 class -> 追加 glass-lite 而非覆盖', async () => {
+    appIsReadyMock.mockReturnValue(true)
+    currentBootLevelMock.mockReturnValue(1)
+    fsExistsSyncMock.mockReturnValue(true)
+    const html = '<!DOCTYPE html><html lang="zh-CN" class="theme-dark"><body></body></html>'
+    fsReadFileMock.mockResolvedValue(Buffer.from(html))
+
+    const { registerRendererProtocol } = await import('../renderer-protocol')
+    registerRendererProtocol()
+
+    const handler = protocolHandleMock.mock.calls[0]?.[1]
+    const response = await handler(makeAppRequest('/index.html'))
+    const body = Buffer.from(await response.arrayBuffer()).toString('utf8')
+    expect(body).toContain('class="theme-dark glass-lite"')
+    expect(body).toContain('theme-dark')
+  })
+
+  it('13. data-class 不得被误匹配为真实 class', async () => {
+    appIsReadyMock.mockReturnValue(true)
+    currentBootLevelMock.mockReturnValue(1)
+    fsExistsSyncMock.mockReturnValue(true)
+    const html = '<!DOCTYPE html><html lang="zh-CN" data-class="theme-dark"><body></body></html>'
+    fsReadFileMock.mockResolvedValue(Buffer.from(html))
+
+    const { registerRendererProtocol } = await import('../renderer-protocol')
+    registerRendererProtocol()
+
+    const handler = protocolHandleMock.mock.calls[0]?.[1]
+    const response = await handler(makeAppRequest('/index.html'))
+    const body = Buffer.from(await response.arrayBuffer()).toString('utf8')
+    expect(body).toContain('data-class="theme-dark"')
+    expect(body).toContain('class="glass-lite"')
+    expect(body).not.toContain('data-class="class=')
+  })
+
+  it('14. class 值中的替换语义字符必须保持字面量', async () => {
+    appIsReadyMock.mockReturnValue(true)
+    currentBootLevelMock.mockReturnValue(1)
+    fsExistsSyncMock.mockReturnValue(true)
+    const html = '<!DOCTYPE html><html class="theme-$&"><body></body></html>'
+    fsReadFileMock.mockResolvedValue(Buffer.from(html))
+
+    const { registerRendererProtocol } = await import('../renderer-protocol')
+    registerRendererProtocol()
+
+    const handler = protocolHandleMock.mock.calls[0]?.[1]
+    const response = await handler(makeAppRequest('/index.html'))
+    const body = Buffer.from(await response.arrayBuffer()).toString('utf8')
+    expect(body).toContain('class="theme-$& glass-lite"')
   })
 })

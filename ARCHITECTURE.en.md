@@ -516,7 +516,7 @@ MeowStarMap/
 │   │   │   └── index.tsx
 │   │   ├── pages/                     # 11 pages
 │   │   │   ├── settings/              # Settings page sections (split by group)
-│   │   │   ├── sync-gallery/          # Sync gallery pages (SyncGalleryPage / SyncServicePage)
+│   │   │   ├── sync-gallery/          # Sync Service console (SyncConsoleLayout / Connect / Settings / Organizer views)
 │   │   │   ├── GalleryPage.tsx
 │   │   │   ├── CategoriesPage.tsx
 │   │   │   ├── DetailPage.tsx
@@ -536,13 +536,12 @@ MeowStarMap/
 │   │   │   ├── search-service.ts      # Search service
 │   │   │   ├── doc-builder.ts         # Document builder
 │   │   │   └── use-search-index.ts    # Search hook
-│   │   ├── stores/                    # 7 Zustand stores
+│   │   ├── stores/                    # 6 Zustand stores
 │   │   │   ├── mediaStore.ts
 │   │   │   ├── uiStore.ts
 │   │   │   ├── themeStore.ts
 │   │   │   ├── operationHistoryStore.ts
 │   │   │   ├── resonanceStore.ts
-│   │   │   ├── syncGalleryStore.ts
 │   │   │   └── pluginStore.ts
 │   │   ├── styles/
 │   │   │   ├── globals.css            # Global styles + CSS variables
@@ -997,7 +996,7 @@ Compliant integration of the upstream RanAxro/nikki_albums hot-update data (2026
 
 #### `App.tsx`
 
-- **Custom view routing** (not React Router); switches 11 views via `useUIStore.currentView`: `gallery / detail / editor / categories / settings / recycle-bin / favorites / duplicates / launcher-cache / resonance-records / screenshots`
+- **Custom view routing** (not React Router); switches 12 views via `useUIStore.currentView`: `gallery / detail / editor / categories / settings / recycle-bin / favorites / duplicates / launcher-cache / resonance-records / screenshots / sync-gallery`
 - **keep-alive mode**: `ALL_VIEWS` array + `visitedViews` Set; visited pages stay mounted, hidden via `display:none`; avoids losing scroll position / retriggering `fetchMediaFromDatabase` on view switch
 - **View level mapping**: `VIEW_LEVEL_MAP` classifies views into 3 levels (level-1 views / detail / editor) for frosted-glass layering
 - **Page transition animation**: `page-enter` CSS class (8px right shift + fade in, 220ms); `onAnimationEnd` removes `will-change`
@@ -1203,7 +1202,6 @@ Compliant integration of the upstream RanAxro/nikki_albums hot-update data (2026
 | **operationHistoryStore** | No (in-memory + IPC persists to operation_history table) | Global operation history. 50 cap, 10 OperationTypes (the store's own union, including `notes_update` — **same name, different set** from the 14-member `OperationType` in `src/shared/types/editor.ts`; do not conflate them), type-dispatched UndoHandler registry (module-level Map), database write failure callback Set subscription, loadFromDatabase startup load                                          |
 | **resonanceStore**        | No (in-memory)                                           | Resonance Records data (records / wardrobe / stats and import-export state); added in 2.5.0                                                                                                                                                                                                                                                                                                                      |
 | **pluginStore**           | No (in-memory)                                           | Plugin runtime state (installed/enabled plugin list, in-progress install/uninstall operation flags and error info)                                                                                                                                                                                                                                                                                               |
-| **syncGalleryStore**      | No (in-memory)                                           | Sync gallery data (device/pairing state, scan progress, directory proposals, gallery entries, etc.); added in 2.5.6                                                                                                                                                                                                                                                                                              |
 
 ### 6.10 Utility Functions (utils/)
 
@@ -1685,7 +1683,7 @@ commit (preload cannot import main-process modules, so the two cannot share a si
 "dist:win": "npm run build:recycle-helper && npm run stage:nikkisync-pc && npm run build && npm run pre-dist-check && electron-builder --win --publish never && npm run verify:dist",
 "pre-dist-check": "tsx scripts/pre-dist-check.ts && tsx scripts/check-doc-versions.ts && tsx scripts/check-changelog-release.ts",
 "verify:dist": "tsx scripts/pre-dist-check.ts --verify-asar",
-"typecheck": "tsc -b && tsc -p tsconfig.scripts.json",
+"typecheck": "tsc -b && tsc -p tsconfig.scripts.json && tsc --noEmit -p installer/tsconfig.json",
 "typecheck:e2e": "tsc --noEmit -p e2e",
 "lint / lint:fix": "eslint . (--fix for auto-fix)",
 "format / format:check": "prettier (covers src / scripts / .storybook / root)",
@@ -2139,24 +2137,21 @@ Theme switching with zero JS re-render.
 
 ### C.2 Quality Gate Scripts
 
-- `typecheck` (tsc -b), `lint` (eslint), `test` (vitest run), `format` (prettier), `i18n:check`, `preview:check`, `pre-dist-check`.
+- `typecheck` (`tsc -b` + scripts + installer), `lint` (eslint), `test` (vitest run), `format` (prettier), `i18n:check`, `preview:check`, `pre-dist-check`, `verify:release`.
 
 ### C.3 Test Scale
 
-- **Test file count (statically verifiable, no run needed)**: Vitest 5.0, **520 test files** = src 474 + scripts 41 + e2e 5
-  (per-directory count of `git ls-files '*.test.ts' '*.test.tsx'`; static recheck on 2026-11-14). Versus the 2026-11-05
-  snapshot of 471 this is +49, from suites added by the windows-shell alignment, reference-data CDN pipeline and gallery-count fix rounds.
+- **Test file count (statically verifiable, no run needed)**: Vitest 5.0, **566 test files** = src 509 + scripts 48 + e2e 6 + installer 3
+  (per-directory count of tracked and newly added `*.test.ts` / `*.test.tsx` / `*.test.mjs` files; rechecked on 2026-11-28). Versus the 2026-11-05
+  snapshot of 471 this is +95, from suites added by the windows-shell alignment, reference-data CDN pipeline, gallery-count fix, sync console and strict release verification rounds.
 - **Passing case count (only quotable from an actual run)**: full `npm test` on 2026-10-30 from this machine —
   `Test Files 454 passed (454)`, `Tests 7094 passed | 12 skipped (7106)`, 53.45s (host `win32 / node-v26.3.0 / vitest 5.0.3`).
-  That reading corresponds to the then-static count 454 = 421+28+5, since grown to the 520 above; kept here as the latest
+  That reading corresponds to the then-static count 454 = 421+28+5, since grown to the 566 above; kept here as the latest
   full-run snapshot and not refreshed with the static count.
-- **The device-side run cannot reach green on this machine; CI is the final judge**: the same `npm run test:ci-linux` gives
-  32 failed | 422 passed (454) here, against 33 failed | 421 passed (454) on the pre-round baseline `a678393` — **this round adds zero new reds**.
-  Failures concentrate in two load-time causes: sharp/better-sqlite3 native binaries are looked up under the emulated Linux host
-  (`Could not load the "sharp" module using the linuxnull-x64 runtime`), and `execFileSync('git', …, {cwd: ROOT})` gets its cwd rewritten to
-  `/home/runner/…` by axis 4e, which does not exist here ⇒ `spawnSync git ENOENT` (already recorded as a known limitation in
-  `docs/plans/2026-10-20-fix-ci-linux-path-semantics-round2.md`). Note also that `scripts/__tests__/logger-escape-ledger.test.ts`
-  flipped between two identical invocations — a timing-sensitive flake, not to be read as an improvement or a regression.
+- **Historical CI-host-emulation reading (2026-10-30, reference only)**: `npm run test:ci-linux` then reported
+  32 failed | 422 passed (454), against 33 failed | 421 passed (454) on the pre-round baseline `a678393`. Those failures
+  were caused by native binaries being resolved for the emulated Linux host and by rewritten Git working directories;
+  they are not a claim about the current environment.
 - Historical readings (for reference only — do not reuse): **453 / 7063 + 12 (54.14s) is the 2026-10-28 full-run snapshot**
   (below, "this pass" refers to that 2026-10-28 round, not the current tree). 452 / 7046 + 12 is the earlier same-day snapshot (2026-10-28 first pass, 53.60s). Versus it this pass adds +1 file / +17 cases, reconciled item by item: +1 file / +15 cases from the new gate `scripts/__tests__/logger-escape-ledger.test.ts`, +1 case from the hygiene probe added to `src/main/utils/logger.enforce.test.ts`, +1 case from the matching probe in `src/main/utils/dir-manager.test.ts` (452+1=453, 7046+15+1+1=7063; the `12 skipped` count is unchanged). Further back: 450 / 7021 + 12 is the 2026-10-27 snapshot — its static breakdown under-counted `e2e/__tests__/launch-env.test.ts` (added by `60cfe96`, 2026-10-27) as "e2e 4" and was aligned to 5 per the actual run; versus that snapshot +1 file / +19 cases came from `scripts/__tests__/lock-advisory-floor.test.ts`, +1 case from `connection.test.ts`'s probe, and the remaining +1 file / +5 cases were the under-counted file above (450+1+1=452, 7021+19+1+5=7046). 437 / 6737 + 12 is the 2026-10-24 snapshot, 408 / 6312 + 2 is the 2026-10-17 snapshot, 337 / 5331 the 2026-10-10 snapshot (see `docs/plans/2026-10-10-markdown-inventory-and-corrections.md` §8.10).
 - The two environment-related failures in the historical baseline (`path-safety.test.ts` read-only-directory case, `GalleryStackOverflow.test.tsx`) were fixed in 2.5.0; there are currently no pre-existing failures.

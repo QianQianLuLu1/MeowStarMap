@@ -213,6 +213,7 @@ export const useMediaStore = create<MediaState>((set, _get) => ({
   setSource: (source) => {
     // 切源即复位游标 ⇒ 游标落地代次 +1：在途触底的旧命名空间页必须弃权（DEBT-057）
     mediaCursorWriteSeq += 1
+    recycleLoadSeq += 1
     set({
       // 切源即复位：两套游标与列表都来自不同 id 命名空间，混用会让翻页与选择集错乱
       source,
@@ -225,7 +226,13 @@ export const useMediaStore = create<MediaState>((set, _get) => ({
       // 计数字段随列表一并作废：留着会把上一个数据源/上一次 WHERE 的真值挂在新列表上
       mediaTotalCount: null,
       mediaImageCount: null,
-      mediaVideoCount: null
+      mediaVideoCount: null,
+      recycleBinFiles: [],
+      recycleBinTotal: 0,
+      recycleBinCursor: null,
+      recycleBinHasMore: false,
+      recycleBinLoading: false,
+      recycleBinLoadingMore: false
     })
   },
 
@@ -962,6 +969,7 @@ const RECYCLE_BIN_PAGE_SIZE = 200
 // 按「已消费的隐藏行数」而非「映射成功的文件数」推进——孤儿行（上游已删、detail 失败）
 // 跳过但不重取。
 let nikkiRecycleOffset = 0
+let recycleLoadSeq = 0
 
 // 逐条 detail 回捞的并发上限（与批量删除同款）：上游没有按 ids 批量取摘要的查询面
 const NIKKI_RECYCLE_DETAIL_CONCURRENCY = 5
@@ -1029,10 +1037,12 @@ export async function fetchNikkiRecyclePage(offset: number): Promise<NikkiRecycl
 
 /** nikkisync 回收站首页：复位 offset 后取第一页。 */
 async function loadNikkiRecycleBin(): Promise<MediaFile[] | null> {
+  const seq = ++recycleLoadSeq
   useMediaStore.setState({ recycleBinLoading: true })
   try {
     nikkiRecycleOffset = 0
     const page = await fetchNikkiRecyclePage(0)
+    if (seq !== recycleLoadSeq) return null
     if (!page) return null
     nikkiRecycleOffset = page.consumed
     useMediaStore.setState({
@@ -1047,7 +1057,7 @@ async function loadNikkiRecycleBin(): Promise<MediaFile[] | null> {
     console.error(i18n.t('mediaStore.log.loadRecycleBinFailed'), error)
     return null
   } finally {
-    useMediaStore.setState({ recycleBinLoading: false })
+    if (seq === recycleLoadSeq) useMediaStore.setState({ recycleBinLoading: false })
   }
 }
 
@@ -1058,6 +1068,7 @@ export async function loadRecycleBin(): Promise<MediaFile[] | null> {
   // nikkisync 源：隐藏资产在叠加层而非本地 media_files，分流到专用取数链
   if (useMediaStore.getState().source === 'nikkisync') return loadNikkiRecycleBin()
   if (!window.electronAPI?.media?.list) return null
+  const seq = ++recycleLoadSeq
   useMediaStore.setState({ recycleBinLoading: true })
   try {
     const result = await window.electronAPI.media.list({
@@ -1065,6 +1076,7 @@ export async function loadRecycleBin(): Promise<MediaFile[] | null> {
       cursor: null,
       pageSize: RECYCLE_BIN_PAGE_SIZE
     })
+    if (seq !== recycleLoadSeq) return null
     const files = result.files as MediaFile[]
     useMediaStore.setState({
       recycleBinFiles: files,
@@ -1081,7 +1093,7 @@ export async function loadRecycleBin(): Promise<MediaFile[] | null> {
     return null
   } finally {
     // T16：无论成功/失败/异常，都重置 loading 标志，避免 UI 卡在加载中状态
-    useMediaStore.setState({ recycleBinLoading: false })
+    if (seq === recycleLoadSeq) useMediaStore.setState({ recycleBinLoading: false })
   }
 }
 
@@ -1092,9 +1104,11 @@ export async function loadNextRecycleBinPage(): Promise<void> {
   if (useMediaStore.getState().source === 'nikkisync') {
     const { recycleBinLoadingMore, recycleBinHasMore } = useMediaStore.getState()
     if (recycleBinLoadingMore || !recycleBinHasMore) return
+    const seq = ++recycleLoadSeq
     useMediaStore.setState({ recycleBinLoadingMore: true })
     try {
       const page = await fetchNikkiRecyclePage(nikkiRecycleOffset)
+      if (seq !== recycleLoadSeq) return
       if (!page) return
       nikkiRecycleOffset += page.consumed
       const state = useMediaStore.getState()
@@ -1111,7 +1125,9 @@ export async function loadNextRecycleBinPage(): Promise<void> {
       // 取数失败时保持 offset 不变，用户再次触底即可重试
       console.error(i18n.t('mediaStore.log.loadRecycleBinMoreFailed'), error)
     } finally {
-      useMediaStore.setState({ recycleBinLoadingMore: false })
+      if (seq === recycleLoadSeq) {
+        useMediaStore.setState({ recycleBinLoadingMore: false })
+      }
     }
     return
   }
@@ -1120,6 +1136,7 @@ export async function loadNextRecycleBinPage(): Promise<void> {
   // 并发保护：Virtuoso 的 endReached 在一次触底中可能连续触发多次
   if (recycleBinLoadingMore || !recycleBinHasMore) return
 
+  const seq = ++recycleLoadSeq
   useMediaStore.setState({ recycleBinLoadingMore: true })
   try {
     // 性能重构：续页用 keyset 游标（recycleBinCursor），避免大 OFFSET
@@ -1128,6 +1145,7 @@ export async function loadNextRecycleBinPage(): Promise<void> {
       cursor: recycleBinCursor,
       pageSize: RECYCLE_BIN_PAGE_SIZE
     })
+    if (seq !== recycleLoadSeq) return
     if (!result?.files) return
     const incoming = result.files as MediaFile[]
     const state = useMediaStore.getState()
@@ -1145,6 +1163,6 @@ export async function loadNextRecycleBinPage(): Promise<void> {
     // 取数失败时保持游标不变，用户再次触底即可重试
     console.error(i18n.t('mediaStore.log.loadRecycleBinMoreFailed'), error)
   } finally {
-    useMediaStore.setState({ recycleBinLoadingMore: false })
+    if (seq === recycleLoadSeq) useMediaStore.setState({ recycleBinLoadingMore: false })
   }
 }

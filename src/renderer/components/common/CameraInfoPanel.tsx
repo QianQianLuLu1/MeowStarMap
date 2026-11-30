@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { MediaFile } from '../../stores/mediaStore'
 import { useGameParams } from '../../hooks/useGameParams'
@@ -211,6 +211,26 @@ export const CameraInfoPanel: React.FC<CameraInfoPanelProps> = ({
     error: internalError
   } = useGameParams(file.file_path, file.album_type, file.account_uid, enabled)
   const [copied, setCopied] = useState(false)
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current)
+    }
+  }, [])
+
+  const showCopied = () => {
+    if (!mountedRef.current) return
+    setCopied(true)
+    if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current)
+    copiedTimerRef.current = setTimeout(() => {
+      copiedTimerRef.current = null
+      if (mountedRef.current) setCopied(false)
+    }, 1500)
+  }
 
   // 优先使用外部注入的数据（PropertiesDialog 传入时复用，避免重复调用）
   const data = injectedParams ?? internalData
@@ -232,8 +252,7 @@ export const CameraInfoPanel: React.FC<CameraInfoPanelProps> = ({
     const text = formatCameraForCopy(data.camera, t)
     try {
       await navigator.clipboard.writeText(text)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
+      showCopied()
     } catch {
       const textarea = document.createElement('textarea')
       textarea.value = text
@@ -243,8 +262,7 @@ export const CameraInfoPanel: React.FC<CameraInfoPanelProps> = ({
       textarea.select()
       try {
         document.execCommand('copy')
-        setCopied(true)
-        setTimeout(() => setCopied(false), 1500)
+        showCopied()
       } catch {
         /* ignore */
       } finally {

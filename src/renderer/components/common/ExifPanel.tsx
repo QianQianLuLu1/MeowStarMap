@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { MediaFile } from '../../stores/mediaStore'
 import { useExif, type ExifData } from '../../hooks/useExif'
@@ -65,6 +65,26 @@ export const ExifPanel: React.FC<ExifPanelProps> = ({
   const enabled = file.file_type === 'image'
   const { exif, loading, error } = useExif(file.file_path, enabled)
   const [copied, setCopied] = useState(false)
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current)
+    }
+  }, [])
+
+  const showCopied = () => {
+    if (!mountedRef.current) return
+    setCopied(true)
+    if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current)
+    copiedTimerRef.current = setTimeout(() => {
+      copiedTimerRef.current = null
+      if (mountedRef.current) setCopied(false)
+    }, 1500)
+  }
 
   const rows = useMemo(() => exifToRows(exif, t), [exif, t])
 
@@ -100,8 +120,7 @@ export const ExifPanel: React.FC<ExifPanelProps> = ({
     if (!text) return
     try {
       await navigator.clipboard.writeText(text)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
+      showCopied()
     } catch {
       // 兜底：使用 textarea + execCommand
       const textarea = document.createElement('textarea')
@@ -112,8 +131,7 @@ export const ExifPanel: React.FC<ExifPanelProps> = ({
       textarea.select()
       try {
         document.execCommand('copy')
-        setCopied(true)
-        setTimeout(() => setCopied(false), 1500)
+        showCopied()
       } catch {
         // 复制失败静默处理
       } finally {

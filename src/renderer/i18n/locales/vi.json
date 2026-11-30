@@ -1362,6 +1362,7 @@
       "updateTitle": "Cập nhật",
       "updateNetworkBusy": "Mạng đang bận. Nhấn OK để mở trang chủ.",
       "updateSourceUnavailable": "Không tải được thông tin cập nhật. Nhấn OK để mở trang chủ.",
+      "updateInstallerLaunchFailed": "Không thể khởi động trình cài đặt. Vui lòng thử lại hoặc chạy trình cài đặt thủ công.",
       "updateNoNewVersion": "Bạn đã dùng phiên bản mới nhất",
       "depDescTodo": {
         "gongeous": "(This acknowledgment entry is a placeholder in English, pending translation)"
@@ -2925,6 +2926,7 @@
     "error": {
       "mainWindowNotInit": "",
       "updaterNotInit": "Trình cập nhật tự động chưa được khởi tạo (bản dev bỏ qua theo mặc định)",
+      "updateInstallerNotReady": "Trình cài đặt bản cập nhật chưa sẵn sàng. Vui lòng tải lại bản cập nhật.",
       "databaseNotInit": ""
     },
     "favorites": {
@@ -3789,6 +3791,7 @@
         "phashStartFailed": "",
         "indexingFailed": "",
         "sceneAnalysisNone": "",
+        "sceneAnalysisTimedOut": "Phân tích khoảng thời gian của cảnh đã hết thời gian chờ",
         "sceneAnalysisFailed": "",
         "orphanCleanupFailed": "",
         "readPendingRenamesFailed": "",
@@ -4078,7 +4081,8 @@
       "invalidFile": "Installer path is not a valid file",
       "mustBeAbsolute": "Installer path must be absolute",
       "uncNotAllowed": "Network share paths are not allowed",
-      "symlinkNotAllowed": "Installer must not be a symbolic link"
+      "symlinkNotAllowed": "Installer must not be a symbolic link",
+      "launchFailed": "Không thể khởi động trình cài đặt. Vui lòng thử lại hoặc chạy trình cài đặt thủ công."
     },
     "installManifest": {
       "logWriteFailed": "[install-manifest] failed to write: {{target}}",

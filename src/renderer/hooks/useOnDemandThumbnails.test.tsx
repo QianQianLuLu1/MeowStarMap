@@ -45,6 +45,32 @@ describe('useOnDemandThumbnails', () => {
     }
   })
 
+  it('首次生成失败后重试必须重新调用 generate，不复用永久失败的 Promise', async () => {
+    const file = { file_path: `D:\\photos\\retry-${Date.now()}.jpg`, thumbnail: null }
+    const generate = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('transient'))
+      .mockResolvedValueOnce('C:\\cache\\retry.jpg')
+    const originalElectronApi = window.electronAPI
+    Object.defineProperty(window, 'electronAPI', {
+      configurable: true,
+      value: { thumbnail: { generate } }
+    })
+    try {
+      const { result } = renderHook(() => useOnDemandThumbnails())
+      await act(async () => {
+        await expect(result.current.ensureThumbnail(file)).resolves.toBeNull()
+        await expect(result.current.ensureThumbnail(file)).resolves.toBe('C:\\cache\\retry.jpg')
+      })
+      expect(generate).toHaveBeenCalledTimes(2)
+    } finally {
+      Object.defineProperty(window, 'electronAPI', {
+        configurable: true,
+        value: originalElectronApi
+      })
+    }
+  })
+
   it('React StrictMode effect 重挂载后仍回填生成结果', async () => {
     const generatedPath = 'C:\\cache\\strict-mode.jpg'
     const file = {

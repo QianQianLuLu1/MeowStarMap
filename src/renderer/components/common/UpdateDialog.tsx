@@ -252,9 +252,11 @@ export const UpdateDialog: React.FC = () => {
             >
               {/* 只有真的连不上更新源才配「网络繁忙」；连得上但源未就绪是发布问题，别报给用户当网络故障。
                   缺省（旧事件不带 errorKind）仍走网络繁忙，保持原提示与跳转行为不变 */}
-              {payload.errorKind === 'source'
-                ? t('settings.about.updateSourceUnavailable')
-                : t('settings.about.updateNetworkBusy')}
+              {payload.errorKind === 'install'
+                ? t('settings.about.updateInstallerLaunchFailed')
+                : payload.errorKind === 'source'
+                  ? t('settings.about.updateSourceUnavailable')
+                  : t('settings.about.updateNetworkBusy')}
             </p>
             <div className="flex justify-end gap-2 mt-auto">
               <button

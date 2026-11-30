@@ -16,6 +16,7 @@ interface OnDemandThumbnailsResult {
 
 const generationRequests = new Map<string, Promise<string | null>>()
 const generationResults = new Map<string, string | null>()
+const retryableFailures = new Set<string>()
 
 /**
  * 可视区缩略图按需生成入口。模块级 Promise 缓存保证所有视图复用同一路径请求。
@@ -47,13 +48,23 @@ export function useOnDemandThumbnails(): OnDemandThumbnailsResult {
         void existing.then((result) => notifyResult(filePath, result))
         return existing
       }
+      if (!options?.force && generationResults.has(filePath) && !retryableFailures.has(filePath)) {
+        return Promise.resolve(generationResults.get(filePath) ?? null)
+      }
 
       const generate = window.electronAPI?.thumbnail?.generate
       if (typeof generate !== 'function') return Promise.resolve(null)
 
-      const request = generate(filePath).catch(() => null)
+      retryableFailures.delete(filePath)
+      const request = generate(filePath).catch(() => {
+        retryableFailures.add(filePath)
+        return null
+      })
       generationRequests.set(filePath, request)
-      void request.then((result) => notifyResult(filePath, result))
+      void request.then((result) => {
+        if (generationRequests.get(filePath) === request) generationRequests.delete(filePath)
+        notifyResult(filePath, result)
+      })
       return request
     },
     [notifyResult]

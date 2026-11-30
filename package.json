@@ -36,10 +36,11 @@
     "build:preview": "vite build --config vite.preview.config.ts",
     "build:recycle-helper": "node scripts/build-recycle-helper.cjs",
     "preview": "electron-vite preview",
-    "dist": "npm run build && electron-builder --publish never",
-    "dist:win": "npm run build:recycle-helper && npm run stage:nikkisync-pc && npm run build && npm run pre-dist-check && electron-builder --win --publish never && npm run verify:dist",
-    "dist:win:installer": "npm run build && electron-builder --win --dir && node scripts/build-installer.mjs",
+    "dist": "npm run rebuild:electron && npm run build && electron-builder --publish never",
+    "dist:win": "npm run rebuild:electron && npm run build:recycle-helper && npm run stage:nikkisync-pc && npm run build && npm run pre-dist-check && electron-builder --win --publish never && node scripts/build-installer.mjs --record-nsis-identity && npm run verify:dist",
+    "dist:win:installer": "npm run rebuild:electron && npm run build && electron-builder --win --dir && node scripts/build-installer.mjs",
     "build:installer": "node scripts/build-installer.mjs",
+    "rebuild:electron": "electron-rebuild --force --only better-sqlite3",
     "build:installer:payload": "node scripts/build-installer.mjs --payload-only",
     "stage:nikkisync-pc": "tsx scripts/stage-nikkisync-pc-assets.ts --apply",
     "pre-dist-check": "tsx scripts/pre-dist-check.ts && tsx scripts/check-doc-versions.ts && tsx scripts/check-changelog-release.ts",
@@ -47,9 +48,9 @@
     "audit:fix": "npm audit fix --registry=https://registry.npmjs.org",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,json,css,md}\" \"scripts/**/*.{ts,js}\" \".storybook/**/*.{ts,tsx}\" \"*.{ts,js,json,md}\"",
-    "format:check": "prettier --check --end-of-line auto \"src/**/*.{ts,tsx,js,jsx,json,css,md}\" \"scripts/**/*.{ts,js}\" \".storybook/**/*.{ts,tsx}\" \"*.{ts,js,json,md}\"",
-    "typecheck": "tsc -b && tsc -p tsconfig.scripts.json",
+    "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,json,css,md}\" \"scripts/**/*.{ts,js}\" \"scripts/build-installer.mjs\" \"scripts/verify-release-artifacts.mjs\" \"scripts/__tests__/verify-release-artifacts.test.mjs\" \"scripts/unpacked-manifest.mjs\" \".storybook/**/*.{ts,tsx}\" \"*.{ts,js,json,md}\"",
+    "format:check": "prettier --check --end-of-line auto \"src/**/*.{ts,tsx,js,jsx,json,css,md}\" \"scripts/**/*.{ts,js}\" \"scripts/build-installer.mjs\" \"scripts/verify-release-artifacts.mjs\" \"scripts/__tests__/verify-release-artifacts.test.mjs\" \"scripts/unpacked-manifest.mjs\" \".storybook/**/*.{ts,tsx}\" \"*.{ts,js,json,md}\"",
+    "typecheck": "tsc -b && tsc -p tsconfig.scripts.json && tsc --noEmit -p installer/tsconfig.json",
     "test": "vitest run",
     "test:precommit": "tsx scripts/run-precommit-tests.ts",
     "test:watch": "vitest",
@@ -75,6 +76,7 @@
     "debt:issues": "tsx scripts/debt/create-github-issues.ts",
     "debt:check": "tsx scripts/debt/check-debt-fix.ts",
     "verify:dist": "tsx scripts/pre-dist-check.ts --verify-asar",
+    "verify:release": "node scripts/verify-release-artifacts.mjs --require-nsis",
     "verify:nikkisync": "tsx scripts/verify-nikkisync-link.ts",
     "generate:update-feed": "tsx scripts/generate-update-feed.ts",
     "link:nikkisync": "tsx scripts/link-nikkisync.ts",
@@ -118,6 +120,18 @@
       "prettier --write"
     ],
     "scripts/**/*.{ts,js}": [
+      "prettier --write"
+    ],
+    "scripts/build-installer.mjs": [
+      "prettier --write"
+    ],
+    "scripts/verify-release-artifacts.mjs": [
+      "prettier --write"
+    ],
+    "scripts/__tests__/verify-release-artifacts.test.mjs": [
+      "prettier --write"
+    ],
+    "scripts/unpacked-manifest.mjs": [
       "prettier --write"
     ],
     "*.{ts,js,json,md}": [

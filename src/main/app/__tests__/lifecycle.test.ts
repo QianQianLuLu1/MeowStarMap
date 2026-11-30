@@ -76,6 +76,7 @@ const m = vi.hoisted(() => {
     setupThemeListenerMock: vi.fn(),
     performStartupScanMock: vi.fn(() => Promise.resolve()),
     cleanupAndRepairDatabaseMock: vi.fn(() => Promise.resolve()),
+    runLegacyMigrationIfPendingMock: vi.fn(() => null),
 
     // services
     backupServiceInitMock: vi.fn(),
@@ -262,6 +263,10 @@ vi.mock('../native-load-guard', () => ({
   verifyCriticalNativeModules: m.verifyCriticalNativeModulesMock,
   showStartupFailureWithFallback: m.showStartupFailureWithFallbackMock
 }))
+vi.mock('../../database/legacy-migration', () => ({
+  runLegacyMigrationIfPending: m.runLegacyMigrationIfPendingMock
+}))
+
 vi.mock('../sync-server-setup', () => ({
   initSyncServer: m.initSyncServerMock
 }))
@@ -564,6 +569,26 @@ describe('lifecycle - bootstrapApplication', () => {
       const initIdx = (ctx.dbManager.initialize as ReturnType<typeof vi.fn>).mock
         .invocationCallOrder[0]
       expect(recoveryIdx).toBeLessThan(initIdx)
+    })
+
+    it('首启无新库时必须等待 dbManager.initialize 完成后再执行 legacy migration', async () => {
+      const ctx = makeLifecycleCtx()
+      let finishInitialization!: () => void
+      const initialization = new Promise<void>((resolve) => {
+        finishInitialization = resolve
+      })
+      ;(ctx.dbManager.initialize as ReturnType<typeof vi.fn>).mockReturnValue(initialization)
+
+      const bootstrapping = bootstrapApplication(ctx)
+      try {
+        await vi.waitFor(() => expect(ctx.dbManager.initialize).toHaveBeenCalledTimes(1))
+        expect(m.runLegacyMigrationIfPendingMock).not.toHaveBeenCalled()
+      } finally {
+        finishInitialization()
+        await bootstrapping
+      }
+
+      expect(m.runLegacyMigrationIfPendingMock).toHaveBeenCalledTimes(1)
     })
 
     it('11. dbManager.initialize 成功后调用 setWorkerBridge', async () => {

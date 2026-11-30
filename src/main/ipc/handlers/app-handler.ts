@@ -1,4 +1,4 @@
-// @core-change: app:update:install 恢复无参契约（不再接受渲染层 installerPath）
+// @core-change: app:update:install 等待安装器 spawn 成功后才返回 installing
 import { ipcMain, app } from 'electron'
 import type { HandlerContext } from '../handler-context'
 import { wrapHandlerNoArgs } from '../validator'
@@ -75,7 +75,7 @@ export function registerAppHandlers(_ctx: HandlerContext): void {
   ipcMain.handle(
     'app:update:install',
     wrapHandlerNoArgs(_ctx, async () => {
-      quitAndInstall()
+      await quitAndInstall()
       return { installing: true }
     })
   )

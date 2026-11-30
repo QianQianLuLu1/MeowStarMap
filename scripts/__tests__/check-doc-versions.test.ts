@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 import {
   collectCount,
@@ -40,6 +42,46 @@ function write(rel: string, content: string): string {
   fs.writeFileSync(abs, content)
   return abs
 }
+
+describe('ARCHITECTURE 测试文件数契约', () => {
+  it('文档总数与 src/scripts/e2e/installer 分项必须匹配真实 Git 工作树', () => {
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+    const text = fs.readFileSync(path.join(root, 'ARCHITECTURE.md'), 'utf8')
+    const matched = text.match(
+      /\*\*(\d+) 个测试文件\*\* = src (\d+) \+ scripts (\d+) \+ e2e (\d+) \+ installer (\d+)/
+    )
+    expect(matched).not.toBeNull()
+    const documented = {
+      total: Number(matched?.[1]),
+      src: Number(matched?.[2]),
+      scripts: Number(matched?.[3]),
+      e2e: Number(matched?.[4]),
+      installer: Number(matched?.[5])
+    }
+    const files = execFileSync(
+      'git',
+      [
+        'ls-files',
+        '--cached',
+        '--others',
+        '--exclude-standard',
+        '--',
+        '*.test.ts',
+        '*.test.tsx',
+        '*.test.mjs'
+      ],
+      { cwd: root, encoding: 'utf8' }
+    )
+      .split(/\r?\n/)
+      .filter(Boolean)
+    const actual = { total: files.length, src: 0, scripts: 0, e2e: 0, installer: 0 }
+    for (const file of files) {
+      const top = file.split('/')[0]
+      if (top in actual) actual[top as keyof typeof actual] += 1
+    }
+    expect(actual).toEqual(documented)
+  })
+})
 
 describe('collectCount', () => {
   it('正常：regex-in-tree 递归计数并按 exclude 排除测试文件', () => {

@@ -67,6 +67,14 @@ describe('THIRD_PARTY_NOTICES 与随包配置', () => {
     expect(files).toContain('THIRD_PARTY_NOTICES')
   })
 
+  it('README 首屏 hero 的 <p> 与 </p> 数量相等', () => {
+    const text = read('README.md') ?? ''
+    const hero = text.split(/\r?\n/).slice(0, 20).join('\n')
+    const opens = hero.match(/<p\b/g)?.length ?? 0
+    const closes = hero.match(/<\/p>/g)?.length ?? 0
+    expect(opens).toBe(closes)
+  })
+
   it('README 中英两处「第三方来源与致谢」均明确署名 nikki_albums', () => {
     const text = read('README.md') ?? ''
     const zh = text.slice(text.indexOf('### 第三方来源与致谢'), text.indexOf('### 许可证'))

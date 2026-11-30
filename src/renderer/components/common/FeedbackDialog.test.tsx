@@ -240,6 +240,31 @@ describe('FeedbackDialog', () => {
     expect(writeText).toHaveBeenCalledTimes(1)
   })
 
+  it('剪贴板 Promise 拒绝前不显示成功，拒绝后显示失败', async () => {
+    let rejectWrite: ((reason: Error) => void) | undefined
+    const writeText = vi.fn(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectWrite = reject
+        })
+    )
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      writable: true,
+      configurable: true
+    })
+
+    render(<FeedbackDialog open={true} onClose={vi.fn()} />)
+    await act(async () => {
+      fireEvent.click(screen.getByText('common.feedbackDialog.qqGroupLabel'))
+    })
+    expect(screen.queryByText('common.feedbackDialog.copySuccess')).toBeNull()
+
+    await act(async () => rejectWrite?.(new Error('clipboard denied')))
+    expect(screen.getByText('common.feedbackDialog.copyFailed')).toBeInTheDocument()
+    expect(screen.queryByText('common.feedbackDialog.copySuccess')).toBeNull()
+  })
+
   it('点击 GitHub 按钮调用 clipboard.writeText', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.defineProperty(navigator, 'clipboard', {
@@ -253,6 +278,106 @@ describe('FeedbackDialog', () => {
       fireEvent.click(screen.getByText('common.feedbackDialog.githubLabel'))
     })
     expect(writeText).toHaveBeenCalledTimes(1)
+  })
+
+  it('导出成功与复制成功反馈互不覆盖', async () => {
+    setLogExportAPI(vi.fn().mockResolvedValue({ success: true }))
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      writable: true,
+      configurable: true
+    })
+
+    render(<FeedbackDialog open={true} onClose={vi.fn()} />)
+    await act(async () => {
+      fireEvent.click(screen.getByText('common.feedbackDialog.exportButton'))
+    })
+    await act(async () => {
+      fireEvent.click(screen.getByText('common.feedbackDialog.qqGroupLabel'))
+    })
+
+    expect(screen.getByText('common.feedbackDialog.exportSuccess')).toBeInTheDocument()
+    expect(
+      screen.getByText('common.feedbackDialog.copySuccess:common.feedbackDialog.qqGroupName')
+    ).toBeInTheDocument()
+  })
+
+  it('连续复制时旧请求不得覆盖新来源反馈', async () => {
+    const resolvers: Array<() => void> = []
+    const writeText = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolvers.push(resolve)
+        })
+    )
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      writable: true,
+      configurable: true
+    })
+
+    render(<FeedbackDialog open={true} onClose={vi.fn()} />)
+    fireEvent.click(screen.getByText('common.feedbackDialog.qqGroupLabel'))
+    fireEvent.click(screen.getByText('common.feedbackDialog.githubLabel'))
+
+    await act(async () => resolvers[1]())
+    expect(
+      screen.getByText('common.feedbackDialog.copySuccess:common.feedbackDialog.githubName')
+    ).toBeInTheDocument()
+
+    await act(async () => resolvers[0]())
+    expect(
+      screen.getByText('common.feedbackDialog.copySuccess:common.feedbackDialog.githubName')
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText('common.feedbackDialog.copySuccess:common.feedbackDialog.qqGroupName')
+    ).not.toBeInTheDocument()
+  })
+
+  it('关闭并重开后旧剪贴板请求不得显示陈旧反馈', async () => {
+    let resolveWrite: (() => void) | undefined
+    const writeText = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveWrite = resolve
+        })
+    )
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      writable: true,
+      configurable: true
+    })
+
+    const { rerender } = render(<FeedbackDialog open={true} onClose={vi.fn()} />)
+    fireEvent.click(screen.getByText('common.feedbackDialog.qqGroupLabel'))
+    rerender(<FeedbackDialog open={false} onClose={vi.fn()} />)
+    rerender(<FeedbackDialog open={true} onClose={vi.fn()} />)
+
+    await act(async () => resolveWrite?.())
+    expect(screen.queryByText(/common\.feedbackDialog\.copySuccess/)).not.toBeInTheDocument()
+  })
+
+  it('卸载后旧剪贴板 Promise 拒绝被安全吞掉', async () => {
+    let rejectWrite: ((reason: Error) => void) | undefined
+    const writeText = vi.fn(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectWrite = reject
+        })
+    )
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      writable: true,
+      configurable: true
+    })
+
+    const { unmount } = render(<FeedbackDialog open={true} onClose={vi.fn()} />)
+    fireEvent.click(screen.getByText('common.feedbackDialog.qqGroupLabel'))
+    unmount()
+
+    await act(async () => rejectWrite?.(new Error('clipboard denied after unmount')))
+    expect(screen.queryByText(/common\.feedbackDialog\.copy/)).not.toBeInTheDocument()
   })
 
   it('点击关闭按钮触发 onClose', () => {

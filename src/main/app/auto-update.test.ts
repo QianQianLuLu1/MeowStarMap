@@ -22,7 +22,15 @@ import { IPC_ERROR_CODES } from '../../shared/types/ipc-types'
 import type { AppContext } from './app-context'
 import type { UpdatePayload } from '../../shared/types/electron-api'
 
-const { appMock, autoUpdaterMock, listeners, sendToRendererMock, loggerMock } = vi.hoisted(() => {
+const {
+  appMock,
+  autoUpdaterMock,
+  listeners,
+  sendToRendererMock,
+  loggerMock,
+  launchExternalInstallerMock,
+  validateInstallerPathMock
+} = vi.hoisted(() => {
   const listeners: Record<string, Array<(payload: unknown) => void>> = {}
   const autoUpdaterMock = {
     autoDownload: true,
@@ -36,7 +44,7 @@ const { appMock, autoUpdaterMock, listeners, sendToRendererMock, loggerMock } = 
       ;(listeners[event] ||= []).push(cb)
     },
     checkForUpdates: vi.fn(async () => undefined),
-    downloadUpdate: vi.fn(async () => undefined),
+    downloadUpdate: vi.fn(async (): Promise<string[]> => []),
     quitAndInstall: vi.fn(),
     // P6：生命周期日志需要 feed 信息；真实 AppUpdater 恒有该方法
     getFeedURL: vi.fn(async () => 'https://updates.example.test/latest.yml')
@@ -44,9 +52,11 @@ const { appMock, autoUpdaterMock, listeners, sendToRendererMock, loggerMock } = 
   return {
     listeners,
     autoUpdaterMock,
-    appMock: { isPackaged: true },
+    appMock: { isPackaged: true, quit: vi.fn() },
     sendToRendererMock: vi.fn(),
-    loggerMock: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }
+    loggerMock: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+    launchExternalInstallerMock: vi.fn(async () => 4321),
+    validateInstallerPathMock: vi.fn((value: string) => value)
   }
 })
 
@@ -55,8 +65,18 @@ vi.mock('electron-updater', () => ({ autoUpdater: autoUpdaterMock }))
 vi.mock('../utils/logger', () => ({ logger: loggerMock }))
 vi.mock('../i18n', () => ({ t: (key: string) => key }))
 vi.mock('./renderer-bridge', () => ({ sendToRenderer: sendToRendererMock }))
+vi.mock('./external-installer', () => ({
+  launchExternalInstaller: launchExternalInstallerMock,
+  validateInstallerPath: validateInstallerPathMock
+}))
 
 const fakeCtx = { mainWindow: null } as unknown as AppContext
+
+beforeEach(() => {
+  launchExternalInstallerMock.mockReset().mockResolvedValue(4321)
+  validateInstallerPathMock.mockReset().mockImplementation((value: string) => value)
+  appMock.quit.mockClear()
+})
 
 /** 每个用例都要重置模块级单例状态（initialized / ctxRef），否则用例间互相污染 */
 async function loadFresh() {
@@ -404,11 +424,38 @@ describe('事件透传与检查流程（回归锁：修复前后都应绿）', (
     const mod = await loadFresh()
     mod.initAutoUpdater(fakeCtx)
 
-    emit('update-downloaded', { version: '9.9.9', releaseNotes: null, releaseName: null })
+    emit('update-downloaded', {
+      version: '9.9.9',
+      downloadedFile: 'C:/updates/MeowStarMap-Installer-9.9.9.exe',
+      releaseNotes: null,
+      releaseName: null
+    })
 
     expect(lastPushedPayload()).toEqual(
       expect.objectContaining({ stage: 'downloaded', readyToInstall: true })
     )
+  })
+
+  it('update-downloaded 的路径不可信时不得进入可安装状态，并推送 install 错误', async () => {
+    const mod = await loadFresh()
+    mod.initAutoUpdater(fakeCtx)
+    validateInstallerPathMock.mockImplementationOnce(() => {
+      throw new Error('untrusted installer')
+    })
+
+    emit('update-downloaded', {
+      version: '9.9.9',
+      downloadedFile: 'C:/updates/untrusted.exe'
+    })
+
+    expect(lastPushedPayload()).toEqual(
+      expect.objectContaining({ stage: 'error', errorKind: 'install' })
+    )
+    expect(
+      sendToRendererMock.mock.calls.some(
+        (call) => (call[2] as UpdatePayload).stage === 'downloaded'
+      )
+    ).toBe(false)
   })
 
   it('检查抛错且本次未收到 error 事件时，checkForUpdates 兜底推 1 条 error、也不往外抛', async () => {
@@ -449,13 +496,164 @@ describe('事件透传与检查流程（回归锁：修复前后都应绿）', (
     expect(errorPushes).toHaveLength(1)
   })
 
-  it('quitAndInstall 透传 (false, true)：显示安装进度并在装完后重启', async () => {
+  it('downloadUpdate 返回的可信路径必须用于启动 Tauri 安装器，不再调用 electron-updater 安装', async () => {
+    const mod = await loadFresh()
+    mod.initAutoUpdater(fakeCtx)
+    autoUpdaterMock.downloadUpdate.mockResolvedValue(['C:/updates/MeowStarMap-Installer-2.5.8.exe'])
+
+    await mod.downloadUpdate()
+    await mod.quitAndInstall()
+
+    expect(validateInstallerPathMock).toHaveBeenCalledWith(
+      'C:/updates/MeowStarMap-Installer-2.5.8.exe'
+    )
+    expect(launchExternalInstallerMock).toHaveBeenCalledWith(
+      'C:/updates/MeowStarMap-Installer-2.5.8.exe'
+    )
+    expect(appMock.quit).toHaveBeenCalledTimes(1)
+    expect(autoUpdaterMock.quitAndInstall).not.toHaveBeenCalled()
+  })
+
+  it('安装器启动失败时不退出应用，并向渲染端推送错误', async () => {
+    const mod = await loadFresh()
+    mod.initAutoUpdater(fakeCtx)
+    emit('update-downloaded', {
+      version: '2.5.8',
+      downloadedFile: 'C:/updates/MeowStarMap-Installer-2.5.8.exe'
+    })
+    launchExternalInstallerMock.mockRejectedValueOnce(new Error('spawn failed'))
+
+    await expect(mod.quitAndInstall()).rejects.toThrow('spawn failed')
+
+    expect(appMock.quit).not.toHaveBeenCalled()
+    expect(lastPushedPayload()).toEqual(
+      expect.objectContaining({
+        stage: 'error',
+        errorKind: 'install',
+        errorMessage: 'spawn failed'
+      })
+    )
+  })
+
+  it('等待安装器 spawn 期间的重复安装请求只启动一个安装器', async () => {
+    const mod = await loadFresh()
+    mod.initAutoUpdater(fakeCtx)
+    emit('update-downloaded', {
+      version: '2.5.8',
+      downloadedFile: 'C:/updates/MeowStarMap-Installer-2.5.8.exe'
+    })
+    let finishSpawn: ((pid: number) => void) | undefined
+    launchExternalInstallerMock.mockImplementation(
+      () =>
+        new Promise<number>((resolve) => {
+          finishSpawn = resolve
+        })
+    )
+
+    const first = mod.quitAndInstall()
+    const second = mod.quitAndInstall()
+
+    expect(launchExternalInstallerMock).toHaveBeenCalledTimes(1)
+    finishSpawn!(4321)
+    await Promise.all([first, second])
+    expect(appMock.quit).toHaveBeenCalledTimes(1)
+  })
+
+  it('安装器成功启动后保持在途锁直到进程退出，后续请求不得再次启动', async () => {
+    const mod = await loadFresh()
+    mod.initAutoUpdater(fakeCtx)
+    emit('update-downloaded', {
+      version: '2.5.8',
+      downloadedFile: 'C:/updates/MeowStarMap-Installer-2.5.8.exe'
+    })
+
+    await mod.quitAndInstall()
+    await mod.quitAndInstall()
+
+    expect(launchExternalInstallerMock).toHaveBeenCalledTimes(1)
+    expect(appMock.quit).toHaveBeenCalledTimes(1)
+  })
+
+  it('并发启动失败后释放在途锁，允许重试且错误只推送一次', async () => {
+    const mod = await loadFresh()
+    mod.initAutoUpdater(fakeCtx)
+    emit('update-downloaded', {
+      version: '2.5.8',
+      downloadedFile: 'C:/updates/MeowStarMap-Installer-2.5.8.exe'
+    })
+    let failSpawn: ((error: Error) => void) | undefined
+    launchExternalInstallerMock.mockImplementationOnce(
+      () =>
+        new Promise<number>((_resolve, reject) => {
+          failSpawn = reject
+        })
+    )
+
+    const first = mod.quitAndInstall()
+    const second = mod.quitAndInstall()
+    failSpawn!(new Error('spawn failed'))
+    await expect(Promise.all([first, second])).rejects.toThrow('spawn failed')
+    expect(launchExternalInstallerMock).toHaveBeenCalledTimes(1)
+    expect(appMock.quit).not.toHaveBeenCalled()
+    expect(
+      sendToRendererMock.mock.calls.filter((call) => (call[2] as UpdatePayload).stage === 'error')
+    ).toHaveLength(1)
+
+    await mod.quitAndInstall()
+    expect(launchExternalInstallerMock).toHaveBeenCalledTimes(2)
+    expect(appMock.quit).toHaveBeenCalledTimes(1)
+  })
+
+  it('新一轮下载失败后不得复用上一轮的可信安装器路径', async () => {
+    const mod = await loadFresh()
+    mod.initAutoUpdater(fakeCtx)
+    autoUpdaterMock.downloadUpdate.mockResolvedValueOnce([
+      'C:/updates/MeowStarMap-Installer-2.5.8.exe'
+    ])
+    await mod.downloadUpdate()
+
+    autoUpdaterMock.downloadUpdate.mockRejectedValueOnce(connectionRefusedError())
+    await mod.downloadUpdate()
+
+    await expect(mod.quitAndInstall()).rejects.toThrowError(
+      expect.objectContaining({ code: IPC_ERROR_CODES.PRECONDITION_FAILED })
+    )
+    expect(launchExternalInstallerMock).not.toHaveBeenCalled()
+    expect(appMock.quit).not.toHaveBeenCalled()
+  })
+
+  it('update-downloaded 事件的 downloadedFile 也是可信安装来源', async () => {
     const mod = await loadFresh()
     mod.initAutoUpdater(fakeCtx)
 
-    mod.quitAndInstall()
+    emit('update-downloaded', {
+      version: '2.5.8',
+      downloadedFile: 'C:/updates/MeowStarMap-Installer-2.5.8.exe'
+    })
+    await mod.quitAndInstall()
 
-    expect(autoUpdaterMock.quitAndInstall).toHaveBeenCalledWith(false, true)
+    expect(launchExternalInstallerMock).toHaveBeenCalledWith(
+      'C:/updates/MeowStarMap-Installer-2.5.8.exe'
+    )
+    expect(autoUpdaterMock.quitAndInstall).not.toHaveBeenCalled()
+  })
+
+  it('没有可信下载文件时安装必须失败，不得启动任意路径或 electron-updater', async () => {
+    const mod = await loadFresh()
+    mod.initAutoUpdater(fakeCtx)
+
+    await expect(mod.quitAndInstall()).rejects.toThrowError(
+      expect.objectContaining({ code: IPC_ERROR_CODES.PRECONDITION_FAILED })
+    )
+    expect(launchExternalInstallerMock).not.toHaveBeenCalled()
+    expect(appMock.quit).not.toHaveBeenCalled()
+    expect(autoUpdaterMock.quitAndInstall).not.toHaveBeenCalled()
+    expect(lastPushedPayload()).toEqual(
+      expect.objectContaining({ stage: 'error', errorKind: 'install' })
+    )
+    expect(
+      sendToRendererMock.mock.calls.filter((call) => (call[2] as UpdatePayload).stage === 'error')
+    ).toHaveLength(1)
   })
 })
 
@@ -515,8 +713,15 @@ describe('P6：更新生命周期日志（[Update]，含版本与 feed 信息）
 
   it('quitAndInstall 留痕（安装并重启是生命周期终点，必须可诊断）', async () => {
     const mod = await initAndSettleFeed()
-    mod.quitAndInstall()
+    emit('update-downloaded', {
+      version: '2.5.8',
+      downloadedFile: 'C:/updates/MeowStarMap-Installer-2.5.8.exe'
+    })
+    await mod.quitAndInstall()
     expect(loggerMock.info).toHaveBeenCalledWith(expect.stringContaining('[Update] quitAndInstall'))
-    expect(autoUpdaterMock.quitAndInstall).toHaveBeenCalledWith(false, true)
+    expect(launchExternalInstallerMock).toHaveBeenCalledWith(
+      'C:/updates/MeowStarMap-Installer-2.5.8.exe'
+    )
+    expect(autoUpdaterMock.quitAndInstall).not.toHaveBeenCalled()
   })
 })

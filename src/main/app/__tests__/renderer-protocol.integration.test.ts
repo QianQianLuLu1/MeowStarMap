@@ -12,13 +12,14 @@
  *   在其中写入真实 index.html 后调用 handler，校验响应。
  * - 不污染源码树：临时目录在 os.tmpdir() 下，用例结束后清理。
  */
-import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
 const protocolHandleMock = vi.fn()
 const appIsReadyMock = vi.fn()
+const currentBootLevelMock = vi.fn()
 
 vi.mock('electron', () => ({
   protocol: { handle: protocolHandleMock },
@@ -29,8 +30,15 @@ vi.mock('../../utils/startup-diagnostic', () => ({
   diagLog: vi.fn(),
   logStartupError: vi.fn()
 }))
+// renderer-protocol 依赖 gpu-fallback 的启动档位缓存；集成用例只测协议链路，
+// 档位桩化（默认 0 级 = 硬件加速，注入用例单独覆写）
+vi.mock('../gpu-fallback', () => ({
+  currentBootLevel: currentBootLevelMock
+}))
 
-let tmpDir: string
+let tmpDir = ''
+const tempDirs: string[] = []
+const originalRendererDir = process.env.WXNN_RENDERER_DIR
 
 function writeFixture(name: string, content: string): string {
   const p = path.join(tmpDir, name)
@@ -43,14 +51,27 @@ describe('renderer-protocol integration (真实文件 I/O)', () => {
     vi.resetModules()
     protocolHandleMock.mockReset()
     appIsReadyMock.mockReset()
+    currentBootLevelMock.mockReset()
+    // 默认硬件加速（0 级）：既有用例语义不变；注入用例单独覆写
+    currentBootLevelMock.mockReturnValue(0)
     // 每个用例新建独立临时渲染目录
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wxnn-renderer-int-'))
+    tempDirs.push(tmpDir)
     process.env.WXNN_RENDERER_DIR = tmpDir
   })
 
+  afterEach(() => {
+    if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true })
+    tmpDir = ''
+    if (originalRendererDir === undefined) {
+      delete process.env.WXNN_RENDERER_DIR
+    } else {
+      process.env.WXNN_RENDERER_DIR = originalRendererDir
+    }
+  })
+
   afterAll(() => {
-    // 清理所有本用例创建的临时目录
-    delete process.env.WXNN_RENDERER_DIR
+    expect(tempDirs.filter((dir) => fs.existsSync(dir))).toEqual([])
   })
 
   it('真实 index.html 经 handler 返回 200 + text/html + 正确 Content-Length + 字节一致', async () => {
@@ -118,5 +139,27 @@ describe('renderer-protocol integration (真实文件 I/O)', () => {
     const response = await handler({ url: 'app://renderer/sub%2Fpage.html' })
     expect(response.status).toBe(200)
     expect(Buffer.from(await response.arrayBuffer()).toString('utf8')).toBe(html)
+  })
+
+  it('兼容模式(level=2)下真实 index.html 被注入 glass-lite 且 Content-Length 与字节一致', async () => {
+    appIsReadyMock.mockReturnValue(true)
+    currentBootLevelMock.mockReturnValue(2)
+    const html =
+      '<!doctype html><html lang="zh-CN"><head><title>喵星图</title></head><body><div id="root"></div></body></html>'
+    writeFixture('index.html', html)
+
+    const { registerRendererProtocol } = await import('../renderer-protocol')
+    registerRendererProtocol()
+
+    const handler = protocolHandleMock.mock.calls[0]?.[1]
+    const response = await handler({ url: 'app://renderer/index.html' })
+    expect(response.status).toBe(200)
+
+    const body = Buffer.from(await response.arrayBuffer())
+    const text = body.toString('utf8')
+    expect(text).toContain('<html lang="zh-CN" class="glass-lite">')
+    expect(text).toContain('<div id="root"></div>')
+    // 注入后 Content-Length 必须与实际字节一致（错值触发 ERR_FAILED 白屏）
+    expect(response.headers.get('Content-Length')).toBe(String(body.byteLength))
   })
 })

@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IconClose } from '../../icons'
 import { BaseDialog } from './BaseDialog'
@@ -23,9 +23,28 @@ export const FeedbackDialog: React.FC<FeedbackDialogProps> = ({ open, onClose })
   const [exportResult, setExportResult] = useState<{ success: boolean; message: string } | null>(
     null
   )
+  const [copyResult, setCopyResult] = useState<{ success: boolean; message: string } | null>(null)
+  const activeRef = useRef(open)
+  const sessionRef = useRef(0)
+  const copySeqRef = useRef(0)
+
+  useEffect(() => {
+    activeRef.current = open
+    sessionRef.current += 1
+    if (!open) {
+      setExportResult(null)
+      setCopyResult(null)
+      setExporting(false)
+    }
+    return () => {
+      activeRef.current = false
+    }
+  }, [open])
 
   // 导出诊断包
   const handleExportDiagnostic = async () => {
+    const session = sessionRef.current
+    const isCurrent = (): boolean => activeRef.current && sessionRef.current === session
     setExporting(true)
     setExportResult(null)
     try {
@@ -36,6 +55,7 @@ export const FeedbackDialog: React.FC<FeedbackDialogProps> = ({ open, onClose })
         attachLogs,
         attachSystemInfo
       })
+      if (!isCurrent()) return
       if (result?.success) {
         setExportResult({
           success: true,
@@ -48,6 +68,7 @@ export const FeedbackDialog: React.FC<FeedbackDialogProps> = ({ open, onClose })
         })
       }
     } catch (err) {
+      if (!isCurrent()) return
       // 用户取消保存对话框：主进程 throw IpcError(IPC_CANCELED)，静默不报错
       if ((err as { code?: unknown })?.code === ERROR_CODES.CANCELED) {
         setExportResult(null)
@@ -58,21 +79,23 @@ export const FeedbackDialog: React.FC<FeedbackDialogProps> = ({ open, onClose })
         })
       }
     } finally {
-      setExporting(false)
+      if (isCurrent()) setExporting(false)
     }
   }
 
   // 复制联系方式
-  const handleCopyContact = (text: string, label: string) => {
+  const handleCopyContact = async (text: string, label: string) => {
+    const session = sessionRef.current
+    const operation = ++copySeqRef.current
+    const isCurrent = (): boolean =>
+      activeRef.current && sessionRef.current === session && copySeqRef.current === operation
     try {
-      // writeText 返回的 Promise 拒绝不会进入同步 try/catch：异步失败也翻转提示，
-      // 否则用户看到「已复制」而剪贴板实际为空，且 rejection 会成为渲染层游离错误
-      navigator.clipboard.writeText(text).catch(() => {
-        setExportResult({ success: false, message: t('common.feedbackDialog.copyFailed') })
-      })
-      setExportResult({ success: true, message: t('common.feedbackDialog.copySuccess', { label }) })
+      await navigator.clipboard.writeText(text)
+      if (!isCurrent()) return
+      setCopyResult({ success: true, message: t('common.feedbackDialog.copySuccess', { label }) })
     } catch {
-      setExportResult({ success: false, message: t('common.feedbackDialog.copyFailed') })
+      if (!isCurrent()) return
+      setCopyResult({ success: false, message: t('common.feedbackDialog.copyFailed') })
     }
   }
 
@@ -236,6 +259,17 @@ export const FeedbackDialog: React.FC<FeedbackDialogProps> = ({ open, onClose })
             </div>
           </button>
         </div>
+        {copyResult && (
+          <div
+            className="text-xs p-2 rounded"
+            style={{
+              background: copyResult.success ? 'rgba(34, 197, 94, 0.1)' : 'var(--danger-bg)',
+              color: copyResult.success ? 'var(--success-deep)' : 'var(--danger-hover)'
+            }}
+          >
+            {copyResult.message}
+          </div>
+        )}
       </div>
     </BaseDialog>
   )

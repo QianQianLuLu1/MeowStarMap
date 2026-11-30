@@ -175,6 +175,7 @@ wrapHandler(ctx, schema, handler) =>
 - 软删除**不再搬动磁盘文件**：仅写 DB 标记 `is_deleted = 1` + `deleted_at` + `delete_origin = 'user'`，文件保留在原路径。「恢复」（`media:restore`）= 翻转标记并置 `delete_origin = NULL`，因此缩略图与打开均正常。原实现先调 `file:delete`（`shell.trashItem` 移入 Windows 系统回收站），而 Electron 无还原 API → 恢复只能翻转标记、文件实体回不来，表现为裂图与被完整性校验标记 `is_missing = 1`。
 - `delete_origin` 三态与重扫复位口径（唯一真源 `src/main/scanner/rescan-restore-sql.ts`）：`'user'` = 用户主动删除，重扫 UPSERT **不得**复位（否则「删了又回来」）；`'root'` = `softDeleteByRootPath`（移除扫描源且清空记录）的整批软删，重扫重新发现后允许复位回图库；`NULL` = 升级前存量记录，按修复前行为复位，不引入回归。谓词为 `游戏目录树 AND COALESCE(delete_origin, '') <> 'user'`（游戏树条件整体带括号，保证 `OR` 不泄漏到顶层）。
 - 检查 `res.success` 的调用方共 **6 处**（行号随改动漂移，按 `mediaAction.softDelete(` 调用点检索为准）：`src/renderer/hooks/useFileOperations.ts` 的单文件软删与批量软删两处、`src/renderer/pages/DetailPage.tsx`、`src/renderer/components/gallery/FullscreenViewer.tsx`，以及重复页 `src/renderer/pages/DuplicatesPage.tsx` 的单项删除与整组删除两处。其中详情页与全屏查看器原走 §2.9 `media:delete`（硬删 DB 行 + 搬文件），记录根本进不了回收站；改走本通道后删除项才真正出现在回收站（D3）。
+- 详情页与全屏查看器按数据源分流：`nikkisync.assetId` 为非空字符串时，调用 `assetEdits.set(assetId, { isHidden: true })` 隐藏同步资产，不把字符串资产 id 转成本地媒体 id；否则调用 `mediaAction.softDelete([Number(file.id)])`。两条失败路径都保留当前条目与视图，并用 `extractUserMessage(error, fallback)` 优先展示 `IpcError.userMessage`。
 - `media:permanentDelete`（§2.7）阶段 1 的 `softDeleteForPermanentDelete` 同样写 `delete_origin = 'user'`：物理删除失败、文件仍在的条目留在回收站供重试，且不会被重扫复位。
 - 已知类型漂移（登记 DEBT-011 / DEBT-012，本次不改代码）：preload 侧声明为 `call<{ message: string }>`（`src/main/preload/api/media-action.ts:27`）少列 `success`，渲染端 `src/renderer/vite-env.d.ts:467` 声明为 `{ success: boolean; message: string }`（与 handler 实际返回一致）。运行期无危害——`call()` 原样透传 handler 的 data。
 
@@ -1027,9 +1028,8 @@ HTTP/协议）：本机控制页根路径 `/` 免 token 返回内嵌 token 的�
 
 该组通道此前**完全没写进契约文档**，本轮改动 `UpdatePayload` 结构，按契约同步义务一次性补录。
 
-- **通道清单**（注册于 `src/main/ipc/handlers/app-handler.ts`，`check/download` 为 `wrapHandlerNoArgs`、
-  `install` 为 `wrapHandler`（可选参数，见下）；preload 侧
-  `window.electronAPI.app.*`，见 `src/main/preload/api/app.ts`）：
+- **通道清单**（注册于 `src/main/ipc/handlers/app-handler.ts`，`check/download/install` 均为
+  `wrapHandlerNoArgs`；preload 侧 `window.electronAPI.app.*`，见 `src/main/preload/api/app.ts`）：
   | 通道                                                                                           | preload 方法                  | 返回（`IpcResponse.data`） |
   | ---------------------------------------------------------------------------------------------- | ----------------------------- | -------------------------- |
   | `app:update:check`                                                                             | `checkUpdate()`               | `{ checking: true }`       |
@@ -1037,18 +1037,25 @@ HTTP/协议）：本机控制页根路径 `/` 免 token 返回内嵌 token 的�
   | `app:update:install`                                                                           | `installUpdate()`             | `{ installing: true }`     |
   | `app:update`（主→渲染推送）                                                                    | `onUpdate(cb)`（`subscribe`） | `UpdatePayload`            |
   | 弹窗「确定」按钮复用既有 `shell:openExternal`（§参数校验 `schemas.httpUrl`），本轮未改该通道。 |
-- **安装器路径安全约束（2026-11-25 审查后收紧）**：`app:update:install` **不接受**渲染层传入的安装器路径；
-  自定义安装器只能由主进程持有可信产物时内部调用（`src/main/app/external-installer.ts` 校验：绝对路径、
-  拒绝 UNC 与符号链接、`.exe`、存在且非空）。旧渲染层 `installUpdate()` 契约不变。
+- **安装器路径安全约束（2.5.7 Tauri 更新链路）**：`app:update:install` **不接受**渲染层传入的安装器路径；
+  主进程只保存 electron-updater `downloadUpdate()` 返回或 `update-downloaded.downloadedFile` 提供的可信路径，
+  经 `src/main/app/external-installer.ts` 校验（绝对路径、拒绝 UNC 与符号链接、`.exe`、存在且非空，并在 spawn 前
+  再次核对 dev/ino/size/mtime）后，以 `--updated --force-run` 启动 Tauri 安装器。无可信下载文件时返回
+  `IPC_PRECONDITION_FAILED`（`main.error.updateInstallerNotReady`），并推送一次 `errorKind: 'install'` 错误，不再调用 electron-updater 的 `quitAndInstall()`。
+- **安装器启动失败错误码**：路径校验、同步 spawn 异常与子进程异步 error 统一归一为
+  `APP_INSTALLER_LAUNCH_FAILED`（`InstallerLaunchError`，`ErrorCategory.Internal`）；渲染端通过可选
+  `errorKind: 'install'` 选择安装专属文案。旧事件缺少 `errorKind` 时仍按 `network` 兼容处理。
 - **载荷变更**：`UpdatePayload`（真相源 `src/shared/types/electron-api.ts`）新增**可选**字段
-  `errorKind?: 'network' | 'source'`，仅在 `stage: 'error'` 时有意义。通道名、方法签名、
+  `errorKind?: 'network' | 'source' | 'install'`，仅在 `stage: 'error'` 时有意义。通道名、方法签名、
   `IpcResponse`/`IpcError` 结构、其余字段语义均不变；旧事件不带 `errorKind` 时渲染层按 `network`
   处理，故原「当前网络繁忙」提示逐字保持。`src/renderer/components/common/UpdateDialog.tsx` 内不再
   抄副本类型，改为从 shared 引入并再导出（消除 §7 常见陷阱所列的多处副本漂移）。
 - **归类口径**（`src/main/app/update-error-class.ts`，纯函数）：`network` = 连不上更新源（Node
   DNS/拒连/超时码、TLS 证书、`net::ERR_*`、HTTP 5xx/408/429/403/407）；`source` = 连得上但更新源未就绪
   （`ERR_UPDATER_CHANNEL_FILE_NOT_FOUND` / `NO_PUBLISHED_VERSIONS` / `LATEST_VERSION_NOT_FOUND` /
-  `INVALID_RELEASE_FEED`、其余 4xx）。403/407 归 `network`：GitHub 限流返 403（与 429 同为
+  `INVALID_RELEASE_FEED`、其余 4xx）；`install` = 本地安装器路径校验、spawn 同步异常或子进程异步 error
+  导致安装器无法启动。安装上下文优先判为 `install`，即使错误文本含网络信号也不得误报网络。
+  403/407 归 `network`：GitHub 限流返 403（与 429 同为
   「现在连不上」），归 `source` 会把限流误报成更新源未就绪。传输层信号**先于** `ERR_UPDATER_` 前缀判定，因为
   `GitHubProvider` 会把 DNS 失败包装进 `ERR_UPDATER_LATEST_VERSION_NOT_FOUND` 的 message；
   兜底方向取 `source`（兜底 `network` 正是本轮要消灭的误报形状）。
@@ -1253,14 +1260,14 @@ preload 侧对应 `src/main/preload/api/shell.ts` 的 `electronAPI.shell` 命名
 
 拦截器行为（全程 fail-open，观测自身异常绝不影响业务响应）：
 
-| 情形                                                    | 动作                                                                            |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| 响应 `success === false` 且 `code === IPC_CANCELED`     | 静默（用户取消属正常交互）                                                      |
-| 响应 `success === false` 且 `code === VALIDATION_ERROR` | `logger.warn('[IPC] validation failed: <channel>', { code, message, details })` |
-| 响应 `success === false`（其余错误码）                  | `logFault('ipcError', Error(message), { channel, code, details })`              |
-| listener 抛错（wrap* 家族之外）                         | 记 `ipcError` fault 后**原样重抛**                                              |
-| 耗时 > 500ms（`IPC_SLOW_THRESHOLD_MS`）                 | `logger.warn('[IPC] slow: <channel> elapsed=<ms>ms')`                           |
-| 成功且 ≤500ms                                           | **零写盘**（热路径仅两次 `performance.now()`）                                  |
+| 情形                                                        | 动作                                                                            |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 响应 `success === false` 且 `code === IPC_CANCELED`         | 静默（用户取消属正常交互）                                                      |
+| 响应 `success === false` 且 `code === IPC_VALIDATION_ERROR` | `logger.warn('[IPC] validation failed: <channel>', { code, message, details })` |
+| 响应 `success === false`（其余错误码）                      | `logFault('ipcError', Error(message), { channel, code, details })`              |
+| listener 抛错（wrap* 家族之外）                             | 记 `ipcError` fault 后**原样重抛**                                              |
+| 耗时 > 500ms（`IPC_SLOW_THRESHOLD_MS`）                     | `logger.warn('[IPC] slow: <channel> elapsed=<ms>ms')`                           |
+| 成功且 ≤500ms                                               | **零写盘**（热路径仅两次 `performance.now()`）                                  |
 
 配套留痕点：
 

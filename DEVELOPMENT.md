@@ -227,7 +227,7 @@ MeowStarMap/
 │   │   │   ├── OutfitGalleryPage.tsx # 套装图鉴页
 │   │   │   ├── ResonanceRecordsPage.tsx # 共鸣录（2.5.0）
 │   │   │   ├── settings/           # 设置页各分块
-│   │   └── sync-gallery/       # 同步图库（SyncGalleryPage / SyncServicePage / 工具栏与资产抽屉）
+│   │   └── sync-gallery/       # 同步服务控制台（连接 / 设置 / 最近删除 / 灵感库 / 关于）
 │   │   ├── hooks/             # 自定义 React Hooks
 │   │   ├── stores/            # Zustand 状态管理
 │   │   ├── i18n/              # 国际化（12 种语言）
@@ -349,7 +349,7 @@ explorer "$env:APPDATA\meow-star-map\logs"
 npm run typecheck
 ```
 
-整个项目跑一遍 TypeScript 类型检查，不输出文件。
+整个项目跑一遍 TypeScript 类型检查：`tsc -b` 检查 src 层并 emit 到 `.cache/tsmain`（与 `dist/main` 隔离），`tsc -p tsconfig.scripts.json` 检查 scripts 工具层，`tsc --noEmit -p installer/tsconfig.json` 检查安装器前端。
 
 ### 4.7 Lint 检查
 
@@ -768,7 +768,8 @@ npm run dist:win
 3. `npm run build`：`clean` → `electron-vite build` → 写入 `dist/main/package.json`（`{"type":"commonjs"}`）
 4. `npm run pre-dist-check`：三段串接——产物比源码新（已替代旧的 main vs renderer 时间戳差比较）、关键修复点、Git 工作区；README 中 Electron 版本与 `package.json` 一致；版本节的 CHANGELOG 补录义务
 5. `electron-builder --win --publish never`：打包 Windows NSIS 安装程序
-6. `npm run verify:dist`：校验 asar 内 VC++ 运行库等原生依赖已随包
+6. `node scripts/build-installer.mjs --record-nsis-identity`：记录本次 `app.asar` 与 NSIS 的大小/SHA-256 同源标识
+7. `npm run verify:dist`：校验 asar 内 VC++ 运行库等原生依赖已随包
 
 ### 7.3 分步执行（用于排错）
 
@@ -790,12 +791,14 @@ npx electron-builder --win --publish never
 > npm run build:recycle-helper
 > npm run stage:nikkisync-pc   # 暂存上游 NikkiSync PC 资产到 resources/nikkisync/
 > npx electron-vite build
-> npm run pre-dist-check   # 产物比源码新、关键修复点、Git 工作区；README 的 Electron 版本与 package.json 一致；CHANGELOG 补录义务
+> npm run pre-dist-check   # 产物比源码新、关键修复点、Git 工作区；README 的 Electron 版本与 package.json 一致；CHANGELOG 收口
 > npx electron-builder --win --publish never
 > npm run verify:dist      # 校验 asar 内 VC++ 运行库等原生依赖已随包
+> npm run build:installer # 从同一次 win-unpacked 生成 payload、Tauri exe 与双 feed，并自动严格校验
+> npm run verify:release  # 再次要求 NSIS/Tauri/payload/manifest/双 feed 全部一致
 > ```
 >
-> `npm run dist:win` 等价于上述六步（其中 `npm run build` = `clean` + `electron-vite build` + 写入 `dist/main/package.json`，`clean` 这一步在本机可能因 Safe-Delete 网关失败，见 [2.6](#26-构建产物不打包安装程序)）。
+> `npm run dist:win` 等价于上述前六步（其中 `npm run build` = `clean` + `electron-vite build` + 写入 `dist/main/package.json`，`clean` 这一步在本机可能因 Safe-Delete 网关失败，见 [2.6](#26-构建产物不打包安装程序)）。正式双包必须复用这一次 `release/win-unpacked`，不要使用会重建该目录的 `dist:win:installer`。
 
 ### 7.4 产物位置
 
@@ -803,8 +806,13 @@ npx electron-builder --win --publish never
 
 ```
 release/
-├── MeowStarMap-Setup-2.5.7.exe  # NSIS 安装程序（artifactName: MeowStarMap-Setup-${version}.${ext}）
-└── builder-effective-config.yaml             # 打包配置快照
+├── MeowStarMap-Setup-2.5.7.exe      # NSIS 安装程序（artifactName: MeowStarMap-Setup-${version}.${ext}）
+├── MeowStarMap-Installer-2.5.7.exe  # Tauri 单文件安装器（内嵌 payload）
+├── payload.zip                      # 同一次 win-unpacked 的载荷
+├── payload.zip.json                 # version/file/format/size/sha256 清单
+├── latest.yml                       # 指向 Tauri exe 的正式更新元数据
+├── latest-installer.yml             # 与 latest.yml 逐字一致的兼容元数据
+└── builder-effective-config.yaml    # electron-builder 打包配置快照
 ```
 
 ### 7.5 打包配置（`package.json` 的 `build` 字段）

@@ -13,7 +13,7 @@ import { ConfirmDialog } from '../components/common/ConfirmDialog'
 import { TagManager } from '../components/gallery/TagManager'
 import { VideoPlayer } from '../components/video/VideoPlayer'
 import { useGlobalToast } from './settings/sections'
-import { InternalError } from '../../shared/errors/app-error'
+import { InternalError, extractUserMessage } from '../../shared/errors/app-error'
 import { useExif } from '../hooks/useExif'
 import { EmptyState } from '../components/common/EmptyState'
 import { SkeletonDetail } from '../components/common/Skeleton'
@@ -22,6 +22,7 @@ import { ZoomableContainer } from '../components/common/ZoomableContainer'
 import { toLowQualityUrl } from '../components/gallery/VirtualImageGrid'
 import { formatFileSize } from '../utils/format'
 import { formatDateTime } from '../utils/date'
+import type { AssetMediaFile } from '../utils/assetViewModel'
 import { IconChevronLeft, IconChevronRight, IconStar, IconTag, IconWarning } from '../icons'
 import { CameraInfoPanel } from '../components/common/CameraInfoPanel'
 import { PhotographyPanel } from '../components/common/PhotographyPanel'
@@ -207,18 +208,21 @@ export const DetailPage: React.FC = () => {
       // 回收站语义修复：删除 = 软删除（纯 DB 标记，文件保留在原路径，可从回收站恢复）。
       // 不再 file.delete 搬文件 + mediaAction.delete 硬删记录——旧链路文件进系统回收站
       // 且 DB 记录直接消失，应用回收站里永远找不到这条记录。
-      const result = await window.electronAPI.mediaAction.softDelete([Number(media.id)])
-      if (result.success) {
-        deleteMediaFiles([media.id])
-        navigateTo('gallery')
+      const assetId = (media as AssetMediaFile).nikkisync?.assetId
+      if (assetId) {
+        await window.electronAPI.assetEdits.set(assetId, { isHidden: true })
       } else {
-        showMessage(result.message || t('detail.actions.deleteFailed'), 'error')
+        const result = await window.electronAPI.mediaAction.softDelete([Number(media.id)])
+        if (!result.success) {
+          showMessage(result.message || t('detail.actions.deleteFailed'), 'error')
+          setConfirm(false)
+          return
+        }
       }
+      deleteMediaFiles([media.id])
+      navigateTo('gallery')
     } catch (error) {
-      showMessage(
-        error instanceof Error ? error.message : t('detail.actions.deleteFailed'),
-        'error'
-      )
+      showMessage(extractUserMessage(error, t('detail.actions.deleteFailed')), 'error')
     }
     setConfirm(false)
   }

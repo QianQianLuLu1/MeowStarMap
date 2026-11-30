@@ -1,4 +1,4 @@
-// @core-change: sync-integration 阶段5：启动自动扫描接线同步变更日志（journal + rescan WS 事件）
+// @core-change: 修复启动索引场景分析内部超时仍上报成功完成的问题
 import path from 'path'
 import fs from 'fs'
 import type { AppContext } from './app-context'
@@ -393,6 +393,13 @@ const SCENE_REPORT_EVERY = 10
 // 设 5 分钟上限避免场景分析无限阻塞启动长任务链路
 const SCENE_TOTAL_TIMEOUT_MS = 5 * 60_000
 
+class SceneAnalysisTimeoutError extends Error {
+  constructor() {
+    super(t('main.startup.log.sceneAnalysisTimedOut'))
+    this.name = 'SceneAnalysisTimeoutError'
+  }
+}
+
 export async function autoAnalyzeSceneTime(
   ctx: AppContext,
   opts?: { signal?: AbortSignal; report?: (current: number, total: number) => void }
@@ -403,7 +410,12 @@ export async function autoAnalyzeSceneTime(
   const report = opts?.report
   markExitStage('scene-analysis')
   const controller = new AbortController()
-  const totalTimer = setTimeout(() => controller.abort(), SCENE_TOTAL_TIMEOUT_MS)
+  let timedOut = false
+  const totalTimer = setTimeout(() => {
+    timedOut = true
+    logger.error(t('main.startup.log.sceneAnalysisTimedOut'))
+    controller.abort()
+  }, SCENE_TOTAL_TIMEOUT_MS)
   // 整体超时定时器不阻止进程退出（后台启动任务不应持有 event loop）
   totalTimer.unref?.()
   const onExternalAbort = (): void => controller.abort()
@@ -436,15 +448,21 @@ export async function autoAnalyzeSceneTime(
     // 单图分析加超时兜底：sharp 解码异常文件可能长时间挂起，超时/失败时归一返回 unknown 并标记跳过
     const analyzeWithTimeout = (filePath: string): Promise<{ ok: boolean; value: string }> =>
       new Promise((resolve) => {
+        let settled = false
+        const finish = (result: { ok: boolean; value: string }): void => {
+          if (settled) return
+          settled = true
+          clearTimeout(timer)
+          resolve(result)
+        }
         const timer = setTimeout(
-          () => resolve({ ok: false, value: 'unknown' }),
+          () => finish({ ok: false, value: 'unknown' }),
           SCENE_PER_IMAGE_TIMEOUT_MS
         )
-        // 超时定时器不阻止进程退出（后台启动任务不应持有 event loop）
         timer.unref?.()
         Promise.resolve(analyzeSceneBrightness(filePath))
-          .then((v) => resolve({ ok: true, value: v }))
-          .catch(() => resolve({ ok: false, value: 'unknown' }))
+          .then((v) => finish({ ok: true, value: v }))
+          .catch(() => finish({ ok: false, value: 'unknown' }))
       })
 
     // 降并发 + 可取消：固定 N 路 worker，每领取下一张前检查统一取消信号
@@ -455,6 +473,7 @@ export async function autoAnalyzeSceneTime(
         if (i >= rows.length) return
         const row = rows[i]
         const res = await analyzeWithTimeout(row.file_path)
+        if (aborted()) return
         if (res.ok) {
           updateStmt.run(res.value, row.id)
         } else {
@@ -472,6 +491,9 @@ export async function autoAnalyzeSceneTime(
     const workers = Array.from({ length: Math.min(SCENE_CONCURRENCY, rows.length) }, () => worker())
     await Promise.all(workers)
 
+    if (timedOut) {
+      throw new SceneAnalysisTimeoutError()
+    }
     if (externalSignal?.aborted) {
       // 用户主动取消：不广播 media:updated（上层 indexing 任务已置 aborted 跳过场景阶段）
       logger.info(`[Startup] 场景时段分析：已取消，处理 ${processed}/${total} 张`)
@@ -480,6 +502,7 @@ export async function autoAnalyzeSceneTime(
       sendToRenderer(ctx, 'media:updated')
     }
   } catch (error) {
+    if (error instanceof SceneAnalysisTimeoutError) throw error
     logger.error(t('main.startup.log.sceneAnalysisFailed'), error)
   } finally {
     // 清理整体超时定时器与监听器，避免定时器/事件监听泄漏

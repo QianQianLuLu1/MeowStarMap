@@ -11,7 +11,7 @@
  * 运行：npx vitest run src/renderer/pages/settings/general-sections.test.tsx
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { GeneralFileOpsSection, GeneralStartupSection } from './general-sections'
 import { GlobalToastContext } from './shared'
@@ -147,6 +147,139 @@ describe('GeneralStartupSection — 独显优先开关', () => {
   })
 })
 
+describe('GeneralStartupSection — 保存失败回滚', () => {
+  it('自动扫描 IPC reject 时回滚并显示错误，不产生未处理 rejection', async () => {
+    installElectronApi({ autoScanOnStartup: true })
+    settingsSet.mockRejectedValue(new Error('disk full'))
+    render(
+      <GlobalToastContext.Provider value={mockShowMessage}>
+        <GeneralStartupSection />
+      </GlobalToastContext.Provider>
+    )
+    const sw = await screen.findByRole('switch', { name: '启动时自动扫描' })
+    fireEvent.click(sw)
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'false'))
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'))
+    await waitFor(() => expect(mockShowMessage).toHaveBeenCalledWith('disk full', 'error'))
+  })
+
+  it('独显偏好 IPC reject 时回滚并显示错误', async () => {
+    installElectronApi({ 'gpu.discretePreference': 'auto' })
+    settingsSet.mockRejectedValue(new Error('registry denied'))
+    render(
+      <GlobalToastContext.Provider value={mockShowMessage}>
+        <GeneralStartupSection />
+      </GlobalToastContext.Provider>
+    )
+    const sw = await screen.findByRole('switch', { name: '优先使用独立显卡' })
+    fireEvent.click(sw)
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'))
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'false'))
+    await waitFor(() => expect(mockShowMessage).toHaveBeenCalledWith('registry denied', 'error'))
+  })
+})
+
+// ===== 缺陷回归：连续两次失败后，回滚只认已确认持久化的值 =====
+// 原实现回滚到 `previous`（本次乐观 set 之前的 state）。交错两次切换且两次保存
+// 均失败时，第二次的 previous 是第一次切换的**未持久化乐观值**，回填它会让
+// UI 显示与持久化状态不一致（持久化 true，UI 却停在 false）。
+describe('GeneralStartupSection — 失败回滚只认已持久化值', () => {
+  const renderStartup = () =>
+    render(
+      <GlobalToastContext.Provider value={mockShowMessage}>
+        <GeneralStartupSection />
+      </GlobalToastContext.Provider>
+    )
+
+  it('(缺陷回归) 交错两次点击且两次保存均失败 → 回滚到持久化值，不得回填第一次的乐观值', async () => {
+    installElectronApi({ autoScanOnStartup: true })
+    let rejectFirst!: (reason: Error) => void
+    let rejectSecond!: (reason: Error) => void
+    settingsSet
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectFirst = reject
+          })
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectSecond = reject
+          })
+      )
+    renderStartup()
+    const sw = await screen.findByRole('switch', { name: '启动时自动扫描' })
+    await act(async () => {}) // 等 load 完成，confirmed 基线 = 持久化 true
+    expect(sw).toBeChecked()
+
+    fireEvent.click(sw) // 乐观 false（seq1），保存 1 挂起
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'false'))
+    fireEvent.click(sw) // 乐观 true（seq2），此时 previous = 未持久化的 false
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'))
+
+    rejectFirst(new Error('fail-1')) // seq1 已被超越：静默，不回滚
+    rejectSecond(new Error('fail-2')) // seq2 最新：回滚——只许回到持久化 true
+    await waitFor(() => expect(mockShowMessage).toHaveBeenCalledWith('fail-2', 'error'))
+    expect(mockShowMessage).not.toHaveBeenCalledWith('fail-1', 'error')
+    await act(async () => {}) // 冲刷回滚 setState
+    // 修复前：回填第一次的乐观值 false（UI 与持久化不一致）；修复后：回到持久化 true
+    expect(sw).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('(重试) 失败回滚后再拨一次成功 → UI 与持久化一致，不回滚', async () => {
+    installElectronApi({ autoScanOnStartup: true })
+    settingsSet.mockRejectedValueOnce(new Error('disk full')).mockResolvedValueOnce({ saved: true })
+    renderStartup()
+    const sw = await screen.findByRole('switch', { name: '启动时自动扫描' })
+    await act(async () => {})
+
+    fireEvent.click(sw) // 乐观 false → 保存失败 → 回滚 true
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'false'))
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'))
+    await waitFor(() => expect(mockShowMessage).toHaveBeenCalledWith('disk full', 'error'))
+
+    fireEvent.click(sw) // 重试：再拨到 false，这次保存成功
+    await waitFor(() => expect(settingsSet).toHaveBeenCalledTimes(2))
+    await act(async () => {})
+    expect(sw).toHaveAttribute('aria-checked', 'false') // 最终成功：保持新值
+  })
+
+  it('(一致性) 交错点击：旧保存成功、新保存失败 → 回滚到旧保存已确认的值', async () => {
+    installElectronApi({ autoScanOnStartup: true })
+    let resolveFirst!: (v: unknown) => void
+    let rejectSecond!: (reason: Error) => void
+    settingsSet
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveFirst = resolve
+          })
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectSecond = reject
+          })
+      )
+    renderStartup()
+    const sw = await screen.findByRole('switch', { name: '启动时自动扫描' })
+    await act(async () => {})
+
+    fireEvent.click(sw) // 乐观 false（seq1）
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'false'))
+    fireEvent.click(sw) // 乐观 true（seq2）
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'))
+
+    resolveFirst({ saved: true }) // 保存 1 落盘 false → 已确认持久化值变为 false
+    rejectSecond(new Error('fail-2')) // 保存 2 失败 → 回滚到已确认的 false
+    await waitFor(() => expect(mockShowMessage).toHaveBeenCalledWith('fail-2', 'error'))
+    await act(async () => {})
+    // UI 与持久化（false）一致
+    expect(sw).toHaveAttribute('aria-checked', 'false')
+  })
+})
+
 // ===== 本次需求：设置板块「开机自启动」开关（默认开启）=====
 describe('GeneralStartupSection — 开机自启动开关', () => {
   const renderStartup = () =>
@@ -193,6 +326,29 @@ describe('GeneralStartupSection — 开机自启动开关', () => {
     // F22：错误反馈走全局 Toast，文案取 AppError 口径的用户可读消息（非 "Error: …" 全串），
     // 且以 error 级别呈现（此前 String(err) 落成默认 success 绿 toast）
     await waitFor(() => expect(mockShowMessage).toHaveBeenCalledWith('disk full', 'error'))
+  })
+
+  it('G8 边界：旧保存失败不得回滚较新的成功保存', async () => {
+    installElectronApi()
+    let rejectOld!: (reason: Error) => void
+    settingsSet
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            rejectOld = reject
+          })
+      )
+      .mockResolvedValueOnce({ saved: true })
+    renderStartup()
+    const sw = await screen.findByRole('switch', { name: '开机自启动' })
+    fireEvent.click(sw)
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'false'))
+    fireEvent.click(sw)
+    await waitFor(() => expect(settingsSet).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'))
+    rejectOld(new Error('late failure'))
+    await waitFor(() => expect(sw).toHaveAttribute('aria-checked', 'true'))
+    expect(mockShowMessage).not.toHaveBeenCalledWith('late failure', 'error')
   })
 
   it('G4 边界：settings.get 返回 null 脏值时开关仍与默认值一致（开启）', async () => {

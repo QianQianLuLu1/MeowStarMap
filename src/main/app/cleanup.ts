@@ -169,6 +169,26 @@ export async function performCleanup(ctx: AppContext): Promise<void> {
     logStartupError('before-quit-db-close', error)
   }
 
+  // 外部参考数据（总计划阶段 1）：清空内存索引与在途状态（缓存文件保留，下次启动懒加载复用）
+  // 必须在释放单实例锁前完成，避免新实例已启动时旧代请求仍可注册或写共享缓存。
+  try {
+    const { disposeReferenceDataService, waitForReferenceDataIdle } =
+      await import('../services/reference-data-service')
+    disposeReferenceDataService()
+    await Promise.race([
+      waitForReferenceDataIdle(),
+      new Promise<void>((resolve) => setTimeout(resolve, 1000))
+    ])
+  } catch {
+    /* 服务未加载，忽略 */
+  }
+  try {
+    const { disposeReferenceImageService } = await import('../services/reference-image-service')
+    disposeReferenceImageService()
+  } catch {
+    /* 服务未加载，忽略 */
+  }
+
   // P0 修复：数据库已关闭（WAL checkpoint 完成），立即释放单实例锁
   // 允许新实例启动打开数据库，不等 DLL 卸载等次要清理
   // 将持锁窗口从 2-5s（整个 cleanup）缩短到 ~1.5s（到 DB close 为止）
@@ -183,14 +203,6 @@ export async function performCleanup(ctx: AppContext): Promise<void> {
     disposeDecryptionService()
   } catch {
     /* DLL 未加载或已卸载，忽略 */
-  }
-
-  // 外部参考数据（总计划阶段 1）：清空内存索引与在途状态（缓存文件保留，下次启动懒加载复用）
-  try {
-    const { disposeReferenceDataService } = await import('../services/reference-data-service')
-    disposeReferenceDataService()
-  } catch {
-    /* 服务未加载，忽略 */
   }
 
   // P0-6：清理后记录诊断信息，对比 before/after 可判断哪些资源被释放

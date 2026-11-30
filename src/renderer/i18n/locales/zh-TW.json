@@ -1362,6 +1362,7 @@
       "updateTitle": "更新",
       "updateNetworkBusy": "當前網路繁忙，點擊確定跳轉官網",
       "updateSourceUnavailable": "未獲取到可用的更新資訊，點擊確定跳轉官網",
+      "updateInstallerLaunchFailed": "安裝器啟動失敗，請重試或手動執行安裝包",
       "updateNoNewVersion": "當前已是最新版本",
       "depDescTodo": {
         "gongeous": "(This acknowledgment entry is a placeholder in English, pending translation)"
@@ -2925,6 +2926,7 @@
     "error": {
       "mainWindowNotInit": "",
       "updaterNotInit": "自動更新器未初始化（開發版預設跳過）",
+      "updateInstallerNotReady": "更新安裝程式尚未就緒，請重新下載更新。",
       "databaseNotInit": ""
     },
     "favorites": {
@@ -3789,6 +3791,7 @@
         "phashStartFailed": "",
         "indexingFailed": "",
         "sceneAnalysisNone": "",
+        "sceneAnalysisTimedOut": "場景時段分析逾時",
         "sceneAnalysisFailed": "",
         "orphanCleanupFailed": "",
         "readPendingRenamesFailed": "",
@@ -4078,7 +4081,8 @@
       "invalidFile": "安裝器路徑不是有效檔案",
       "mustBeAbsolute": "安裝器必須是絕對路徑",
       "uncNotAllowed": "不支援網路共享路徑",
-      "symlinkNotAllowed": "安裝器不能是符號連結"
+      "symlinkNotAllowed": "安裝器不能是符號連結",
+      "launchFailed": "安裝器啟動失敗，請重試或手動執行安裝包"
     },
     "installManifest": {
       "logWriteFailed": "[install-manifest] 寫入失敗: {{target}}",

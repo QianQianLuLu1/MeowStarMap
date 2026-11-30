@@ -45,6 +45,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [restoredTime, setRestoredTime] = useState<number | null>(null)
   const hasRestoredRef = useRef(false)
+  const restoredTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const handleTimeUpdate = () => {
     const time = videoRef.current?.currentTime || 0
@@ -66,8 +67,14 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
   }
 
   useEffect(() => {
+    if (restoredTimerRef.current) clearTimeout(restoredTimerRef.current)
+    restoredTimerRef.current = null
     hasRestoredRef.current = false
     setRestoredTime(null)
+    return () => {
+      if (restoredTimerRef.current) clearTimeout(restoredTimerRef.current)
+      restoredTimerRef.current = null
+    }
   }, [src])
 
   // U-G8：挂载时清理超过 30 天的视频进度记录
@@ -107,7 +114,11 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({
           if (time > 0 && time < (videoRef.current.duration || Infinity)) {
             videoRef.current.currentTime = time
             setRestoredTime(time)
-            setTimeout(() => setRestoredTime(null), 3000)
+            if (restoredTimerRef.current) clearTimeout(restoredTimerRef.current)
+            restoredTimerRef.current = setTimeout(() => {
+              restoredTimerRef.current = null
+              setRestoredTime(null)
+            }, 3000)
           }
         }
       } catch {

@@ -43,8 +43,10 @@ describe('UpdateDialog 检查更新弹窗改造（error / not-available）', () 
     expect(code).not.toContain('更新出错')
   })
 
-  it('error 模态正文按 errorKind 分流：source 专属文案 + network 原文案都在', () => {
+  it('error 模态正文按 errorKind 分流：install/source 专属文案 + network 原文案都在', () => {
+    expect(code).toContain("payload.errorKind === 'install'")
     expect(code).toContain("payload.errorKind === 'source'")
+    expect(code).toContain("t('settings.about.updateInstallerLaunchFailed')")
     expect(code).toContain("t('settings.about.updateSourceUnavailable')")
     expect(code).toContain("t('settings.about.updateNetworkBusy')")
   })
@@ -93,7 +95,8 @@ describe('UpdateDialog 检查更新弹窗改造（error / not-available）', () 
         'updateTitle',
         'updateNetworkBusy',
         'updateNoNewVersion',
-        'updateSourceUnavailable'
+        'updateSourceUnavailable',
+        'updateInstallerLaunchFailed'
       ]) {
         expect(json).toContain(`"${key}"`)
       }
@@ -165,6 +168,15 @@ describe('UpdateDialog error 分支按 errorKind 分流（render 型）', () => 
 
     expect(screen.queryByText('settings.about.updateSourceUnavailable')).toBeInTheDocument()
     expect(screen.queryByText('settings.about.updateNetworkBusy')).not.toBeInTheDocument()
+  })
+
+  it('errorKind=install 显示安装器启动失败专属文案', () => {
+    render(<UpdateDialog />)
+    pushUpdate({ stage: 'error', errorKind: 'install', errorMessage: 'spawn failed' })
+
+    expect(screen.queryByText('settings.about.updateInstallerLaunchFailed')).toBeInTheDocument()
+    expect(screen.queryByText('settings.about.updateNetworkBusy')).not.toBeInTheDocument()
+    expect(screen.queryByText('settings.about.updateSourceUnavailable')).not.toBeInTheDocument()
   })
 
   it('errorKind=network 仍显示「当前网络繁忙」（回归锁：原异常提示不得被破坏）', () => {

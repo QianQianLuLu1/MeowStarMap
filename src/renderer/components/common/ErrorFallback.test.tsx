@@ -122,6 +122,23 @@ describe('ErrorFallback', () => {
     expect(screen.getByText('复制错误信息')).toBeTruthy()
   })
 
+  it('重复复制必须由最后一次定时器决定恢复时间，卸载后定时器归零', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      writable: true,
+      configurable: true
+    })
+    const { unmount } = render(<ErrorFallback error={makeError()} onRetry={vi.fn()} />)
+    await act(async () => fireEvent.click(screen.getByText('复制错误信息')))
+    act(() => vi.advanceTimersByTime(1000))
+    await act(async () => fireEvent.click(screen.getByText('已复制')))
+    act(() => vi.advanceTimersByTime(1000))
+    expect(screen.getByText('已复制')).toBeTruthy()
+    unmount()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
   it('clipboard 不可用时不报错（catch 分支）', async () => {
     Object.defineProperty(navigator, 'clipboard', {
       value: undefined,

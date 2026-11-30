@@ -673,12 +673,20 @@ function findFirstFile(base: string, subDirs: string[], nameRe: RegExp): string 
  */
 export type NikkiSyncPackedVerdict = 'assert' | 'fail' | 'skip'
 
+export function isReleaseBuild(): boolean {
+  return (
+    process.env.MEOW_RELEASE_BUILD === '1' || !!process.env.GITHUB_REF?.startsWith('refs/tags/')
+  )
+}
+
 export function nikkiSyncPackedVerdict(input: {
   packedNikkiSyncExists: boolean
   projectNikkiSyncLinkExists: boolean
+  releaseMode?: boolean
 }): NikkiSyncPackedVerdict {
   if (input.packedNikkiSyncExists) return 'assert'
-  return input.projectNikkiSyncLinkExists ? 'fail' : 'skip'
+  if (input.releaseMode === true || input.projectNikkiSyncLinkExists) return 'fail'
+  return 'skip'
 }
 
 /**
@@ -790,12 +798,13 @@ export type StagedIconPackVerdict = 'pass' | 'fail' | 'skip'
 export function stagedIconPackVerdict(input: {
   stagedMissing: boolean
   nikkiSyncLinked: boolean
+  releaseMode?: boolean
 }): StagedIconPackVerdict {
   if (typeof input?.stagedMissing !== 'boolean' || typeof input?.nikkiSyncLinked !== 'boolean') {
     throw new TypeError('stagedIconPackVerdict requires boolean stagedMissing and nikkiSyncLinked')
   }
   if (!input.stagedMissing) return 'pass'
-  return input.nikkiSyncLinked ? 'fail' : 'skip'
+  return input.releaseMode === true || input.nikkiSyncLinked ? 'fail' : 'skip'
 }
 
 /**
@@ -818,7 +827,11 @@ function checkStagedIconPackAssets(): void {
   const scopeDir = path.join(ROOT, 'node_modules', '@nikkisync')
   const scopeDirExists = fs.existsSync(scopeDir)
   const nikkiSyncLinked = countNikkiSyncScopeEntries(scopeDir, scopeDirExists) !== 0
-  const verdict = stagedIconPackVerdict({ stagedMissing: missing.length > 0, nikkiSyncLinked })
+  const verdict = stagedIconPackVerdict({
+    stagedMissing: missing.length > 0,
+    nikkiSyncLinked,
+    releaseMode: isReleaseBuild()
+  })
   if (verdict === 'skip') {
     skip(
       '暂存图标包缺席（未建链环境属预期）：CI/干净克隆无 NikkiSync 检出，stage:nikkisync-pc 已按设计跳过；' +
@@ -1004,7 +1017,8 @@ function checkUnpackedNativeBinaries(): void {
   const scopeDirExists = fs.existsSync(scopeDir)
   const verdict = nikkiSyncPackedVerdict({
     packedNikkiSyncExists: fs.existsSync(nikkisyncRoot),
-    projectNikkiSyncLinkExists: scopeDirExists
+    projectNikkiSyncLinkExists: scopeDirExists,
+    releaseMode: isReleaseBuild()
   })
   if (verdict === 'skip') {
     skip('@nikkisync 未随包（开发机未 `npm run link:nikkisync` 时属预期）')
@@ -1269,7 +1283,7 @@ function checkUnpackedNativeBinaries(): void {
 // 本闸门在打包前（Node 环境）校验：声明版本与已安装版本恒等、npmRebuild 开启、asarUnpack 覆盖关键原生模块。
 // 注：pre-dist-check 以 tsx(Node) 运行，此时 process.versions.modules 是构建 Node 的 ABI，并非 Electron ABI，
 // 故不能在此直接比较 process.versions.modules 与 Electron ABI（否则必误报）；改用 Electron 版本恒等作为等价断言。
-// 运行时真正的 ABI 一致性由 electron-builder 按该精确 Electron 重建原生模块 + asarUnpack 解包共同保证。
+// dist 脚本先运行 rebuild:electron（--force）处理 better-sqlite3，再由 electron-builder 打包并解包原生模块。
 function unpackedCovers(unpack: unknown, mod: string): boolean {
   if (!Array.isArray(unpack)) return false
   return (unpack as string[]).some((p) => typeof p === 'string' && p.includes(mod))

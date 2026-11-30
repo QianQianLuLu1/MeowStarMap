@@ -319,9 +319,8 @@ export class VideoEditorBridge {
       type: 'EDIT_START',
       payload: { task, taskId, index: 0, total: 1 }
     }
-    this.worker!.postMessage(cmd)
-
     try {
+      this.worker!.postMessage(cmd)
       const outputPath = await promise
       // 推送终态进度
       this.progressThrottle.push({
@@ -435,9 +434,8 @@ export class VideoEditorBridge {
             type: 'EDIT_START',
             payload: { task, taskId, index, total: tasks.length }
           }
-          this.worker!.postMessage(cmd)
-
           try {
+            this.worker!.postMessage(cmd)
             await promise
           } catch (err) {
             if (!taskRegistry.isCancelled(taskId)) {

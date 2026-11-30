@@ -40,6 +40,28 @@ describe('ExifPanel', () => {
     mockExifResult.error = null
   })
 
+  it('重复复制不得被旧定时器提前清除，卸载后定时器归零', async () => {
+    vi.useFakeTimers()
+    try {
+      mockExifResult.exif = { camera: 'Canon' }
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: vi.fn().mockResolvedValue(undefined) },
+        writable: true,
+        configurable: true
+      })
+      const { unmount } = render(<ExifPanel file={makeFile()} />)
+      await act(async () => fireEvent.click(screen.getByText('复制参数')))
+      act(() => vi.advanceTimersByTime(750))
+      await act(async () => fireEvent.click(screen.getByText('已复制')))
+      act(() => vi.advanceTimersByTime(750))
+      expect(screen.getByText('已复制')).toBeTruthy()
+      unmount()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('file_type=video 时不渲染（返回 null）', () => {
     const { container } = render(<ExifPanel file={makeFile({ file_type: 'video' })} />)
     expect(container.firstChild).toBeNull()

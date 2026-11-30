@@ -5,6 +5,7 @@ import {
   fetchMediaFromDatabase,
   loadMoreMedia,
   loadNextMediaPage,
+  loadNextRecycleBinPage,
   loadRecycleBin,
   type MediaFile
 } from './mediaStore'
@@ -63,6 +64,16 @@ interface MockCategoryApi {
   list: ReturnType<typeof vi.fn>
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason: unknown) => void
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res
+    reject = rej
+  })
+  return { promise, resolve, reject }
+}
+
 function setMockApi(
   overrides: {
     media?: Partial<MockMediaApi>
@@ -97,6 +108,7 @@ function clearMockApi(): void {
 }
 
 const INITIAL_STATE = {
+  source: 'local' as const,
   mediaFiles: [],
   categories: [],
   loading: false,
@@ -113,6 +125,10 @@ const INITIAL_STATE = {
   },
   editingMedia: null,
   recycleBinFiles: [],
+  recycleBinTotal: 0,
+  recycleBinCursor: null,
+  recycleBinHasMore: false,
+  recycleBinLoadingMore: false,
   recycleBinLoading: false,
   currentProfileUid: 'all',
   profiles: []
@@ -466,6 +482,73 @@ describe('集成：图库 store 端到端链路', () => {
   // 边界 2：并发加载回收站
   // ============================================================
   describe('边界 2：并发加载回收站', () => {
+    it('旧首页失败不得清除新首页的加载态或覆盖新列表', async () => {
+      const old = deferred<{ files: MediaFile[]; total: number }>()
+      const fresh = deferred<{ files: MediaFile[]; total: number }>()
+      setMockApi({
+        media: {
+          list: vi.fn().mockReturnValueOnce(old.promise).mockReturnValueOnce(fresh.promise)
+        }
+      })
+      const first = loadRecycleBin()
+      const second = loadRecycleBin()
+      fresh.resolve({ files: [makeFile({ id: 'new', is_deleted: true })], total: 1 })
+      await second
+      old.reject(new Error('late failure'))
+      await first
+      expect(useMediaStore.getState().recycleBinFiles.map((file) => file.id)).toEqual(['new'])
+      expect(useMediaStore.getState().recycleBinLoading).toBe(false)
+    })
+
+    it('切源后旧本地回收站响应不得覆盖 NikkiSync 列表', async () => {
+      const old = deferred<{ files: MediaFile[]; total: number }>()
+      setMockApi({ media: { list: vi.fn().mockReturnValue(old.promise) } })
+      const pending = loadRecycleBin()
+      useMediaStore.getState().setSource('nikkisync')
+      useMediaStore.getState().setRecycleBinFiles([makeFile({ id: 'nikki', is_deleted: true })])
+      old.resolve({ files: [makeFile({ id: 'local', is_deleted: true })], total: 1 })
+      await pending
+      expect(useMediaStore.getState().recycleBinFiles.map((file) => file.id)).toEqual(['nikki'])
+    })
+
+    it('整刷在途时旧续页返回不得追加或清除新加载态', async () => {
+      const oldPage = deferred<{
+        files: MediaFile[]
+        total: number
+        hasMore: boolean
+        nextCursor: null
+      }>()
+      const fresh = deferred<{ files: MediaFile[]; total: number }>()
+      setMockApi({
+        media: {
+          list: vi
+            .fn()
+            .mockResolvedValueOnce({
+              files: [makeFile({ id: 'first', is_deleted: true })],
+              total: 2,
+              hasMore: true,
+              nextCursor: { sortValue: '2026-01-01', id: 1 }
+            })
+            .mockReturnValueOnce(oldPage.promise)
+            .mockReturnValueOnce(fresh.promise)
+        }
+      })
+      await loadRecycleBin()
+      const more = loadNextRecycleBinPage()
+      const refresh = loadRecycleBin()
+      fresh.resolve({ files: [makeFile({ id: 'fresh', is_deleted: true })], total: 1 })
+      await refresh
+      oldPage.resolve({
+        files: [makeFile({ id: 'stale', is_deleted: true })],
+        total: 2,
+        hasMore: false,
+        nextCursor: null
+      })
+      await more
+      expect(useMediaStore.getState().recycleBinFiles.map((file) => file.id)).toEqual(['fresh'])
+      expect(useMediaStore.getState().recycleBinLoadingMore).toBe(false)
+    })
+
     it('3 次并发 loadRecycleBin → loading 状态最终为 false，列表为最后一次结果', async () => {
       // 3 次调用返回不同结果，验证最终状态
       setMockApi({
@@ -483,16 +566,15 @@ describe('集成：图库 store 端到端链路', () => {
 
       const [a, b, c] = await Promise.all([loadRecycleBin(), loadRecycleBin(), loadRecycleBin()])
 
-      // 3 次都返回非 null
-      expect(a).not.toBeNull()
-      expect(b).not.toBeNull()
+      // 仅最后一次整刷有权写回；前两次返回 null 表示已被更新请求取代。
+      expect(a).toBeNull()
+      expect(b).toBeNull()
       expect(c).not.toBeNull()
 
       // loading 状态最终恢复为 false（关键：不卡在 loading=true）
       expect(useMediaStore.getState().recycleBinLoading).toBe(false)
 
-      // recycleBinFiles 不为空（3 次中某次的结果）
-      expect(useMediaStore.getState().recycleBinFiles.length).toBeGreaterThan(0)
+      expect(useMediaStore.getState().recycleBinFiles.map((file) => file.id)).toEqual(['r4'])
     })
 
     it('并发中部分调用 reject → loading 仍恢复为 false，不卡死', async () => {

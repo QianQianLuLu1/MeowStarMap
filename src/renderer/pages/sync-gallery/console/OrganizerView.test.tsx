@@ -6,6 +6,8 @@
  *
  * 运行：npx vitest run src/renderer/pages/sync-gallery/console/OrganizerView.test.tsx
  */
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { act, screen, fireEvent, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
@@ -18,10 +20,12 @@ import {
   makeOrganizerView,
   mockShowMessage,
   serverApi,
+  settingsGet,
   settingsSet,
   STATUS_POLL_MS
 } from './sync-console-test-utils'
 import { useUIStore } from '../../../stores/uiStore'
+import { GlobalToastContext } from '../../../components/common/ToastProvider'
 
 const mockEnabledChange = vi.fn()
 
@@ -39,7 +43,107 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+describe('OrganizerView StrictMode 生命周期', () => {
+  it('setup → cleanup → setup 后仍接受异步队列响应', async () => {
+    installElectronApi({
+      persisted: { 'nikkisync.organizerEnabled': true },
+      organizerQueue: makeOrganizerView()
+    })
+    const resolvers: Array<(value: unknown) => void> = []
+    serverApi.getOrganizerQueue.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvers.push(resolve)
+        })
+    )
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => {
+        root.render(
+          <StrictMode>
+            <GlobalToastContext.Provider value={mockShowMessage}>
+              <OrganizerView />
+            </GlobalToastContext.Provider>
+          </StrictMode>
+        )
+      })
+
+      await waitFor(() => expect(serverApi.getOrganizerQueue).toHaveBeenCalled())
+      await act(async () => {
+        for (const resolve of resolvers) resolve(makeOrganizerView())
+      })
+
+      expect(await screen.findByText('等待电脑确认')).toBeInTheDocument()
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+  it('StrictMode 重入后丢弃首轮旧队列响应', async () => {
+    installElectronApi({ persisted: { 'nikkisync.organizerEnabled': true } })
+    const resolvers: Array<(value: unknown) => void> = []
+    serverApi.getOrganizerQueue.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvers.push(resolve)
+        })
+    )
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    try {
+      await act(async () => {
+        root.render(
+          <StrictMode>
+            <GlobalToastContext.Provider value={mockShowMessage}>
+              <OrganizerView />
+            </GlobalToastContext.Provider>
+          </StrictMode>
+        )
+      })
+      await waitFor(() => expect(resolvers).toHaveLength(2))
+      await act(async () => {
+        resolvers[1](
+          makeOrganizerView([
+            makeOrganizerItem({
+              count: 7,
+              files: [{ name: 'new.jpg', size: 7, folder: 'photos' }]
+            })
+          ])
+        )
+      })
+      await screen.findByText(/7 个文件/)
+
+      await act(async () => {
+        resolvers[0](
+          makeOrganizerView([
+            makeOrganizerItem({
+              count: 9,
+              files: [{ name: 'old.jpg', size: 9, folder: 'photos' }]
+            })
+          ])
+        )
+      })
+      expect(screen.queryByText(/9 个文件/)).toBeNull()
+      expect(screen.getByText(/7 个文件/)).toBeInTheDocument()
+    } finally {
+      await act(async () => root.unmount())
+      container.remove()
+    }
+  })
+})
+
 describe('OrganizerView K8（(aa)-(ah) 自 SyncServicePage 随迁）', () => {
+  it('设置键缺席时沿用主进程默认开启并拉取队列', async () => {
+    installElectronApi({ organizerQueue: makeOrganizerView() })
+    renderOrganizer()
+    expect(await screen.findByText('等待电脑确认')).toBeInTheDocument()
+    expect(settingsGet).toHaveBeenCalledWith('nikkisync.organizerEnabled', true)
+    expect(serverApi.getOrganizerQueue).toHaveBeenCalled()
+  })
+
   it('(aa) K8：开关挂载读取 organizerEnabled；拨动写回设置项（默认关 ⇒ 队列区隐藏）', async () => {
     installElectronApi({ persisted: { 'nikkisync.organizerEnabled': false } })
     renderOrganizer()
@@ -215,9 +319,9 @@ describe('T10：回收站入口 / 批量聚合提示 / 轮询纪律', () => {
   it('开关变化上报 onEnabledChange（Layout 角标门控随之启停）', async () => {
     renderOrganizer()
     const toggle = await screen.findByRole('switch', { name: '整理队列（批量删除）' })
-    await waitFor(() => expect(mockEnabledChange).toHaveBeenCalledWith(false))
-    fireEvent.click(toggle)
     await waitFor(() => expect(mockEnabledChange).toHaveBeenCalledWith(true))
+    fireEvent.click(toggle)
+    await waitFor(() => expect(mockEnabledChange).toHaveBeenCalledWith(false))
   })
 
   it('2s 队列轮询按 currentView 门控；卸载后定时器清零', async () => {
