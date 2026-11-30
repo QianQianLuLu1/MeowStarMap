@@ -1,5 +1,6 @@
 mod commands;
 mod legacy;
+mod legacy_identity;
 mod platform;
 
 pub fn run() {

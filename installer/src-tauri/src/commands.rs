@@ -13,6 +13,10 @@ pub struct InstallerState {
     pub payload_path: Option<String>,
     /// 默认安装目录（输入框兜底，避免空值）
     pub default_install_dir: String,
+    /// 检测到的旧代安装目录（A/B 代）；现役 C 代或未安装时为 None
+    pub legacy_install_dir: Option<String>,
+    /// 旧代代际：`wxnn`（无限暖暖相册管理工具）/ `nsis`（2.5.0–2.5.6）
+    pub legacy_generation: Option<String>,
     /// 是否由更新流程/命令行以静默模式启动（/S、--silent、-s、--updated）
     pub silent: bool,
 }

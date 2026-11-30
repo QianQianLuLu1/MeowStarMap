@@ -22,11 +22,15 @@ pub fn detect() -> Option<LegacyData> {
     let appdata = env::var("APPDATA").ok()?;
     let local = env::var("LOCALAPPDATA").ok();
     let data_dir = Path::new(&appdata).join("wxnn-photo-manager");
-    let install_dir = local
-        .map(|p| Path::new(&p).join("Programs").join("wxnn-photo-manager"))
-        .filter(|p| p.exists());
+    // 旧版安装目录：A 代 `Programs\wxnn-photo-manager`，B 代 `Programs\meow-star-map`
+    let install_dir = local.as_deref().map(Path::new).and_then(|base| {
+        crate::legacy_identity::candidate_install_dirs(base)
+            .into_iter()
+            .find(|dir| dir.exists())
+    });
     let db_path = data_dir.join("database").join("wxnn_photo_manager.db");
-    if !data_dir.exists() && install_dir.is_none() {
+    // 只有旧版数据目录存在才需要迁移准备；B/C 两代数据目录同为 meow-star-map，无需复制。
+    if !data_dir.exists() {
         return None;
     }
     Some(LegacyData {
@@ -46,6 +50,11 @@ pub fn prepare() -> Result<Option<String>, String> {
     let appdata = env::var("APPDATA").map_err(|err| err.to_string())?;
     let new_root = Path::new(&appdata).join("meow-star-map");
     let marker_path = new_root.join("legacy-migration-pending.json");
+    // A→B→C 升级链上，旧数据目录会一直留着（不删），但应用侧迁移报告已落盘：
+    // 此时不再准备第二次，避免历史表重复导入。
+    if !marker_path.exists() && already_migrated(&new_root) {
+        return Ok(Some("此前已完成旧版数据迁移，跳过".to_string()));
+    }
     match prepare_legacy(&legacy, &new_root, &marker_path) {
         Ok(result) => Ok(result),
         Err(err) => match clear_marker(&marker_path) {
@@ -112,24 +121,36 @@ fn success_message(legacy: &LegacyData) -> String {
     format!("已准备旧版数据迁移（{}）", legacy.data_dir.display())
 }
 
+/// 应用侧迁移完成后会写 `logs/legacy-migration-report.json`（见 `src/main/database/legacy-migration.ts`）。
+fn already_migrated(new_root: &Path) -> bool {
+    new_root
+        .join("logs")
+        .join("legacy-migration-report.json")
+        .exists()
+}
+
 fn ensure_legacy_stopped() -> Result<(), String> {
-    let output = tasklist_command()
-        .args(["/FI", "IMAGENAME eq wxnn-photo-manager.exe", "/NH"])
-        .output()
-        .map_err(|err| format!("检查旧版 wxnn-photo-manager 进程失败: {err}"))?;
-    if !output.status.success() {
-        return Err(format!(
-            "检查旧版 wxnn-photo-manager 进程失败: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
-    }
-    let text = String::from_utf8_lossy(&output.stdout);
-    if text.lines().any(|line| {
-        line.split_whitespace()
-            .next()
-            .is_some_and(|name| name.eq_ignore_ascii_case("wxnn-photo-manager.exe"))
-    }) {
-        return Err("请先停止旧版 wxnn-photo-manager 进程后再重试".to_string());
+    // A 代 exe 是 `无限暖暖相册管理工具.exe`，B/C 代是 `喵星图.exe`：逐个查，别只认一个名字。
+    for name in crate::legacy_identity::EXE_NAMES {
+        let output = tasklist_command()
+            .args(["/FI", &format!("IMAGENAME eq {name}"), "/NH"])
+            .output()
+            .map_err(|err| format!("检查旧版进程失败: {err}"))?;
+        if !output.status.success() {
+            return Err(format!(
+                "检查旧版进程失败: {}",
+                String::from_utf8_lossy(&output.stderr).trim()
+            ));
+        }
+        let text = String::from_utf8_lossy(&output.stdout);
+        let running = text.lines().any(|line| {
+            line.split_whitespace()
+                .next()
+                .is_some_and(|found| found.eq_ignore_ascii_case(name))
+        });
+        if running {
+            return Err(format!("请先停止旧版进程（{name}）后再重试"));
+        }
     }
     Ok(())
 }
@@ -401,6 +422,23 @@ mod tests {
         fs::write(database.join("wxnn_photo_manager.db"), b"main-db").unwrap();
         fs::write(database.join("wxnn_photo_manager.db-wal"), b"wal-frame").unwrap();
         fs::write(database.join("wxnn_photo_manager.db-shm"), b"shm-index").unwrap();
+    }
+
+    #[test]
+    fn prepare_skips_when_migration_report_already_present() {
+        let env = TestEnv::new("already-migrated");
+        write_database_files(&env);
+        let logs = env.new_root().join("logs");
+        fs::create_dir_all(&logs).unwrap();
+        fs::write(logs.join("legacy-migration-report.json"), b"{}").unwrap();
+
+        let message = prepare().unwrap().expect("应返回跳过说明");
+        assert!(message.contains("跳过"), "应说明此前已迁移: {message}");
+        assert!(!env.marker().exists(), "跳过时不得写迁移标记");
+        assert!(
+            !env.new_root().join("legacy").exists(),
+            "跳过时不得生成迁移快照"
+        );
     }
 
     #[test]

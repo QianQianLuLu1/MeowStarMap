@@ -3,16 +3,23 @@
 > 背景：2.3.x 旧版产品名为「无限暖暖相册管理工具」（`wxnn-photo-manager`），
 > 安装目录/用户数据/数据库名均与新版本不同。升级时需要把旧数据合并进新库，再清理旧版。
 
-## 1. 旧数据位置
+## 1. 旧数据位置与三代安装
+
+产品改过两次名、安装目录换过三次（NSIS 目录名取 `name`，Tauri 安装器写死 `MeowStarMap`）：
+
+| 代际                          | 安装目录                                     | exe                        | 用户数据                       | 卸载项键                                                |
+| ----------------------------- | -------------------------------------------- | -------------------------- | ------------------------------ | ------------------------------------------------------- |
+| A（2026-10-23 前）            | `%LOCALAPPDATA%\Programs\wxnn-photo-manager` | `无限暖暖相册管理工具.exe` | `%APPDATA%\wxnn-photo-manager` | `5f8a9edf-09a0-5e13-8482-ce1be4d0cc2c`                  |
+| B（2026-10-23 ~ 2.5.6，NSIS） | `%LOCALAPPDATA%\Programs\meow-star-map`      | `喵星图.exe`               | `%APPDATA%\meow-star-map`      | `d1fcb0a3-3ff3-5aab-8c19-654d0efa225a`                  |
+| C（2.5.7 起，Tauri 安装器）   | `%LOCALAPPDATA%\Programs\MeowStarMap`        | `喵星图.exe`               | `%APPDATA%\meow-star-map`      | `HKCU\...\Uninstall\com.qianlu.meow-star-map`（字面量） |
 
 | 项         | 路径                                                                          |
 | ---------- | ----------------------------------------------------------------------------- |
-| 旧安装     | `%LOCALAPPDATA%\Programs\wxnn-photo-manager`                                  |
-| 旧用户数据 | `%APPDATA%\wxnn-photo-manager`                                                |
 | 旧数据库   | `%APPDATA%\wxnn-photo-manager\database\wxnn_photo_manager.db`（schema v1/v2） |
 | 旧更新缓存 | `%LOCALAPPDATA%\wxnn-photo-manager-updater`                                   |
-| 旧卸载项   | `HKCU\...\Uninstall\{5f8a9edf-09a0-5e13-8482-ce1be4d0cc2c}`                   |
 | 新数据库   | `%APPDATA%\meow-star-map\database\meow_star_map.db`（schema v3）              |
+
+> A→B 数据目录不同，需要合并；B→C 数据目录相同（`meow-star-map`），只在**程序目录**上换代。
 
 ## 2. 合并策略（逐条导入）
 
@@ -48,7 +55,12 @@
 - [x] 应用首启集成：`src/main/database/legacy-migration.ts` 在 DB 初始化完成后合并，写报告并删除标记；
       有错误时启动后弹窗提示（`main.legacyMigration.*` i18n）
 - [ ] 插件兼容性标记的自动化（当前旧 `plugins.json` 为空，无实际插件可迁）
-- [ ] 迁移成功后删除旧安装目录/旧用户数据/旧更新缓存/旧卸载项（待人工复核后执行）
+- [ ] 迁移成功后删除旧用户数据 / 旧更新缓存（旧数据保留供回滚，待人工复核）
+- [x] 旧**安装目录**与旧卸载项在安装成功后由 Tauri 安装器自动清理（`cleanup_legacy_installs`）：
+      A/B 两代目录（仅当仍含本应用 exe 时）、两把 NSIS 注册表键、旧快捷方式一并删除；
+      删除失败只记 warning，不影响安装结果。
+- [x] 迁移幂等：`%APPDATA%\meow-star-map\logs\legacy-migration-report.json` 已存在且没有 pending 标记时，
+      安装器跳过二次准备（`legacy::prepare` 直接返回「跳过」），避免 A→B→C 升级链重复导入历史表。
 
 ## 5. 运行方式
 

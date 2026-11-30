@@ -12,11 +12,11 @@ use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter};
 
 use crate::commands::{InstallOptions, InstallSummary, InstallerState};
+use crate::legacy_identity as legacy_id;
 
-const UNINSTALL_KEY: &str =
-    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\com.qianlu.meow-star-map";
-const DISPLAY_NAME: &str = "喵星图";
-const APP_ID: &str = "com.qianlu.meow-star-map";
+const UNINSTALL_KEY: &str = legacy_id::UNINSTALL_KEY_CURRENT;
+const DISPLAY_NAME: &str = legacy_id::CURRENT_DISPLAY_NAME;
+const APP_ID: &str = legacy_id::CURRENT_APP_ID;
 
 static PROGRESS_PERCENT: AtomicU8 = AtomicU8::new(0);
 static PROGRESS_MESSAGE: Mutex<String> = Mutex::new(String::new());
@@ -183,12 +183,22 @@ pub fn run_uninstall() -> Result<(), String> {
         retry_io(3, Duration::from_millis(200), || fs::remove_dir_all(dir))
             .map_err(|err| format!("删除安装目录失败: {err}"))?;
     }
-    if install_dir.is_some() {
+    // 旧代安装目录一并清理（只碰已识别的本应用目录；失败不阻断卸载）
+    for dir in detected_legacy_install_dirs() {
+        if Some(&dir) == install_dir.as_ref() || !dir_has_expected_exe(&dir) {
+            continue;
+        }
+        let _ = retry_io(3, Duration::from_millis(200), || fs::remove_dir_all(&dir));
+    }
+    // 三把卸载键全删：现役键失败仍算卸载失败，历史键尽力而为
+    for key in legacy_id::UNINSTALL_KEYS {
+        let full = legacy_id::uninstall_key(key);
+        let required = key == legacy_id::CURRENT_APP_ID && install_dir.is_some();
         let status = hidden_command("reg")
-            .args(["delete", UNINSTALL_KEY, "/f"])
+            .args(["delete", &full, "/f"])
             .status()
             .map_err(|err| format!("删除卸载注册表失败: {err}"))?;
-        if !status.success() {
+        if required && !status.success() {
             return Err("删除卸载注册表失败".to_string());
         }
     }
@@ -222,22 +232,31 @@ pub fn run_uninstall() -> Result<(), String> {
     Ok(())
 }
 
-fn remove_shortcuts() -> Result<(), String> {
+/// 桌面与开始菜单里的两代快捷方式路径（`喵星图.lnk` / `无限暖暖相册管理工具.lnk`）。
+fn shortcut_paths() -> Vec<PathBuf> {
     let mut targets: Vec<PathBuf> = Vec::new();
     if let Ok(profile) = env::var("USERPROFILE") {
-        targets.push(Path::new(&profile).join("Desktop").join("喵星图.lnk"));
+        for name in legacy_id::SHORTCUT_FILE_NAMES {
+            targets.push(Path::new(&profile).join("Desktop").join(name));
+        }
     }
     if let Ok(appdata) = env::var("APPDATA") {
-        targets.push(
-            Path::new(&appdata)
-                .join("Microsoft")
-                .join("Windows")
-                .join("Start Menu")
-                .join("Programs")
-                .join("喵星图.lnk"),
-        );
+        for name in legacy_id::SHORTCUT_FILE_NAMES {
+            targets.push(
+                Path::new(&appdata)
+                    .join("Microsoft")
+                    .join("Windows")
+                    .join("Start Menu")
+                    .join("Programs")
+                    .join(name),
+            );
+        }
     }
-    for target in targets {
+    targets
+}
+
+fn remove_shortcuts() -> Result<(), String> {
+    for target in shortcut_paths() {
         match fs::remove_file(target) {
             Ok(()) => {}
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
@@ -245,6 +264,73 @@ fn remove_shortcuts() -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// 只清历史快捷方式；现役 `喵星图.lnk` 刚由 `create_shortcuts` 覆盖写入，不动。
+fn remove_legacy_shortcuts(warnings: &mut Vec<String>) {
+    let current_name = format!("{}.lnk", legacy_id::CURRENT_DISPLAY_NAME);
+    for target in shortcut_paths() {
+        if target
+            .file_name()
+            .is_some_and(|name| name == current_name.as_str())
+        {
+            continue;
+        }
+        if let Err(err) = fs::remove_file(&target) {
+            if err.kind() != std::io::ErrorKind::NotFound {
+                warnings.push(format!(
+                    "旧版快捷方式清理失败: {} ({err})",
+                    target.display()
+                ));
+            }
+        }
+    }
+}
+
+/// 安装成功后接管旧代安装：删旧目录（仅限已识别的本应用目录）、删旧卸载键、删旧快捷方式。
+fn cleanup_legacy_installs(
+    install_dir: &Path,
+    legacy_dirs: &[PathBuf],
+    steps: &mut Vec<String>,
+    warnings: &mut Vec<String>,
+) {
+    let current = install_dir
+        .canonicalize()
+        .unwrap_or_else(|_| install_dir.to_path_buf());
+    for dir in legacy_dirs {
+        let normalized = dir.canonicalize().unwrap_or_else(|_| dir.clone());
+        if normalized == current || !dir_has_expected_exe(dir) {
+            continue;
+        }
+        match retry_io(3, Duration::from_millis(200), || fs::remove_dir_all(dir)) {
+            Ok(()) => {
+                let message = format!("已清理旧版安装目录: {}", dir.display());
+                log_line(message.clone());
+                steps.push(message);
+            }
+            Err(err) => {
+                let message = format!(
+                    "旧版安装目录清理失败（可手动删除）: {} ({err})",
+                    dir.display()
+                );
+                log_line(message.clone());
+                warnings.push(message);
+            }
+        }
+    }
+    for key in legacy_id::LEGACY_UNINSTALL_KEYS {
+        let full = legacy_id::uninstall_key(key);
+        let removed = hidden_command("reg")
+            .args(["delete", &full, "/f"])
+            .status()
+            .map(|status| status.success())
+            .unwrap_or(false);
+        if removed {
+            log_line("已移除旧版卸载项");
+            steps.push("已移除旧版卸载项".to_string());
+        }
+    }
+    remove_legacy_shortcuts(warnings);
 }
 
 pub fn is_silent() -> bool {
@@ -258,7 +344,7 @@ pub fn is_force_run() -> bool {
 fn default_install_dir() -> Option<PathBuf> {
     env::var("LOCALAPPDATA")
         .ok()
-        .map(|base| Path::new(&base).join("Programs").join("MeowStarMap"))
+        .map(|base| legacy_id::default_install_dir(Path::new(&base)))
 }
 
 fn is_sane_install_path(path: &Path) -> bool {
@@ -276,19 +362,105 @@ fn normalized_install_path(value: String) -> Option<PathBuf> {
     is_sane_install_path(&path).then_some(path)
 }
 
+/// 已存在的安装：目录 + 代际（`tauri` / `nsis` / `wxnn`）。
+struct DetectedInstall {
+    dir: PathBuf,
+    generation: &'static str,
+}
+
+fn registry_install_dir(key: &str) -> Option<PathBuf> {
+    let value = query_reg_value(&legacy_id::uninstall_key(key), "InstallLocation")?;
+    let path = PathBuf::from(value);
+    is_sane_install_path(&path).then_some(path)
+}
+
+fn dir_has_expected_exe(dir: &Path) -> bool {
+    find_expected_app_exe(dir).is_some()
+}
+
+/// 按「现役注册表键 → 两代历史 NSIS 键 → 已知默认目录」的顺序探测已安装的喵星图。
+fn detect_installed() -> Option<DetectedInstall> {
+    if let Some(dir) = registry_install_dir(legacy_id::CURRENT_APP_ID) {
+        return Some(DetectedInstall {
+            dir,
+            generation: legacy_id::GENERATION_TAURI,
+        });
+    }
+    for key in legacy_id::LEGACY_UNINSTALL_KEYS {
+        if let Some(dir) = registry_install_dir(key) {
+            let generation =
+                legacy_id::generation_for_dir(&dir).unwrap_or(legacy_id::GENERATION_NSIS);
+            return Some(DetectedInstall { dir, generation });
+        }
+    }
+    let local = env::var("LOCALAPPDATA").ok()?;
+    let local = Path::new(&local);
+    for dir in legacy_id::candidate_install_dirs(local) {
+        if dir_has_expected_exe(&dir) {
+            let generation =
+                legacy_id::generation_for_dir(&dir).unwrap_or(legacy_id::GENERATION_NSIS);
+            return Some(DetectedInstall { dir, generation });
+        }
+    }
+    let dir = legacy_id::default_install_dir(local);
+    if dir_has_expected_exe(&dir) {
+        return Some(DetectedInstall {
+            dir,
+            generation: legacy_id::GENERATION_TAURI,
+        });
+    }
+    None
+}
+
+/// 所有已存在的历史（A/B 代）安装目录：注册表键逐个查 + 已知默认目录兜底。
+fn detected_legacy_install_dirs() -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    for key in legacy_id::LEGACY_UNINSTALL_KEYS {
+        if let Some(dir) = registry_install_dir(key) {
+            if dir_has_expected_exe(&dir) && !dirs.contains(&dir) {
+                dirs.push(dir);
+            }
+        }
+    }
+    if let Ok(local) = env::var("LOCALAPPDATA") {
+        for dir in legacy_id::candidate_install_dirs(Path::new(&local)) {
+            if dir_has_expected_exe(&dir) && !dirs.contains(&dir) {
+                dirs.push(dir);
+            }
+        }
+    }
+    dirs
+}
+
 pub fn detect_state() -> InstallerState {
     let args = env::args().collect::<Vec<_>>();
+    let detected = detect_installed();
     let install_dir =
-        resolve_launch_install_dir(read_install_dir(), &args).or_else(default_install_dir);
+        resolve_launch_install_dir(detected.as_ref().map(|item| item.dir.clone()), &args)
+            .or_else(|| detected.as_ref().map(|item| item.dir.clone()))
+            .or_else(default_install_dir);
 
-    let installed = install_dir
-        .as_ref()
-        .map(|dir| dir.exists())
-        .unwrap_or(false);
+    let installed = detected.is_some()
+        || install_dir
+            .as_ref()
+            .map(|dir| dir.exists())
+            .unwrap_or(false);
     let version = install_dir
         .as_ref()
         .and_then(|dir| read_manifest_version(dir))
-        .or_else(|| query_reg_value(UNINSTALL_KEY, "DisplayVersion"));
+        .or_else(|| {
+            detected
+                .as_ref()
+                .and_then(|item| read_manifest_version(&item.dir))
+        })
+        .or_else(|| {
+            legacy_id::UNINSTALL_KEYS
+                .iter()
+                .find_map(|key| query_reg_value(&legacy_id::uninstall_key(key), "DisplayVersion"))
+        });
+    let legacy = detected
+        .as_ref()
+        .filter(|item| item.generation != legacy_id::GENERATION_TAURI);
     let app_running = is_app_running().unwrap_or(true);
     let mode = if installed { "upgrade" } else { "install" };
 
@@ -303,6 +475,8 @@ pub fn detect_state() -> InstallerState {
             .map(|path| path.to_string_lossy().to_string())
             .unwrap_or_default(),
         silent: is_silent(),
+        legacy_install_dir: legacy.map(|item| item.dir.to_string_lossy().to_string()),
+        legacy_generation: legacy.map(|item| item.generation.to_string()),
     }
 }
 
@@ -314,6 +488,8 @@ pub fn install(options: InstallOptions, app: &AppHandle) -> Result<InstallSummar
     let _install_lock = InstallLock::acquire(&install_dir)?;
 
     let installed_before = detect_state().installed;
+    // 覆盖升级可能落在旧代目录上，清理时必须跳过当前安装目录，先留快照。
+    let legacy_dirs = detected_legacy_install_dirs();
     let mut steps: Vec<String> = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
     begin_install()?;
@@ -396,6 +572,7 @@ pub fn install(options: InstallOptions, app: &AppHandle) -> Result<InstallSummar
         create_shortcuts(&install_dir, &mut warnings);
         log_line("快捷方式创建完成");
     }
+    cleanup_legacy_installs(&install_dir, &legacy_dirs, &mut steps, &mut warnings);
     emit_progress(app, 100, "安装完成");
     log_line("安装完成");
 
@@ -696,7 +873,7 @@ fn classify_install_target(
         .and_then(|value| value.get("appId")?.as_str().map(str::to_string))
         .is_some_and(|id| id == app_id);
 
-    if registry_match || manifest_match {
+    if registry_match || manifest_match || legacy_id::is_known_install_dir(target) {
         InstallTargetState::Recognized
     } else {
         InstallTargetState::Rejected
@@ -795,16 +972,27 @@ fn copy_range(file: &mut File, target: &Path, mut remaining: u64) -> Option<()> 
     }
 }
 
-fn is_app_running() -> Result<bool, String> {
-    let output = hidden_command("tasklist")
-        .args(["/FI", "IMAGENAME eq 喵星图.exe", "/NH"])
-        .output()
-        .map_err(|err| format!("查询喵星图进程失败: {err}"))?;
-    if !output.status.success() {
-        return Err("查询喵星图进程失败".to_string());
+/// 正在运行的本应用进程名（覆盖 A/B/C 三代 exe 名）。
+fn running_app_images() -> Result<Vec<&'static str>, String> {
+    let mut running: Vec<&'static str> = Vec::new();
+    for name in legacy_id::EXE_NAMES {
+        let output = hidden_command("tasklist")
+            .args(["/FI", &format!("IMAGENAME eq {name}"), "/NH"])
+            .output()
+            .map_err(|err| format!("查询喵星图进程失败: {err}"))?;
+        if !output.status.success() {
+            return Err("查询喵星图进程失败".to_string());
+        }
+        let text = String::from_utf8_lossy(&output.stdout);
+        if text.to_lowercase().contains(&name.to_lowercase()) {
+            running.push(name);
+        }
     }
-    let text = String::from_utf8_lossy(&output.stdout);
-    Ok(text.contains("喵星图.exe"))
+    Ok(running)
+}
+
+fn is_app_running() -> Result<bool, String> {
+    Ok(!running_app_images()?.is_empty())
 }
 
 fn verify_app_stopped(
@@ -823,14 +1011,19 @@ fn verify_app_stopped(
 }
 
 fn stop_running_app(steps: &mut Vec<String>) -> Result<(), String> {
-    if !is_app_running()? {
+    let running = running_app_images()?;
+    if running.is_empty() {
         return Ok(());
     }
-    let status = hidden_command("taskkill")
-        .args(["/IM", "喵星图.exe", "/F"])
-        .status()
-        .map_err(|err| format!("结束喵星图进程失败: {err}"))?;
-    verify_app_stopped(status.success(), is_app_running()?, steps)
+    let mut succeeded = true;
+    for name in running {
+        let status = hidden_command("taskkill")
+            .args(["/IM", name, "/F"])
+            .status()
+            .map_err(|err| format!("结束喵星图进程失败: {err}"))?;
+        succeeded = succeeded && status.success();
+    }
+    verify_app_stopped(succeeded, is_app_running()?, steps)
 }
 
 fn sha256_file_with_progress(path: &Path, app: &AppHandle) -> Result<String, String> {
@@ -1531,13 +1724,10 @@ fn create_shortcut(target: &Path, exe: &Path, workdir: &Path) -> Result<(), Stri
 }
 
 fn find_expected_app_exe(install_dir: &Path) -> Option<PathBuf> {
-    for name in ["喵星图.exe", "MeowStarMap.exe", "meow-star-map.exe"] {
-        let path = install_dir.join(name);
-        if path.exists() {
-            return Some(path);
-        }
-    }
-    None
+    legacy_id::EXE_NAMES
+        .iter()
+        .map(|name| install_dir.join(name))
+        .find(|path| path.exists())
 }
 
 fn find_app_exe(install_dir: &Path) -> Option<PathBuf> {
@@ -1573,6 +1763,41 @@ mod tests {
         ));
         fs::create_dir_all(&path).unwrap();
         path
+    }
+
+    #[test]
+    fn expected_exe_recognizes_a_generation_binary_name() {
+        let dir = temp_dir("legacy-exe");
+        fs::write(dir.join("无限暖暖相册管理工具.exe"), b"stub").unwrap();
+        let found = find_expected_app_exe(&dir).expect("应识别 A 代 exe");
+        assert_eq!(
+            found.file_name().unwrap().to_string_lossy(),
+            "无限暖暖相册管理工具.exe"
+        );
+    }
+
+    #[test]
+    fn classify_accepts_known_generation_dir_without_registry_or_manifest() {
+        let root = temp_dir("known-dir");
+        let target = root.join("meow-star-map");
+        fs::create_dir_all(&target).unwrap();
+        fs::write(target.join("喵星图.exe"), b"stub").unwrap();
+        assert_eq!(
+            classify_install_target(&target, APP_ID, None),
+            InstallTargetState::Recognized
+        );
+    }
+
+    #[test]
+    fn classify_still_rejects_unknown_non_empty_dir() {
+        let root = temp_dir("unknown-dir");
+        let target = root.join("someone-else");
+        fs::create_dir_all(&target).unwrap();
+        fs::write(target.join("喵星图.exe"), b"stub").unwrap();
+        assert_eq!(
+            classify_install_target(&target, APP_ID, None),
+            InstallTargetState::Rejected
+        );
     }
 
     #[test]
