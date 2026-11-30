@@ -15,6 +15,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { execFileSync } from 'node:child_process'
+import { computeUnpackedManifest } from '../../scripts/unpacked-manifest.mjs'
 
 function parseArgs(argv) {
   const out = {}
@@ -57,31 +58,56 @@ fs.rmSync(out, { force: true })
 fs.mkdirSync(path.dirname(out), { recursive: true })
 
 console.log(`[build-payload] 打包 ${unpacked} -> ${out}`)
-execFileSync('tar', ['-a', '-c', '-f', out, '-C', unpacked, '.'], { stdio: 'inherit' })
+// Git Bash 的 GNU tar 会把 Windows 盘符当作远程主机，Windows 上优先使用系统 bsdtar。
+const systemTar =
+  process.platform === 'win32'
+    ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
+    : null
+const tarCommand = systemTar && fs.existsSync(systemTar) ? systemTar : 'tar'
+execFileSync(
+  tarCommand,
+  ['-a', '-c', '-f', out.replaceAll('\\', '/'), '-C', unpacked.replaceAll('\\', '/'), '.'],
+  { stdio: 'inherit' }
+)
 
-const buffer = fs.readFileSync(out)
-const sha256 = createHash('sha256').update(buffer).digest('hex')
-
-function directorySize(dir) {
-  let total = 0
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name)
-    if (entry.isDirectory()) total += directorySize(full)
-    else if (entry.isFile()) total += fs.statSync(full).size
+function sha256File(file) {
+  const fd = fs.openSync(file, 'r')
+  try {
+    const size = fs.fstatSync(fd).size
+    const hash = createHash('sha256')
+    const buffer = Buffer.allocUnsafe(1024 * 1024)
+    let position = 0
+    while (position < size) {
+      const read = fs.readSync(fd, buffer, 0, Math.min(buffer.length, size - position), position)
+      if (read <= 0) throw new Error(`读取文件失败: ${file}`)
+      hash.update(buffer.subarray(0, read))
+      position += read
+    }
+    return hash.digest('hex')
+  } finally {
+    fs.closeSync(fd)
   }
-  return total
 }
+
+const appAsar = path.join(unpacked, 'resources', 'app.asar')
+const appAsarSize = fs.statSync(appAsar).size
+const appAsarSha256 = sha256File(appAsar)
+const payloadSize = fs.statSync(out).size
+const sha256 = sha256File(out)
 
 const manifest = {
   version,
   file: path.basename(out),
-  size: buffer.length,
-  unpackedSize: directorySize(unpacked),
+  format: 'zip',
+  size: payloadSize,
+  ...computeUnpackedManifest(unpacked),
   sha256,
+  appAsarSize,
+  appAsarSha256,
   createdAt: new Date().toISOString()
 }
 fs.writeFileSync(`${out}.json`, JSON.stringify(manifest, null, 2), 'utf8')
 
 console.log(
-  `[build-payload] ✓ ${path.basename(out)} ${(buffer.length / 1024 / 1024).toFixed(1)} MB sha256=${sha256.slice(0, 12)}…`
+  `[build-payload] ✓ ${path.basename(out)} ${(payloadSize / 1024 / 1024).toFixed(1)} MB sha256=${sha256.slice(0, 12)}…`
 )
