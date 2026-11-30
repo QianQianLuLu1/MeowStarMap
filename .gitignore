@@ -147,6 +147,25 @@ vitest-result.txt
 __*.tmp
 __probe*.txt
 
+# ===== AI Agent 本地工作区（各工具的隐藏目录，含记忆库/会话状态/隐私，不得入仓）=====
+.dsh-meow/
+.dsh/
+.claude/
+.cursor/
+.windsurf/
+.kiro/
+.roo/
+.continue/
+.codex/
+.gemini/
+.aider/
+.copilot/
+.devin/
+.agent/
+.augment/
+.junie/
+.qodo/
+
 # ===== 本地 AI 工具产物（不得入仓）=====
 .mimosa/
 .mimosa-feedback-report.md
@@ -211,3 +230,8 @@ playwright/.cache/
 # ===== NikkiSync PC 派生图标包（上游 EXE 抽取 / stage 生成，约 74 MiB，不入库）=====
 /resources/nikkisync/pc/clothing-icons/
 /resources/nikkisync/pc/photo-filter-icons/
+
+# ===== PowerShell 模块分析缓存（脚本以仓库目录作 HOME 时落下的残留目录，不入仓）=====
+/Microsoft/
+/installer/Microsoft/
+/installer/payload.zip.json
