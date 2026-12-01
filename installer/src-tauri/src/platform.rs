@@ -378,7 +378,7 @@ fn dir_has_expected_exe(dir: &Path) -> bool {
     find_expected_app_exe(dir).is_some()
 }
 
-/// 按「现役注册表键 → 两代历史 NSIS 键 → 已知默认目录」的顺序探测已安装的喵星图。
+/// 按「现役注册表键 → 两代历史 NSIS 键（新代优先）→ 已知默认目录」的顺序探测已安装的喵星图。
 fn detect_installed() -> Option<DetectedInstall> {
     if let Some(dir) = registry_install_dir(legacy_id::CURRENT_APP_ID) {
         return Some(DetectedInstall {
@@ -1865,7 +1865,9 @@ mod tests {
         let cancelled = Arc::new(AtomicBool::new(false));
         let timer_flag = Arc::clone(&cancelled);
         thread::spawn(move || {
-            thread::sleep(Duration::from_secs(3));
+            // 预算只用来兜底「排空失效必阻塞」，不能当性能断言：60 个用例并发起 PowerShell 时，
+            // 进程启动 + 280KB 输出实测已到 2.6s，3s 预算在全量负载下必假红（隔离跑恒绿）。
+            thread::sleep(Duration::from_secs(15));
             timer_flag.store(true, Ordering::SeqCst);
         });
         let mut child = hidden_command("powershell")

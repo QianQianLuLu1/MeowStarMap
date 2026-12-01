@@ -16,7 +16,7 @@
 喵星图改过两次名、安装目录换过三代，安装器按下面的顺序识别旧安装（`installer/src-tauri/src/legacy_identity.rs`）：
 
 1. 现役注册表键 `HKCU\...\Uninstall\com.qianlu.meow-star-map` 的 `InstallLocation`；
-2. 两代 NSIS 键 `5f8a9edf-…`（无限暖暖相册管理工具）、`d1fcb0a3-…`（2.5.0–2.5.6 喵星图）；
+2. 两代 NSIS 键（新代优先）：`d1fcb0a3-…`（2.5.0–2.5.6 喵星图）先于 `5f8a9edf-…`（无限暖暖相册管理工具），两把键同时残留时升级目标落在新代目录；
 3. 已知默认目录 `Programs\MeowStarMap`、`Programs\meow-star-map`、`Programs\wxnn-photo-manager`（须含本应用 exe 才算命中）。
 
 命中旧代（`legacyGeneration`）时：安装目录预填为旧目录，覆盖升级；安装成功后清理旧安装目录（仅限仍含本应用 exe 的目录）、两把 NSIS 卸载键与旧快捷方式（`无限暖暖相册管理工具.lnk`），失败只记 warning。卸载时同样删除三代卸载键与全部快捷方式。
