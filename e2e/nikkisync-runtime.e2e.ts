@@ -328,6 +328,7 @@ test.describe('内嵌 NikkiSync Runtime（真实应用会话）', () => {
   })
 
   test('N1 启动：Runtime 在主进程内初始化，状态可读', async () => {
+    test.setTimeout(75_000)
     // 取「上游默认库」的启动前读数，供 N2 判「本次运行有没有改动它」（窗口越窄越准确）
     upstreamDbBefore = await readUpstreamDbSnapshot()
     launched = await launchBuiltApp([], {
@@ -360,7 +361,8 @@ test.describe('内嵌 NikkiSync Runtime（真实应用会话）', () => {
             last = await callBridge<RuntimeStatus>({ method: 'status' })
             return last.state
           },
-          { timeout: 30_000 }
+          // 目录发现已声明支持慢盘/多盘，30s 会与其最坏路径同时耗尽；判据保持不变。
+          { timeout: 60_000 }
         )
         .toMatch(/^(running|degraded)$/)
     } catch (error) {

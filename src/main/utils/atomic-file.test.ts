@@ -135,6 +135,118 @@ describe('writeFileAtomic（N2 原子落盘）', () => {
     expect(tmpResidue()).toHaveLength(0)
   })
 
+  it('(缺陷回归) 旧代 rename 晚于新代完成时不得覆盖新代内容', async () => {
+    fs.mkdirSync(tmpRoot, { recursive: true })
+    let oldCurrent = true
+    let releaseOldRename!: () => void
+    let markOldRenameStarted!: () => void
+    const oldRenameStarted = new Promise<void>((resolve) => {
+      markOldRenameStarted = resolve
+    })
+    const oldRenameGate = new Promise<void>((resolve) => {
+      releaseOldRename = resolve
+    })
+    const realRename = fsp.rename.bind(fsp)
+    let renameCalls = 0
+    const spy = vi.spyOn(fsp, 'rename').mockImplementation((async (
+      from: Parameters<typeof fsp.rename>[0],
+      to: Parameters<typeof fsp.rename>[1]
+    ) => {
+      renameCalls += 1
+      if (renameCalls === 1) {
+        oldCurrent = false
+        markOldRenameStarted()
+        await oldRenameGate
+      }
+      return realRename(from, to)
+    }) as unknown as typeof fsp.rename)
+
+    try {
+      const oldWrite = writeFileAtomic(
+        finalPath,
+        async (tmp) => {
+          fs.writeFileSync(tmp, Buffer.alloc(8, 0x33))
+        },
+        () => oldCurrent
+      )
+      await oldRenameStarted
+
+      const newWrite = writeFileAtomic(finalPath, async (tmp) => {
+        fs.writeFileSync(tmp, Buffer.alloc(8, 0x44))
+      })
+
+      await new Promise<void>((resolve) => setImmediate(resolve))
+      releaseOldRename()
+      const [oldCommitted, newCommitted] = await Promise.all([oldWrite, newWrite])
+
+      expect(oldCommitted).toBe(false)
+      expect(newCommitted).toBe(true)
+      expect(fs.readFileSync(finalPath)).toEqual(Buffer.alloc(8, 0x44))
+      expect(tmpResidue()).toHaveLength(0)
+    } finally {
+      releaseOldRename()
+      spy.mockRestore()
+    }
+  })
+
+  it('前序写入失败不得堵塞同路径后继写入', async () => {
+    fs.mkdirSync(tmpRoot, { recursive: true })
+    const failed = writeFileAtomic(finalPath, async () => {
+      throw new Error('first write failed')
+    })
+    const succeeded = writeFileAtomic(finalPath, async (tmp) => {
+      fs.writeFileSync(tmp, Buffer.alloc(8, 0x55))
+    })
+
+    await expect(failed).rejects.toThrow('first write failed')
+    await expect(succeeded).resolves.toBe(true)
+    expect(fs.readFileSync(finalPath)).toEqual(Buffer.alloc(8, 0x55))
+  })
+
+  it('不同最终路径不得互相阻塞', async () => {
+    fs.mkdirSync(tmpRoot, { recursive: true })
+    const otherPath = path.join(tmpRoot, 'other.jpg')
+    let releaseFirstRename!: () => void
+    let markFirstRenameStarted!: () => void
+    const firstRenameStarted = new Promise<void>((resolve) => {
+      markFirstRenameStarted = resolve
+    })
+    const firstRenameGate = new Promise<void>((resolve) => {
+      releaseFirstRename = resolve
+    })
+    const realRename = fsp.rename.bind(fsp)
+    let renameCalls = 0
+    const spy = vi.spyOn(fsp, 'rename').mockImplementation((async (
+      from: Parameters<typeof fsp.rename>[0],
+      to: Parameters<typeof fsp.rename>[1]
+    ) => {
+      renameCalls += 1
+      if (renameCalls === 1) {
+        markFirstRenameStarted()
+        await firstRenameGate
+      }
+      return realRename(from, to)
+    }) as unknown as typeof fsp.rename)
+
+    try {
+      const first = writeFileAtomic(finalPath, async (tmp) => {
+        fs.writeFileSync(tmp, Buffer.alloc(8, 0x66))
+      })
+      await firstRenameStarted
+      const second = writeFileAtomic(otherPath, async (tmp) => {
+        fs.writeFileSync(tmp, Buffer.alloc(8, 0x77))
+      })
+
+      await expect(second).resolves.toBe(true)
+      releaseFirstRename()
+      await expect(first).resolves.toBe(true)
+      expect(fs.readFileSync(otherPath)).toEqual(Buffer.alloc(8, 0x77))
+    } finally {
+      releaseFirstRename()
+      spy.mockRestore()
+    }
+  })
+
   it('边界：rename 完成后代次仍有效 → 返回 true（钉住提交契约）', async () => {
     fs.mkdirSync(tmpRoot, { recursive: true })
     const current = true

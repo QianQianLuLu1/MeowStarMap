@@ -84,10 +84,37 @@ function hashFile(file) {
   return hash.digest('hex')
 }
 
+const PACKAGED_INPUT_PATHS = [
+  'src',
+  'resources',
+  'package.json',
+  'package-lock.json',
+  'electron.vite.config.ts',
+  'installer',
+  'scripts',
+  '.github'
+]
+
+function packagedInputsHead() {
+  const result = spawnSync('git', ['log', '-1', '--format=%H', '--', ...PACKAGED_INPUT_PATHS], {
+    cwd: root,
+    encoding: 'utf8'
+  })
+  if (result.status !== 0) fail(`无法读取打包输入提交: ${result.stderr}`)
+  return result.stdout.trim()
+}
+
 function recordBuildIdentity() {
   if (!fs.existsSync(nsis)) fail(`缺少 NSIS 安装器: ${nsis}`)
+  const dirty = spawnSync('git', ['status', '--porcelain', '--', ...PACKAGED_INPUT_PATHS], {
+    cwd: root,
+    encoding: 'utf8'
+  })
+  if (dirty.status !== 0) fail(`无法读取打包输入工作区: ${dirty.stderr}`)
   const identity = {
     version,
+    packagedInputsHead: packagedInputsHead(),
+    worktreeDirty: dirty.stdout.trim() !== '',
     appAsarSize: fs.statSync(appAsar).size,
     appAsarSha256: hashFile(appAsar),
     ...computeUnpackedManifest(unpacked),

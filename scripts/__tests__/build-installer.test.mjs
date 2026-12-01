@@ -24,6 +24,14 @@ function createBuildFixture({ validFeed = true } = {}) {
     fs.writeFileSync(file, content)
   }
   write('package.json', JSON.stringify({ version: '2.5.7' }))
+  for (const args of [
+    ['init'],
+    ['add', 'package.json'],
+    ['-c', 'user.name=fixture', '-c', 'user.email=fixture@example.test', 'commit', '-m', 'fixture']
+  ]) {
+    const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' })
+    if (result.status !== 0) throw new Error(result.stderr)
+  }
   const appAsar = Buffer.from('asar')
   const nsis = Buffer.from('NSIS fixture')
   write('release/win-unpacked/resources/app.asar', appAsar)
@@ -130,6 +138,31 @@ function runBuildInstaller(root, args = []) {
 afterEach(() => {
   vi.restoreAllMocks()
   for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true })
+})
+
+describe('unpacked manifest 确定性', () => {
+  it('树哈希不得依赖 localeCompare', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'unpacked-manifest-'))
+    roots.push(root)
+    fs.mkdirSync(path.join(root, 'a'))
+    fs.writeFileSync(path.join(root, 'A.txt'), 'A')
+    fs.writeFileSync(path.join(root, 'ä.txt'), 'a')
+    fs.writeFileSync(path.join(root, 'a', 'z.txt'), 'z')
+    const baseline = computeUnpackedManifest(root)
+    const localeCompare = vi.spyOn(String.prototype, 'localeCompare').mockImplementation(() => {
+      throw new Error('localeCompare must not be used')
+    })
+
+    let stable
+    try {
+      stable = computeUnpackedManifest(root)
+      expect(localeCompare).not.toHaveBeenCalled()
+    } finally {
+      localeCompare.mockRestore()
+    }
+
+    expect(stable).toEqual(baseline)
+  })
 })
 
 describe('build-installer 载荷落点', () => {

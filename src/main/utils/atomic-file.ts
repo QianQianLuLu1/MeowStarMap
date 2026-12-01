@@ -26,6 +26,13 @@ export async function removeTempFileQuietly(tmpPath: string): Promise<void> {
   }
 }
 
+const pendingWrites = new Map<string, Promise<void>>()
+
+function writeQueueKey(finalPath: string): string {
+  const resolved = path.resolve(finalPath)
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+}
+
 /**
  * 以「写临时文件 → rename 替换」方式落盘。
  * @param finalPath 最终落盘路径
@@ -45,18 +52,35 @@ export async function writeFileAtomic(
   const tmpPath = tempSiblingPath(finalPath)
   try {
     await write(tmpPath)
-    if (isCurrent && !isCurrent()) {
-      await removeTempFileQuietly(tmpPath)
-      return false
+
+    const queueKey = writeQueueKey(finalPath)
+    const previous = pendingWrites.get(queueKey) ?? Promise.resolve()
+    let release!: () => void
+    const tail = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    pendingWrites.set(queueKey, tail)
+
+    await previous
+    try {
+      if (isCurrent && !isCurrent()) {
+        await removeTempFileQuietly(tmpPath)
+        return false
+      }
+      await fsp.rename(tmpPath, finalPath)
+      // 代次校验必须覆盖 rename 的异步等待窗口：预检通过后、rename 完成前
+      // 代次可能变化，完成后复检，过期代次不得报告为已提交（tmp 已 rename 走，
+      // 无临时文件可清，仅改写返回值让调用方按未提交处理）。
+      if (isCurrent && !isCurrent()) {
+        return false
+      }
+      return true
+    } finally {
+      release()
+      if (pendingWrites.get(queueKey) === tail) {
+        pendingWrites.delete(queueKey)
+      }
     }
-    await fsp.rename(tmpPath, finalPath)
-    // 代次校验必须覆盖 rename 的异步等待窗口：预检通过后、rename 完成前
-    // 代次可能变化，完成后复检，过期代次不得报告为已提交（tmp 已 rename 走，
-    // 无临时文件可清，仅改写返回值让调用方按未提交处理）。
-    if (isCurrent && !isCurrent()) {
-      return false
-    }
-    return true
   } catch (err) {
     await removeTempFileQuietly(tmpPath)
     throw err

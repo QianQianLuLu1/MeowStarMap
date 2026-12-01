@@ -312,7 +312,7 @@ describe('single-instance - acquireSingleInstanceLockOrHandleFailure', () => {
 
 // ============================================================================
 // B（2026-11-15）：second-instance ack 静默让位
-// 健康赢家运行/启动中时，输家 6s 重试耗尽后检测到新鲜 ack → app.quit 静默退出，
+// 健康赢家运行/启动中时，输家 6s 重试耗尽后检测到新鲜 ack → app.exit(0) 立即退出，
 // 不弹「已有实例运行」（窗口已聚焦却又弹报错 = 用户感知异常）。
 // 僵尸/挂死进程不写 ack（或陈旧）→ 仍走三选项对话框，「清理并重启」路径不变。
 // 测试用真实 fs + 临时目录（userData 经 app.getPath mock 指向），时间边界用 fake timers 钉死。
@@ -353,7 +353,7 @@ describe('single-instance - second-instance ack 静默让位（B）', () => {
     fs.writeFileSync(path.join(tmpDir, 'second-instance-ack.json'), JSON.stringify(payload))
   }
 
-  it('B1【正常】重试耗尽 + ack 新鲜（pid=当前进程）→ app.quit 静默退出，零对话框', async () => {
+  it('B1【正常】重试耗尽 + ack 新鲜（pid=当前进程）→ app.exit(0) 立即静默退出，零对话框', async () => {
     vi.useFakeTimers()
     const t0 = 1_700_000_000_000
     vi.setSystemTime(t0)
@@ -365,14 +365,14 @@ describe('single-instance - second-instance ack 静默让位（B）', () => {
     await promise
 
     expect(m.dialogShowMessageBoxMock).not.toHaveBeenCalled()
-    expect(m.appQuitMock).toHaveBeenCalledTimes(1)
-    expect(m.appExitMock).not.toHaveBeenCalled()
+    expect(m.appQuitMock).not.toHaveBeenCalled()
+    expect(m.appExitMock).toHaveBeenCalledWith(0)
     expect(m.appRelaunchMock).not.toHaveBeenCalled()
     // 静默让位必须留诊断痕（诊断包可裁决「为何双击后没反应」）
     expect(m.diagLogMock).toHaveBeenCalledWith('BOOT', expect.stringContaining('ack'))
   })
 
-  it('B2【正常】ack 新鲜且 pid 与当前进程不同 → 同样静默让位（pid 不参与判定）', async () => {
+  it('B2【正常】ack 新鲜且 pid 与当前进程不同 → 同样立即静默让位（pid 不参与判定）', async () => {
     vi.useFakeTimers()
     const t0 = 1_700_000_000_000
     vi.setSystemTime(t0)
@@ -383,7 +383,8 @@ describe('single-instance - second-instance ack 静默让位（B）', () => {
     await promise
 
     expect(m.dialogShowMessageBoxMock).not.toHaveBeenCalled()
-    expect(m.appQuitMock).toHaveBeenCalledTimes(1)
+    expect(m.appQuitMock).not.toHaveBeenCalled()
+    expect(m.appExitMock).toHaveBeenCalledWith(0)
   })
 
   it('B3【异常】ack 文件不存在 → 走三选项对话框（可能僵尸持锁）', async () => {
@@ -435,7 +436,7 @@ describe('single-instance - second-instance ack 静默让位（B）', () => {
     expect(m.dialogShowMessageBoxMock).toHaveBeenCalledTimes(1)
   })
 
-  it('B7【边界】检查时刻 age=14999ms → 仍新鲜，静默退出', async () => {
+  it('B7【边界】检查时刻 age=14999ms → 仍新鲜，立即静默退出', async () => {
     vi.useFakeTimers()
     const t0 = 1_700_000_000_000
     vi.setSystemTime(t0)
@@ -447,7 +448,8 @@ describe('single-instance - second-instance ack 静默让位（B）', () => {
     await promise
 
     expect(m.dialogShowMessageBoxMock).not.toHaveBeenCalled()
-    expect(m.appQuitMock).toHaveBeenCalledTimes(1)
+    expect(m.appQuitMock).not.toHaveBeenCalled()
+    expect(m.appExitMock).toHaveBeenCalledWith(0)
   })
 
   it('B8【边界】检查时刻 age=15001ms → 陈旧，走三选项对话框', async () => {

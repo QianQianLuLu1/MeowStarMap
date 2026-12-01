@@ -7,6 +7,8 @@ import type { SceneTime } from '../../shared/scene-category'
 import { runWithConcurrency } from './concurrency'
 import { logger } from './logger'
 
+const DEFAULT_SCENE_BRIGHTNESS_TIMEOUT_MS = 10_000
+
 /**
  * 分析图像的场景时段
  * - 使用 sharp.stats() 获取 RGB 三通道均值
@@ -17,12 +19,21 @@ import { logger } from './logger'
  * - 视频或分析失败 → unknown
  *
  * @param filePath 图像文件路径
+ * @param timeoutMs 单次 sharp 处理超时；非法值回落 10 秒
  * @returns 场景时段分类
  */
-export async function analyzeSceneBrightness(filePath: string): Promise<SceneTime> {
+export async function analyzeSceneBrightness(
+  filePath: string,
+  timeoutMs = DEFAULT_SCENE_BRIGHTNESS_TIMEOUT_MS
+): Promise<SceneTime> {
   try {
+    const effectiveTimeoutMs =
+      Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_SCENE_BRIGHTNESS_TIMEOUT_MS
     // A10：fit 'inside' 保留完整图像信息；'cover' 会按短边裁剪丢失部分像素，亮度估算偏差
-    const stats = await sharp(filePath).resize(100, 100, { fit: 'inside' }).stats()
+    const stats = await sharp(filePath)
+      .resize(100, 100, { fit: 'inside' })
+      .timeout({ seconds: Math.max(1, Math.ceil(effectiveTimeoutMs / 1000)) })
+      .stats()
 
     // stats.channels 顺序为 [R, G, B]
     const channels = stats.channels
