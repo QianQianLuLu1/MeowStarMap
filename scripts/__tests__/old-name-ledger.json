@@ -94,7 +94,7 @@
     "owner": "QianQianLuLu1",
     "extra": ["github.com/your-repo/issues", "QQ群: 123456789", "QQ Group: 123456789"]
   },
-  "expectedTotal": 187,
+  "expectedTotal": 194,
   "allowed": {
     "ARCHITECTURE.en.md": {
       "reason": "模块导航表指称插件清单类型名 NikkiGalleryManifest（§1.2 禁改的类名，非产品自称）",
@@ -141,9 +141,10 @@
       }
     },
     "docs/installer-compat.md": {
-      "reason": "旧版数据迁移文档必须写出历史可执行文件名，供用户核对旧安装与 SQLite WAL/SHM 快照",
+      "reason": "旧版数据迁移与历史安装识别章节必须写出历史可执行文件名与旧目录名，供用户核对旧安装与 SQLite WAL/SHM 快照",
       "hits": {
-        "wxnn-photo-manager": 1
+        "无限暖暖相册管理工具": 3,
+        "wxnn-photo-manager": 4
       }
     },
     "docs/技术债清单.md": {
@@ -353,7 +354,7 @@
     "docs/legacy-migration.md": {
       "reason": "旧版迁移文档必须逐字记录旧产品名与旧目录名，供安装器识别旧版数据；属迁移事实而非产品自称",
       "hits": {
-        "无限暖暖相册管理工具": 1,
+        "无限暖暖相册管理工具": 2,
         "wxnn-photo-manager": 7,
         "wxnn_photo_manager": 2
       }
