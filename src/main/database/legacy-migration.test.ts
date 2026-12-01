@@ -64,8 +64,10 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  oldDb.close()
-  newDb.close()
+  // beforeEach 里 new Database 抛错（如原生模块 ABI 不匹配）时两个句柄为 undefined，
+  // 直接 close() 会二次抛 TypeError 把真实原因挤出报告，故按可选链收尾。
+  oldDb?.close()
+  newDb?.close()
   fs.rmSync(tmpRoot, { recursive: true, force: true })
 })
 
