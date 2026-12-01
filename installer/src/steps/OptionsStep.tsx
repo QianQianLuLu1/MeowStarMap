@@ -39,13 +39,19 @@ const OptionsStep = ({
   }, [options.installDir, state?.defaultInstallDir, installDir])
 
   const disabled = installDir.trim() === ''
+  const legacyHint =
+    state?.legacyInstallDir == null
+      ? null
+      : state.legacyGeneration === 'wxnn'
+        ? `检测到旧版「无限暖暖相册管理工具」安装：${state.legacyInstallDir}，将升级到该目录并在完成后清理旧目录与卸载项。`
+        : `检测到旧版「喵星图」安装：${state.legacyInstallDir}，将升级到该目录并在完成后清理旧目录与卸载项。`
 
   return (
     <div>
       <h1>安装选项</h1>
       <p className="lead">
         {state?.mode === 'upgrade'
-          ? '检测到已有安装，将覆盖升级到新版本；安装目录保持不变。'
+          ? (legacyHint ?? '检测到已有安装，将覆盖升级到新版本；安装目录保持不变。')
           : '选择安装位置与附加选项，然后开始安装。'}
       </p>
 
@@ -56,7 +62,7 @@ const OptionsStep = ({
           type="text"
           value={installDir}
           onChange={(event) => setInstallDir(event.target.value)}
-          placeholder="例如：C:\\Users\\你\\AppData\\Local\\Programs\\喵星图"
+          placeholder="例如：C:\\Users\\你\\AppData\\Local\\Programs\\MeowStarMap"
         />
       </div>
 

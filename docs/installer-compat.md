@@ -5,11 +5,21 @@
 ## 1. 安装与升级
 
 - 默认安装目录为 `%LOCALAPPDATA%\Programs\MeowStarMap`，也接受显式绝对路径。
-- 已存在目录只有满足以下任一条件才允许覆盖：空目录、`install-manifest.json` 匹配的应用目录、或注册表记录且含预期应用 exe 的旧安装目录。其他非空目录拒绝替换。
+- 已存在目录只有满足以下任一条件才允许覆盖：空目录、`install-manifest.json` 匹配的应用目录、注册表记录且含预期应用 exe 的旧安装目录、或目录名属于已知代际（`MeowStarMap` / `meow-star-map` / `wxnn-photo-manager`）且含本应用 exe。其他非空目录拒绝替换。
 - 解包与校验阶段可取消并清理 staging；首次重命名旧目录后进入不可逆提交点，取消禁用。
 - payload 清单可选；缺清单时保留跳过 SHA256 的行为，但 footer、长度、版本、格式与算术边界仍强制校验。
-- 旧版 `wxnn-photo-manager` 数据迁移前必须确认旧进程已停止，并一致复制 SQLite 主库、WAL 与 SHM；失败不写迁移标记。
+- 旧版 `wxnn-photo-manager` 数据迁移前必须确认旧进程已停止（`无限暖暖相册管理工具.exe`、`喵星图.exe`、`MeowStarMap.exe`、`meow-star-map.exe`、`wxnn-photo-manager.exe` 逐个探测），并一致复制 SQLite 主库、WAL 与 SHM；失败不写迁移标记；`userData/logs/legacy-migration-report.json` 已存在时跳过二次准备。
 - 卸载注册表写入失败视为安装失败，不留“文件已安装但无法卸载”的成功假象。
+
+### 1.1 历史安装识别与接管
+
+喵星图改过两次名、安装目录换过三代，安装器按下面的顺序识别旧安装（`installer/src-tauri/src/legacy_identity.rs`）：
+
+1. 现役注册表键 `HKCU\...\Uninstall\com.qianlu.meow-star-map` 的 `InstallLocation`；
+2. 两代 NSIS 键 `5f8a9edf-…`（无限暖暖相册管理工具）、`d1fcb0a3-…`（2.5.0–2.5.6 喵星图）；
+3. 已知默认目录 `Programs\MeowStarMap`、`Programs\meow-star-map`、`Programs\wxnn-photo-manager`（须含本应用 exe 才算命中）。
+
+命中旧代（`legacyGeneration`）时：安装目录预填为旧目录，覆盖升级；安装成功后清理旧安装目录（仅限仍含本应用 exe 的目录）、两把 NSIS 卸载键与旧快捷方式（`无限暖暖相册管理工具.lnk`），失败只记 warning。卸载时同样删除三代卸载键与全部快捷方式。
 
 ## 2. 应用侧契约
 
