@@ -16,8 +16,6 @@ import {
   DiagnosticsLogsSection,
   DiagnosticsCrashSection,
   ScanLogDiagnosticSection,
-  AboutOverviewSection,
-  AboutLicenseSection,
   ToolsShareCodeSection,
   PluginManageSection
 } from './settings/sections'
@@ -25,6 +23,8 @@ import {
 // ============ 设置导航结构 ============
 // 二级分类 → 三级页面。2026-10-16 导航精简：9 组 23 节 → 8 组 17 节，
 // 把同一业务域的功能聚到同一屏（详见 docs/archive/plans/2026-10-16-settings-nav-consolidation.md（已归档，不入仓））。
+// 2026-12-02：`about` 分组（应用信息与联系方式 / 致谢与开源协议）整体移出为侧边栏
+// 一级板块 `about` 页（pages/AboutPage.tsx），本表随之收敛为 7 组 17 节。
 // 分组与章节名通过 i18n key 动态翻译，支持多语言。
 
 interface SectionDef {
@@ -150,23 +150,6 @@ const SETTINGS_GROUPS: GroupDef[] = [
       }
     ]
   },
-  {
-    id: 'about',
-    nameKey: 'settings.groups.about',
-    sections: [
-      // 应用信息与联系方式同属静态关于信息；开源许可篇幅长，仍独立成页
-      {
-        id: 'about-overview',
-        nameKey: 'settings.sections.aboutOverview',
-        component: AboutOverviewSection
-      },
-      {
-        id: 'about-license',
-        nameKey: 'settings.sections.aboutLicense',
-        component: AboutLicenseSection
-      }
-    ]
-  },
   // 原 tools 与 plugins 两个单节分组并成一个，两节功能不变
   {
     id: 'tools-plugins',
@@ -191,6 +174,10 @@ const DEFAULT_SECTION = 'general-startup'
 /**
  * 导航合并掉的旧节 id（闭合联合类型：漏配或将来改名即 tsc 报错，
  * 不让迁移表退化成一组散落字符串）。
+ *
+ * 注意：`about-info` / `about-contact`（以及此后的 `about-overview` / `about-license`）
+ * 已随「关于」分组整体移出为 `about` 页，不再映射到设置页任何节，按「未识别 → 首组首节」
+ * 处理（与已移除的 `sync-service` 同语义）。
  */
 type LegacySectionId =
   | 'appearance-theme'
@@ -201,8 +188,6 @@ type LegacySectionId =
   | 'scan-fallback'
   | 'data-cache'
   | 'data-clear'
-  | 'about-info'
-  | 'about-contact'
 
 /** 旧 id → 合并后的新页 id，用于迁移老用户 localStorage 里的选中位置 */
 const LEGACY_SECTION_ALIASES: Record<LegacySectionId, string> = {
@@ -213,9 +198,7 @@ const LEGACY_SECTION_ALIASES: Record<LegacySectionId, string> = {
   'scan-import-roots': 'scan-directories',
   'scan-fallback': 'scan-directories',
   'data-cache': 'data-cache-clear',
-  'data-clear': 'data-cache-clear',
-  'about-info': 'about-overview',
-  'about-contact': 'about-overview'
+  'data-clear': 'data-cache-clear'
 }
 
 /** 收集当前导航树里的全部节 id */

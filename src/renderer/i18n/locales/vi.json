@@ -1139,6 +1139,7 @@
     "glassEffectSet": "Đã đổi hiệu ứng kính thành {{label}}"
   },
   "nav": {
+    "about": "Giới thiệu",
     "allProfiles": "Tất cả hồ sơ",
     "alreadyAtTop": "Đã ở cấp cao nhất",
     "backToTop": "Quay lại",

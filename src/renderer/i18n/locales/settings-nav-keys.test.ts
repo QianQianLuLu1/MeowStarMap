@@ -5,6 +5,8 @@
 // **键的存在性**，从不检查值是否为空串。合并前 `settings.sections.gameRoots` 等 6 个键
 // 在 11 个语言包里就是 ""，非中文用户的左导航直接渲染成空白条目，而两条闸门一路绿灯。
 // 这些键在合并后升级为「扫描目录」页的块标题，所以把「非空」收成本文件的硬断言。
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 import zhCN from './zh-CN.json'
 import zhTW from './zh-TW.json'
@@ -63,8 +65,9 @@ const NEW_KEYS = [
 ]
 
 /**
- * 合并后 SETTINGS_GROUPS 实际消费的全部导航文案：8 个分组标题 + 18 个节标题。
- * 与 SettingsPage.test.tsx 的「8 组 19 项」计数断言互为补充——那边锁结构，这边锁文案。
+ * 合并后 SETTINGS_GROUPS 实际消费的全部导航文案：7 个分组标题 + 17 个节标题。
+ * （「关于」分组已整体移出为独立任务栏入口，其文案键不在导航树内消费。）
+ * 与 SettingsPage.test.tsx 的「7 组 17 项」计数断言互为补充——那边锁结构，这边锁文案。
  */
 const GROUP_LABEL_KEYS = [
   'settings.groups.general',
@@ -73,7 +76,6 @@ const GROUP_LABEL_KEYS = [
   'settings.groups.profile',
   'settings.groups.data',
   'settings.groups.diagnostics',
-  'settings.groups.about',
   'settings.groups.toolsPlugins'
 ]
 
@@ -89,11 +91,10 @@ const SECTION_LABEL_KEYS = [
   'settings.sections.dataBackup',
   'settings.sections.cacheCleanup',
   'settings.sections.referenceData',
+  'settings.sections.diagnosticsGpu',
   'settings.sections.scanDiagnostic',
   'settings.sections.diagnosticsLogs',
   'settings.sections.diagnosticsCrash',
-  'settings.sections.aboutOverview',
-  'settings.sections.aboutLicense',
   'settings.sections.shareCode',
   'settings.sections.pluginManage'
 ]
@@ -103,6 +104,7 @@ const NAV_LABEL_KEYS = [...GROUP_LABEL_KEYS, ...SECTION_LABEL_KEYS]
 /**
  * 合并后降级为页内块标题、但仍必须继续存在的旧键：
  * 壳组件堆叠的是原节本体，所以这些键一个都不能删（删了块标题就变原始 key）。
+ * `aboutLicense` 随关于页迁到顶层后仍是 `AboutLicenseSection` 的块标题，同样不得删。
  */
 const DEMOTED_BLOCK_TITLE_KEYS = [
   'settings.sections.theme',
@@ -114,7 +116,8 @@ const DEMOTED_BLOCK_TITLE_KEYS = [
   'settings.sections.dataCache',
   'settings.sections.dataClear',
   'settings.sections.aboutInfo',
-  'settings.sections.aboutContact'
+  'settings.sections.aboutContact',
+  'settings.sections.aboutLicense'
 ]
 
 const assertNonEmptyString = (code: string, key: string): void => {
@@ -131,16 +134,21 @@ describe('设置页导航合并的语言包完整性', () => {
     }
   })
 
-  it('8 个分组标题 + 18 个节标题在 12 个语言包全部非空（抓闸门盲区里的空串）', () => {
+  it('7 个分组标题 + 17 个节标题在 12 个语言包全部非空（抓闸门盲区里的空串）', () => {
     for (const code of Object.keys(LOCALES)) {
       for (const key of NAV_LABEL_KEYS) assertNonEmptyString(code, key)
     }
   })
 
-  it('被合并降级为块标题的 10 个旧键仍在导航树之外被消费，不得顺手删除', () => {
+  it('被合并降级为块标题的 11 个旧键仍在导航树之外被消费，不得顺手删除', () => {
     for (const code of Object.keys(LOCALES)) {
       for (const key of DEMOTED_BLOCK_TITLE_KEYS) assertNonEmptyString(code, key)
     }
+  })
+
+  it('关于页成为独立任务栏入口：nav.about 在 12 个语言包齐备且非空', () => {
+    for (const code of Object.keys(LOCALES)) assertNonEmptyString(code, 'nav.about')
+    expect(readPath(LOCALES['zh-CN'], 'nav.about')).toBe('关于')
   })
 
   it('zh-CN 的合并后分组与节标题文案正确', () => {
@@ -159,6 +167,21 @@ describe('设置页导航合并的语言包完整性', () => {
       expect(leafKeys(node).sort(), `${code}.json settings.groups 键集与 zh-CN 不一致`).toEqual(
         baseline
       )
+    }
+  })
+
+  it('SETTINGS_GROUPS 实际消费的 17 个节文案键全部纳入导航清单（防新增分区漏挂）', () => {
+    const source = readFileSync(new URL('../../pages/SettingsPage.tsx', import.meta.url), 'utf8')
+    const consumed = [...source.matchAll(/nameKey: '(settings\.sections\.[^']+)'/g)].map(
+      (match) => match[1]
+    )
+
+    expect(consumed).toHaveLength(17)
+    for (const key of consumed) {
+      expect(
+        SECTION_LABEL_KEYS,
+        `节 ${key} 未纳入 SECTION_LABEL_KEYS，该键在语言包里为空串时无闸门拦截`
+      ).toContain(key)
     }
   })
 

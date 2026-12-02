@@ -24,7 +24,9 @@ import {
   IconImage,
   IconCamera,
   IconMessage,
-  IconSync
+  IconSync,
+  // 关于页入口图标：仓库既有的信息圆环，不新增图标资产
+  IconInfo
 } from '../../icons'
 // P1-4：侧边栏动画预设
 import { springSoft } from '../../utils/motionPresets'
@@ -48,7 +50,9 @@ const navItems: { id: ViewLevel; labelKey: string; icon: React.ReactNode }[] = [
   { id: 'categories', labelKey: 'nav.categories', icon: <IconList size={20} /> },
   { id: 'duplicates', labelKey: 'nav.duplicates', icon: <IconDuplicate size={20} /> },
   { id: 'recycle-bin', labelKey: 'nav.recycleBin', icon: <IconTrash size={20} /> },
-  { id: 'settings', labelKey: 'nav.settings', icon: <IconSettings size={20} /> }
+  { id: 'settings', labelKey: 'nav.settings', icon: <IconSettings size={20} /> },
+  // 关于页：原设置页「关于」分组迁出为独立板块，入口紧跟在「设置」之后
+  { id: 'about', labelKey: 'nav.about', icon: <IconInfo size={20} /> }
 ]
 
 export const Sidebar: React.FC = () => {

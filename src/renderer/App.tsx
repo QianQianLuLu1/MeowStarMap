@@ -41,6 +41,8 @@ const CategoriesPage = lazy(() =>
 const SettingsPage = lazy(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
 )
+// 关于页：原设置页「关于」分组迁出后的顶层板块（侧边栏紧跟在「设置」之后）
+const AboutPage = lazy(() => import('./pages/AboutPage').then((m) => ({ default: m.AboutPage })))
 const RecycleBinPage = lazy(() =>
   import('./pages/RecycleBinPage').then((m) => ({ default: m.RecycleBinPage }))
 )
@@ -94,6 +96,7 @@ const ALL_VIEWS: ViewLevel[] = [
   'editor',
   'categories',
   'settings',
+  'about',
   'recycle-bin',
   'favorites',
   'duplicates',
@@ -109,6 +112,8 @@ const VIEW_LEVEL_MAP: Record<ViewLevel, number> = {
   gallery: 1,
   categories: 1,
   settings: 1,
+  // 关于页与设置页同级：均为侧边栏一级板块
+  about: 1,
   'recycle-bin': 1,
   favorites: 1,
   duplicates: 1,
@@ -321,6 +326,11 @@ const App: React.FC = () => {
         return <CategoriesPage />
       case 'settings':
         return <SettingsPage />
+      case 'about':
+        // 关于页：设置页「关于」分组迁出后的独立板块。本 switch 有 default 兜到
+        // GalleryPage，漏写这个 case 不报编译错、只会在点「关于」时渲染成图库，
+        // 故由 App.view-registry.test.ts 的结构断言锁住。
+        return <AboutPage />
       case 'recycle-bin':
         return <RecycleBinPage />
       case 'favorites':

@@ -1139,6 +1139,7 @@
     "glassEffectSet": "Эффект стекла изменён на «{{label}}»"
   },
   "nav": {
+    "about": "О программе",
     "allProfiles": "Все профили",
     "alreadyAtTop": "Уже на верхнем уровне",
     "backToTop": "Назад",

@@ -1554,6 +1554,7 @@
     "themeChanged": "主题已切换"
   },
   "nav": {
+    "about": "关于",
     "allProfiles": "全部档案",
     "alreadyAtTop": "已在最顶层",
     "backToTop": "返回上一级",

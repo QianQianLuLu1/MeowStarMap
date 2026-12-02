@@ -28,6 +28,10 @@ function getViewStatusLabel(view: ViewLevel, t: TFunction): string {
       return t('appShell.viewStatus.categories')
     case 'settings':
       return t('appShell.viewStatus.settings')
+    case 'about':
+      // 关于页是侧边栏一级板块，状态栏文案跟随入口（nav.about），
+      // 与 screenshots 复用 nav.screenshots 的既有写法一致
+      return t('nav.about')
     case 'recycle-bin':
       return t('appShell.viewStatus.recycleBin')
     case 'favorites':

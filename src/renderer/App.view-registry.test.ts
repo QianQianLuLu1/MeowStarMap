@@ -110,6 +110,14 @@ describe('视图层级注册表（App.tsx / AppShell.tsx）', () => {
     ).toContain('SyncServicePage')
   })
 
+  it("renderPage 必须有 case 'about' 且渲染 AboutPage（default 会静默兜到 GalleryPage）", () => {
+    const caseIdx = appCode.indexOf("case 'about'")
+    expect(caseIdx, "renderPage 缺 case 'about'").toBeGreaterThan(-1)
+    expect(appCode.slice(caseIdx, caseIdx + 200), "case 'about' 未渲染 AboutPage").toContain(
+      'AboutPage'
+    )
+  })
+
   it("renderPage 不得再有 case 'sync-service' / 'sync-inspiration'（层级已撤销，残留即死层级）", () => {
     expect(appCode).not.toContain("case 'sync-service'")
     expect(appCode).not.toContain("case 'sync-inspiration'")

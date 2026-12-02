@@ -1139,6 +1139,7 @@
     "glassEffectSet": "Efeito de vidro alterado para {{label}}"
   },
   "nav": {
+    "about": "Sobre",
     "allProfiles": "Todos os perfis",
     "alreadyAtTop": "Já no nível superior",
     "backToTop": "Voltar",

@@ -64,6 +64,9 @@ export type ViewLevel =
   | 'editor'
   | 'categories'
   | 'settings'
+  // 关于页：原设置页「关于」分组（应用信息 / 联系方式 / 致谢与开源协议）迁出后的
+  // 顶层入口，侧边栏紧跟在「设置」之后。
+  | 'about'
   | 'recycle-bin'
   | 'favorites'
   | 'duplicates'

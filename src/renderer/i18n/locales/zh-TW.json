@@ -1139,6 +1139,7 @@
     "glassEffectSet": "玻璃效果已切換為 {{label}}"
   },
   "nav": {
+    "about": "關於",
     "allProfiles": "全部檔案",
     "alreadyAtTop": "已在最頂層",
     "backToTop": "返回上一層",

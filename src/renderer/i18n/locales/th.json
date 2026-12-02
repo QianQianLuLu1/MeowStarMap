@@ -1139,6 +1139,7 @@
     "glassEffectSet": "ตั้งค่าเอฟเฟกต์กระจกเป็น {{label}} แล้ว"
   },
   "nav": {
+    "about": "เกี่ยวกับ",
     "allProfiles": "โปรไฟล์ทั้งหมด",
     "alreadyAtTop": "อยู่บนสุดแล้ว",
     "backToTop": "ย้อนกลับ",

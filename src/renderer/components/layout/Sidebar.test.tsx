@@ -62,8 +62,8 @@ describe('Sidebar 第 4 项 nav.resonanceRecords', () => {
   it('第四个导航项显示「共鸣录」，且界面不出现原始 key 文本', () => {
     render(<Sidebar />)
     const navButtons = Array.from(document.querySelectorAll('button.nav-item'))
-    // 10 个导航项：图库/截图/收藏/共鸣录/同步服务/缓存/分类/重复文件/回收站/设置
-    expect(navButtons).toHaveLength(10)
+    // 11 个导航项：图库/截图/收藏/共鸣录/同步服务/缓存/分类/重复文件/回收站/设置/关于
+    expect(navButtons).toHaveLength(11)
     expect(navButtons[3].textContent).toBe('共鸣录')
     // 各项 title 与可见文本均取自 i18n，raw key 不得渲染
     expect(screen.getByTitle('共鸣录')).toBeTruthy()
@@ -94,6 +94,30 @@ describe('Sidebar 第 5 项 nav.syncService（同步服务控制台宿主入口�
   })
 })
 
+describe('Sidebar 第 11 项 nav.about（关于页任务栏入口）', () => {
+  afterEach(() => {
+    // 复位被本组用例替换掉的导航桩，避免污染同文件后续 describe
+    uiState.navigateTo = () => {}
+  })
+
+  it('第十一个导航项显示「关于」，且紧跟在「设置」之后', () => {
+    render(<Sidebar />)
+    const navButtons = Array.from(document.querySelectorAll('button.nav-item'))
+    expect(navButtons[9].textContent).toBe('设置')
+    expect(navButtons[10].textContent).toBe('关于')
+    expect(screen.getByTitle('关于')).toBeTruthy()
+    expect(screen.queryByText('nav.about')).toBeNull()
+  })
+
+  it('点击「关于」导航到 about 视图', () => {
+    const navigateTo = vi.fn()
+    uiState.navigateTo = navigateTo
+    render(<Sidebar />)
+    fireEvent.click(screen.getByTitle('关于'))
+    expect(navigateTo).toHaveBeenCalledWith('about')
+  })
+})
+
 describe('Sidebar 液态玻璃接入', () => {
   it('根元素携带 liquid-glass 类且保留 glass-panel', () => {
     render(<Sidebar />)
@@ -113,7 +137,7 @@ describe('Sidebar 液态玻璃接入', () => {
 })
 
 describe('Sidebar 图片/视频计数取库中真值（R-1 回归）', () => {
-  // 回归（计划：docs/plans/2026-11-03-fix-media-recognized-count-500-limit-实施计划.md R-1）：
+  // 回归（计划：2026-11-03 修复轮记录 R-1）：
   // 这两个数字原先遍历「已加载分页数组」得出，首屏只有一页 ⇒ 恒等于 MEDIA_PAGE_SIZE（500），
   // 用户看到的是「识别数量被限制为最多 500」。真值口径来自主进程 typeCounts。
   const snapshot = { ...mediaState }

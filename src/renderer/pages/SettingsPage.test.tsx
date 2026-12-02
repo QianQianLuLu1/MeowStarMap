@@ -105,7 +105,7 @@ describe('合并后的导航结构', () => {
   /** 取左导航容器（aria-label 来自 settings.navigation.ariaLabel = 「设置导航」） */
   const getNav = () => screen.getByRole('navigation', { name: '设置导航' })
 
-  it('二级侧边栏为 8 个分组、19 个导航项（2026-11-08 外部参考数据分区新增一项）', async () => {
+  it('二级侧边栏为 7 个分组、17 个导航项（关于分组已整体移出为独立任务栏入口）', async () => {
     localStorage.removeItem(ACTIVE_SECTION_KEY)
     render(<SettingsPage />)
     await screen.findByRole('switch', { name: '启动时自动扫描' })
@@ -113,8 +113,8 @@ describe('合并后的导航结构', () => {
     const nav = getNav()
     expect(
       within(nav).getAllByRole('button'),
-      '合并后导航项应为 19 个（2026-10-16 合并为 17 + GPU 状态诊断分区 + 外部参考数据分区）'
-    ).toHaveLength(19)
+      '关于分组移出后导航项应为 17 个（原 19 个减去 about-overview / about-license 两节）'
+    ).toHaveLength(17)
 
     for (const group of [
       '通用',
@@ -123,7 +123,6 @@ describe('合并后的导航结构', () => {
       '角色档案',
       '数据管理',
       '日志与诊断',
-      '关于',
       '工具与插件'
     ]) {
       expect(within(nav).getByText(group), `分组「${group}」应存在`).toBeInTheDocument()
@@ -139,13 +138,13 @@ describe('合并后的导航结构', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('四个合并后的新页面出现在导航中', async () => {
+  it('三个合并后的新页面出现在导航中', async () => {
     localStorage.removeItem(ACTIVE_SECTION_KEY)
     render(<SettingsPage />)
     await screen.findByRole('switch', { name: '启动时自动扫描' })
 
     const nav = getNav()
-    for (const label of ['扫描目录', '主题与显示', '缓存与清理', '应用信息与联系方式']) {
+    for (const label of ['扫描目录', '主题与显示', '缓存与清理']) {
       expect(
         within(nav).getByRole('button', { name: label }),
         `导航项「${label}」应存在`
@@ -153,7 +152,7 @@ describe('合并后的导航结构', () => {
     }
   })
 
-  it('被合并掉的 10 个旧项不再作为导航项出现（但仍可作块标题）', async () => {
+  it('被合并/移出的旧项不再作为导航项出现（部分仍可作块标题）', async () => {
     localStorage.removeItem(ACTIVE_SECTION_KEY)
     render(<SettingsPage />)
     await screen.findByRole('switch', { name: '启动时自动扫描' })
@@ -191,9 +190,7 @@ describe('合并后的导航结构', () => {
     ['scan-import-roots', 'scan-directories', '指定目录'],
     ['scan-fallback', 'scan-directories', '手动兜底扫描'],
     ['data-cache', 'data-cache-clear', '缓存管理'],
-    ['data-clear', 'data-cache-clear', '清除数据'],
-    ['about-info', 'about-overview', '应用信息'],
-    ['about-contact', 'about-overview', '联系方式']
+    ['data-clear', 'data-cache-clear', '清除数据']
   ]
 
   it.each(LEGACY_ALIASES)(
@@ -216,4 +213,43 @@ describe('合并后的导航结构', () => {
     await waitFor(() => expect(localStorage.getItem(ACTIVE_SECTION_KEY)).toBe('general-startup'))
     localStorage.removeItem(ACTIVE_SECTION_KEY)
   })
+})
+
+/**
+ * 「关于」整体移出设置页（独立为任务栏 about 入口）后的结构契约：
+ * ① `SETTINGS_GROUPS` 是普通数组常量，漏删 about 分组不会编译失败，只能在这里锁；
+ * ② 历史 localStorage 里的 about-* 节 id 一律按「未识别 → 首组首节」处理，
+ *    与已整体移除的 'sync-service' 同语义，不崩、不白屏、不写回脏 id。
+ */
+describe('关于内容已整体移出设置页', () => {
+  const getNav = () => screen.getByRole('navigation', { name: '设置导航' })
+
+  it('左导航既无「关于」分组标题，也无关于相关导航项', async () => {
+    localStorage.removeItem(ACTIVE_SECTION_KEY)
+    render(<SettingsPage />)
+    await screen.findByRole('switch', { name: '启动时自动扫描' })
+
+    const nav = getNav()
+    expect(
+      within(nav).queryByText('关于'),
+      '「关于」分组应已从 SETTINGS_GROUPS 移除'
+    ).not.toBeInTheDocument()
+    for (const label of ['应用信息与联系方式', '致谢与开源协议']) {
+      expect(
+        within(nav).queryByRole('button', { name: label }),
+        `导航项「${label}」应已随关于分组移出设置页`
+      ).not.toBeInTheDocument()
+    }
+  })
+
+  it.each(['about-overview', 'about-license', 'about-info', 'about-contact'])(
+    '残留 activeSection=%s 时回退默认节，不崩不白屏',
+    async (legacyId) => {
+      localStorage.setItem(ACTIVE_SECTION_KEY, legacyId)
+      render(<SettingsPage />)
+      await screen.findByRole('switch', { name: '启动时自动扫描' })
+      await waitFor(() => expect(localStorage.getItem(ACTIVE_SECTION_KEY)).toBe('general-startup'))
+      localStorage.removeItem(ACTIVE_SECTION_KEY)
+    }
+  )
 })

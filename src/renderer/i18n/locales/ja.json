@@ -1139,6 +1139,7 @@
     "glassEffectSet": "ガラス効果を{{label}}に変更しました"
   },
   "nav": {
+    "about": "アプリについて",
     "allProfiles": "全プロファイル",
     "alreadyAtTop": "最上位です",
     "backToTop": "戻る",

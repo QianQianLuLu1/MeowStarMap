@@ -1139,6 +1139,7 @@
     "glassEffectSet": "Efecto de vidrio cambiado a {{label}}"
   },
   "nav": {
+    "about": "Acerca de",
     "allProfiles": "Todos los perfiles",
     "alreadyAtTop": "Ya en el nivel superior",
     "backToTop": "Atrás",

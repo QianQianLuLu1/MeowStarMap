@@ -1139,6 +1139,7 @@
     "glassEffectSet": "유리 효과가 {{label}}(으)로 변경되었습니다"
   },
   "nav": {
+    "about": "정보",
     "allProfiles": "전체 프로필",
     "alreadyAtTop": "최상위입니다",
     "backToTop": "뒤로",

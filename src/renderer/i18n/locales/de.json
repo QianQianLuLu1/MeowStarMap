@@ -1139,6 +1139,7 @@
     "glassEffectSet": "Glaseffekt auf {{label}} geändert"
   },
   "nav": {
+    "about": "Über",
     "allProfiles": "Alle Profile",
     "alreadyAtTop": "Bereits auf oberster Ebene",
     "backToTop": "Zurück",
