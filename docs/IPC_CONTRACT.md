@@ -275,7 +275,7 @@ wrapHandler(ctx, schema, handler) =>
 
 **`typeCounts?`（本轮新增，向后兼容的可选字段）**：`{ image: number; video: number }`，与 `total` **同一 WHERE 子句、同一时机**（仅首页计算，续页不返回）由 `MediaRepository.countMediaByType()` 按 `file_type` GROUP BY 得出。
 
-- 存在理由：渲染层原先把「已加载分页数组的长度」当识别数量——首屏只有一页，故状态栏与侧栏的「图片 / 视频」数恒等于 `MEDIA_PAGE_SIZE = 500`（`docs/plans/2026-11-03-fix-media-recognized-count-500-limit-实施计划.md` 的 R-1）。
+- 存在理由：渲染层原先把「已加载分页数组的长度」当识别数量——首屏只有一页，故状态栏与侧栏的「图片 / 视频」数恒等于 `MEDIA_PAGE_SIZE = 500`（该轮提交的 R-1）。
 - **口径**：只回填 `image` / `video` 两个键。`file_type` 存在历史第三种取值（如 `live_photo`），它们计入 `total` 但不进本字段，因此 **`image + video` 可能小于 `total`**，这是两个字段各自的口径，不是缺陷。展示「共 N 个」用 `total`，展示「图片 X · 视频 Y」用 `typeCounts`，两者不互相推导。
 - 不复用 `profile:getStats` 的 `getProfileBaseStats()`：它的 WHERE 只有 `account_uid + is_deleted`，不含 `hideDuplicates` / `corruptedOnly` / `mediaSource` / `galleryHighQualityOnly`，与图库列表不同口径。
 - `pageSize` 的 500 上界**本轮有意保持不变**：它是防止渲染层一个数字就把主进程同步 SQLite 打成几十 MB 结构化克隆的真实闸门。需要更深取数时，调用方应按 `nextCursor` 逐页续取（见 `src/renderer/stores/mediaStore.ts` 的 `fetchMediaFromDatabase`），而不是抬高上界。判据由 `scripts/__tests__/media-page-limit-guard.test.ts` 钉住。
@@ -894,7 +894,7 @@ HTTP/协议）：本机控制页根路径 `/` 免 token 返回内嵌 token 的�
   `src/renderer/components/editor/WatermarkPanel.tsx` 判的是 `result.success`，而 §1.2 已说明
   `call<T>()` 会剥掉外层 `IpcResponse.success`。此前 handler 只返回 `{ id }`，该判断恒为
   `undefined` → 点「保存」后输入框不清空、列表不刷新、无任何提示（DB 行其实已插入）。
-  修复与回归用例见 `docs/plans/2026-10-17-fix-image-watermark-media-auth.md` §5 N3。
+  修复与回归用例见该轮提交。
 - `watermark:deleteTemplate` 返回 `{ deleted: true }`，调用方以 `try/catch` + `IpcError` 判定成功，
   **不读** `success`。但 `src/renderer/vite-env.d.ts:421` 把它声明成了
   `Promise<{ success: boolean; message?: string }>`，与实现不符——运行期无危害（`call()` 原样透传

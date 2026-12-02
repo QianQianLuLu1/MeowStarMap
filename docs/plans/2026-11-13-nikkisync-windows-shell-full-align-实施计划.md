@@ -12,7 +12,7 @@
 ### 0.1 直陈判断（不绕弯）
 
 1. GitHub `ToStardust/NikkiSync` 的 main HEAD = `a49764bbf98fcb26a84f2356b78d48c459d3da2e`（2026-11-11T16:58Z / 北京时间 11-12 00:58，tag `v1.0.40-public-beta.2`）；`fix/windows-scan-alias-ci` 分支尖为同一 SHA，其余分支更旧；最新 release 也是 beta.2，**之后无任何 PC 相关提交**。本地克隆 HEAD 与 GitHub 一致。
-2. **1.0.40 产物层已全量对齐并入库**：ROOT 工作区干净，HEAD `5b0ec43`（2026-11-13 13:52）；`docs/plans/2026-11-13-nikkisync-pc-align-1.0.40-实施计划.md` 的 N0–N6 逐节点红→绿记录完整，Node 26 全量 `npm test` = `512 files / 8339 passed / 0 failed`。磁盘实测：`clothing-icons/manifest.json` 9162 entries / 192 fallback / 394 effect（9578 文件）、`photo-filter-icons/manifest.json` 21 effectEntries（22 文件）、`nuan5_decryption.dll` 507392 B、`nikkisync-recycle-helper.exe` 5120 B、`LOCAL_CLOTHING_ICON_PACK_DEEP_ENTRY` 与 `convertLocalWebp` 接线在位、`verify-nikkisync-link.ts` 24 artifacts / 27 roots。**本轮一律不重做产物层**（不 rebuild 上游、不再提图标包、不改表闭集），只补宿主装配与 C# 外壳能力。
+2. **1.0.40 产物层已全量对齐并入库**：ROOT 工作区干净，HEAD `5b0ec43`（2026-11-13 13:52）；1.0.40 对齐轮（快照已清理）的 N0–N6 逐节点红→绿记录完整，Node 26 全量 `npm test` = `512 files / 8339 passed / 0 failed`。磁盘实测：`clothing-icons/manifest.json` 9162 entries / 192 fallback / 394 effect（9578 文件）、`photo-filter-icons/manifest.json` 21 effectEntries（22 文件）、`nuan5_decryption.dll` 507392 B、`nikkisync-recycle-helper.exe` 5120 B、`LOCAL_CLOTHING_ICON_PACK_DEEP_ENTRY` 与 `convertLocalWebp` 接线在位、`verify-nikkisync-link.ts` 24 artifacts / 27 roots。**本轮一律不重做产物层**（不 rebuild 上游、不再提图标包、不改表闭集），只补宿主装配与 C# 外壳能力。
 3. 交接文档是上游本地化/跨端交接，PC 侧职责＝本机解码、缓存参数与部件字典、读取本地图标包、向已配对客户端提供详情与图标；Android/鸿蒙/小程序本体、iPhone LIVP、CNB 发布端与签名私钥属维护者侧，不在本仓闭环。
 4. 扩大的 C# 外壳范围里**大部分能力 ROOT 已有成熟实现**，搬 C# 版即重复造轮子，故按 §0.4 采取「暴露/观测/扩展」而非重写。
 

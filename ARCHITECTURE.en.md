@@ -4,8 +4,8 @@
 > **Application Name**: Meow Star Map (喵星图)
 > **Current Version**: 2.5.7
 > **Platform**: Windows x64
-> **Document Version**: 1.6
-> **Last Updated**: 2026-11-14
+> **Document Version**: 1.7
+> **Last Updated**: 2026-12-02
 
 ---
 
@@ -39,10 +39,10 @@ Meow Star Map is an Electron + React based desktop application that provides pla
 | **Media Scanning**            | Auto-locates game directories; full/incremental scans of 16 signature folders including NikkiPhotos, MagazinePhotos, ScreenShot                                                                                                                                                                                                                                                                   |
 | **Gallery Browsing**          | 5 views: grid/list/timeline/masonry/event timeline; virtual scrolling; multi-tier thumbnails                                                                                                                                                                                                                                                                                                      |
 | **Detail View**               | EXIF shooting params, game camera params (pose/aperture/lighting/filter), outfit/dye/interaction info, coordinate location                                                                                                                                                                                                                                                                        |
-| **Image Editing**             | 22 adjustments (exposure/contrast/HSL/curves/split-tone/LUT/watermark) + edit history stack + batch apply                                                                                                                                                                                                                                                                                         |
+| **Image Editing**             | 22 slider adjustments (14 basic + 5 split-tone + grain/vignette/fade) + 12 HSL channels + RGB curves + LUT + watermark + edit history stack + batch apply                                                                                                                                                                                                                                         |
 | **Video Processing**          | Thumbnail extraction, metadata reading, trimming, speed adjustment (0.25x-4.0x), format conversion, Apple Live Photo export                                                                                                                                                                                                                                                                       |
 | **Duplicate Detection**       | Exact SHA256 + perceptual hash (pHash) dual detection; 4-dimensional smart scoring recommends keeper                                                                                                                                                                                                                                                                                              |
-| **Smart Grouping**            | 6-dimensional aggregation by album type / scene category / scene time / outfit / file type                                                                                                                                                                                                                                                                                                        |
+| **Smart Grouping**            | 5-dimension aggregation (album type / scene category / scene time / outfit / file type), plus "none"                                                                                                                                                                                                                                                                                              |
 | **Character Profiles**        | Multi-account management, UID-based isolation, cross-profile transfer, stats almanac                                                                                                                                                                                                                                                                                                              |
 | **Category Management**       | System categories + user-defined tree; drag-sort; color and icon configuration                                                                                                                                                                                                                                                                                                                    |
 | **Recycle Bin**               | Soft delete / restore / hard delete / empty; double confirmation and three-stage transaction consistency                                                                                                                                                                                                                                                                                          |
@@ -1112,7 +1112,7 @@ Compliant integration of the upstream RanAxro/nikki_albums hot-update data (2026
 
 #### Helper Class (3)
 
-- **SmartGroupPanel**: Smart grouping panel (6-dimensional dynamic grouping)
+- **SmartGroupPanel**: Smart grouping panel (5 dimensions + none)
 - **TagManager**: Tag management dialog
 - **MediaThumbPlaceholder**: Thumbnail placeholder/failure icon
 
@@ -2141,13 +2141,17 @@ Theme switching with zero JS re-render.
 
 ### C.3 Test Scale
 
-- **Test file count (statically verifiable, no run needed)**: Vitest 5.0, **569 test files** = src 509 + scripts 50 + e2e 6 + installer 4
-  (per-directory count of tracked and newly added `*.test.ts` / `*.test.tsx` / `*.test.mjs` files; rechecked on 2026-11-28). Versus the 2026-11-05
-  snapshot of 471 this is +95, from suites added by the windows-shell alignment, reference-data CDN pipeline, gallery-count fix, sync console and strict release verification rounds.
-- **Passing case count (only quotable from an actual run)**: full `npm test` on 2026-10-30 from this machine —
-  `Test Files 454 passed (454)`, `Tests 7094 passed | 12 skipped (7106)`, 53.45s (host `win32 / node-v26.3.0 / vitest 5.0.3`).
-  That reading corresponds to the then-static count 454 = 421+28+5, since grown to the 566 above; kept here as the latest
-  full-run snapshot and not refreshed with the static count.
+- **Test file count (statically verifiable, no run needed)**: Vitest 5.0, **570 test files** = src 510 + scripts 50 + e2e 6 + installer 4
+  (per-directory count of tracked and newly added `*.test.ts` / `*.test.tsx` / `*.test.mjs` files; rechecked on 2026-12-02 as 570 = 569 from the 2026-11-28 inventory + the About page's `AboutPage.test.tsx`; round 9 review added no test files).
+- **Passing case count (only quotable from an actual run)**: the latest full run is **round 9, 2026-12-02** —
+  `Test Files 567 passed | 3 skipped (570)`, `Tests 9134 passed | 80 skipped (9214)`, 0 failed, 499.71s
+  (host `win32 / node-v22.23.2 / vitest 5.0.3`, exit 0). `npm run test:ci-linux` on the same tree reported
+  `Test Files 566 passed | 4 skipped (570)`, the same case counts, 239.86s, exit 0.
+  The round-7 reading of `553 / 8980 + 20` (2026-11-26) is reference only; the `better-sqlite3` ABI 145 vs 127
+  issue recorded in round 8 was reset by this round's `npm install` (ABI 127 for Node 22), so it no longer blocks runs.
+  The packaged `e2e:smoke` on the same round passed 13 / skipped 11 (4.5m, exit 0).
+- **Historical reading (2026-10-30 run)**: `Test Files 454 passed (454)`, `Tests 7094 passed | 12 skipped (7106)`,
+  53.45s (`win32 / node-v26.3.0 / vitest 5.0.3`; then-static count 454 = 421+28+5). Reference only, no longer the latest.
 - **Historical CI-host-emulation reading (2026-10-30, reference only)**: `npm run test:ci-linux` then reported
   32 failed | 422 passed (454), against 33 failed | 421 passed (454) on the pre-round baseline `a678393`. Those failures
   were caused by native binaries being resolved for the emulated Linux host and by rewritten Git working directories;

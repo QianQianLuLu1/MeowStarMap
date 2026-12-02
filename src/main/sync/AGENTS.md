@@ -47,7 +47,7 @@ shared/sync/protocol.ts（冻结契约）    database/sync-*-repository
 > 在线元数据同意门改为默认放行、整理队列缺省 `true`；并新增灵感库与 PC 端控制页/
 > 微信画廊通道。移植面的 `PORTED_SYNC_AUTOSTART_ENABLED = false` **不变、仍不自启**，
 > 两条轨道的开关互不代换。全过程见
-> `docs/plans/2026-11-05-sync-gallery-pc-parity-实施计划.md`。
+> 该轮提交记录（计划快照已清理）。
 
 ## 文件职责
 

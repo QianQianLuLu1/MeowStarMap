@@ -149,7 +149,7 @@ npm run e2e:smoke
 npm run dist:win:smoke
 ```
 
-- Tests & config: `e2e/smoke.e2e.ts` / `e2e/playwright.config.ts`; manual checklist in `docs/manual-smoke-checklist.md` (tracked), while the original design doc was archived to `docs/archive/plans/e2e-smoke-playwright.md` (excluded by `.gitignore`, kept locally only, recoverable from git history)
+- Tests & config: `e2e/smoke.e2e.ts` / `e2e/playwright.config.ts`; manual checklist in `docs/manual-smoke-checklist.md` (tracked), while the original design doc has left the repo (the local archive area was cleared; recoverable from git history)
 - CI runs it automatically after the build job; failures upload screenshots and main-process logs (artifact `e2e-smoke-failure`)
 - Before a release, also walk through the manual checklist in `docs/manual-smoke-checklist.md` (items that need real samples: scanning/decryption/editing etc.)
 - Script names must have **no spaces around the colon**: `npm run e2e : smoke` is parsed by npm as the script name `e2e`; the mis-input guard `scripts/e2e-usage.ts` intercepts it (listing the real subcommands, exit code 1) instead of npm's "Missing script" error
@@ -169,7 +169,7 @@ MeowStarMap/
 │   │   │   ├── ipc.ts               # IpcError class + call<T> unwrapping + subscribe event helper
 │   │   │   ├── plugin-bridge.ts     # Plugin capability bridge (window.pluginAPI) + i18n.t injection point
 │   │   │   └── api/                 # electronAPI namespaces (scanner/file/editor/... 34 files; each exports a <key>API object)
-│   │   ├── app/               # App lifecycle management (31 source files)
+│   │   ├── app/               # App lifecycle management (40 source files: 35 non-test + 5 unit tests)
 │   │   │   ├── application.ts       # App main class
 │   │   │   ├── lifecycle.ts         # Lifecycle management
 │   │   │   ├── cleanup.ts           # Exit cleanup
@@ -259,9 +259,12 @@ MeowStarMap/
 │   └── perf-test/             # Performance tests
 │
 ├── docs/                      # Documentation
-│   ├── plans/                 # In-progress fix/feature plans
-│   ├── archive/               # Completed historical plans and reports
-│   └── tutorial/              # User tutorial
+│   ├── plans/                 # Plans and inventory reports (only mechanism docs pinned by gates/contracts)
+│   ├── sync-integration/      # NikkiSync integration design-of-record (19 md files)
+│   ├── tutorial/              # User tutorial
+│   ├── storybook/             # Storybook MDX pages
+│   ├── i18n/                  # i18n fix SOP
+│   └── 2.5.0/                 # 2.5.0 release-notes snapshot
 │
 ├── tests/                     # Test setup
 ├── package.json               # Dependencies and scripts
@@ -757,12 +760,12 @@ npm test
 
 **Gate baselines** (use these to tell whether a failure is pre-existing or one you just introduced):
 
-| Command                | Baseline                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run typecheck`    | **exit 0, zero errors**                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `npm run lint`         | **exit 0, 0 errors / 0 warnings (no output at all)** (measured 2026-10-21). The historical reading was "0 errors / 11 warnings" — all 11 were the DEBT-030 `src/renderer/components/common/*.test.tsx` BOM items, now cleared along with that debt (see `docs/技术债清单.md` §13). The three locations cited by the even older baseline — `.cache/`, `e2e/fullscreen-diagnose.e2e.ts`, `scripts/after-pack-vc-runtime.cjs` — no longer match                                        |
-| `npm run format:check` | On this machine (`core.autocrlf=true`) it is **exit 1** — 601 files flagged solely for CRLF line endings (measured 2026-10-10). A read-only check must add `--end-of-line auto`: `npx prettier --check --end-of-line auto <same globs>` measures exit 0. Also note the root lint-staged key `*.{ts,js,json,md}` matches at **any depth**, so `prettier --write` really rewrites `docs/**` too (still worth re-checking a large doc individually with `npx prettier --check <file>`) |
-| `npm test`             | Test-scale readings (file count / case count / skipped) are registered **only** in `ARCHITECTURE.md` Appendix C.3; this row no longer restates numbers — carrying the same chain in two root docs is the real reason they kept drifting a full round apart. The two historical environment-dependent failures, `path-safety.test.ts` and `GalleryStackOverflow.test.tsx`, were fixed in 2.5.0                                                                                       |
+| Command                | Baseline                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run typecheck`    | **exit 0, zero errors**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `npm run lint`         | **exit 0, 0 errors / 0 warnings (no output at all)** (measured 2026-10-21). The historical reading was "0 errors / 11 warnings" — all 11 were the DEBT-030 `src/renderer/components/common/*.test.tsx` BOM items, now cleared along with that debt (see `docs/技术债清单.md` §13). The three locations cited by the even older baseline — `.cache/`, `e2e/fullscreen-diagnose.e2e.ts`, `scripts/after-pack-vc-runtime.cjs` — no longer match                                                                      |
+| `npm run format:check` | On this machine (`core.autocrlf=true`) it is **exit 1** — all files flagged solely for CRLF line endings (historical reading; file count no longer restated). A read-only check must add `--end-of-line auto`: `npx prettier --check --end-of-line auto <same globs>` measures exit 0. Also note the root lint-staged key `*.{ts,js,json,md}` matches at **any depth**, so `prettier --write` really rewrites `docs/**` too (still worth re-checking a large doc individually with `npx prettier --check <file>`) |
+| `npm test`             | Test-scale readings (file count / case count / skipped) are registered **only** in `ARCHITECTURE.md` Appendix C.3; this row no longer restates numbers — carrying the same chain in two root docs is the real reason they kept drifting a full round apart. The two historical environment-dependent failures, `path-safety.test.ts` and `GalleryStackOverflow.test.tsx`, were fixed in 2.5.0                                                                                                                     |
 
 ### 7.2 Full Build Command
 
@@ -1104,8 +1107,7 @@ you no longer need.
 - [docs/CODING_CONVENTIONS.md](docs/CODING_CONVENTIONS.md): the four hard coding conventions and the verify/commit contract (single source of truth)
 - [docs/技术债清单.md](docs/技术债清单.md): tech debt ledger (Chinese)
 - [docs/Storybook使用指南.md](docs/Storybook使用指南.md): component docs site usage (Chinese)
-- [docs/sync-integration/](docs/sync-integration/): NikkiSync integration stage plans and audit reports (17 md files: 16 plans/reports + 1 index, design-of-record; paths mix this repo and upstream — see the scope declaration at the top of each file)
-- [docs/archive/项目架构全景.md](docs/archive/项目架构全景.md): project architecture overview (Chinese) — `docs/archive/` is excluded by `.gitignore`, kept locally only, not in the repo
+- [docs/sync-integration/](docs/sync-integration/): NikkiSync integration stage plans and audit reports (19 md files: 18 plans/reports + 1 index, design-of-record; paths mix this repo and upstream — see the scope declaration at the top of each file)
 
 ---
 

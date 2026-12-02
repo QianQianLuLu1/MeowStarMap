@@ -1,7 +1,7 @@
 # 搭配码（cloth diy share code）数据契约
 
 > 冻结日期：2026-10-31 · 基线：`meow-star-map 2.5.6-beta`（本仓 `main` @ `9d25c73`）
-> 配套：[2026-10-31-cloth-outfit-data-contract-实施计划.md](2026-10-31-cloth-outfit-data-contract-实施计划.md)
+> 配套：阶段实施计划（快照已按 2026-12-02 盘点清理，结论以本文与同轮提交为准）
 > 真相源分层：本仓代码（file:line 已核）＞ 本文档实采样本（2026-10-31 DLL 实抓，7 个有效码 + 1 个无效码）＞ 上游 RanAxro/nikki_albums main 分支源码（`cloth_diy_params.rs` / `converter.rs` / `decrypt.rs` / `serde_nuan5_json/{de,ser,ext_type}.rs`）
 > 状态：阶段 0 交付物。本文冻结后，阶段 1+ 的结构化解析、名称/图标映射、缓存实现**必须**以 §3/§4/§5 为准；发现与本文冲突的实采事实时，先改本文再改代码。
 

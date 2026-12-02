@@ -78,7 +78,7 @@ Electron 三层分层（注意：**preload 位于 `src/main/` 下，没有独立
 
 ### `src/renderer/`（渲染进程）
 
-- `pages/` — Gallery、Detail、Editor、Duplicates、Categories、OutfitGallery、RecycleBin、ResonanceRecords、Settings（另有 `settings/` 与 `sync-gallery/` 两个子目录）
+- `pages/` — Gallery、Detail、Editor、Duplicates、Categories、OutfitGallery、RecycleBin、ResonanceRecords、Settings、About（另有 `settings/` 与 `sync-gallery/` 两个子目录）
 - `stores/` — Zustand 状态（mediaStore、resonanceStore、uiStore、themeStore 等）
 - `components/`（common/editor/gallery/layout/resonance/scanner/sync/video）、`hooks/`、`search/`、`i18n/`、`plugins/`、`preview/`、`utils/`
 
@@ -86,7 +86,7 @@ Electron 三层分层（注意：**preload 位于 `src/main/` 下，没有独立
 
 - `types/`、`errors/`、`utils/`、`settings-keys.ts`、`scene-category.ts`、`dimension.ts`
 
-其他：`docs/`（含 `IPC_CONTRACT.md`、`PLUGIN_API.md`）、`e2e/`（Playwright）、`scripts/`（详见其 AGENTS.md）、`plugins-samples/`。
+其他：`docs/`（`IPC_CONTRACT.md` / `PLUGIN_API.md` / `CODING_CONVENTIONS.md` 为唯一真相源；`plans/` 只留被闸门或契约钉住的机制档；`sync-integration/` 是同步设计真相源）、`e2e/`（Playwright）、`scripts/`（详见其 AGENTS.md）、`plugins-samples/`。
 
 ## 常用命令
 

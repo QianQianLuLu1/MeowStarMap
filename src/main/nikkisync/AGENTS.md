@@ -147,7 +147,7 @@
   `scripts/verify-nikkisync-link.ts`（24 roots / 18 artifacts）。
 - `docs/IPC_CONTRACT.md` §8.2.7/§8.2.8 登记灵感库 4 通道与 PC 端 4 通道；
   §8.2.4 的整理队列开关自 N1 起默认 `true`（可显式关闭）。
-- 全过程与未同步项见 `docs/plans/2026-11-05-sync-gallery-pc-parity-实施计划.md`。
+- 全过程与未同步项见该轮提交。
 
 ### B6 风险口径（用户明确决策，仅补说明、不改行为默认值）
 
@@ -188,7 +188,7 @@
 - 会话上下文（`PcCompanionSessionContext`）增只读透传字段：`inspirations` / `deletions` /
   `extraDirectories` / `accounts` / `thumbnailCache` / `syncPort`（缺席即不挂键）；
   `NikkiSyncRuntimeSession` 增 `thumbnailCache?`（与 server 共享的 `MetadataThumbnailCache` 单实例）。
-- 全过程见 `docs/plans/2026-11-07-nikkisync-upstream-align-03-实施计划.md`。
+- 全过程见该轮提交。
 
 ## 2026-11-13 对齐上游 a49764bb（v1.0.40-public-beta.2）的口径订正
 
@@ -238,10 +238,9 @@
   `VerifiedClothingNames` 深入口）。
   已与 `electron-updater` / `login-item.ts` / `log-service.ts` / koffi 解码链重复的
   成熟实现一律不重写，只做最小对齐与观测。签名私钥、CNB 上传凭据与支持网关服务端
-  不在本仓，无有效签名 feed 时通道如实返回 `unavailable`。详见
-  `docs/plans/2026-11-13-nikkisync-windows-shell-full-align-实施计划.md` 与
+  不在本仓，无有效签名 feed 时通道如实返回 `unavailable`。详见 docs/plans/2026-11-13-nikkisync-windows-shell-full-align-实施计划.md 与
   `docs/IPC_CONTRACT.md` §8.x；第三方署名见 `THIRD_PARTY_NOTICES` 第 7 节。
-- 全过程与逐节点读数见 `docs/plans/2026-11-13-nikkisync-pc-align-1.0.40-实施计划.md`。
+- 全过程与逐节点读数见该轮提交。
 
 ## 2026-11-18 对齐上游 6bdab4b（v1.0.41-public-beta.2）的口径订正
 
@@ -273,4 +272,4 @@
 - **宿主扫描器顺带补齐**（用户裁决）：`src/main/scanner/game-directory-discovery.ts`
   `getCommonLauncherInstallCandidates` 每盘符增 `APP\NIKKI` 启动器/裸装两模板（置于 pf 变体前
   镜像上游容器优先级）；不补 WeGameApps（非本轮 diff，最小改动）。
-- 全过程与逐节点红绿读数见 `docs/plans/2026-11-18-nikkisync-1.0.41-beta2-对齐-实施计划.md`。
+- 全过程与逐节点红绿读数见该轮提交。

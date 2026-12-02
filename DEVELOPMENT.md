@@ -149,7 +149,7 @@ npm run e2e:smoke
 npm run dist:win:smoke
 ```
 
-- 用例与配置：`e2e/smoke.e2e.ts` / `e2e/playwright.config.ts`；手工核对清单见 `docs/manual-smoke-checklist.md`（入仓），原方案文档已归档至 `docs/archive/plans/e2e-smoke-playwright.md`（该目录被 `.gitignore` 排除、不入仓，仅本机留存，git 历史可查）
+- 用例与配置：`e2e/smoke.e2e.ts` / `e2e/playwright.config.ts`；手工核对清单见 `docs/manual-smoke-checklist.md`（入仓），原方案文档已出仓（本机归档区已清理，git 历史可查）
 - CI 在 build job 打包后自动执行，失败时上传截图与主进程日志（artifact `e2e-smoke-failure`）
 - 发布前还需按 `docs/manual-smoke-checklist.md` 人工清单逐项验证（扫描/解密/编辑等依赖真实样本的项）
 - 脚本名冒号两侧**不能有空格**：`npm run e2e : smoke` 会被 npm 切成脚本名 `e2e`，由误输入守卫 `scripts/e2e-usage.ts` 拦下（列出真实子命令、退出码 1），而不是 npm 的 Missing script 报错
@@ -169,7 +169,7 @@ MeowStarMap/
 │   │   │   ├── ipc.ts               # IpcError 类 + call<T> 解包 + subscribe 事件订阅
 │   │   │   ├── plugin-bridge.ts     # 插件能力桥（window.pluginAPI）+ i18n.t 注入点
 │   │   │   └── api/                 # electronAPI 各命名空间（scanner/file/editor/... 共 34 个文件，每文件导出 <key>API 对象）
-│   │   ├── app/               # 应用生命周期管理（31 个源文件）
+│   │   ├── app/               # 应用生命周期管理（40 个源文件：35 个非测试 + 5 个单测）
 │   │   │   ├── application.ts       # 应用主类
 │   │   │   ├── lifecycle.ts         # 生命周期管理
 │   │   │   ├── cleanup.ts           # 退出清理
@@ -250,7 +250,7 @@ MeowStarMap/
 ├── resources/                 # 应用资源
 │   ├── icons/                 # 应用图标（icon.ico + icon-master.png；后者是唯一真相源，无 .svg）
 │   ├── nikkisync/             # recycle-helper.cs——K8 整理队列的 Windows 回收站链路，由 build:recycle-helper 编译
-│   └── nuan5_decryption.dll   # 游戏内照片参数解密库（对齐上游 RanAxro/nikki_albums main，读数见 docs/plans/2026-11-08-解密库基线对齐上游main-实施计划.md）
+│   └── nuan5_decryption.dll   # 游戏内照片参数解密库（对齐上游 RanAxro/nikki_albums main，取证见 CHANGELOG 2.5.7 节与同轮提交）
 │
 ├── scripts/                   # 辅助脚本
 │   ├── check-i18n-keys.ts     # i18n 键值完整性检查
@@ -259,8 +259,12 @@ MeowStarMap/
 │   └── perf-test/             # 性能测试
 │
 ├── docs/                      # 文档目录
-│   ├── plans/                 # 进行中的修复/功能计划
-│   └── archive/               # 已完成的历史计划与报告
+│   ├── plans/                 # 实施计划与盘点报告（仅留存被闸门/契约钉住的机制档）
+│   ├── sync-integration/      # NikkiSync 同步集成设计真相源（19 份 md）
+│   ├── tutorial/              # 用户使用教程
+│   ├── storybook/             # Storybook MDX 文档页
+│   ├── i18n/                  # i18n 修复 SOP
+│   └── 2.5.0/                 # 2.5.0 发行说明快照
 │
 ├── tests/                     # 测试 setup
 ├── package.json               # 依赖与脚本定义
@@ -748,12 +752,12 @@ npm test
 
 **门禁基线（改动后以此为参照，判断是不是自己引入的问题）**：
 
-| 命令                   | 基线结果                                                                                                                                                                                                                                                                                                                                                                                 |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run typecheck`    | **exit 0，零错误**                                                                                                                                                                                                                                                                                                                                                                       |
-| `npm run lint`         | **exit 0，0 error / 0 warning（无任何输出）**（2026-10-21 实测）。历史读数曾为「0 error / 11 warning」，那 11 条全部是 DEBT-030 登记的 `src/renderer/components/common/*.test.tsx` 带 BOM，已随该债务清偿归零（见 `docs/技术债清单.md` §13）；更早基线所述 `.cache/`、`e2e/fullscreen-diagnose.e2e.ts`、`scripts/after-pack-vc-runtime.cjs` 三处问题已不再命中                           |
-| `npm run format:check` | 本机 `core.autocrlf=true` 下 **exit 1**——601 个文件仅因 CRLF 行尾被判红（2026-10-10 实测）。只读口径必须补 `--end-of-line auto`：`npx prettier --check --end-of-line auto <同范围>` 实测 exit 0。另注意 lint-staged 的根键 `*.{ts,js,json,md}` 在 lint-staged 语义下命中**任意深度**，故 `prettier --write` 实际也会改写 `docs/**`（改完大文档仍建议单独 `npx prettier --check <file>`） |
-| `npm test`             | 测试规模读数（文件数 / 用例数 / skip）以 `ARCHITECTURE.md` 附录 C.3 为**唯一登记处**，本行不再复述具体数字——同一条链在两份根文档各写一份，正是此前反复差一整轮的真因。历史基线中的 `path-safety.test.ts` 与 `GalleryStackOverflow.test.tsx` 两个环境性失败已在 2.5.0 修复                                                                                                                |
+| 命令                   | 基线结果                                                                                                                                                                                                                                                                                                                                                                                                |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run typecheck`    | **exit 0，零错误**                                                                                                                                                                                                                                                                                                                                                                                      |
+| `npm run lint`         | **exit 0，0 error / 0 warning（无任何输出）**（2026-10-21 实测）。历史读数曾为「0 error / 11 warning」，那 11 条全部是 DEBT-030 登记的 `src/renderer/components/common/*.test.tsx` 带 BOM，已随该债务清偿归零（见 `docs/技术债清单.md` §13）；更早基线所述 `.cache/`、`e2e/fullscreen-diagnose.e2e.ts`、`scripts/after-pack-vc-runtime.cjs` 三处问题已不再命中                                          |
+| `npm run format:check` | 本机 `core.autocrlf=true` 下 **exit 1**——全仓文件仅因 CRLF 行尾被判红（历史实测读数，不再复述具体文件数）。只读口径必须补 `--end-of-line auto`：`npx prettier --check --end-of-line auto <同范围>` 实测 exit 0。另注意 lint-staged 的根键 `*.{ts,js,json,md}` 在 lint-staged 语义下命中**任意深度**，故 `prettier --write` 实际也会改写 `docs/**`（改完大文档仍建议单独 `npx prettier --check <file>`） |
+| `npm test`             | 测试规模读数（文件数 / 用例数 / skip）以 `ARCHITECTURE.md` 附录 C.3 为**唯一登记处**，本行不再复述具体数字——同一条链在两份根文档各写一份，正是此前反复差一整轮的真因。历史基线中的 `path-safety.test.ts` 与 `GalleryStackOverflow.test.tsx` 两个环境性失败已在 2.5.0 修复                                                                                                                               |
 
 ### 7.2 完整打包命令
 
@@ -1083,8 +1087,7 @@ npm run build-storybook
 - [docs/CODING_CONVENTIONS.md](docs/CODING_CONVENTIONS.md)：四条硬性编码约定与校验/提交口径（唯一真相源）
 - [docs/技术债清单.md](docs/技术债清单.md)：技术债台账
 - [docs/Storybook使用指南.md](docs/Storybook使用指南.md)：组件文档站使用说明
-- [docs/sync-integration/](docs/sync-integration/)：NikkiSync 同步集成的阶段计划与审计报告（17 份 md：16 份计划/报告 + 1 份索引，属设计真相源；文中路径混指本仓与上游仓，见各文件首部「路径作用域」声明）
-- [docs/archive/项目架构全景.md](docs/archive/项目架构全景.md)：项目架构全景（零基础导读）——`docs/archive/` 被 `.gitignore` 排除，仅本机留存，不入仓
+- [docs/sync-integration/](docs/sync-integration/)：NikkiSync 同步集成的阶段计划与审计报告（19 份 md：18 份计划/报告 + 1 份索引，属设计真相源；文中路径混指本仓与上游仓，见各文件首部「路径作用域」声明）
 
 ---
 
