@@ -61,11 +61,13 @@ export default defineConfig({
     ],
     exclude: ['node_modules', 'dist', 'release'],
     globals: true,
-    // 全局默认 30s（原 10s）：真实 IO/图像处理类用例（扫描递归、sharp 编码、TLS 链路）在
-    // 全量并发下 Windows Defender 实时扫描放大 IO 延迟，10s 预算实测高频超时且失败面在
-    // 文件间漂移（隔离复跑恒绿，DEBT-072 同源）。仅放宽时间容量，断言逻辑零改动；
-    // 真死锁用例的失败检测延迟从 10s 变 30s，对全量时长无实质影响。
-    testTimeout: 30000,
+    // 全局默认 60s（原 10s → 30s → 60s）：真实 IO/图像处理类用例（扫描递归、sharp 编码、
+    // TLS 链路、2000 行 DB 批量恢复、2000×1500 canvas）在 6 forks 满载下被 CPU 挤占：
+    // 隔离复跑 restoreBatch 26.7s、buildPreviewBase 5.8s（满载放大 5 倍）都会撞 30s。
+    // 仅放宽时间容量，断言逻辑零改动；真死锁用例仍在 60s 内被判定失败。
+    testTimeout: 60000,
+    // 钩子同样受满载影响：真实扫描的 beforeEach 隔离 2.6s、满载可超默认 10s。
+    hookTimeout: 30000,
     // workers 上限 6（vitest 默认 = CPU 核数）：本机 12 核全量并发下，jsdom 渲染类用例
     // （i18n 就绪、异步交互链）与真实 TLS/IO 用例竞争 CPU 出现失败面漂移的瞬时错误
     // （ECONNRESET / mock 调用 0 次 / 渲染文本缺失，隔离复跑均恒绿）。减半 forks 消除

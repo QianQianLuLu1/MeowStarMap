@@ -58,8 +58,13 @@ function forensicsDirOf(app: LaunchedApp): string {
   return path.join(path.dirname(app.exePath), 'Diagnostics')
 }
 
-/** 大于锁重试窗口（6×1s）+ 余量：输家应在此窗口内检测到新鲜 ack 并静默退出 */
-const RETRY_WINDOW_MARGIN_MS = 9_000
+/**
+ * 大于锁重试窗口（6×1s）+ 退出清理余量：输家应在此窗口内检测到新鲜 ack 并静默退出。
+ * 2026-12-02 实测（打包态冷启，asar 161MB）：ack 判定在 6s 重试耗尽时成立，随后
+ * before-quit 清理链（NikkiSync stop + 强制退出兜底）约 7s 才落地 app.exit，整链约 14s。
+ * 原 9s 余量（6s+3s）只够覆盖重试窗，未给退出清理留容量，故放宽到 20s——断言口径不变。
+ */
+const RETRY_WINDOW_MARGIN_MS = 20_000
 
 /**
  * 判定实例 2 是否已退出。不能直接轮询 app.process().exitCode：进程退出后

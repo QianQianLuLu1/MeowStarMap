@@ -144,7 +144,9 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
     // 导致 userData 落回默认 Roaming、隔离失效（含空格路径仍正确保留）。
     args: [`--user-data-dir=${userDataDir}`],
     env: launchEnv(),
-    timeout: 30_000
+    // 2026-12-02 实测：全新 --dir 产物首启受 Defender 云查杀影响，进程到窗口可达 70s，
+    // 30s 会在 electron.launch 阶段就超时（输家甚至已自行退出，测试却拿不到句柄）。
+    timeout: 90_000
   })
   return { app, userDataDir, exePath: exe, packaged: true }
 }
