@@ -1109,7 +1109,7 @@ describe('normalizeClothDiyIdMap（IdMap 预归一化，契约 §3.2 BNF）', ()
 // ============================================================
 // 拍摄参数扩展：NormalPhotoInfo / MultiPlayerHandler（阶段 2 T2.3）
 // 上游契约与空值语义冻结于
-// docs/plans/2026-11-08-拍摄参数解析扩展-拍照模式风向联机-实施计划.md §1/§2
+// 2026-11-08 修复轮记录 §1/§2
 // ============================================================
 
 describe('拍摄参数扩展（NormalPhotoInfo / MultiPlayerHandler）', () => {

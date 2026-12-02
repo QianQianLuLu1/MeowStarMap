@@ -425,7 +425,7 @@ describe('结构契约：标记作用域覆盖产物树，且类型检查 emit �
 
   const tscMainRoot = resolveTscMainRoot()
 
-  // 2026-10-19 起的不变量（docs/plans/2026-10-19-fix-e2e-smoke-dist-pollution.md）：
+  // 2026-10-19 起的不变量（2026-10-19 修复轮记录）：
   // tsc 的产出根一旦落回 dist/main，就会把 electron-vite 的 bundle 覆写成 per-file CJS，
   // 使 sandbox preload 桥与 @nikkisync 的变量式 import 同时失效。原用例断言的是覆写态，
   // 现改为断言隔离态——它仍是「读真实 tsconfig 推导落点」，前提自证的方式不变。

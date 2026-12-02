@@ -14,7 +14,7 @@ import {
  * @dependencies jsdom；自行 stub canvas 2d context 与 Image
  * @remarks
  * 缺陷：logo 经 media:// 被拒 → img.onerror → drawImageWatermark 的 `catch { return }`
- * 把错误吞掉，水印静默消失，用户看不到任何提示（docs/plans/2026-10-17-fix-image-watermark-media-auth.md §0）。
+ * 把错误吞掉，水印静默消失，用户看不到任何提示（2026-10-17 修复轮记录 §0）。
  * 本组用例锁死「失败必须上报，但预览继续合成」这一对约束——只改其一会踩另一头：
  * 直接抛错会让 useImageProcessor 的降级重渲染把整张预览打没。
  */
@@ -222,7 +222,7 @@ describe('drawImageWatermark 失败必须可见（图片水印静默吞错修复
 })
 
 /**
- * logo 缓存（docs/plans/2026-10-18-fix-editor-preview-realtime.md N4）
+ * logo 缓存（2026-10-18 修复轮记录 N4）
  *
  * 复现根因：修复前 `drawImageWatermark` 每帧都 `await loadImage()`，即每帧重新经
  * media:// 取图并解码一次 logo。拖动时这就是每秒几十次的无谓 IO + 解码。

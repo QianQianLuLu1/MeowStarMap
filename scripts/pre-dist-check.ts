@@ -46,7 +46,7 @@ const SRC_RENDERER = path.join(ROOT, 'src', 'renderer')
  * main 的 rollup 多入口与动态 chunk 落在其 app/ 子树（见 electron.vite.config.ts 的 main.outDir）。
  * 历史上 `tsc -b`（.husky/pre-commit 与 npm run verify 都会跑）也写同一棵树，会把 app/ 下的同名
  * chunk 覆成 per-file 产物、把 `.min(0)` 等标记的所在处推到 app/ 之外；2026-10-19 起类型检查的
- * emit 已隔离到 .cache/tsmain（见 docs/plans/2026-10-19-fix-e2e-smoke-dist-pollution.md）。
+ * emit 已隔离到 .cache/tsmain（见 2026-10-19 修复轮记录）。
  * 作用域仍取整个 main 输出根：收窄回 app/ 会随产物布局变化反复无谓转红并阻断 dist:win。
  */
 export const MAIN_MARKER_SCOPE = DIST_MAIN

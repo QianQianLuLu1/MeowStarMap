@@ -25,7 +25,7 @@ const readJson = <T>(rel: string): T => JSON.parse(read(rel)) as T
 const LOCALES = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'pt', 'ru', 'th', 'vi', 'zh-CN', 'zh-TW']
 
 /**
- * 展示型应用名的取值依据是 docs/plans/2026-10-23-project-rename-meow-star-map.md §1.1：
+ * 展示型应用名的取值依据是 2026-10-23 修复轮记录 §1.1：
  * zh-CN 取简体「喵星图」，zh-TW 按该语种惯例取「喵星圖」，其余 10 包统一拉丁形「Meow Star Map」
  * （三词各一个空格；写成 MeowStarMap 属文件名/目录名专用，出现在 UI 文案即误用）。
  */

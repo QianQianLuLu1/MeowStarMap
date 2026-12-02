@@ -9,7 +9,7 @@
  * 「启动链没跑或抛错逃逸」这种与实际原因相反的文案报红。
  *
  * 与 `e2e/dist-guard.ts` 同一形态：本模块只做判定、不做修复，判据全在纯函数里，可单测。
- * 详见 docs/plans/2026-10-19-fix-e2e-smoke-nikkisync-links.md。
+ * 详见 2026-10-19 修复轮记录。
  */
 
 /** 门控入参：`hasNikkiSyncLink(projectRoot)` 的读数。 */

@@ -8,7 +8,7 @@
  * @remarks jsdom 环境；不 mock mediaStore 模块，走真实 fillRemainingMediaPages →
  *          loadNextMediaPage → loadMoreMedia → window.electronAPI.media.list（keyset 游标分页 mock），
  *          验收标准：mediaFiles 与 hook 返回值长度均等于注入总数（计划：
- *          docs/plans/2026-11-19-图库仅显示500张-拉齐链断死修复-实施计划.md）
+ *          2026-11-19 修复轮记录）
  *
  * 本文件原有一条「续页取数失败时停在已加载条数，不再无限重试」用例，断言的是
  * 「失败后永久停在 500 且只请求一次」——正是本轮修复的故障形态（左下角显示 1200、

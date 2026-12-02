@@ -398,7 +398,7 @@ test.describe.serial('性能基准回归（@perf，win-unpacked）', () => {
     // rAF 连续采样 3s，期间持续滚动图库（window.scrollBy + 中心元素 wheel，覆盖
     // 虚拟列表的两种滚动容器）。帧间隔 P95 反映合成器/主线程卡顿；
     // 硬件加速开启时应显著低于软件渲染。CI SwiftShader 帧率失真，故先只采样
-    // 落盘与基线固化，不进硬护栏（取舍记录于 docs/plans/2026-10-24-gpu-hwaccel-optimization.md）
+    // 落盘与基线固化，不进硬护栏（取舍记录于 2026-10-24 修复轮记录）
     const scroll = await win.evaluate(async () => {
       const intervals: number[] = []
       let last = performance.now()

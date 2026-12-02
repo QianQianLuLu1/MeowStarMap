@@ -1,4 +1,4 @@
-// @core-change: 清空回收站新增可选 force 参数——用户显式同意后可跳过系统回收站直接彻底删除，救活「卷级不接受 shell.trashItem」场景（真机 H 盘 41 项恒失败）
+// @core-change: 第 8 轮文档清理：把清空回收站取证注释里指向已删计划快照的路径改为「2026-11-02 修复轮记录」，纯注释改写，handler 行为不变（本轮无逻辑改动）
 /**
  * 媒体生命周期域 IPC handler：删除 / 恢复 / 回收站
  *
@@ -132,8 +132,7 @@ export function registerMediaLifecycleHandlers(ctx: HandlerContext): void {
 
   // F-S6 回收站：清空回收站
   // #fix-empty-recyclebin-failed-as-success：新增可选 force。
-  // 真机取证（「同卷换路径形态 / 同形态换卷」分离实验，结论见 docs/plans/
-  // 2026-11-02-fix-empty-recyclebin-failed-as-success-实施计划.md 节点 0）：同一 Electron
+  // 真机取证（「同卷换路径形态 / 同形态换卷」分离实验，结论见 2026-11-02 修复轮记录 节点 0）：同一 Electron
   // 进程在 C 盘可正常移入系统回收站（空格与非 ASCII 路径同样正常），而 H 盘连刚新建的
   // ASCII 无空格文件也返回 `Failed to perform delete operation` ⇒ 属**卷级**不可用，重试永远失败。
   // 原 B1 行为（移入失败且文件仍在时保留 DB 记录）是正确的，但用户没有任何出路；force 把

@@ -1375,7 +1375,7 @@ describe('MediaRepository', () => {
       expect(() => repo.listMedia({ sortOrder: 'asc', page: 0, pageSize: 10 })).not.toThrow()
     })
 
-    // 回归（R-1，计划见 docs/plans/2026-11-03-fix-media-recognized-count-500-limit-实施计划.md）：
+    // 回归（R-1，计划见 2026-11-03 修复轮记录）：
     // 图库状态栏与侧栏的「图片 / 视频」计数原先取的是已加载分页数组的长度（首屏恒为
     // MEDIA_PAGE_SIZE=500），不是库中真值。主进程按**与列表同一 WHERE** 给出分类型真计数，
     // 渲染层才有可消费的真相源。
@@ -3351,6 +3351,8 @@ describe('MediaRepository', () => {
     // 说明是插桩带来的时间开销而非断言失败，故只放宽这一个用例的预算，断言不变。
     // 2026-11-23 全量并发再实测撞穿 30s（同机 551 文件并行、CPU 争用），按同一口径
     // 仅把本用例预算抬到 60s：断言与数据规模均不改。
+    // 2026-12-02 precommit 相关面（26 文件并发）实测 60s 仍撞穿（整轮 229s，CPU 满载）；
+    // 再抬到 120s，仍只放宽时间容量。
     it('restoreBatch 2000 个 id 全部恢复，且每条 SQL 占位符 <= SQLITE_MAX_VARIABLE_NUMBER', async () => {
       const ids = insertBulk(BULK_COUNT).map((id) => {
         // 先软删，再恢复
@@ -3373,7 +3375,7 @@ describe('MediaRepository', () => {
         .prepare('SELECT COUNT(*) as count FROM media_files WHERE is_deleted = 1')
         .get() as { count: number }
       expect(count).toBe(0)
-    }, 60_000)
+    }, 120_000)
 
     it('getMediaPathsByIds 2000 个 id 查询结果完整合并', () => {
       const ids = insertBulk(BULK_COUNT)

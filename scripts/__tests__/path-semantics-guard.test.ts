@@ -7,7 +7,7 @@
  * 白名单侧 `ipc/validator.ts` 直到 2026-10-20 才补齐，而 `nikkisync/resource-allowlist.ts`
  * 里「按平台开关决定是否折叠大小写」是同一批漏项里的第三处。
  * 没有自动护栏，就会有第四次。取证与判据见
- * docs/plans/2026-10-20-fix-ci-linux-path-semantics-round2.md。
+ * 2026-10-20 修复轮记录。
  *
  * 三档口径（本守卫把它机械化）：
  * 1. `PINNED`——串只当**键或比较**用 ⇒ 整模块钉 win32；

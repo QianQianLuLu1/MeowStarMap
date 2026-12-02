@@ -6,7 +6,7 @@
  * @remarks jsdom 环境
  *
  * 契约变更（2026-10-18 网格视图滚动闪烁修复 N4，
- * 见 docs/plans/2026-10-18-fix-gallery-grid-scroll-flicker.md）：
+ * 见 2026-10-18 修复轮记录）：
  * 原实现是「dep 引用一变就整表清空」。图库向下滚动触底会走
  * `loadNextMediaPage → addMediaFiles`（mediaStore.ts:202-205）产生**新数组**，于是每次翻页
  * 都把已终态的坏图卡全部打回骨架并重新发起加载/重试——即「局部刷新」这一路的闪烁来源。

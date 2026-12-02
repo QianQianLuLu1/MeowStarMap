@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 /**
  * 类型检查产物落点契约测试：`tsc -b` 的 emit 不得写进 dist/main。
  *
- * 背景（docs/plans/2026-10-19-fix-e2e-smoke-dist-pollution.md）：
+ * 背景（2026-10-19 修复轮记录）：
  * electron-vite 把 main 产物写到 dist/main/main/app/*、preload 写到 dist/main/main/preload.js，
  * 而 src/main/tsconfig.json 的 outDir 曾是同一个 dist/main。一次 `tsc -b`（npm run typecheck、
  * npm run verify、.husky/pre-commit Step 3 都会跑）就把 rollup bundle 覆写成 per-file CJS：

@@ -6,7 +6,7 @@
  * @remarks 观测面是 `sendToRenderer` 的入参：主进程对渲染端的全部可见行为都经它出门，因此不打桩 IPC 也能判定。
  *   修复前的误报形状：`autoUpdater.on('error')` 对所有失败一律推 `{stage:'error'}` 且不带归类，渲染层把 error
  *   写死成「当前网络繁忙，点击确定跳转官网」——线上真实原因是 Release 缺 latest.yml（实测 `releases.atom` 200、
- *   `latest.yml` 404），与用户网络无关。见 docs/plans/2026-11-05-fix-update-check-network-busy-misreport.md §一。
+ *   `latest.yml` 404），与用户网络无关。见 2026-11-05 修复轮记录 §一。
  *   allowPrerelease 的 fake 初值取 true，是因为 `AppUpdater` 构造时执行
  *   `this.allowPrerelease = hasPrereleaseComponents(currentVersion)`，而 package.json 版本是 `2.5.7-beta`。
  *   红绿分账（实测）：修复前 17 例中 7 红 10 绿。7 盏红为「latest.yml 缺失归 source」「连接被拒归

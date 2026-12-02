@@ -656,7 +656,7 @@ describe('imageProcessor', () => {
   })
 
   /**
-   * planPasses（docs/plans/2026-10-18-fix-editor-preview-realtime.md N5）
+   * planPasses（2026-10-18 修复轮记录 N5）
    *
    * 拖动时通常只有一两个参数在变，但像素循环此前对**每个像素**都调用全部 pass 函数
    * （各自返回一个元组数组）。把「哪个 pass 真的激活」提到循环外算一次，

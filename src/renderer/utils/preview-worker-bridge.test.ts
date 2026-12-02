@@ -4,7 +4,7 @@
  * @coverage 预览 worker 的握手、超时、崩溃回落与终止
  * @dependencies 无（Worker 由调用环境提供，测试内注入桩）
  * @remarks
- * B0 可行性闸门（docs/plans/2026-10-18-fix-editor-preview-realtime.md）：
+ * B0 可行性闸门（2026-10-18 修复轮记录）：
  * worker 不可用时必须**静默回落**主线程，预览功能不得因此变差。
  * jsdom 不提供 Worker，因此每个用例自行注入桩；环境无 Worker 时必须得到 null。
  */

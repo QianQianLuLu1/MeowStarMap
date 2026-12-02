@@ -3,7 +3,7 @@
  *
  * 与 decryption-service.test.ts（全量 mock koffi）互补：本文件加载**真实 dll**，
  * 锁定原生库的行为基线，用于二进制更换前后的差分验证（如对齐上游
- * RanAxro/nikki_albums main 的预编译库，见 docs/plans/2026-11-08-解密库基线对齐上游main-实施计划.md）。
+ * RanAxro/nikki_albums main 的预编译库，见 2026-11-08 修复轮记录）。
  *
  * 用法：
  * - 默认加载 <repo>/resources/nuan5_decryption.dll（win32 且文件存在时才运行，CI/Linux 自动跳过）；

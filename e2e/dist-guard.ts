@@ -12,7 +12,7 @@
  * 本模块只做判定，不做修复：判据全在文件头，读取成本恒定。
  *
  * 两个判据取自真实产物形状：vite bundle 既不出现 __esModule 也无相对 require、且不产 .d.ts；
- * tsc 转译体三者齐备。详见 docs/plans/2026-10-19-fix-e2e-smoke-dist-pollution.md。
+ * tsc 转译体三者齐备。详见 2026-10-19 修复轮记录。
  */
 
 /** 判定窗口：只消费头部，避免为一次启动校验读满整份 bundle */
@@ -29,7 +29,7 @@ function pollutionMessage(): string {
     'dist/main/main/preload.js 已不是 electron-vite 的 bundle，而是 tsc -b 的 per-file CJS 产物：' +
     'sandbox:true 的 preload 无法 require 兄弟模块，window.electronAPI 不会暴露，' +
     '且变量式 import 会被折叠成 require() 导致 @nikkisync 装载失败。' +
-    '请先执行 npm run build 再跑本用例（根因与口径见 docs/plans/2026-10-19-fix-e2e-smoke-dist-pollution.md）。'
+    '请先执行 npm run build 再跑本用例（根因与判定口径见本文件头注释）。'
   )
 }
 

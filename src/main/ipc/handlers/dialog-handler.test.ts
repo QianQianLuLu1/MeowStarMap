@@ -111,7 +111,7 @@ describe('registerDialogHandlers', () => {
   })
 
   /**
-   * 图片水印授权修复（docs/plans/2026-10-17-fix-image-watermark-media-auth.md §5 N1）
+   * 图片水印授权修复（2026-10-17 修复轮记录 §5 N1）
    *
    * 本组用例此前有一条反向断言「openFile 文件模式不得登记 userPicked」，它把缺陷本身锁成了
    * 契约：编辑器 WatermarkPanel 挑的 logo 因未登记，经 media:// 恒 403，水印静默消失。

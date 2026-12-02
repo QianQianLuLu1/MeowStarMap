@@ -1,5 +1,5 @@
 /**
- * 照片目录「保存即生效」的真机判据（round2 计划 N5 · docs/plans/2026-11-01-review-fix-2.5.6-repack-round2-实施计划.md）
+ * 照片目录「保存即生效」的真机判据（round2 修复轮 N5）
  *
  * 背景：`nikkisync:set/reset-game-root` 只写设置键的时代，应用内不存在任何动作能把刚保存的
  * 目录推给运行中的会话（重启也不自愈：runtimeEnabled 缺省关）——真实用户态下「选了自定义

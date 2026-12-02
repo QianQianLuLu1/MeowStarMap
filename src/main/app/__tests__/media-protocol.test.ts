@@ -819,7 +819,7 @@ describe('阶段 5 · C1：读通道与展示通道同口径 —— isMediaPathA
 })
 
 /**
- * 规则 0 · 图片水印授权（docs/plans/2026-10-17-fix-image-watermark-media-auth.md §5 N1）
+ * 规则 0 · 图片水印授权（2026-10-17 修复轮记录 §5 N1）
  *
  * 缺陷：编辑器「图片水印」挑的 logo 经 media:// 展示时被白名单拒绝（403），而
  * imageProcessor 的 catch 把失败吞掉 → 水印静默消失。dialog:openFile 单文件模式此前

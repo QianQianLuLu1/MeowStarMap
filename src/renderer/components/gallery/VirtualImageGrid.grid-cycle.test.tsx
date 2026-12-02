@@ -453,7 +453,7 @@ describe('VirtualImageGrid — 按需生成结果合帧通知（N5）', () => {
     }
   })
 })
-// 2026-10-18 网格视图滚动闪烁修复 N2（docs/plans/2026-10-18-fix-gallery-grid-scroll-flicker.md）
+// 2026-10-18 网格视图滚动闪烁修复 N2（2026-10-18 修复轮记录）
 // hoveredId 是整网格级 state：Blink 在内容滚过静止光标时会重算 hover，于是每次换行都
 // 触发一次 setHoveredId → 整个网格重渲染 + 遮罩子树（hover 套 / touch 套）整体装卸。
 // 用户不移动鼠标、只向下滚动时，这条链路每帧都在跑——是「画面异常闪烁」里属于

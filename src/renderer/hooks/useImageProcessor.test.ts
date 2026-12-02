@@ -480,7 +480,7 @@ describe('useImageProcessor', () => {
   })
 
   /**
-   * 图片水印失败可见（docs/plans/2026-10-17-fix-image-watermark-media-auth.md §5 N2）
+   * 图片水印失败可见（2026-10-17 修复轮记录 §5 N2）
    * logo 经 media:// 被拒时，hook 必须把 message 暴露成 watermarkError 供 UI 提示；
    * 与 error 分列，因为 EditorPage 的 error 只在「无预览」时渲染。
    */
@@ -510,7 +510,7 @@ describe('useImageProcessor', () => {
   })
 
   /**
-   * 拖动期间的实时帧产出（docs/plans/2026-10-18-fix-editor-preview-realtime.md N1）
+   * 拖动期间的实时帧产出（2026-10-18 修复轮记录 N1）
    *
    * 复现主缺陷：修复前 `PREVIEW_DEBOUNCE_MS` 是纯尾沿防抖，且每次参数变更都会重建
    * `renderPreview` 身份（useCallback deps）→ 依赖它的 effect 重跑 → clearTimeout 再挂表。
@@ -605,7 +605,7 @@ describe('useImageProcessor', () => {
   })
 
   /**
-   * 两档预算（docs/plans/2026-10-18-fix-editor-preview-realtime.md N2）
+   * 两档预算（2026-10-18 修复轮记录 N2）
    *
    * 复现第二项根因：修复前预览长边由「显示区 × DPR × 缩放」推导，8× 缩放时按原图分辨率
    * 逐像素循环，单帧秒级；且拖动帧与静止帧用同一预算，画质与流畅度无法两全。
@@ -735,7 +735,7 @@ describe('useImageProcessor', () => {
   })
 
   /**
-   * 底图缓存（docs/plans/2026-10-18-fix-editor-preview-realtime.md N3，hook 侧）
+   * 底图缓存（2026-10-18 修复轮记录 N3，hook 侧）
    *
    * 复现根因：修复前每帧都重新做一次「全分辨率高质量重采样」，而它与调节参数无关。
    * hook 必须按「档位尺寸」缓存底图：同尺寸帧复用同一对象，只在尺寸变化时重建。

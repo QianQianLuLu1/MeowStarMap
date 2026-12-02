@@ -119,7 +119,7 @@ describe('registerWatermarkHandlers', () => {
   })
 
   /**
-   * 安全缺口（docs/plans/2026-10-17-fix-image-watermark-media-auth.md §8 E3）：
+   * 安全缺口（2026-10-17 修复轮记录 §8 E3）：
    * `config.image.path` 此前不经任何路径校验，`WatermarkService` 直接 `fsp.readFile`
    * 该绝对路径并把图片字节合成进导出文件——渲染进程可指任意可读图片（如用户私人相册）。
    * 本组用例钉「logo 必须走媒体授权口径」（assertMediaAccessPath：userPicked →

@@ -6,13 +6,13 @@
  * 本文件把每一轴钉成可判定断言——装置不成立时它先红。
  *
  * 判据来源：2026-10-19 CI run 39268051028（ubuntu-latest）的失败注记，见
- * docs/plans/2026-10-20-fix-ci-linux-path-semantics-round2.md §0。
+ * 2026-10-20 修复轮记录 §0。
  *
  * 2026-10-20 追加：本文件自己曾带进一盏红灯——哨兵用例（见文件末尾）拿
  * `nodePath.sep === nodePath.win32.sep` 当「装置未激活 ⇒ 我在真宿主上」的证据，而该式只在
  * Windows 宿主成立，CI（ubuntu-latest）上恒假（run 39440507242 注记：本文件 :138
  * `expected '/' to be '\'`）。已改为不依赖宿主平台的结构性判据，见
- * docs/plans/2026-10-20-fix-ci-selfcheck-host-constant-round3.md §2.3 / §4-N1。
+ * 2026-10-20 修复轮记录 §2.3 / §4-N1。
  */
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'

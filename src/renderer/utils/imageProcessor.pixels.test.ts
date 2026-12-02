@@ -8,7 +8,7 @@ import { processImageData, defaultFilterParams, type FilterParams } from './imag
  * @coverage processImageData 逐像素输出表征（安全网）
  * @dependencies jsdom；自行 stub canvas 2d context
  * @remarks
- * 这是「拖动滑块预览卡顿」修复（docs/plans/2026-10-18-fix-editor-preview-realtime.md N0）的**表征测试**：
+ * 这是「拖动滑块预览卡顿」修复（2026-10-18 修复轮记录 N0）的**表征测试**：
  * 用固定 8×8 合成图锁定四条 pass 组合下的逐像素输出，使后续 N5（热循环去冗余、改就地标量、
  * 增量距离表）与 N3（base 缓存 + scratch 拷贝）必须**逐像素等价**才可能通过。
  * 与其它表征测试一样，它在本次修复前即应通过——它是回归安全网，不是缺陷复现测试。

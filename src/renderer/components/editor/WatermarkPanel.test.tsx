@@ -3,7 +3,7 @@
  * @module src/renderer/components/editor/WatermarkPanel
  * @coverage 模板保存的 result.success 分支 与 loadTemplates 的失败兜底
  * @remarks
- * 缺陷（docs/plans/2026-10-17-fix-image-watermark-media-auth.md §5 N3）：
+ * 缺陷（2026-10-17 修复轮记录 §5 N3）：
  * preload 的 call<T>() 剥掉了外层 IpcResponse.success，而本组件判的是 handler 自己返回对象
  * 里的 success（WatermarkPanel.tsx handleSaveTemplate）。handler 只返回 {id} 时该判断恒为
  * undefined → 点「保存」后输入框不清空、列表不刷新、无任何提示，表现为「点了没反应」，

@@ -1378,7 +1378,7 @@ export class DatabaseManager {
       // 10k 行边际(S3-S2) 0.45→0.06 ms、50k 行 2.22→0.56 ms。任务书原定的两列形态
       // (is_deleted, file_type) 实测不达标（10k 0.36 / 50k 3.27 反而更贵）——规划器会弃
       // duplicate_group 的选择性 seek 换宽扫描，键序必须把 is_duplicate 放中间。
-      // 读数与判据：docs/plans/2026-11-04-debt-053-059-clearing-实施计划.md §10
+      // 读数与判据：2026-11-04 修复轮记录 §10
       'CREATE INDEX IF NOT EXISTS idx_media_files_deleted_dup_type ON media_files(is_deleted, is_duplicate, file_type)',
       // 套装聚合统计：is_deleted=0 AND outfit IS NOT NULL AND outfit != ''
       'CREATE INDEX IF NOT EXISTS idx_media_files_outfit_agg ON media_files(is_deleted, outfit)',

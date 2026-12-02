@@ -19,7 +19,7 @@ import {
  * 背景：打包产物把 @nikkisync 解到 app.asar.unpacked 分支，其外部依赖 qrcode
  * 只进了 asar 内部——Node 解析从 unpacked 向上走真实目录树，永远够不到 asar 里的
  * node_modules ⇒ Runtime 装配必败 ⇒ 同步图库「扫描游戏相册」「照片目录」全瘫
- * （详见 docs/plans/2026-11-04-fix-nikkisync-unpacked-external-deps-实施计划.md）。
+ * （详见 2026-11-04 修复轮记录）。
  * 本文件把「@nikkisync 的外部依赖闭包必须被 build.asarUnpack 覆盖」固化为契约。
  */
 

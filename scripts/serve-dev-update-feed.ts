@@ -1,7 +1,7 @@
 /**
  * dev 假更新源：在开发机上冒充一个 generic provider 更新源，用来在真实界面里验证
  * 「有更新 / 无更新 / 源未就绪 / 连不上」四条分支（判据见
- * docs/plans/2026-11-05-fix-update-check-network-busy-misreport.md §六）。
+ * 2026-11-05 修复轮记录 §六）。
  *
  * 铁律一：产物只写 `--dir`（默认 `.cache/dev-update-feed`），**绝不写 `release/`**。
  * CI 发布步骤的 glob 是 `release/latest*.yml`，假 `latest.yml` 一旦落进 release/ 就会被

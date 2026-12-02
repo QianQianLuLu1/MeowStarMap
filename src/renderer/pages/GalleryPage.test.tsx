@@ -434,7 +434,7 @@ describe('GalleryPage 打开全屏的提交时序（G5：选中态重渲染移�
 })
 
 /**
- * 整刷深度对齐（计划：docs/plans/2026-11-19-图库仅显示500张-拉齐链断死修复-实施计划.md）
+ * 整刷深度对齐（计划：2026-11-19 修复轮记录）
  *
  * 缺陷：useEffect 1（首屏 / 切视图）与 useEffect 3（读回数据源）调用 fetchMediaFromDatabase()
  * 不传 limit ⇒ targetDepth 回落为 MEDIA_PAGE_SIZE，已加载到 1200 的列表被整份替换成 500、

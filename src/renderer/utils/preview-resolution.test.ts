@@ -119,7 +119,7 @@ describe('preview-resolution', () => {
   })
 
   /**
-   * 拖动代理档（docs/plans/2026-10-18-fix-editor-preview-realtime.md N2）
+   * 拖动代理档（2026-10-18 修复轮记录 N2）
    * 拖动中的帧只需要「看得出在变」，不需要满分辨率；真实预算由停止输入后的尾随帧补足。
    */
   describe('computeDragProxyMaxSize 拖动代理档', () => {

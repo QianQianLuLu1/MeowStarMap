@@ -8,7 +8,7 @@ import { detectTscOverwrittenDist } from '../dist-guard'
 /**
  * dist-guard 纯函数单测。
  *
- * 背景见 docs/plans/2026-10-19-fix-e2e-smoke-dist-pollution.md：
+ * 背景见 2026-10-19 修复轮记录：
  * `tsc -b` 的 outDir 一旦指向 dist/main，就会把 electron-vite 的 preload bundle 覆写成
  * per-file CJS；沙箱化 preload 无法 require 兄弟文件 → window.electronAPI 整体为空 →
  * 走 launchBuiltApp() 的 e2e 用例伪装成「代码缺陷」。本守卫负责把这种环境态变成明确报错。

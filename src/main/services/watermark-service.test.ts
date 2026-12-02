@@ -880,7 +880,7 @@ describe('WatermarkService.applyBatch - 输出文件', () => {
 // ============================================================
 
 /**
- * 缺陷（docs/plans/2026-10-17-fix-image-watermark-media-auth.md §5 N4）：
+ * 缺陷（2026-10-17 修复轮记录 §5 N4）：
  * 编辑器预览由渲染层 canvas 绘制，认 `config.style` 与 `{date}`/`{time}`；
  * 主进程批量导出走 SVG composite，此前**两处都不实现**——于是画廊「添加水印」
  * 导出的图里，拍立得没有白框、日期标签没有底纹，且 `{date}` 被原样写成字面量。

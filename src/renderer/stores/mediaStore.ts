@@ -894,7 +894,7 @@ let fillPumpActive = false
 /**
  * 逐页拉齐全库：把 mediaFiles 从首屏一页推进到 `hasMoreMedia === false`。
  *
- * 存在理由（计划见 docs/plans/2026-11-19-图库仅显示500张-拉齐链断死修复-实施计划.md）：
+ * 存在理由（计划见 2026-11-19 修复轮记录）：
  * useFilteredMediaFiles 原先只在 effect 里调一次 loadNextMediaPage，而被 `loadingMore` /
  * `depthFetchActive` 闸门挡下、取数失败、或被整刷顶掉（mediaCursorWriteSeq 变化）时，
  * loadNextMediaPage 会**静默返回且不改任何 state** ⇒ effect 的三个依赖（hasMoreMedia /
