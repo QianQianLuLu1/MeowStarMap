@@ -579,7 +579,7 @@ Full `npm run lint`, `npm run typecheck`, `npm run typecheck:e2e`, `npm run gate
    > (`audit endpoint returned an error`). Run dependency audits with
    > `npm run audit` (audit-ci against the official registry; allowlist in the
    > root `audit-ci.jsonc`). See
-   > [docs/troubleshooting-npm-audit-mirror.md](docs/troubleshooting-npm-audit-mirror.md).
+   > `NikkiGallery-Gates/docs/reference/troubleshooting-npm-audit-mirror.md`.
 
 2. Clean and reinstall:
 
