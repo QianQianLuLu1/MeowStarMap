@@ -2142,7 +2142,7 @@ DB 写 / 扫描 / 缩略图+pHash+重复检测 / sharp 缩放 / 视频编辑 各
 
 ### C.3 测试规模
 
-- **测试文件数（静态可核，不必实跑）**：Vitest 5.0，**551 个测试文件** = src 509 + scripts 32 + e2e 6 + installer 4（门禁类 19 个测试文件随门禁迁到可选项目 NikkiGallery-Gates，见根 AGENTS.md「门禁仓库（可选）」）
+- **测试文件数（静态可核，不必实跑）**：Vitest 5.0，**535 个测试文件** = src 509 + scripts 16 + e2e 6 + installer 4（门禁类 19 个测试文件随门禁迁到可选项目 NikkiGallery-Gates，见根 AGENTS.md「门禁仓库（可选）」）
   （`git ls-files --cached --others --exclude-standard -- '*.test.ts' '*.test.tsx' '*.test.mjs'` 分目录计数；2026-11-28 盘点静态复核）。相对 2026-11-05 那颗 471
   是 +95，来自 windows-shell 对齐、参考数据 CDN 管道、图库计数修复、同步控制台与严格发布校验等轮次的新增套件。
 - **用例通过数（必须实跑才有资格写）**：2026-10-30 本机全量 `npm test` 实跑

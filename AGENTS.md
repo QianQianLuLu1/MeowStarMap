@@ -120,6 +120,7 @@ npm run e2e          # 误输入守卫：冒号两侧被打上空格时列出真
 - 日常改代码的验证口径是：`npm run lint`、`npm run typecheck`、`npm run typecheck:e2e`、`npm test`、`npm run format`。这些仍在本仓库，照旧执行。
 - 本仓库的 npm 门禁脚本（`verify` / `i18n:guard` / `docs:links` / `preview:check` / `debt:check` / `doctor` / `verify:dist` / `verify:release` / `verify:nikkisync` / `pre-dist-check`）都是**转发器**：门禁项目不存在时，人工门禁报错退出、打包链路上的检查打印提示后跳过（不阻塞本地构建）。
 - **禁止**为了"让门禁变绿"而复制门禁实现回本仓库、放宽断言或删除门禁；门禁不通过就修代码。
+- **惯例类契约也全在门禁仓库**：命名/品牌名、注释台账、旧名台账、路径语义登记、logger 落盘、测试收尾、配置与 CI 接线、图标槽位、依赖安全下限等"怎么写代码"的判定，都由门禁单测承担。产品仓库自己的 `npm test` 只覆盖**行为**（能不能跑、跑得对不对），不再因命名或注释写法失败。
 
 **提 PR 前的标准动作**：
 
@@ -171,11 +172,11 @@ npm run verify:staged   # 仅验证暂存文件（检查集与 pre-commit 对齐
 必须记住的四点：
 
 1. **verify 通过 ≠ 提交时文件不变**：钩子仍可能修复格式与可自动修复的 lint 问题并重新暂存；提交后用 `git status --porcelain` 复核。
-2. **格式检查范围 = 钩子格式范围**：逐字取自 `package.json` 的 `lint-staged` 中含 `prettier` 任务的键（当前为 `src/**/*.{ts,tsx}`、`.storybook/**/*.{ts,tsx}`、`e2e/**/*.{ts,tsx}`、`src/**/*.{js,jsx,json,css,md}`、`scripts/**/*.{ts,js}`、`scripts/build-installer.mjs`、`scripts/verify-release-artifacts.mjs`、`scripts/__tests__/verify-release-artifacts.test.mjs`、`scripts/unpacked-manifest.mjs`、仓库根 `*.{ts,js,json,md}`）。`docs/**`、`.qoder/rules/*.md`、`scripts/AGENTS.md` 不在 **verify 的格式检查范围**内（verify 侧解析根键只认仓库根一层，这些路径不会因此判失败）——钩子侧根键则经 lint-staged 的 `matchBase` 实际命中任意深度的同扩展名文件；`scripts/__tests__/verify-format-scope.test.ts` 会同时守护"配置键形态"与"本文件列举的作用域"，两侧漂移即失败。`resources/nikkisync/pc/`（上游逐字派生资产，`stage:nikkisync-pc` 暂存）整目录列入 `.prettierignore`，prettier `--write`/`--check` 两侧均跳过（钩子侧根键若无豁免本会经 `matchBase` 命中这批 `.md`），逐字契约由 ignore 豁免守住，源码级钉在 `scripts/__tests__/stage-nikkisync-pc-assets.test.ts`。
+2. **格式检查范围 = 钩子格式范围**：逐字取自 `package.json` 的 `lint-staged` 中含 `prettier` 任务的键（当前为 `src/**/*.{ts,tsx}`、`.storybook/**/*.{ts,tsx}`、`e2e/**/*.{ts,tsx}`、`src/**/*.{js,jsx,json,css,md}`、`scripts/**/*.{ts,js}`、`scripts/build-installer.mjs`、`scripts/verify-release-artifacts.mjs`、`scripts/__tests__/verify-release-artifacts.test.mjs`、`scripts/unpacked-manifest.mjs`、仓库根 `*.{ts,js,json,md}`）。`docs/**`、`.qoder/rules/*.md`、`scripts/AGENTS.md` 不在 **verify 的格式检查范围**内（verify 侧解析根键只认仓库根一层，这些路径不会因此判失败）——钩子侧根键则经 lint-staged 的 `matchBase` 实际命中任意深度的同扩展名文件；**门禁仓库**的 verify-format-scope 用例会同时守护"配置键形态"与"本文件列举的作用域"，两侧漂移即门禁失败。`resources/nikkisync/pc/`（上游逐字派生资产，`stage:nikkisync-pc` 暂存）整目录列入 `.prettierignore`，prettier `--write`/`--check` 两侧均跳过（钩子侧根键若无豁免本会经 `matchBase` 命中这批 `.md`），逐字契约由 ignore 豁免守住，源码级钉在 `scripts/__tests__/stage-nikkisync-pc-assets.test.ts`。
 3. **行尾不参与判定**：本机 `core.autocrlf=true` 时工作区为 CRLF、提交内容为 LF，故格式检查传 `--end-of-line auto` 避免假失败（钩子改写行尾不会改变提交内容）。
 4. **`tsc -b` 的 emit 与产物树隔离**：落点由 `src/main/tsconfig.json` 的 `outDir`（现为 `.cache/tsmain`）决定，不得指回 `dist/main`。被引用的 composite 项目不能禁 emit（`tsc -b --noEmit` 会报 TS6310），所以只能迁 outDir；一旦写回 `dist/main`，electron-vite 的 `preload.js` 会被覆写成 per-file CJS，`sandbox: true` 的 preload 无法 require 兄弟模块，走 `launchBuiltApp()` 的 e2e 用例（如 NikkiSync N1）便以 `window.electronAPI` undefined 假失败。防线两处：`e2e/dist-guard.ts` 在启动前拦截并提示先 `npm run build`，`scripts/__tests__/typecheck-emit-isolation.test.ts` 守护落点不回搬。
 
-本地闸门只做增量检查：全量 `npm run lint`、`npm run typecheck`、`npm run typecheck:e2e` 与全量 `npm test` 由 CI 保障；i18n / 文档 / 打包产物等硬性门禁由可选门禁项目在 PR 前跑（见下节）。`e2e/` 必须单独走 `typecheck:e2e`——`tsc -b` 只看根 tsconfig（include 为 `src/renderer` 与 `src/common`、reference 为 `src/main`），`tsc -p tsconfig.scripts.json` 只收 `scripts/`、`tsc --noEmit -p installer/tsconfig.json` 只收安装器前端，三类都覆盖不到 `e2e/**`；该覆盖面由 `scripts/__tests__/typecheck-emit-isolation.test.ts` 的「闸门覆盖面」用例钉住。
+本地闸门只做增量检查：全量 `npm run lint`、`npm run typecheck`、`npm run typecheck:e2e` 与全量 `npm test` 由 CI 保障；i18n / 文档 / 打包产物等硬性门禁由可选门禁项目在 PR 前跑（见下节）。`e2e/` 必须单独走 `typecheck:e2e`——`tsc -b` 只看根 tsconfig（include 为 `src/renderer` 与 `src/common`、reference 为 `src/main`），`tsc -p tsconfig.scripts.json` 只收 `scripts/`、`tsc --noEmit -p installer/tsconfig.json` 只收安装器前端，三类都覆盖不到 `e2e/**`；该覆盖面由**门禁仓库**的 typecheck-emit-isolation 用例钉住（提 PR 前跑）。
 
 ### Agent 工作流
 
@@ -211,7 +212,7 @@ npm run verify:staged   # 仅验证暂存文件（检查集与 pre-commit 对齐
 - 提交信息遵循 Conventional Commits，经 husky（commit-msg 钩子）+ commitlint 校验；规范详情见 [`docs/CODING_CONVENTIONS.md`](docs/CODING_CONVENTIONS.md) 的「校验与提交」节。
 - 单元测试与源码同目录，命名 `*.test.ts(x)`（Vitest）。
 - 代码注释与文档以中文为主；UI 文案走 i18next（12 个 locale 包，zh-CN 为基准静态加载、其余 11 种动态加载，另有「跟随系统」auto），勿硬编码用户可见文本。
-- 详细编码约束（IPC 白名单、AppError 错误分类、CSS 变量主题、React 组件模式、源文件编码 UTF-8 无 BOM 与行尾 LF、路径语义三分法「比较层钉 win32 / IO 层保宿主 / 混合输入走方言」、校验与提交等）见 [`docs/CODING_CONVENTIONS.md`](docs/CODING_CONVENTIONS.md)，该文件是唯一真相源。路径语义的落档由 `scripts/__tests__/path-semantics-guard.test.ts` 登记并守卫（PINNED / DIALECT / HOST_IO 三张表；新文件引入 win32 钉或方言引用而未登记 ⇒ 守卫红）。
+- 详细编码约束（IPC 白名单、AppError 错误分类、CSS 变量主题、React 组件模式、源文件编码 UTF-8 无 BOM 与行尾 LF、路径语义三分法「比较层钉 win32 / IO 层保宿主 / 混合输入走方言」、校验与提交等）见 [`docs/CODING_CONVENTIONS.md`](docs/CODING_CONVENTIONS.md)，该文件是唯一真相源。路径语义的落档由**门禁仓库**的 path-semantics-guard 单测登记并守卫（PINNED / DIALECT / HOST_IO 三张表；新文件引入 win32 钉或方言引用而未登记 ⇒ 提 PR 时门禁红）。
 - 改动范围只限当前需求：禁止顺手重构、格式化、改无关功能或夹带无关清理。
 - 优先复用仓库已有工具函数、成熟组件与开源方案，禁止重复造轮子；确需自行实现时代码量压到最低。
 - 版本控制边界：根与模块级 `AGENTS.md`、`docs/CODING_CONVENTIONS.md` 均入仓，本文件导航表列出的每个路径都必须能解析到已跟踪文件；`.qoder/` 目录与 `.mimosa/`、`.trae/`、`.zcode/`、`.codebuddy/`、`.workbuddy*/`、`.codegraph/` 一样保持本地化（`.gitignore` 排除），其下的 IDE 规则文件仅作 `docs/CODING_CONVENTIONS.md` 的逐字镜像、skills 仅作本地装配，不得作为任何被跟踪指引的出处。

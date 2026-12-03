@@ -2141,7 +2141,7 @@ Theme switching with zero JS re-render.
 
 ### C.3 Test Scale
 
-- **Test file count (statically verifiable, no run needed)**: Vitest 5.0, **551 test files** = src 509 + scripts 32 + e2e 6 + installer 4 (19 gate-related test files moved to the optional NikkiGallery-Gates project; see "Gate repository (optional)" in the root AGENTS.md)
+- **Test file count (statically verifiable, no run needed)**: Vitest 5.0, **535 test files** = src 509 + scripts 16 + e2e 6 + installer 4 (19 gate-related test files moved to the optional NikkiGallery-Gates project; see "Gate repository (optional)" in the root AGENTS.md)
   (per-directory count of tracked and newly added `*.test.ts` / `*.test.tsx` / `*.test.mjs` files; rechecked on 2026-11-28). Versus the 2026-11-05
   snapshot of 471 this is +95, from suites added by the windows-shell alignment, reference-data CDN pipeline, gallery-count fix, sync console and strict release verification rounds.
 - **Passing case count (only quotable from an actual run)**: full `npm test` on 2026-10-30 from this machine —

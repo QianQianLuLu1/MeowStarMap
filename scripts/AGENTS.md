@@ -10,7 +10,7 @@
 
 本目录**不再包含门禁实现**。以下脚本已迁到独立项目 **NikkiGallery-Gates**（可选，只在向主仓库提 PR 前用）：
 
-`verify-changes.ts`、`core-path-gate.ts`、`verify-format-scope.ts`、`check-md-links.ts`、`check-doc-versions.ts`、`check-changelog-release.ts`、`check-i18n-keys.ts`、`i18n/guard.ts`、`check-preview-drift.ts`、`doctor.ts`、`pre-dist-check.ts`、`verify-asar-target.ts`、`verify-asar-content.ts`、`hotlink-policy.ts`、`nikkisync-external-deps.ts`、`verify-nikkisync-link.ts`、`verify-release-artifacts.mjs`、`debt/check-debt-fix.ts`，以及它们的配套单测。
+`verify-changes.ts`、`core-path-gate.ts`、`verify-format-scope.ts`、`check-md-links.ts`、`check-doc-versions.ts`、`check-changelog-release.ts`、`check-i18n-keys.ts`、`i18n/guard.ts`、`check-preview-drift.ts`、`doctor.ts`、`pre-dist-check.ts`、`verify-asar-target.ts`、`verify-asar-content.ts`、`hotlink-policy.ts`、`nikkisync-external-deps.ts`、`verify-nikkisync-link.ts`、`verify-release-artifacts.mjs`、`debt/check-debt-fix.ts`，以及**惯例类契约单测**（`path-semantics-guard`、`logger-escape-ledger`、`old-name-ledger`、`pack-identity-name`、`runtime-disk-name`、`ui-brand-name`、`app-icon-slots`、`stale-comment-guard`、`test-teardown-guard`、`typecheck-emit-isolation`、`audit-config`、`lock-advisory-floor`、`packaging-chain`、`ci-action-runtime`、`ci-reporter-annotations`、`windows-shell-plan-pin`、`nikkisync-baseline-pin`）与其余门禁配套单测。
 
 本仓库只保留转发器 `gate-bridge.mjs`：npm 门禁脚本全部经它转发；门禁项目不在本机时，人工门禁报错退出、打包链路打印提示后跳过。**日常开发不需要检出或阅读门禁仓库**，提 PR 前跑 `npm run gate:all` 即可（详见根 AGENTS.md「门禁仓库（可选，只在提 PR 前用）」）。
 
