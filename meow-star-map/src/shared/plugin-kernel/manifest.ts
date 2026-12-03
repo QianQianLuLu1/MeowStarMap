@@ -1,7 +1,13 @@
 import { z } from 'zod'
 
 /** 插件可用插槽白名单 */
-export const SLOT_IDS = ['page', 'sidebar.entry', 'settings.section', 'main.handlers'] as const
+export const SLOT_IDS = [
+  'page',
+  'sidebar.entry',
+  'settings.section',
+  'gallery.view',
+  'main.handlers'
+] as const
 export type SlotId = (typeof SLOT_IDS)[number]
 
 export const PLUGIN_KINDS = ['core-ui', 'extension'] as const

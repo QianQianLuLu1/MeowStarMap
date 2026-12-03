@@ -1,0 +1,126 @@
+/* ============================================
+   设计令牌（默认：简约浅色）
+   与旧版 CSS 变量口径一致；主题通过 html[data-theme=*] 覆写。
+   ============================================ */
+
+:root {
+  color-scheme: light;
+
+  --bg-primary: #f5f5f5;
+  --bg-secondary: rgba(255, 255, 255, 0.75);
+  --bg-tertiary: rgba(255, 255, 255, 0.5);
+  --text-primary: #1a1a1a;
+  --text-secondary: #666666;
+  --text-tertiary: #999999;
+  --accent: #0078d4;
+  --accent-light: #60cdff;
+  --accent-deep: #005a9e;
+  --accent-soft: rgba(0, 120, 212, 0.12);
+  --divider: rgba(0, 0, 0, 0.06);
+  --hover-bg: rgba(0, 0, 0, 0.04);
+  --hover-bg-strong: rgba(0, 0, 0, 0.08);
+
+  --surface-glass: linear-gradient(155deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.32));
+  --surface-glass-strong: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.78),
+    rgba(255, 255, 255, 0.5)
+  );
+  --border-subtle: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  --border-strong: color-mix(in srgb, var(--text-primary) 14%, transparent);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  --selection-halo: color-mix(in srgb, var(--accent) 38%, transparent);
+
+  --overlay-bg: rgba(0, 0, 0, 0.4);
+  --overlay-bg-medium: rgba(0, 0, 0, 0.5);
+  --overlay-bg-strong: rgba(0, 0, 0, 0.6);
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04), 0 2px 8px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 2px 6px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.07);
+  --shadow-lg: 0 4px 12px rgba(15, 23, 42, 0.06), 0 16px 40px rgba(15, 23, 42, 0.1);
+  --shadow-xl: 0 8px 24px rgba(15, 23, 42, 0.08), 0 28px 64px rgba(15, 23, 42, 0.14);
+
+  --glass-blur: 12px;
+  --glass-blur-sm: 8px;
+  --glass-saturate: 1.5;
+  --backdrop-blur: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  --backdrop-blur-sm: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 350ms cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --ease-decelerate: cubic-bezier(0, 0, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --danger: #ef4444;
+  --danger-hover: #dc2626;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --success: #10b981;
+  --success-bg: rgba(34, 197, 94, 0.1);
+  --success-deep: #16a34a;
+  --favorite: #fd79a8;
+  --warning: #f59e0b;
+  --warning-bg: rgba(245, 158, 11, 0.15);
+  --warning-text: #d97706;
+
+  --text-on-accent: #ffffff;
+  --text-on-overlay: #ffffff;
+  --text-on-overlay-secondary: rgba(255, 255, 255, 0.7);
+  --overlay-gradient-bottom: linear-gradient(transparent, rgba(0, 0, 0, 0.5));
+  --overlay-control-bg: rgba(0, 0, 0, 0.6);
+  --overlay-control-bg-hover: rgba(0, 0, 0, 0.72);
+  --grain-opacity: 0.035;
+}
+
+/* Electron 无边框窗口拖拽区域 */
+.app-drag {
+  -webkit-app-region: drag;
+}
+
+.app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+.msm-titlebar {
+  background: var(--surface-glass-strong);
+  backdrop-filter: var(--backdrop-blur-sm);
+  -webkit-backdrop-filter: var(--backdrop-blur-sm);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.msm-statusbar {
+  background: var(--surface-glass);
+  backdrop-filter: var(--backdrop-blur-sm);
+  -webkit-backdrop-filter: var(--backdrop-blur-sm);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.msm-sidebar {
+  background: var(--surface-glass);
+  backdrop-filter: var(--backdrop-blur-sm);
+  -webkit-backdrop-filter: var(--backdrop-blur-sm);
+  border-right: 1px solid var(--border-subtle);
+}
+
+.msm-panel {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}

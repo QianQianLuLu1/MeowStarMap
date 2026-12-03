@@ -166,6 +166,7 @@ export function activate(ctx) {
 | `manifest` | 已校验的完整清单 |
 | `registerPage(page)` | `{ id, title, component }`；id 不得以保留前缀 `core:` 开头 |
 | `registerSidebarEntry(entry)` | 叶子 `{ pageId, label, order? }` 或分组 `{ label, order?, children: [{ pageId, label, order? }] }`；引用的页面必须已注册或同一插件内同时注册 |
+| `registerGalleryView(view)` | `{ id, label, component, order? }`；需在清单 `slots` 中声明 `gallery.view`；id 不得以 `core:` 开头。`component` 接收 `{ files, onOpen, onToggleFavorite, onLoadMore, loadingMore }`，只负责渲染，数据由宿主提供 |
 | `invoke(channel, input)` | 契约调用，见下节 |
 
 注册采用**暂存后提交**：激活期间贡献先进入暂存区，`activate` 成功返回后才整体落地。提交失败或激活抛错，本插件无任何贡献生效，并上报健康异常。
@@ -230,6 +231,7 @@ npx rollup -c rollup.config.mjs
 | --- | --- |
 | 渲染层扩展插件安装/卸载/启停 | 已支持 |
 | `page`、`sidebar.entry` 插槽 | 已支持 |
+| `gallery.view` 插槽（图库布局切换） | 已支持 |
 | `settings.section`、`main.handlers` 插槽 | 仅清单可声明，注册不生效 |
 | `permissions` 声明与强制 | 仅记录 |
 | 作者签名 / 市场签名校验（离线公私钥） | 仅保留字段 |

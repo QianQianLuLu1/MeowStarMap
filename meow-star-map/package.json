@@ -12,7 +12,8 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "dist:win": "npm run build && electron-builder --win --dir && npm run build:installer",
+    "dist:win": "npm run rebuild:electron && npm run build && electron-builder --win --dir && npm run build:installer",
+    "rebuild:electron": "electron-rebuild --force --only better-sqlite3 && electron-rebuild --force --only sharp",
     "build:installer": "node scripts/build-installer.mjs",
     "build:installer:payload": "node scripts/build-installer.mjs --payload-only",
     "test": "vitest run",
@@ -20,12 +21,16 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "better-sqlite3": "^12.11.1",
     "fflate": "^0.8.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electron/rebuild": "^4.2.1",
+    "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
@@ -51,10 +56,18 @@
     },
     "files": [
       "out/**/*",
+      "node_modules/**/*",
       "!**/*.map"
     ],
     "asar": true,
-    "npmRebuild": false,
+    "asarUnpack": [
+      "**/better-sqlite3/**",
+      "**/bindings/**",
+      "**/file-uri-to-path/**",
+      "**/sharp/**",
+      "**/@img/**"
+    ],
+    "npmRebuild": true,
     "artifactName": "MeowStarMap-Setup-${version}.${ext}",
     "win": {
       "target": [

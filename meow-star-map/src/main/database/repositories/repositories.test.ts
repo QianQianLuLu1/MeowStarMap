@@ -1,0 +1,262 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { MediaListInput } from '../../../shared/contracts/domains/media'
+import { createNodeSqlite } from '../__tests__/node-sqlite-adapter'
+import { runMigrations } from '../migrations'
+import type { SqliteDatabase } from '../sqlite'
+import { createSyncWriter, type WriteExecutor } from '../write-executor'
+import { CategoriesRepository } from './categories-repository'
+import { ImportRootRepository } from './import-root-repository'
+import { MediaRepository } from './media-repository'
+import { SettingsRepository } from './settings-repository'
+
+let db: SqliteDatabase
+let writer: WriteExecutor
+let seq = 0
+
+beforeEach(() => {
+  db = createNodeSqlite()
+  runMigrations(db)
+  writer = createSyncWriter(db)
+  seq = 0
+})
+
+afterEach(() => {
+  db.close()
+})
+
+function listInput(overrides: Partial<MediaListInput> = {}): MediaListInput {
+  return {
+    scope: 'all',
+    sortBy: 'createdAt',
+    sortOrder: 'desc',
+    accountUid: 'all',
+    albumKey: 'all',
+    mediaSource: 'gallery',
+    hideDuplicates: true,
+    corrupted: 'all',
+    missingOnly: false,
+    ...overrides
+  }
+}
+
+function insertMedia(overrides: Record<string, unknown> = {}): number {
+  seq += 1
+  const created = overrides['created_at'] ?? `2026-01-${String(seq).padStart(2, '0')} 00:00:00`
+  const row = {
+    file_path: `/photos/${seq}.jpg`,
+    file_name: `${seq}.jpg`,
+    file_type: 'image',
+    file_ext: '.jpg',
+    file_size: 1000 + seq,
+    created_at: created,
+    modified_at: created,
+    source_path: '/photos',
+    indexed_at: created,
+    album_type: '游戏截图',
+    album_key: 'screenshot',
+    account_uid: '10086',
+    media_source: 'game',
+    ...overrides
+  }
+  const keys = Object.keys(row)
+  const result = db
+    .prepare(
+      `INSERT INTO media_files(${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`
+    )
+    .run(...Object.values(row))
+  return result.lastInsertRowid
+}
+
+describe('MediaRepository.list', () => {
+  it('默认口径排除删除/重复/启动器缓存，并返回总数与类型计数', () => {
+    const repo = new MediaRepository(db, writer)
+    const a = insertMedia({ created_at: '2026-01-01 00:00:00' })
+    const b = insertMedia({
+      created_at: '2026-01-02 00:00:00',
+      file_type: 'video',
+      file_ext: '.mp4'
+    })
+    insertMedia({ created_at: '2026-01-03 00:00:00', media_source: 'launcher' })
+    insertMedia({ created_at: '2026-01-04 00:00:00', is_deleted: 1 })
+    insertMedia({ created_at: '2026-01-05 00:00:00', is_duplicate: 1 })
+    const c = insertMedia({ created_at: '2026-01-06 00:00:00', media_source: 'cloud' })
+
+    const result = repo.list(listInput({ page: 0, pageSize: 10 }))
+    expect(result.files.map((file) => file.id)).toEqual([c, b, a])
+    expect(result.total).toBe(3)
+    expect(result.typeCounts).toEqual({ image: 2, video: 1 })
+    expect(result.hasMore).toBe(false)
+  })
+
+  it('支持来源、相册、删除状态与损坏筛选', () => {
+    const repo = new MediaRepository(db, writer)
+    const launcher = insertMedia({ media_source: 'launcher', album_key: 'mallpic' })
+    const deleted = insertMedia({ is_deleted: 1, deleted_at: '2026-02-01 00:00:00' })
+    const corrupted = insertMedia({ is_corrupted: 1 })
+    const target = insertMedia({ album_key: 'highquality' })
+
+    expect(repo.list(listInput({ mediaSource: 'launcher' })).files.map((f) => f.id)).toEqual([
+      launcher
+    ])
+    expect(repo.list(listInput({ scope: 'trash' })).files.map((f) => f.id)).toEqual([deleted])
+    expect(repo.list(listInput({ corrupted: 'only' })).files.map((f) => f.id)).toEqual([corrupted])
+    expect(repo.list(listInput({ corrupted: 'hide' })).files.map((f) => f.id)).not.toContain(
+      corrupted
+    )
+    expect(repo.list(listInput({ albumKey: 'highquality' })).files.map((f) => f.id)).toEqual([
+      target
+    ])
+  })
+
+  it('keyset 游标分页不重复不遗漏', () => {
+    const repo = new MediaRepository(db, writer)
+    const ids = Array.from({ length: 5 }, (_, index) =>
+      insertMedia({ created_at: `2026-03-0${index + 1} 00:00:00` })
+    ).reverse()
+
+    const collected: number[] = []
+    let cursor: MediaListInput['cursor'] = null
+    for (let page = 0; page < 5; page += 1) {
+      const result = repo.list(listInput({ pageSize: 2, cursor }))
+      collected.push(...result.files.map((file) => file.id))
+      if (!result.hasMore) break
+      cursor = result.nextCursor
+    }
+    expect(collected).toEqual(ids)
+  })
+
+  it('升序排序与游标同样可用', () => {
+    const repo = new MediaRepository(db, writer)
+    const ids = Array.from({ length: 4 }, (_, index) =>
+      insertMedia({ created_at: `2026-04-0${index + 1} 00:00:00` })
+    )
+    const first = repo.list(listInput({ sortOrder: 'asc', pageSize: 3 }))
+    expect(first.files.map((file) => file.id)).toEqual(ids.slice(0, 3))
+    expect(first.nextCursor).not.toBeNull()
+    const second = repo.list(
+      listInput({ sortOrder: 'asc', pageSize: 3, cursor: first.nextCursor })
+    )
+    expect(second.files.map((file) => file.id)).toEqual(ids.slice(3))
+  })
+})
+
+describe('MediaRepository 写操作', () => {
+  it('收藏/评分/分类更新与不存在报错', async () => {
+    const repo = new MediaRepository(db, writer)
+    const categories = new CategoriesRepository(db, writer)
+    const id = insertMedia()
+    const categoryId = await categories.create({ name: '旅行' })
+
+    await repo.setFavorite(id, true)
+    await repo.setRating(id, 5)
+    await repo.setCategory(id, categoryId)
+
+    const file = repo.get(id)
+    expect(file?.isFavorite).toBe(true)
+    expect(file?.rating).toBe(5)
+    expect(file?.categoryId).toBe(categoryId)
+
+    await expect(repo.setFavorite(9999, true)).rejects.toThrow('媒体不存在')
+    await expect(repo.setCategory(id, 9999)).rejects.toThrow('分类不存在')
+  })
+
+  it('软删与恢复只影响目标状态', async () => {
+    const repo = new MediaRepository(db, writer)
+    const a = insertMedia()
+    const b = insertMedia()
+
+    expect(await repo.trash([a, b])).toBe(2)
+    expect(repo.list(listInput()).files).toHaveLength(0)
+    expect(repo.list(listInput({ scope: 'trash' })).files.map((f) => f.id)).toEqual([b, a])
+
+    expect(await repo.trash([a])).toBe(0)
+    expect(await repo.restore([a])).toBe(1)
+    expect(repo.list(listInput()).files.map((f) => f.id)).toEqual([a])
+  })
+})
+
+describe('CategoriesRepository', () => {
+  function insertSystemCategory(): number {
+    const result = db
+      .prepare(
+        "INSERT INTO categories(name, sort_order, is_system, created_at) VALUES ('favorite', 7, 1, datetime('now'))"
+      )
+      .run()
+    return result.lastInsertRowid
+  }
+
+  it('列表只返回用户分类', async () => {
+    insertSystemCategory()
+    const repo = new CategoriesRepository(db, writer)
+    await repo.create({ name: '角色' })
+    expect(repo.list().map((category) => category.name)).toEqual(['角色'])
+  })
+
+  it('创建/更新/删除并解除媒体与子分类引用', async () => {
+    const repo = new CategoriesRepository(db, writer)
+    const media = new MediaRepository(db, writer)
+    const parent = await repo.create({ name: '父级' })
+    const child = await repo.create({ name: '子级', parentId: parent })
+    const mediaId = insertMedia({ category_id: child })
+
+    await repo.update(child, { name: '子级改名', color: '#112233' })
+    const updated = repo.list().find((category) => category.id === child)
+    expect(updated?.name).toBe('子级改名')
+    expect(updated?.color).toBe('#112233')
+
+    await repo.delete(parent)
+    const remaining = repo.list()
+    expect(remaining.map((category) => category.id)).toEqual([child])
+    expect(remaining[0]?.parentId).toBeNull()
+    expect(media.get(mediaId)?.categoryId).toBe(child)
+  })
+
+  it('拒绝系统分类修改与父级成环', async () => {
+    const repo = new CategoriesRepository(db, writer)
+    const system = insertSystemCategory()
+    await expect(repo.update(system, { name: 'x' })).rejects.toThrow('系统分类不可修改')
+
+    const a = await repo.create({ name: 'A' })
+    const b = await repo.create({ name: 'B', parentId: a })
+    await expect(repo.update(a, { parentId: b })).rejects.toThrow('分类层级不能形成环')
+  })
+
+  it('重排写入 sort_order 与父级', async () => {
+    const repo = new CategoriesRepository(db, writer)
+    const a = await repo.create({ name: 'A' })
+    const b = await repo.create({ name: 'B' })
+    await repo.reorder([
+      { id: a, sortOrder: 2, parentId: b },
+      { id: b, sortOrder: 1 }
+    ])
+    const rows = repo.list()
+    expect(rows.find((row) => row.id === a)).toMatchObject({ sortOrder: 2, parentId: b })
+    expect(rows.find((row) => row.id === b)).toMatchObject({ sortOrder: 1, parentId: null })
+  })
+})
+
+describe('SettingsRepository 与 ImportRootRepository', () => {
+  it('设置读写与类型不符回退', async () => {
+    const settings = new SettingsRepository(db, writer)
+    expect(settings.get('missing', { a: 1 })).toEqual({ a: 1 })
+    await settings.set('ui', { theme: 'soft-pink' })
+    expect(settings.get('ui', { theme: 'default' })).toEqual({ theme: 'soft-pink' })
+
+    await settings.set('broken', 42)
+    expect(settings.get('broken', { theme: 'default' })).toEqual({ theme: 'default' })
+  })
+
+  it('导入根登记、禁用与删除', async () => {
+    const roots = new ImportRootRepository(db, writer)
+    await roots.add('D:\\Pictures')
+    await roots.add('D:\\Pictures')
+    expect(roots.list()).toHaveLength(1)
+    expect(roots.listActivePaths()).toEqual(['D:\\Pictures'])
+
+    await roots.setDisabled('D:\\Pictures', true)
+    expect(roots.listActivePaths()).toEqual([])
+    await roots.remove('D:\\Pictures')
+    expect(roots.list()).toEqual([])
+    await expect(roots.remove('D:\\Pictures')).rejects.toThrow('导入根不存在')
+  })
+})

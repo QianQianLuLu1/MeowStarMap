@@ -1,12 +1,28 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   isSidebarGroup,
   invoke,
+  type GalleryViewContribution,
   type PageContribution,
   type RendererPlugin,
   type RendererPluginContext,
   type SidebarEntryContribution
 } from '@shared/plugin-sdk'
+import {
+  GalleryViewsProvider,
+  ShellStatusProvider,
+  useShellStatusOverride,
+  type RegisteredGalleryView
+} from '@shared/plugin-ui/contexts'
+import {
+  IconChevronLeft,
+  IconChevronRight,
+  IconGallery,
+  IconList,
+  IconPalette,
+  IconSettings,
+  IconStar
+} from '@shared/plugin-ui/icons'
 import type { PluginInfo } from '@shared/contracts/domains/plugins'
 import { BUILTIN_RENDERER_PLUGINS } from './builtin-registry'
 import { evaluatePluginBundle } from './plugin-loader'
@@ -17,10 +33,13 @@ import {
   type RegisteredSidebarEntry
 } from './shell/slot-registry'
 
+const SIDEBAR_COLLAPSED_KEY = 'msm.ui.sidebar-collapsed'
+
 interface ShellState {
   status: 'loading' | 'ready' | 'failed'
   pages: RegisteredPage[]
   sidebar: RegisteredSidebarEntry[]
+  views: RegisteredGalleryView[]
   activePageId: string | null
   error: string | null
 }
@@ -29,6 +48,7 @@ const INITIAL_STATE: ShellState = {
   status: 'loading',
   pages: [],
   sidebar: [],
+  views: [],
   activePageId: null,
   error: null
 }
@@ -54,10 +74,10 @@ async function loadRendererPlugin(info: PluginInfo): Promise<RendererPlugin> {
   return { manifest, ...evaluatePluginBundle(source) }
 }
 
+type ActivatedShell = Pick<ShellState, 'pages' | 'sidebar' | 'views' | 'activePageId'>
+
 /** 逐个激活已启用插件：贡献暂存 → commit → 上报 ui-ready；失败即时上报异常 */
-async function activatePlugins(): Promise<
-  Pick<ShellState, 'pages' | 'sidebar' | 'activePageId'>
-> {
+async function activatePlugins(): Promise<ActivatedShell> {
   const registry = new SlotRegistry()
   const plugins = await invoke('plugins:list', undefined)
 
@@ -67,14 +87,16 @@ async function activatePlugins(): Promise<
       const plugin = await loadRendererPlugin(info)
       const stagedPages: PageContribution[] = []
       const stagedEntries: SidebarEntryContribution[] = []
+      const stagedViews: GalleryViewContribution[] = []
       const ctx: RendererPluginContext = {
         manifest: plugin.manifest,
         registerPage: (page) => stagedPages.push(page),
         registerSidebarEntry: (entry) => stagedEntries.push(entry),
+        registerGalleryView: (view) => stagedViews.push(view),
         invoke
       }
       await plugin.activate(ctx)
-      registry.commit(info, stagedPages, stagedEntries)
+      registry.commit(info, stagedPages, stagedEntries, stagedViews)
       await invoke('health:ui-ready', { plugin: info.name })
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
@@ -89,20 +111,193 @@ async function activatePlugins(): Promise<
 
   const sidebar = registry.getSidebar()
   const pages = registry.getPages()
-  return { pages, sidebar, activePageId: firstPageId(sidebar) ?? pages[0]?.id ?? null }
+  return {
+    pages,
+    sidebar,
+    views: registry.getGalleryViews(),
+    activePageId: firstPageId(sidebar) ?? pages[0]?.id ?? null
+  }
 }
 
 function BootScreen({ text }: { text: string }) {
   return (
-    <div className="flex h-full items-center justify-center bg-neutral-950 text-sm text-neutral-400">
+    <div className="flex h-full items-center justify-center bg-canvas text-sm text-ink-2">
       {text}
     </div>
   )
 }
 
+function readSidebarCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function entryIcon(pageId: string): ReactNode {
+  if (pageId === 'core:gallery') return <IconGallery size={20} />
+  if (pageId === 'core:settings.plugins') return <IconSettings size={20} />
+  if (pageId === 'core:settings.appearance') return <IconPalette size={20} />
+  if (pageId.startsWith('extension:')) return <IconStar size={20} />
+  return <IconList size={20} />
+}
+
+function TitleBar() {
+  return (
+    <header className="app-drag msm-titlebar flex h-10 shrink-0 items-center justify-between px-4">
+      <div className="flex items-center gap-2 text-sm font-medium text-ink">
+        <IconGallery size={18} />
+        喵星图
+      </div>
+      <div className="text-xs text-ink-3">框架骨架 v0.1</div>
+    </header>
+  )
+}
+
+function StatusBar({ left, right }: { left: string; right: string }) {
+  return (
+    <footer className="msm-statusbar flex h-8 shrink-0 items-center justify-between px-4 text-xs text-ink-2">
+      <span className="truncate">{left}</span>
+      <span className="truncate">{right}</span>
+    </footer>
+  )
+}
+
+interface SidebarProps {
+  sidebar: RegisteredSidebarEntry[]
+  activePageId: string | null
+  collapsed: boolean
+  onToggleCollapsed(): void
+  onOpenPage(pageId: string): void
+}
+
+function Sidebar({
+  sidebar,
+  activePageId,
+  collapsed,
+  onToggleCollapsed,
+  onOpenPage
+}: SidebarProps) {
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([])
+  const toggleGroup = (key: string): void => {
+    setCollapsedGroups((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
+    )
+  }
+
+  const leafClass = (active: boolean, nested = false): string =>
+    'flex items-center rounded transition-colors duration-fast ' +
+    (collapsed ? 'h-10 w-10 justify-center ' : nested ? 'ml-3 gap-2 px-3 py-2 ' : 'gap-2 px-3 py-2 ') +
+    (active ? 'bg-accent-soft text-accent-deep' : 'text-ink-2 hover:bg-hover hover:text-ink')
+
+  return (
+    <aside
+      className={`msm-sidebar flex shrink-0 flex-col overflow-hidden transition-[width] duration-normal ${
+        collapsed ? 'w-16' : 'w-[220px]'
+      }`}
+    >
+      {collapsed ? (
+        <nav className="flex flex-1 flex-col items-center gap-1 py-3">
+          {sidebar.flatMap((entry) =>
+            isSidebarGroup(entry)
+              ? entry.children.map((child) => (
+                  <button
+                    key={`${entry.label}:${child.pageId}`}
+                    type="button"
+                    title={child.label}
+                    onClick={() => onOpenPage(child.pageId)}
+                    className={leafClass(child.pageId === activePageId)}
+                  >
+                    {entryIcon(child.pageId)}
+                  </button>
+                ))
+              : [
+                  <button
+                    key={entry.pageId}
+                    type="button"
+                    title={entry.label}
+                    onClick={() => onOpenPage(entry.pageId)}
+                    className={leafClass(entry.pageId === activePageId)}
+                  >
+                    {entryIcon(entry.pageId)}
+                  </button>
+                ]
+          )}
+        </nav>
+      ) : (
+        <>
+          <div className="px-4 pb-2 pt-4 text-lg font-semibold tracking-wide text-ink">喵星图</div>
+          <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-2 pb-2">
+            {sidebar.map((entry) => {
+              if (isSidebarGroup(entry)) {
+                const key = `${entry.plugin}:group:${entry.label}`
+                const isCollapsed = collapsedGroups.includes(key)
+                const hasActive = entry.children.some((child) => child.pageId === activePageId)
+                return (
+                  <div key={key} className="flex flex-col gap-1">
+                    <button
+                      type="button"
+                      aria-expanded={!isCollapsed}
+                      onClick={() => toggleGroup(key)}
+                      className={
+                        'flex items-center justify-between rounded px-3 py-2 text-left text-sm transition-colors duration-fast hover:bg-hover ' +
+                        (hasActive ? 'text-ink' : 'text-ink-2')
+                      }
+                    >
+                      <span>{entry.label}</span>
+                      <IconChevronRight
+                        size={14}
+                        className={isCollapsed ? '' : 'rotate-90 transition-transform'}
+                      />
+                    </button>
+                    {!isCollapsed &&
+                      entry.children.map((child) => (
+                        <button
+                          key={`${key}:${child.pageId}`}
+                          type="button"
+                          onClick={() => onOpenPage(child.pageId)}
+                          className={leafClass(child.pageId === activePageId, true)}
+                        >
+                          {entryIcon(child.pageId)}
+                          <span className="text-sm">{child.label}</span>
+                        </button>
+                      ))}
+                  </div>
+                )
+              }
+              return (
+                <button
+                  key={`${entry.plugin}:${entry.pageId}`}
+                  type="button"
+                  onClick={() => onOpenPage(entry.pageId)}
+                  className={leafClass(entry.pageId === activePageId)}
+                >
+                  {entryIcon(entry.pageId)}
+                  <span className="text-sm">{entry.label}</span>
+                </button>
+              )
+            })}
+          </nav>
+        </>
+      )}
+      <button
+        type="button"
+        onClick={onToggleCollapsed}
+        title={collapsed ? '展开侧边栏' : '收起侧边栏'}
+        className={`m-2 flex h-8 items-center justify-center rounded text-ink-3 transition-colors hover:bg-hover hover:text-ink ${
+          collapsed ? 'w-10 self-center' : 'gap-1'
+        }`}
+      >
+        {collapsed ? <IconChevronRight size={16} /> : <IconChevronLeft size={16} />}
+      </button>
+    </aside>
+  )
+}
+
 export default function App() {
   const [state, setState] = useState<ShellState>(INITIAL_STATE)
-  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([])
+  const [collapsed, setCollapsed] = useState(readSidebarCollapsed)
   const booted = useRef(false)
 
   useEffect(() => {
@@ -134,108 +329,78 @@ export default function App() {
     return <BootScreen text={`界面启动失败：${state.error ?? '未知错误'}`} />
   }
 
+  const ActiveComponent = state.activePageId
+    ? state.pages.find((page) => page.id === state.activePageId)?.component
+    : undefined
   const activePage = state.activePageId
     ? state.pages.find((page) => page.id === state.activePageId)
     : undefined
-  const ActiveComponent = activePage?.component
 
-  const toggleGroup = (key: string): void => {
-    setCollapsedGroups((prev) =>
-      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
-    )
+  const toggleCollapsed = (): void => {
+    setCollapsed((prev) => {
+      const next = !prev
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0')
+      } catch {
+        // 存储不可用时仅当前会话生效
+      }
+      return next
+    })
   }
 
   const openPage = (pageId: string): void => {
     setState((prev) => ({ ...prev, activePageId: pageId }))
   }
 
-  const navButtonClass = (active: boolean): string =>
-    'rounded px-3 py-2 text-left text-sm transition-colors ' +
-    (active ? 'bg-neutral-700 text-white' : 'text-neutral-300 hover:bg-neutral-800')
-
   return (
-    <div className="flex h-full bg-neutral-950 text-neutral-100">
-      <aside className="flex w-56 shrink-0 flex-col border-r border-neutral-800 bg-neutral-900/60 p-3">
-        <div className="px-2 py-3 text-lg font-semibold tracking-wide">喵星图</div>
-        <nav className="mt-2 flex flex-1 flex-col gap-1">
-          {state.sidebar.map((entry) => {
-            if (isSidebarGroup(entry)) {
-              const key = `${entry.plugin}:group:${entry.label}`
-              const collapsed = collapsedGroups.includes(key)
-              const hasActive = entry.children.some((child) => child.pageId === state.activePageId)
-              return (
-                <div key={key} className="flex flex-col gap-1">
-                  <button
-                    type="button"
-                    aria-expanded={!collapsed}
-                    onClick={() => toggleGroup(key)}
-                    className={
-                      'flex items-center justify-between rounded px-3 py-2 text-left text-sm transition-colors ' +
-                      (hasActive
-                        ? 'text-neutral-100'
-                        : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200')
-                    }
+    <ShellStatusProvider>
+      <div className="flex h-full flex-col overflow-hidden bg-canvas text-ink">
+        <TitleBar />
+        <div className="flex min-h-0 flex-1">
+          <Sidebar
+            sidebar={state.sidebar}
+            activePageId={state.activePageId}
+            collapsed={collapsed}
+            onToggleCollapsed={toggleCollapsed}
+            onOpenPage={openPage}
+          />
+          <main className="flex min-w-0 flex-1 flex-col">
+            <div className="min-h-0 flex-1 overflow-hidden p-5">
+              <GalleryViewsProvider views={state.views}>
+                {ActiveComponent && activePage ? (
+                  <PluginErrorBoundary
+                    key={activePage.plugin}
+                    plugin={activePage.plugin}
+                    onError={handlePluginError}
                   >
-                    <span>{entry.label}</span>
-                    <span aria-hidden className="text-xs">
-                      {collapsed ? '▸' : '▾'}
-                    </span>
-                  </button>
-                  {!collapsed &&
-                    entry.children.map((child) => (
-                      <button
-                        key={`${key}:${child.pageId}`}
-                        type="button"
-                        onClick={() => openPage(child.pageId)}
-                        className={
-                          'ml-3 rounded px-3 py-2 text-left text-sm transition-colors ' +
-                          (child.pageId === state.activePageId
-                            ? 'bg-neutral-700 text-white'
-                            : 'text-neutral-300 hover:bg-neutral-800')
-                        }
-                      >
-                        {child.label}
-                      </button>
-                    ))}
-                </div>
-              )
-            }
-            return (
-              <button
-                key={`${entry.plugin}:${entry.pageId}`}
-                type="button"
-                onClick={() => openPage(entry.pageId)}
-                className={navButtonClass(entry.pageId === state.activePageId)}
-              >
-                {entry.label}
-              </button>
-            )
-          })}
-        </nav>
-        <div className="px-2 py-2 text-xs text-neutral-500">框架骨架 v0.1</div>
-      </aside>
-      <main className="min-w-0 flex-1 overflow-auto p-6">
-        {ActiveComponent && activePage ? (
-          <PluginErrorBoundary
-            key={activePage.plugin}
-            plugin={activePage.plugin}
-            onError={handlePluginError}
-          >
-            <ActiveComponent />
-          </PluginErrorBoundary>
-        ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-4 text-neutral-400">
-            <p>没有可用的界面页面：核心 UI 插件未提供页面</p>
-            <button
-              type="button"
-              className="rounded bg-neutral-700 px-4 py-2 text-sm text-neutral-100 hover:bg-neutral-600"
-              onClick={() => window.location.reload()}
-            >
-              重新加载
-            </button>
-          </div>
-        )}
-      </main>
-    </div>
+                    <ActiveComponent />
+                  </PluginErrorBoundary>
+                ) : (
+                  <div className="flex h-full flex-col items-center justify-center gap-4 text-ink-2">
+                    <p>没有可用的界面页面：核心 UI 插件未提供页面</p>
+                    <button
+                      type="button"
+                      className="rounded bg-accent px-4 py-2 text-sm text-white hover:opacity-90"
+                      onClick={() => window.location.reload()}
+                    >
+                      重新加载
+                    </button>
+                  </div>
+                )}
+              </GalleryViewsProvider>
+            </div>
+            <StatusBarContent fallbackTitle={activePage?.title ?? '喵星图'} />
+          </main>
+        </div>
+      </div>
+    </ShellStatusProvider>
+  )
+}
+
+/** 状态栏文案：页面可经 useShellStatus 覆盖，否则显示当前页面标题 */
+function StatusBarContent({ fallbackTitle }: { fallbackTitle: string }) {
+  const { override } = useShellStatusOverride()
+  return (
+    <StatusBar left={override?.left ?? fallbackTitle} right={override?.right ?? '就绪'} />
   )
 }

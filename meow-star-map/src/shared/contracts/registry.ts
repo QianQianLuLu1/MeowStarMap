@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import type { z } from 'zod'
 
 /** 通道契约：主进程按表校验入参/出参，渲染层按表派生类型 */
 export interface ChannelContract<I extends z.ZodType, O extends z.ZodType> {

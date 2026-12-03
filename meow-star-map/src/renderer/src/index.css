@@ -1,3 +1,6 @@
+@import './theme/tokens.css';
+@import './theme/themes/soft-pink-luxury.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -6,6 +9,14 @@ html,
 body,
 #root {
   height: 100%;
+}
+
+body {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family:
+    'Segoe UI', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+  overflow: hidden;
 }
 
 /* 桌面应用：默认禁止文本选中（避免拖拽窗口/点击时出现选区），输入类控件除外 */

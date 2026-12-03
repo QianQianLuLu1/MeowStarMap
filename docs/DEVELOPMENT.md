@@ -45,11 +45,35 @@ cd meow-star-map-admin/server && npm install && npm run seed:admin && npm run de
 # 后台管理前端（Vite dev server，代理 /api 到 8787）
 cd meow-star-map-admin/web && npm install && npm run dev
 
-# 客户端（首次先 build 生成 CJS shim）
-cd meow-star-map && npm install && npm run build && npm run dev
+# 客户端（首次先按 Electron ABI 重建原生模块，再 build 生成 CJS shim）
+cd meow-star-map && npm install && npm run rebuild:electron && npm run build && npm run dev
 ```
 
 客户端未打包运行（dev / 冒烟）的 userData 强制使用 `%APPDATA%/meow-star-map-dev`，与已安装正式版的 `%APPDATA%/meow-star-map` 隔离，调试不会触碰正式版数据。
+
+### 数据层
+
+- 数据库固定为 `{userData}/database/meow_star_map.db`（与旧版同路径同文件）。
+- 升级策略为**加法式原地迁移**：表与列只增不删，新增 `media_files.album_key` 存稳定相册键，旧列 `album_type` 保留给旧版应用读取；启动时自动建表、补列、回填。
+- 读操作走主进程同步连接；写操作经 `utilityProcess` 写 worker（`out/main/database-worker.js`）异步执行。
+- `better-sqlite3` / `sharp` 是原生模块，`npm install` 后需要 `npm run rebuild:electron` 按 Electron ABI 重建；打包配置已设 `npmRebuild` 与 `asarUnpack`。
+- 测试使用 Node 内置 `node:sqlite` 适配器（`src/main/database/__tests__/node-sqlite-adapter.ts`），不依赖 Electron 原生模块。
+
+### 扫描与媒体读取
+
+- 扫描在独立 `utilityProcess`（`out/main/scan-worker.js`）执行：根发现（注册表 + 自定义根）→ 通道解析（官方相册 `GamePlayPhotos` 豁免过滤，`ScreenShot`/`Video` 次级通道保留缓存目录与小图过滤）→ 递归遍历 → 路径分类（UID、稳定相册键、来源、场景）。
+- worker 只读不写库：每 500 条经 `scan:batch` 回主进程，由单一写 worker 事务 upsert，避免旧版多写连接并发。增量扫描按路径 + mtime（1 秒容差）跳过未修改文件；扫描结束后对覆盖根做完整性校验，文件连续两次缺失才置 `is_missing`。
+- 重扫只复位非用户主动删除的软删记录（命中游戏目录树且 `delete_origin <> 'user'`），用户删除不会被扫描复活。
+- 缩略图按内容 hash 缓存在 `{userData}/thumbnails`，经 `media://thumb/?path=...&q=low|standard|high` 按需生成（64/320/512，sharp）；原图走 `media://photo/?path=...`。协议只服务数据库中已入库的路径。
+- 渲染层订阅主进程事件统一走 `contract:event`（preload 暴露 `window.msm.on`，事件名白名单见 `src/shared/contracts/events.ts`）。
+- 视频时长/分辨率需要 ffprobe，目前扫描先留空（不影响入库与浏览），后续媒体分析阶段补齐。
+
+### 渲染层界面与主题
+
+- 外壳按旧版布局复刻：40px 标题栏（`app-drag` 拖拽区）、侧边栏 220px ↔ 64px 可折叠（状态持久化 `msm.ui.sidebar-collapsed`）、主区域 `p-5`、32px 状态栏；页面与侧边栏条目全部来自插件插槽。
+- 图库视图是插件贡献：`gallery.view` 插槽注册 `{ id, label, component, order? }`，宿主通过 React 上下文注入 `files` 与打开/收藏/加载更多回调；数据获取（分页、刷新、收藏乐观更新）留在 Shell，视图只负责呈现。内置网格视图 id 为 `core:gallery.grid`。
+- 主题令牌：`src/renderer/src/theme/tokens.css` 定义全部设计变量（颜色/圆角/阴影/间距/语义色），`tailwind.config.js` 将常用项映射到令牌；主题覆盖文件放 `src/renderer/src/theme/themes/*.css`，以 `html[data-theme='<id>']` 选择器生效。
+- 主题注册表与控制器在 `src/shared/theme`（`registry.ts` / `theme-controller.ts`）：`initTheme` 在渲染前应用 `data-theme`，切换写入 localStorage（`msm.ui.theme`）。新增主题只需注册 + 导入覆盖 CSS，为后续主题插件化预留同构入口。
 
 ## 客户端打包
 

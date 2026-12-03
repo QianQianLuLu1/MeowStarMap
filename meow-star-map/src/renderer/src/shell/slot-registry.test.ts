@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { PluginInfo } from '@shared/contracts/domains/plugins'
-import type { PageContribution } from '@shared/plugin-sdk'
+import type { GalleryViewContribution, PageContribution } from '@shared/plugin-sdk'
 import { SlotRegistry } from './slot-registry'
 
 const Page = () => null
 
 function page(id: string): PageContribution {
   return { id, title: id, component: Page }
+}
+
+function view(id: string, order?: number): GalleryViewContribution {
+  return { id, label: id, component: Page, order }
 }
 
 function plugin(overrides: Partial<PluginInfo> = {}): PluginInfo {
@@ -112,5 +116,33 @@ describe('SlotRegistry', () => {
         { label: '设置', children: [{ pageId: 'extension:missing', label: '插件管理' }] }
       ])
     ).toThrow('引用了未注册页面')
+  })
+
+  it('图库视图按 order 排序并可被扩展插件注册', () => {
+    const registry = new SlotRegistry()
+    registry.commit(
+      ext({ slots: ['gallery.view'] }),
+      [],
+      [],
+      [view('timeline', 50), view('masonry', 10)]
+    )
+    expect(registry.getGalleryViews().map((item) => item.id)).toEqual(['masonry', 'timeline'])
+    expect(registry.getGalleryViews()[0]?.plugin).toBe('meow-star-map.example-extension')
+  })
+
+  it('图库视图需声明插槽且 id 不冲突', () => {
+    const registry = new SlotRegistry()
+    expect(() => registry.commit(ext(), [], [], [view('grid')])).toThrow('未声明 gallery.view 插槽')
+    registry.commit(plugin({ slots: ['gallery.view'] }), [], [], [view('grid')])
+    expect(() => registry.commit(plugin({ slots: ['gallery.view'] }), [], [], [view('grid')])).toThrow(
+      '图库视图 id 冲突'
+    )
+  })
+
+  it('core: 前缀视图 id 对扩展插件保留', () => {
+    const registry = new SlotRegistry()
+    expect(() => registry.commit(ext({ slots: ['gallery.view'] }), [], [], [view('core:grid')])).toThrow(
+      '为内置 UI 插件保留'
+    )
   })
 })

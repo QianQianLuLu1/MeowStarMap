@@ -22,12 +22,12 @@ function DemoPage() {
   return (
     <section className="space-y-4">
       <header>
-        <h1 className="text-2xl font-semibold">扩展示例</h1>
-        <p className="mt-1 text-sm text-neutral-400">
+        <h1 className="text-xl font-semibold text-ink">扩展示例</h1>
+        <p className="mt-1 text-sm text-ink-2">
           内置扩展插件示例：在「设置」中禁用/启用后，侧边栏入口会随应用重载出现或消失。
         </p>
       </header>
-      <p className="text-sm text-neutral-300">当前已装配插件数：{count ?? '加载中…'}</p>
+      <p className="text-sm text-ink-2">当前已装配插件数：{count ?? '加载中…'}</p>
     </section>
   )
 }

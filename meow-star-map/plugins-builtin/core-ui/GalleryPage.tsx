@@ -1,20 +1,127 @@
-const CORE_CAPABILITIES = ['扫描', '浏览', '导入', '删除', '收藏', '回收站', '分类']
+import { useEffect, useMemo, useState } from 'react'
+import { useGalleryViews, useShellStatus } from '@shared/plugin-ui/contexts'
+import type { MediaFileDto } from '@shared/contracts/domains/media'
+import { DetailOverlay } from './gallery/DetailOverlay'
+import { GalleryToolbar } from './gallery/GalleryToolbar'
+import { useGalleryMedia, type GalleryQuery } from './gallery/use-gallery-media'
+import { useScanner } from './gallery/use-scanner'
+
+const INITIAL_QUERY: GalleryQuery = {
+  mediaSource: 'gallery',
+  albumKey: 'all',
+  sortBy: 'createdAt',
+  sortOrder: 'desc'
+}
+
+function GridSkeleton() {
+  return (
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3">
+      {Array.from({ length: 12 }, (_, index) => (
+        <div
+          key={index}
+          className="aspect-square animate-pulse rounded-md bg-hover-strong"
+        />
+      ))}
+    </div>
+  )
+}
 
 export function GalleryPage() {
+  const [query, setQuery] = useState<GalleryQuery>(INITIAL_QUERY)
+  const [detailId, setDetailId] = useState<number | null>(null)
+  const media = useGalleryMedia(query)
+  const scanner = useScanner()
+  const { views, activeViewId } = useGalleryViews()
+
+  const activeView = views.find((view) => view.id === activeViewId) ?? views[0]
+  const ViewComponent = activeView?.component
+
+  const detailIndex = detailId === null ? -1 : media.files.findIndex((file) => file.id === detailId)
+  const detailFile = detailIndex >= 0 ? media.files[detailIndex] : undefined
+
+  useEffect(() => {
+    if (detailId !== null && detailIndex < 0) setDetailId(null)
+  }, [detailId, detailIndex])
+
+  useShellStatus(
+    useMemo(() => {
+      const left = media.loading
+        ? '加载中…'
+        : media.total !== null
+          ? `共 ${media.total} 项 · 图片 ${media.typeCounts?.image ?? 0} · 视频 ${
+              media.typeCounts?.video ?? 0
+            }`
+          : `已加载 ${media.files.length} 项`
+      const right = scanner.running
+        ? `扫描中 · 已入库 ${scanner.status?.saved ?? 0}`
+        : media.error
+          ? `错误：${media.error}`
+          : `${activeView?.label ?? '网格'}视图`
+      return { left, right }
+    }, [
+      media.loading,
+      media.total,
+      media.typeCounts,
+      media.files.length,
+      media.error,
+      scanner.running,
+      scanner.status,
+      activeView
+    ])
+  )
+
+  const handleToggleFavorite = (file: MediaFileDto): void => media.toggleFavorite(file)
+  const handleOpen = (file: MediaFileDto): void => setDetailId(file.id)
+
   return (
-    <section className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold">图库</h1>
-        <p className="mt-1 text-sm text-neutral-400">框架占位页：核心能力随模块迁移逐步接入。</p>
-      </header>
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
-        {CORE_CAPABILITIES.map((name) => (
-          <div key={name} className="rounded-lg border border-neutral-800 bg-neutral-900 p-4">
-            <div className="text-sm font-medium">{name}</div>
-            <div className="mt-2 text-xs text-neutral-500">待迁移</div>
+    <section className="flex h-full flex-col">
+      <GalleryToolbar
+        query={query}
+        onChange={(patch) => setQuery((prev) => ({ ...prev, ...patch }))}
+        loadedCount={media.files.length}
+        total={media.total}
+        onRefresh={media.reload}
+        scanner={scanner}
+      />
+      {media.error && (
+        <div className="mb-2 rounded-md border border-danger/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-danger">
+          {media.error}
+        </div>
+      )}
+      <div className="min-h-0 flex-1">
+        {media.loading ? (
+          <GridSkeleton />
+        ) : ViewComponent ? (
+          <ViewComponent
+            files={media.files}
+            onOpen={handleOpen}
+            onToggleFavorite={handleToggleFavorite}
+            onLoadMore={media.loadMore}
+            loadingMore={media.loadingMore}
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center text-sm text-ink-3">
+            未注册任何图库视图
           </div>
-        ))}
+        )}
       </div>
+      {detailFile && (
+        <DetailOverlay
+          file={detailFile}
+          hasPrev={detailIndex > 0}
+          hasNext={detailIndex < media.files.length - 1}
+          onPrev={() => {
+            const prev = media.files[detailIndex - 1]
+            if (prev) setDetailId(prev.id)
+          }}
+          onNext={() => {
+            const next = media.files[detailIndex + 1]
+            if (next) setDetailId(next.id)
+          }}
+          onClose={() => setDetailId(null)}
+          onToggleFavorite={() => handleToggleFavorite(detailFile)}
+        />
+      )}
     </section>
   )
 }

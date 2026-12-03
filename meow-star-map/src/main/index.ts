@@ -1,6 +1,13 @@
 import path from 'node:path'
 import { app, BrowserWindow, dialog, shell } from 'electron'
+import { CONTRACT_EVENT } from '../shared/contracts/events'
+import { DatabaseManager, resolveDatabasePath } from './database/connection'
+import { CategoriesRepository } from './database/repositories/categories-repository'
+import { MediaRepository } from './database/repositories/media-repository'
+import { DatabaseWorkerBridge } from './database/worker/database-worker-bridge'
 import { registerContractHandlers, type PluginServices } from './ipc'
+import { registerMediaProtocol, registerMediaSchemePrivileges } from './media/protocol'
+import { ThumbnailService } from './media/thumbnail-service'
 import { BUILTIN_PLUGINS } from './plugins/builtin'
 import { createDialogTimeoutResolver } from './plugins/dialogs'
 import { ExternalPluginStore } from './plugins/external-store'
@@ -8,11 +15,14 @@ import { HealthMonitor, type HealthDecision, type HealthTarget } from './plugins
 import { PluginHost } from './plugins/host'
 import { installFromZip, readPluginEntry, uninstallPlugin } from './plugins/installer'
 import { PluginStateStore } from './plugins/registry-store'
+import { ScannerManager } from './scanner/scanner-manager'
 
 const SMOKE = process.env.MSM_SMOKE === '1'
 const UI_READY_TIMEOUT_MS = 20_000
 const DIALOG_TIMEOUT_MS = 30_000
 const BUILTIN_NAMES = new Set(BUILTIN_PLUGINS.map((manifest) => manifest.name))
+
+registerMediaSchemePrivileges()
 
 // 未打包运行（dev/冒烟）与正式安装版隔离 userData：
 // 已安装旧版的 userData 同名（%APPDATA%/meow-star-map），调试不得写入其目录
@@ -48,6 +58,9 @@ function createWindow(): BrowserWindow {
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null
   })
+  win.webContents.on('console-message', (event) => {
+    if (SMOKE) log(`[renderer] ${String(event.message)}`)
+  })
   win.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url)
     return { action: 'deny' }
@@ -62,7 +75,62 @@ function createWindow(): BrowserWindow {
   return win
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  const database = new DatabaseManager(resolveDatabasePath(app.getPath('userData')), log)
+  try {
+    await database.open()
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    log(`[db] init failed: ${message}`)
+    dialog.showErrorBox('数据库初始化失败', message)
+    app.quit()
+    return
+  }
+
+  const writeBridge = new DatabaseWorkerBridge(
+    path.join(__dirname, 'database-worker.js'),
+    database.dbPath,
+    log
+  )
+  const thumbnails = new ThumbnailService(path.join(app.getPath('userData'), 'thumbnails'), log)
+  registerMediaProtocol({ db: database.db, thumbnails, log })
+
+  const scanner = new ScannerManager(
+    database.db,
+    writeBridge,
+    path.join(__dirname, 'scan-worker.js'),
+    log
+  )
+  const broadcast = (event: string, payload: unknown): void => {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed()) win.webContents.send(CONTRACT_EVENT, event, payload)
+    }
+  }
+  scanner.on('progress', (status) => broadcast('scanner:progress', status))
+  scanner.on('complete', (result) => {
+    broadcast('scanner:complete', result)
+    broadcast('media:updated', { reason: 'scan' })
+  })
+
+  const data = {
+    media: new MediaRepository(database.db, writeBridge),
+    categories: new CategoriesRepository(database.db, writeBridge),
+    scanner
+  }
+
+  let shuttingDown = false
+  app.on('before-quit', (event) => {
+    if (shuttingDown) return
+    shuttingDown = true
+    event.preventDefault()
+    void (async () => {
+      await scanner.dispose().catch(() => {})
+      await writeBridge.dispose().catch(() => {})
+      database.close()
+      app.exit(0)
+    })()
+  })
+
   const stateStore = new PluginStateStore(
     path.join(app.getPath('userData'), 'plugins-state.json')
   )
@@ -132,7 +200,7 @@ app.whenReady().then(() => {
     }
   })
 
-  registerContractHandlers({ host, monitor, plugins, log })
+  registerContractHandlers({ host, monitor, plugins, data, log })
 
   mainWindow = createWindow()
 

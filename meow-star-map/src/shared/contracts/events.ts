@@ -1,0 +1,17 @@
+import { z } from 'zod'
+import { scanCompleteSchema, scannerStatusSchema } from './domains/scanner'
+import { CONTRACT_EVENT, type ContractEventName } from './event-names'
+
+export { CONTRACT_EVENT }
+export type { ContractEventName }
+
+/** 所有主进程推送统一走这一个 IPC 通道，事件名在信封内传递 */
+export const contractEvents = {
+  'scanner:progress': scannerStatusSchema,
+  'scanner:complete': scanCompleteSchema,
+  'media:updated': z.object({ reason: z.string() })
+} satisfies Record<ContractEventName, z.ZodType>
+
+export type ContractEventPayload<K extends ContractEventName> = z.output<(typeof contractEvents)[K]>
+
+export { isKnownEventName as isKnownEvent } from './event-names'

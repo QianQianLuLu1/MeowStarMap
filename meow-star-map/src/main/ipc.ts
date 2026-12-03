@@ -4,8 +4,11 @@ import { channels, isKnownChannel, type ChannelName } from '../shared/contracts/
 import type { PluginInstallResult } from '../shared/contracts/domains/plugins'
 import { CONTRACT_CALL } from '../shared/contracts/registry'
 import type { PluginManifest } from '../shared/plugin-kernel/manifest'
+import type { CategoriesRepository } from './database/repositories/categories-repository'
+import type { MediaRepository } from './database/repositories/media-repository'
 import type { HealthMonitor } from './plugins/health'
 import type { PluginHost } from './plugins/host'
+import type { ScannerManager } from './scanner/scanner-manager'
 
 export interface PluginServices {
   /** 弹文件选择框并从 zip 安装；用户取消返回 cancelled */
@@ -14,17 +17,24 @@ export interface PluginServices {
   readEntry(name: string): { source: string; manifest: PluginManifest }
 }
 
+export interface DataServices {
+  media: MediaRepository
+  categories: CategoriesRepository
+  scanner: ScannerManager
+}
+
 export interface IpcDeps {
   host: PluginHost
   monitor: HealthMonitor
   plugins: PluginServices
+  data: DataServices
   /** 主进程日志（冒烟模式据此观察 ui-ready） */
   log: (message: string) => void
 }
 
 type ParsedInput<K extends ChannelName> = z.output<(typeof channels)[K]['input']>
 
-function run(deps: IpcDeps, channel: ChannelName, input: unknown): unknown {
+async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise<unknown> {
   switch (channel) {
     case 'plugins:list':
       return deps.host.list()
@@ -57,6 +67,81 @@ function run(deps: IpcDeps, channel: ChannelName, input: unknown): unknown {
       deps.log(`[health] plugin-error plugin=${plugin} action=${action}`)
       return { action }
     }
+    case 'media:list':
+      return deps.data.media.list(input as ParsedInput<'media:list'>)
+    case 'media:get': {
+      const { id } = input as ParsedInput<'media:get'>
+      const file = deps.data.media.get(id)
+      if (!file) throw new Error('媒体不存在')
+      return file
+    }
+    case 'media:set-favorite': {
+      const { id, favorite } = input as ParsedInput<'media:set-favorite'>
+      await deps.data.media.setFavorite(id, favorite)
+      return { updated: true as const }
+    }
+    case 'media:set-rating': {
+      const { id, rating } = input as ParsedInput<'media:set-rating'>
+      await deps.data.media.setRating(id, rating)
+      return { updated: true as const }
+    }
+    case 'media:set-category': {
+      const { id, categoryId } = input as ParsedInput<'media:set-category'>
+      await deps.data.media.setCategory(id, categoryId)
+      return { updated: true as const }
+    }
+    case 'media:trash': {
+      const { ids } = input as ParsedInput<'media:trash'>
+      return { affected: await deps.data.media.trash(ids) }
+    }
+    case 'media:restore': {
+      const { ids } = input as ParsedInput<'media:restore'>
+      return { affected: await deps.data.media.restore(ids) }
+    }
+    case 'categories:list':
+      return deps.data.categories.list()
+    case 'categories:create': {
+      const category = input as ParsedInput<'categories:create'>
+      return runCategoryAction(async () => ({
+        id: await deps.data.categories.create(category)
+      }))
+    }
+    case 'categories:update': {
+      const { id, ...patch } = input as ParsedInput<'categories:update'>
+      await runCategoryAction(() => deps.data.categories.update(id, patch))
+      return { updated: true as const }
+    }
+    case 'categories:delete': {
+      const { id } = input as ParsedInput<'categories:delete'>
+      await deps.data.categories.delete(id)
+      return { deleted: true as const }
+    }
+    case 'categories:reorder': {
+      const { items } = input as ParsedInput<'categories:reorder'>
+      await deps.data.categories.reorder(items)
+      return { reordered: true as const }
+    }
+    case 'scanner:status':
+      return deps.data.scanner.getStatus()
+    case 'scanner:start': {
+      const { incremental, roots } = input as ParsedInput<'scanner:start'>
+      return deps.data.scanner.start({ incremental, roots })
+    }
+    case 'scanner:stop':
+      return deps.data.scanner.stop()
+    case 'scanner:detect-roots':
+      return deps.data.scanner.detectRoots()
+  }
+}
+
+async function runCategoryAction<T>(action: () => Promise<T>): Promise<T> {
+  try {
+    return await action()
+  } catch (error) {
+    if (error instanceof Error && /UNIQUE constraint failed: categories\.name/.test(error.message)) {
+      throw new Error('分类名称已存在')
+    }
+    throw error
   }
 }
 

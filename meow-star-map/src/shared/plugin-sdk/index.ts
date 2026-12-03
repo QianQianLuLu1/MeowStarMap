@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { isKnownChannel, type ChannelInput, type ChannelName, type ChannelOutput } from '../contracts/index'
+import type { MediaFileDto } from '../contracts/domains/media'
 import type { PluginManifest } from '../plugin-kernel/manifest'
 
 export interface PageContribution {
@@ -28,6 +29,24 @@ export function isSidebarGroup(entry: SidebarEntryContribution): entry is Sideba
   return 'children' in entry
 }
 
+/** 图库视图拿到的数据由宿主提供，视图只负责呈现与交互回调 */
+export interface GalleryViewProps {
+  files: MediaFileDto[]
+  onOpen(file: MediaFileDto): void
+  onToggleFavorite(file: MediaFileDto): void
+  /** 滚动接近底部时请求下一页 */
+  onLoadMore(): void
+  loadingMore: boolean
+}
+
+/** 图库布局策略贡献：grid 为内置默认，后续时间轴/瀑布流等可经插件注册 */
+export interface GalleryViewContribution {
+  id: string
+  label: string
+  component: ComponentType<GalleryViewProps>
+  order?: number
+}
+
 /** 契约调用的渲染层入口（窗口桥由 preload 注入） */
 export async function invoke<K extends ChannelName>(
   channel: K,
@@ -43,6 +62,7 @@ export interface RendererPluginContext {
   manifest: PluginManifest
   registerPage(page: PageContribution): void
   registerSidebarEntry(entry: SidebarEntryContribution): void
+  registerGalleryView(view: GalleryViewContribution): void
   invoke: typeof invoke
 }
 

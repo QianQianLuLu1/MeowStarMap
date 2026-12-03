@@ -21,9 +21,10 @@ main（主进程）                  preload                  renderer（Shell +
 
 ## 插槽与插件规则
 
-- 插槽：`page`、`sidebar.entry`、`settings.section`、`main.handlers`
-- 页面 id 前缀 `core:` 保留给 `core-ui` 类型插件
+- 插槽：`page`、`sidebar.entry`、`gallery.view`、`settings.section`、`main.handlers`（后两者仅清单可声明，注册暂不生效）
+- 页面 id / 视图 id 前缀 `core:` 保留给 `core-ui` 类型插件
 - 插件激活后的贡献先暂存，激活成功才 commit 落地；失败由 Shell 上报 `health:plugin-error`
+- `gallery.view` 让插件注册图库布局（如网格、列表）；宿主注入 `files` 与打开/收藏/加载更多回调，数据获取留在宿主
 
 ## 第三方插件（注册制）
 
@@ -85,11 +86,17 @@ export default {
 
 ```js
 export function activate(ctx) {
-  // ctx.manifest / ctx.registerPage / ctx.registerSidebarEntry / ctx.invoke
+  // ctx.manifest / ctx.registerPage / ctx.registerSidebarEntry / ctx.registerGalleryView / ctx.invoke
 }
 ```
 
 渲染层用 `new Function('MSM_HOST', ...)` 求值入口并读取 `MSM_PLUGIN`，因此渲染层 CSP 放开了 `'unsafe-eval'`；插件贡献同样先暂存、激活成功才 commit。停用/卸载后整窗重载生效。
+
+## 界面与主题
+
+- 外壳按旧版布局复刻：标题栏（`app-drag` 拖拽区）、可折叠侧边栏（220px ↔ 64px，折叠状态存 `msm.ui.sidebar-collapsed`）、主内容区、底部状态栏（插件经 `useShellStatus` 发布状态）。
+- 主题基于 CSS 设计令牌：`src/renderer/src/theme/tokens.css` 定义全部变量，主题包在 `theme/themes/*.css` 中用 `html[data-theme='<id>']` 覆盖；组件只引用令牌，不写死颜色。
+- 主题注册表在 `src/shared/theme/registry.ts`（`default`、`soft-pink-luxury`），控制器 `theme-controller.ts` 负责持久化（`msm.ui.theme`）与切换；新增主题 = 注册 + 导入覆盖文件，后续可直接插件化下发。
 
 ## 健康监测
 
@@ -102,6 +109,7 @@ export function activate(ctx) {
 
 ```bash
 npm install
+npm run rebuild:electron  # 原生模块（better-sqlite3 / sharp）按 Electron ABI 重建
 npm run dev        # electron-vite 开发模式
 npm run build      # 产出 out/main、out/preload、out/renderer
 npm run test       # vitest 单测
@@ -121,12 +129,19 @@ MSM_SMOKE=1 npx electron .
 
 ```
 src/main/          主进程：IPC 契约通道、插件宿主、健康监测、弹窗定责
-src/preload/       预加载桥：仅暴露 window.msm.call
-src/shared/        契约层、插件内核、插件 SDK（三端共享类型）
-src/renderer/      Shell：插件装配、插槽注册表、错误边界
-plugins-builtin/   内置插件（core-ui、example-extension）
+src/main/database/ SQLite 连接与加法式迁移、仓储层、写 worker
+src/main/scanner/  路径分类、根发现、扫描 worker 与编排
+src/main/media/    缩略图服务与 media:// 协议
+src/preload/       预加载桥：window.msm.call / window.msm.on
+src/shared/        契约层、插件内核、插件 SDK、主题注册表、领域常量（三端共享类型）
+src/renderer/      Shell：插件装配、插槽注册表、错误边界、主题令牌
+plugins-builtin/   内置插件（core-ui 含网格图库/详情/外观设置，example-extension 示例）
 ```
 
 ## 当前阶段
 
-第一批交付：框架骨架（契约层 + 插件宿主 + Shell + 默认 UI 插件 + 示例扩展）。图库核心功能（扫描/浏览/导入/删除/收藏/回收站/分类）与真实数据层随模块迁移接入。
+- 框架骨架：契约层 + 插件宿主 + Shell + 默认 UI 插件 + 示例扩展。
+- 数据底座：`{userData}/database/meow_star_map.db` 加法式原地升级、媒体/分类仓储、写 worker、媒体列表/详情/收藏/评分/分类/软删恢复通道。
+- 扫描链路：游戏根发现、官方相册/次级通道、增量扫描、完整性校验、缩略图按需生成与 `media://` 读取。
+- 图库 UI：外壳布局（标题栏/可折叠侧边栏/状态栏）、网格视图（行虚拟化 + 游标分页）、详情覆盖层、收藏切换、主题切换（令牌化 + 注册表），`gallery.view` 插槽已开放。
+- 回收站、分类页、导入链路随后续阶段接入。

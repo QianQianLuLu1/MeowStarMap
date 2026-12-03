@@ -2,6 +2,7 @@ import type { PluginInfo } from '@shared/contracts/domains/plugins'
 import { CORE_SLOT_PREFIX, isCoreSlotId } from '@shared/plugin-kernel/manifest'
 import {
   isSidebarGroup,
+  type GalleryViewContribution,
   type PageContribution,
   type SidebarEntryContribution
 } from '@shared/plugin-sdk'
@@ -12,6 +13,8 @@ export interface RegisteredPage extends PageContribution {
 
 export type RegisteredSidebarEntry = SidebarEntryContribution & { plugin: string }
 
+export type RegisteredGalleryView = GalleryViewContribution & { plugin: string }
+
 const DEFAULT_ORDER = 100
 
 /**
@@ -21,8 +24,14 @@ const DEFAULT_ORDER = 100
 export class SlotRegistry {
   private readonly pages = new Map<string, RegisteredPage>()
   private readonly sidebar: RegisteredSidebarEntry[] = []
+  private readonly galleryViews = new Map<string, RegisteredGalleryView>()
 
-  commit(plugin: PluginInfo, pages: PageContribution[], entries: SidebarEntryContribution[]): void {
+  commit(
+    plugin: PluginInfo,
+    pages: PageContribution[],
+    entries: SidebarEntryContribution[],
+    views: GalleryViewContribution[] = []
+  ): void {
     for (const page of pages) {
       if (!plugin.slots.includes('page')) {
         throw new Error(`插件 ${plugin.name} 未声明 page 插槽，不能注册页面`)
@@ -53,11 +62,25 @@ export class SlotRegistry {
       }
     }
 
+    for (const view of views) {
+      if (!plugin.slots.includes('gallery.view')) {
+        throw new Error(`插件 ${plugin.name} 未声明 gallery.view 插槽，不能注册图库视图`)
+      }
+      if (view.id.length === 0) throw new Error('图库视图 id 不能为空')
+      if (isCoreSlotId(view.id) && plugin.kind !== 'core-ui') {
+        throw new Error(`图库视图 id 前缀 "${CORE_SLOT_PREFIX}" 为内置 UI 插件保留: ${view.id}`)
+      }
+      if (this.galleryViews.has(view.id)) throw new Error(`图库视图 id 冲突: ${view.id}`)
+    }
+
     for (const page of pages) {
       this.pages.set(page.id, { ...page, plugin: plugin.name })
     }
     for (const entry of entries) {
       this.sidebar.push({ ...entry, plugin: plugin.name })
+    }
+    for (const view of views) {
+      this.galleryViews.set(view.id, { ...view, plugin: plugin.name })
     }
   }
 
@@ -71,6 +94,12 @@ export class SlotRegistry {
 
   getSidebar(): RegisteredSidebarEntry[] {
     return [...this.sidebar].sort(
+      (a, b) => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER)
+    )
+  }
+
+  getGalleryViews(): RegisteredGalleryView[] {
+    return [...this.galleryViews.values()].sort(
       (a, b) => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER)
     )
   }

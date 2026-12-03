@@ -1,0 +1,162 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { MediaCursor, MediaFileDto } from '@shared/contracts/domains/media'
+import { invoke } from '@shared/plugin-sdk'
+
+export interface GalleryQuery {
+  mediaSource: 'gallery' | 'all' | 'game' | 'launcher' | 'cloud' | 'local_screenshot'
+  albumKey: string
+  sortBy: 'createdAt' | 'modifiedAt' | 'fileName' | 'fileSize' | 'rating'
+  sortOrder: 'asc' | 'desc'
+}
+
+const PAGE_SIZE = 200
+
+export interface GalleryMediaState {
+  files: MediaFileDto[]
+  total: number | null
+  typeCounts: { image: number; video: number } | null
+  hasMore: boolean
+  loading: boolean
+  loadingMore: boolean
+  error: string | null
+  loadMore(): void
+  reload(): void
+  toggleFavorite(file: MediaFileDto): void
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
+  const [files, setFiles] = useState<MediaFileDto[]>([])
+  const [total, setTotal] = useState<number | null>(null)
+  const [typeCounts, setTypeCounts] = useState<{ image: number; video: number } | null>(null)
+  const [hasMore, setHasMore] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [reloadToken, setReloadToken] = useState(0)
+
+  const cursorRef = useRef<MediaCursor | null>(null)
+  const hasMoreRef = useRef(false)
+  const loadingRef = useRef(false)
+
+  const { mediaSource, albumKey, sortBy, sortOrder } = query
+  const queryKey = `${mediaSource}|${albumKey}|${sortBy}|${sortOrder}`
+
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError(null)
+    loadingRef.current = true
+    invoke('media:list', {
+      page: 0,
+      pageSize: PAGE_SIZE,
+      mediaSource,
+      albumKey,
+      sortBy,
+      sortOrder
+    })
+      .then((result) => {
+        if (cancelled) return
+        setFiles(result.files)
+        cursorRef.current = result.nextCursor
+        hasMoreRef.current = result.hasMore
+        setHasMore(result.hasMore)
+        setTotal(result.total ?? null)
+        setTypeCounts(result.typeCounts ?? null)
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return
+        setError(messageOf(err))
+      })
+      .finally(() => {
+        if (cancelled) return
+        loadingRef.current = false
+        setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [queryKey, mediaSource, albumKey, sortBy, sortOrder, reloadToken])
+
+  // 扫描入库/后台变更后自动刷新首屏（300ms 合并连续事件）
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.msm?.on) return
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const schedule = (): void => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => setReloadToken((token) => token + 1), 300)
+    }
+    const offUpdated = window.msm.on('media:updated', schedule)
+    const offScan = window.msm.on('scanner:complete', schedule)
+    return () => {
+      offUpdated()
+      offScan()
+      if (timer) clearTimeout(timer)
+    }
+  }, [])
+
+  const loadMore = useCallback(() => {
+    const cursor = cursorRef.current
+    if (loadingRef.current || !hasMoreRef.current || !cursor) return
+    loadingRef.current = true
+    setLoadingMore(true)
+    invoke('media:list', {
+      pageSize: PAGE_SIZE,
+      mediaSource,
+      albumKey,
+      sortBy,
+      sortOrder,
+      cursor
+    })
+      .then((result) => {
+        setFiles((prev) => {
+          const seen = new Set(prev.map((file) => file.id))
+          return [...prev, ...result.files.filter((file) => !seen.has(file.id))]
+        })
+        cursorRef.current = result.nextCursor
+        hasMoreRef.current = result.hasMore
+        setHasMore(result.hasMore)
+      })
+      .catch((err: unknown) => setError(messageOf(err)))
+      .finally(() => {
+        loadingRef.current = false
+        setLoadingMore(false)
+      })
+  }, [mediaSource, albumKey, sortBy, sortOrder])
+
+  const reload = useCallback(() => setReloadToken((token) => token + 1), [])
+
+  const toggleFavorite = useCallback(
+    (file: MediaFileDto) => {
+      const next = !file.isFavorite
+      setFiles((prev) =>
+        prev.map((item) => (item.id === file.id ? { ...item, isFavorite: next } : item))
+      )
+      invoke('media:set-favorite', { id: file.id, favorite: next }).catch((err: unknown) => {
+        setFiles((prev) =>
+          prev.map((item) =>
+            item.id === file.id ? { ...item, isFavorite: file.isFavorite } : item
+          )
+        )
+        setError(messageOf(err))
+      })
+    },
+    []
+  )
+
+  return {
+    files,
+    total,
+    typeCounts,
+    hasMore,
+    loading,
+    loadingMore,
+    error,
+    loadMore,
+    reload,
+    toggleFavorite
+  }
+}
