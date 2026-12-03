@@ -15,7 +15,8 @@ main（主进程）                  preload                  renderer（Shell +
 
 - **契约单源**：`src/shared/contracts` 用 zod 定义每个通道的入参/出参；主进程 `contract:call` 统一校验后才执行，渲染层由同一份 schema 派生类型。
 - **插件内核**：`src/shared/plugin-kernel` — Manifest v2 严格校验（名称、版本、kind、engines、slots）、引擎约束（`^x.y.z` / `x.y.z`）、插槽 id 规则。
-- **插件宿主**：`src/main/plugins` — 内置清单、启停状态持久化（`userData/plugins-state.json`，原子写）、健康 watchdog、超时弹窗定责。
+- **插件宿主**：`src/main/plugins` — 内置清单、已注册第三方插件、启停状态持久化（`userData/plugins-state.json`，原子写）、健康 watchdog、超时弹窗定责。
+- **第三方插件（注册制）**：仅经客户端内安装、写入 `userData/plugins/registry.json` 的插件才会加载；不扫描插件目录，避免被随意投放文件注入。
 - **内置插件**：`plugins-builtin/core-ui`（默认 UI，保底不可禁用）、`plugins-builtin/example-extension`（示例扩展）。
 
 ## 插槽与插件规则
@@ -23,6 +24,72 @@ main（主进程）                  preload                  renderer（Shell +
 - 插槽：`page`、`sidebar.entry`、`settings.section`、`main.handlers`
 - 页面 id 前缀 `core:` 保留给 `core-ui` 类型插件
 - 插件激活后的贡献先暂存，激活成功才 commit 落地；失败由 Shell 上报 `health:plugin-error`
+
+## 第三方插件（注册制）
+
+完整插件开发指南（包格式、构建、运行时 API、能力现状）见 [`docs/PLUGIN-DEVELOPMENT.md`](../docs/PLUGIN-DEVELOPMENT.md)。
+
+安装入口在「设置 → 插件管理 → 安装插件」，仅接受 zip 包；安装成功的插件落盘到 `userData/plugins/<name>/` 并登记到 `userData/plugins/registry.json`。只有注册表中的插件会被加载，目录里多出的文件一律忽略。
+
+包结构（`manifest.json` 可位于根目录或单一顶层目录）：
+
+```
+manifest.json
+index.js            # 入口，manifest.entry 可改
+assets/...          # 可选静态文件
+```
+
+`manifest.json` 关键字段（严格校验，未知字段报错）：
+
+```json
+{
+  "name": "com.example.hello",
+  "version": "1.0.0",
+  "kind": "extension",
+  "type": "renderer",
+  "description": "可选",
+  "author": "可选",
+  "engines": { "meowStarMap": "^0.1.0" },
+  "repository": "https://github.com/example/plugin",
+  "entry": "index.js",
+  "slots": ["page", "sidebar.entry"],
+  "signatures": { "author": "<预留>", "marketplace": "<预留>" }
+}
+```
+
+限制：
+
+- `type` 仅支持 `renderer`，`kind` 不得为 `core-ui`，名称不得与内置插件冲突，不可重复安装
+- zip ≤ 20MB，单文件 ≤ 20MB，解压总量 ≤ 100MB，条目 ≤ 1000；拒绝绝对路径、`..`、反斜杠与盘符
+- 入口源码 ≤ 10MB；安装先写临时目录再改名，失败回滚
+
+构建约定（建议 rollup IIFE，React 由宿主注入）：
+
+```js
+export default {
+  input: 'src/index.js',
+  output: {
+    file: 'dist/index.js',
+    format: 'iife',
+    name: 'MSM_PLUGIN',
+    globals: {
+      react: 'MSM_HOST.React',
+      'react/jsx-runtime': 'MSM_HOST.jsxRuntime'
+    }
+  },
+  external: ['react', 'react/jsx-runtime']
+}
+```
+
+插件源码不要直接打包 SDK：契约调用走 `ctx.invoke`，其它 SDK 能力从 `MSM_HOST.sdk` 取。入口需导出：
+
+```js
+export function activate(ctx) {
+  // ctx.manifest / ctx.registerPage / ctx.registerSidebarEntry / ctx.invoke
+}
+```
+
+渲染层用 `new Function('MSM_HOST', ...)` 求值入口并读取 `MSM_PLUGIN`，因此渲染层 CSP 放开了 `'unsafe-eval'`；插件贡献同样先暂存、激活成功才 commit。停用/卸载后整窗重载生效。
 
 ## 健康监测
 

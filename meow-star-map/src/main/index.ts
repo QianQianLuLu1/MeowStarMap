@@ -1,14 +1,18 @@
 import path from 'node:path'
-import { app, BrowserWindow, shell } from 'electron'
-import { registerContractHandlers } from './ipc'
+import { app, BrowserWindow, dialog, shell } from 'electron'
+import { registerContractHandlers, type PluginServices } from './ipc'
+import { BUILTIN_PLUGINS } from './plugins/builtin'
 import { createDialogTimeoutResolver } from './plugins/dialogs'
+import { ExternalPluginStore } from './plugins/external-store'
 import { HealthMonitor, type HealthDecision, type HealthTarget } from './plugins/health'
 import { PluginHost } from './plugins/host'
+import { installFromZip, readPluginEntry, uninstallPlugin } from './plugins/installer'
 import { PluginStateStore } from './plugins/registry-store'
 
 const SMOKE = process.env.MSM_SMOKE === '1'
 const UI_READY_TIMEOUT_MS = 20_000
 const DIALOG_TIMEOUT_MS = 30_000
+const BUILTIN_NAMES = new Set(BUILTIN_PLUGINS.map((manifest) => manifest.name))
 
 // 未打包运行（dev/冒烟）与正式安装版隔离 userData：
 // 已安装旧版的 userData 同名（%APPDATA%/meow-star-map），调试不得写入其目录
@@ -59,14 +63,57 @@ function createWindow(): BrowserWindow {
 }
 
 app.whenReady().then(() => {
-  const store = new PluginStateStore(path.join(app.getPath('userData'), 'plugins-state.json'))
-  const host = new PluginHost(store, {
-    appVersion: app.getVersion(),
-    onCoreUiRollback: (reason) => {
-      log(`[health] core-ui rollback: ${reason}`)
-      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.reload()
+  const stateStore = new PluginStateStore(
+    path.join(app.getPath('userData'), 'plugins-state.json')
+  )
+  const externalStore = new ExternalPluginStore(path.join(app.getPath('userData'), 'plugins'))
+  const host = new PluginHost(
+    stateStore,
+    {
+      appVersion: app.getVersion(),
+      onCoreUiRollback: (reason) => {
+        log(`[health] core-ui rollback: ${reason}`)
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.reload()
+      }
+    },
+    externalStore
+  )
+
+  const plugins: PluginServices = {
+    async install() {
+      const options = {
+        title: '安装插件',
+        filters: [{ name: '插件包', extensions: ['zip'] }],
+        properties: ['openFile' as const]
+      }
+      const picked = mainWindow
+        ? await dialog.showOpenDialog(mainWindow, options)
+        : await dialog.showOpenDialog(options)
+      const zipPath = picked.filePaths[0]
+      if (picked.canceled || !zipPath) {
+        return { status: 'cancelled' }
+      }
+      const manifest = installFromZip(zipPath, externalStore, {
+        reservedNames: BUILTIN_NAMES
+      })
+      host.refreshExternal()
+      const info = host.get(manifest.name)
+      if (!info) throw new Error(`安装后未找到插件：${manifest.name}`)
+      log(`[plugins] installed ${manifest.name}@${manifest.version}`)
+      return { status: 'installed', plugin: info }
+    },
+    uninstall(name) {
+      uninstallPlugin(externalStore, name)
+      host.forget(name)
+      host.refreshExternal()
+      log(`[plugins] uninstalled ${name}`)
+    },
+    readEntry(name) {
+      const manifest = externalStore.get(name)
+      if (!manifest) throw new Error(`插件未注册：${name}`)
+      return { source: readPluginEntry(externalStore, name), manifest }
     }
-  })
+  }
 
   // 冒烟模式不弹交互窗：直接按异常处置，保证无人值守可跑
   const onTimeout = SMOKE
@@ -85,7 +132,7 @@ app.whenReady().then(() => {
     }
   })
 
-  registerContractHandlers({ host, monitor, log })
+  registerContractHandlers({ host, monitor, plugins, log })
 
   mainWindow = createWindow()
 

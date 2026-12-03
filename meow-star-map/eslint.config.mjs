@@ -1,7 +1,15 @@
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['out/', 'dist/', 'node_modules/'] },
+  {
+    ignores: [
+      'out/',
+      'dist/',
+      'node_modules/',
+      'installer/dist/',
+      'installer/src-tauri/target/'
+    ]
+  },
   ...tseslint.configs.recommended,
   {
     rules: {

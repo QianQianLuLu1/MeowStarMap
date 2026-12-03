@@ -3,10 +3,13 @@ import {
   isSidebarGroup,
   invoke,
   type PageContribution,
+  type RendererPlugin,
   type RendererPluginContext,
   type SidebarEntryContribution
 } from '@shared/plugin-sdk'
+import type { PluginInfo } from '@shared/contracts/domains/plugins'
 import { BUILTIN_RENDERER_PLUGINS } from './builtin-registry'
+import { evaluatePluginBundle } from './plugin-loader'
 import { PluginErrorBoundary } from './shell/PluginErrorBoundary'
 import {
   SlotRegistry,
@@ -42,6 +45,15 @@ function firstPageId(sidebar: RegisteredSidebarEntry[]): string | null {
   return null
 }
 
+/** 内置插件走静态装配表；第三方插件按注册表读取入口源码后求值 */
+async function loadRendererPlugin(info: PluginInfo): Promise<RendererPlugin> {
+  const builtin = BUILTIN_RENDERER_PLUGINS[info.name]
+  if (builtin) return builtin()
+  if (info.builtin) throw new Error('未找到内置加载器（静态装配表缺失）')
+  const { source, manifest } = await invoke('plugins:read-entry', { name: info.name })
+  return { manifest, ...evaluatePluginBundle(source) }
+}
+
 /** 逐个激活已启用插件：贡献暂存 → commit → 上报 ui-ready；失败即时上报异常 */
 async function activatePlugins(): Promise<
   Pick<ShellState, 'pages' | 'sidebar' | 'activePageId'>
@@ -51,16 +63,8 @@ async function activatePlugins(): Promise<
 
   for (const info of plugins) {
     if (!info.enabled || info.type !== 'renderer') continue
-    const loader = BUILTIN_RENDERER_PLUGINS[info.name]
-    if (!loader) {
-      await invoke('health:plugin-error', {
-        plugin: info.name,
-        message: '未找到内置加载器（静态装配表缺失）'
-      })
-      continue
-    }
     try {
-      const plugin = await loader()
+      const plugin = await loadRendererPlugin(info)
       const stagedPages: PageContribution[] = []
       const stagedEntries: SidebarEntryContribution[] = []
       const ctx: RendererPluginContext = {

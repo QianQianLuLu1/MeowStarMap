@@ -1,6 +1,7 @@
 import type { PluginInfo } from '../../shared/contracts/domains/plugins'
 import { satisfiesEngine, type PluginManifest } from '../../shared/plugin-kernel/manifest'
 import { BUILTIN_PLUGINS } from './builtin'
+import type { ExternalRegistry } from './external-store'
 import type { PluginStateFile, PluginStateStore } from './registry-store'
 
 export interface PluginHostOptions {
@@ -12,20 +13,39 @@ export interface PluginHostOptions {
 export type AbnormalAction = 'disabled' | 'rollback' | 'none'
 
 /**
- * 主进程插件宿主：内置清单 + 启停状态 + 异常处置。
+ * 主进程插件宿主：内置清单 + 已注册第三方插件 + 启停状态 + 异常处置。
  * - core-ui：恒启用、不可禁用；异常走回滚回调。
  * - extension：可启停；异常自动禁用并持久化 disabledReason。
+ * 第三方插件仅来自受管注册表，不做目录发现。
  */
 export class PluginHost {
   private readonly manifests = new Map<string, PluginManifest>()
+  private readonly builtinNames = new Set<string>()
   private state: PluginStateFile
 
   constructor(
     private readonly store: PluginStateStore,
-    private readonly options: PluginHostOptions
+    private readonly options: PluginHostOptions,
+    private readonly external?: ExternalRegistry
   ) {
     this.state = store.load()
+    this.rebuild()
+  }
+
+  /** 安装/卸载第三方插件后重建清单 */
+  refreshExternal(): void {
+    this.rebuild()
+  }
+
+  private rebuild(): void {
+    this.manifests.clear()
+    this.builtinNames.clear()
     for (const manifest of BUILTIN_PLUGINS) {
+      this.manifests.set(manifest.name, manifest)
+      this.builtinNames.add(manifest.name)
+    }
+    for (const manifest of this.external?.list() ?? []) {
+      if (this.builtinNames.has(manifest.name) || manifest.kind === 'core-ui') continue
       this.manifests.set(manifest.name, manifest)
     }
   }
@@ -53,8 +73,10 @@ export class PluginHost {
       kind: manifest.kind,
       type: manifest.type,
       enabled,
-      builtin: true,
+      builtin: this.builtinNames.has(manifest.name),
       slots: manifest.slots,
+      ...(manifest.description ? { description: manifest.description } : {}),
+      ...(manifest.author ? { author: manifest.author } : {}),
       ...(disabledReason ? { disabledReason } : {})
     }
   }
@@ -77,6 +99,13 @@ export class PluginHost {
     this.state[name] = enabled ? { enabled: true } : { enabled: false, disabledReason: '已被用户禁用' }
     this.store.save(this.state)
     return this.buildInfo(manifest)
+  }
+
+  /** 插件卸载后清理启停状态 */
+  forget(name: string): void {
+    if (!this.state[name]) return
+    delete this.state[name]
+    this.store.save(this.state)
   }
 
   /** 插件异常处置：core-ui 回滚保底；扩展插件禁用并持久化原因 */

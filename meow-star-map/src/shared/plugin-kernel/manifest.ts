@@ -19,15 +19,45 @@ export const pluginManifestSchema = z
     kind: z.enum(PLUGIN_KINDS),
     type: z.enum(PLUGIN_TYPES),
     description: z.string().max(200).optional(),
+    author: z.string().max(100).optional(),
+    homepage: z.string().url().optional(),
+    /** 原作者代码仓库地址（可选）；不参与签名校验 */
+    repository: z.string().url().optional(),
+    /**
+     * 预留：插件包签名。
+     * author 为作者对包内容的签名；marketplace 为插件市场校验后签发的白名单签名，
+     * 客户端用内置公钥离线验证（不联网）。v0.1 仅保留字段，不校验。
+     */
+    signatures: z
+      .object({
+        author: z.string().max(8192).optional(),
+        marketplace: z.string().max(8192).optional()
+      })
+      .strict()
+      .optional(),
     engines: z.object({
       meowStarMap: z.string().regex(/^\^?\d+\.\d+\.\d+$/, '仅支持 ^x.y.z 或 x.y.z 形式')
     }),
+    /** 插件包内入口文件（相对包根路径），仅第三方插件使用 */
+    entry: z
+      .string()
+      .max(200)
+      .refine(isSafeRelativePath, '入口必须是包内相对路径')
+      .default('index.js'),
     slots: z.array(z.enum(SLOT_IDS)).default([]),
     permissions: z.array(z.string()).default([])
   })
   .strict()
 
 export type PluginManifest = z.infer<typeof pluginManifestSchema>
+
+/** 包内相对路径：拒绝绝对路径、盘符、反斜杠、空段、`.`、`..` */
+export function isSafeRelativePath(value: string): boolean {
+  if (!value || value.startsWith('/') || value.includes('\\') || /^[A-Za-z]:/.test(value)) {
+    return false
+  }
+  return value.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..')
+}
 
 export function validateManifest(raw: unknown): PluginManifest {
   return pluginManifestSchema.parse(raw)

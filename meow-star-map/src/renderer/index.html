@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- 本地应用无远程内容；unsafe-inline 供 Vite 开发态注入 preamble，收紧留待安全加固阶段 -->
+    <!-- 本地应用无远程内容；unsafe-inline 供 Vite 开发态注入 preamble，unsafe-eval 供第三方插件 IIFE 求值 -->
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+      content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
     />
     <title>喵星图</title>
   </head>

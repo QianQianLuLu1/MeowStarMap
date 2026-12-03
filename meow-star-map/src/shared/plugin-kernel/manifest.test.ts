@@ -31,6 +31,29 @@ describe('validateManifest', () => {
     expect(() => validateManifest({ ...valid, version: '1.0' })).toThrow()
   })
 
+  it('接受预留签名字段（v0.1 仅保留不校验）', () => {
+    const manifest = validateManifest({
+      ...valid,
+      signatures: { author: 'author-sig', marketplace: 'market-sig' }
+    })
+    expect(manifest.signatures).toEqual({ author: 'author-sig', marketplace: 'market-sig' })
+  })
+
+  it('拒绝非法签名字段', () => {
+    expect(() => validateManifest({ ...valid, signatures: { author: 1 } })).toThrow()
+    expect(() => validateManifest({ ...valid, signatures: { extra: 'x' } })).toThrow()
+    expect(() => validateManifest({ ...valid, signatures: 'sig' })).toThrow()
+  })
+
+  it('接受可选仓库地址并校验 URL', () => {
+    const manifest = validateManifest({
+      ...valid,
+      repository: 'https://github.com/example/meow-star-map-plugin'
+    })
+    expect(manifest.repository).toBe('https://github.com/example/meow-star-map-plugin')
+    expect(() => validateManifest({ ...valid, repository: 'not-a-url' })).toThrow()
+  })
+
   it('拒绝未知字段（strict）', () => {
     expect(() => validateManifest({ ...valid, extra: true })).toThrow()
   })

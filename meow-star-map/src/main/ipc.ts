@@ -1,13 +1,23 @@
 import { ipcMain } from 'electron'
 import { z } from 'zod'
 import { channels, isKnownChannel, type ChannelName } from '../shared/contracts/index'
+import type { PluginInstallResult } from '../shared/contracts/domains/plugins'
 import { CONTRACT_CALL } from '../shared/contracts/registry'
+import type { PluginManifest } from '../shared/plugin-kernel/manifest'
 import type { HealthMonitor } from './plugins/health'
 import type { PluginHost } from './plugins/host'
+
+export interface PluginServices {
+  /** 弹文件选择框并从 zip 安装；用户取消返回 cancelled */
+  install(): Promise<PluginInstallResult>
+  uninstall(name: string): void
+  readEntry(name: string): { source: string; manifest: PluginManifest }
+}
 
 export interface IpcDeps {
   host: PluginHost
   monitor: HealthMonitor
+  plugins: PluginServices
   /** 主进程日志（冒烟模式据此观察 ui-ready） */
   log: (message: string) => void
 }
@@ -21,6 +31,17 @@ function run(deps: IpcDeps, channel: ChannelName, input: unknown): unknown {
     case 'plugins:set-enabled': {
       const { name, enabled } = input as ParsedInput<'plugins:set-enabled'>
       return deps.host.setEnabled(name, enabled)
+    }
+    case 'plugins:install':
+      return deps.plugins.install()
+    case 'plugins:uninstall': {
+      const { name } = input as ParsedInput<'plugins:uninstall'>
+      deps.plugins.uninstall(name)
+      return { ok: true as const }
+    }
+    case 'plugins:read-entry': {
+      const { name } = input as ParsedInput<'plugins:read-entry'>
+      return deps.plugins.readEntry(name)
     }
     case 'health:ui-ready': {
       const { plugin } = input as ParsedInput<'health:ui-ready'>

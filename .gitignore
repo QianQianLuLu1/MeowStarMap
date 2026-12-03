@@ -28,6 +28,7 @@ storybook-static/
 *.log
 *.err
 logs/
+NVIDIA Corporation/
 
 # ===== 运行时数据（SQLite 数据库等，不入仓） =====
 *.db

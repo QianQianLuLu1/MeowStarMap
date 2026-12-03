@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { PluginHost } from './host'
 import type { PluginStateFile, PluginStateStore } from './registry-store'
+import type { PluginManifest } from '../../shared/plugin-kernel/manifest'
+import type { ExternalRegistry } from './external-store'
 
 class MemoryStore {
   state: PluginStateFile = {}
@@ -16,14 +18,30 @@ class MemoryStore {
 
 const CORE = 'meow-star-map.core-ui'
 const EXT = 'meow-star-map.example-extension'
+const THIRD = 'com.example.third-party'
 
-function createHost(appVersion = '0.1.0') {
+function thirdPartyManifest(overrides: Partial<PluginManifest> = {}): PluginManifest {
+  return {
+    name: THIRD,
+    version: '1.0.0',
+    kind: 'extension',
+    type: 'renderer',
+    engines: { meowStarMap: '^0.1.0' },
+    entry: 'index.js',
+    slots: ['page'],
+    permissions: [],
+    ...overrides
+  }
+}
+
+function createHost(appVersion = '0.1.0', external?: ExternalRegistry) {
   const store = new MemoryStore()
   const onCoreUiRollback = vi.fn()
-  const host = new PluginHost(store as unknown as PluginStateStore, {
-    appVersion,
-    onCoreUiRollback
-  })
+  const host = new PluginHost(
+    store as unknown as PluginStateStore,
+    { appVersion, onCoreUiRollback },
+    external
+  )
   return { host, store, onCoreUiRollback }
 }
 
@@ -82,5 +100,56 @@ describe('PluginHost', () => {
   it('未知插件 markAbnormal 返回 none', () => {
     const { host } = createHost()
     expect(host.markAbnormal('not-exist', 'x')).toBe('none')
+  })
+
+  it('合并已注册第三方插件：builtin=false，可启停并持久化', () => {
+    const external: ExternalRegistry = {
+      list: () => [thirdPartyManifest({ description: '示例', author: 'tester' })],
+      get: (name) => (name === THIRD ? thirdPartyManifest() : undefined)
+    }
+    const { host, store } = createHost('0.1.0', external)
+    expect(host.list().map((p) => p.name)).toContain(THIRD)
+    expect(host.get(THIRD)).toMatchObject({
+      builtin: false,
+      enabled: true,
+      description: '示例',
+      author: 'tester'
+    })
+    host.setEnabled(THIRD, false)
+    expect(store.state[THIRD]).toEqual({ enabled: false, disabledReason: '已被用户禁用' })
+  })
+
+  it('第三方插件不兼容引擎时禁用；core-ui 声明被忽略', () => {
+    const external: ExternalRegistry = {
+      list: () => [
+        thirdPartyManifest(),
+        thirdPartyManifest({ name: 'com.example.fake-core', kind: 'core-ui' })
+      ],
+      get: () => undefined
+    }
+    const { host } = createHost('0.2.0', external)
+    expect(host.get(THIRD)).toMatchObject({
+      enabled: false,
+      disabledReason: '与当前应用版本（0.2.0）不兼容'
+    })
+    expect(host.get('com.example.fake-core')).toBeNull()
+  })
+
+  it('refreshExternal 感知注册变化并清理状态', () => {
+    const manifests: PluginManifest[] = []
+    const external: ExternalRegistry = {
+      list: () => [...manifests],
+      get: (name) => manifests.find((m) => m.name === name)
+    }
+    const { host } = createHost('0.1.0', external)
+    expect(host.get(THIRD)).toBeNull()
+    manifests.push(thirdPartyManifest())
+    host.refreshExternal()
+    expect(host.get(THIRD)).toMatchObject({ builtin: false })
+    host.setEnabled(THIRD, false)
+    manifests.length = 0
+    host.refreshExternal()
+    host.forget(THIRD)
+    expect(host.get(THIRD)).toBeNull()
   })
 })
