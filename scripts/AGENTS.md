@@ -50,13 +50,6 @@
 | `check-i18n-keys.ts`       | `npm run i18n:check`           | 对比所有 locale 文件与 zh-CN.json 的 key 对齐                                                        |
 | `sync-i18n-keys.ts`        | `npm run sync-i18n-keys`       | 以 zh-CN.json 为基线同步 key：缺失 key 以空串补齐到其他 locale，多余 key 删除（落地前自行确认 diff） |
 
-### 技术债管理（`debt/`）
-
-| 文件                           | 调用方式              | 职责                                               |
-| ------------------------------ | --------------------- | -------------------------------------------------- |
-| `debt/check-debt-fix.ts`       | `npm run debt:check`  | PR 变更文件命中技术债时输出 CI 提醒（始终 exit 0） |
-| `debt/create-github-issues.ts` | `npm run debt:issues` | 批量创建技术债 GitHub Issue 并回填 issue 号        |
-
 ### 性能测试（`perf-test/`）
 
 | 文件                              | 调用方式                     | 职责                                                                                  |
@@ -187,7 +180,6 @@
 | `npm run i18n:extract-legacy`  | 提取硬编码中文                                                                                     |
 | `npm run i18n:prune-whitelist` | 白名单瘦身                                                                                         |
 | `npm run i18n:codemod`         | i18n 自动改写                                                                                      |
-| `npm run debt:issues`          | 批量创建技术债 Issue                                                                               |
 | `npm run perf:save-baseline`   | 保存性能基线（`--env dev\|ci` 选段、`--samples` 多样取中位数、`--dry-run` 预览）                   |
 | `npm run perf:readings`        | 把最近一次性能实测读数打成一行 CI 注解（只读；供免鉴权取回 ci 段采样）                             |
 

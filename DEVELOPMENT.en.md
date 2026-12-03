@@ -1098,7 +1098,7 @@ you no longer need.
 
 - [README.md](README.md): project overview and features
 - [ARCHITECTURE.md](ARCHITECTURE.md): detailed architecture document
-- [docs/tutorial/用户使用教程.md](docs/tutorial/用户使用教程.md): user guide (Chinese)
+- User guide (Chinese): archived with the gate repo (`NikkiGallery-Gates/docs/tutorial/`): user guide (Chinese)
 - [docs/IPC_CONTRACT.md](docs/IPC_CONTRACT.md): IPC contract spec
 - [docs/PLUGIN_API.md](docs/PLUGIN_API.md): plugin API reference
 - [docs/CODING_CONVENTIONS.md](docs/CODING_CONVENTIONS.md): the four hard coding conventions and the verify/commit contract (single source of truth)

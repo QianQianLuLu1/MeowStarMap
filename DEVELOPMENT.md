@@ -962,7 +962,7 @@ npm run build-storybook
 ### 8.3 编写与维护约定（摘要）
 
 - 新增 / 重大修改组件必须随提交附带故事（`docs/组件文档规范.md` §6 增量规则）；
-- 组件在 story 中应保持真实状态，不得硬造假数据掩盖缺陷；源码级问题登记 `docs/技术债清单.md`；
+- 组件在 story 中应保持真实状态，不得硬造假数据掩盖缺陷；源码级问题走 GitHub Issue（标签 `debt`）；
 - 验收基线：带故事的组件在 addon-a11y 面板中零 `serious`/`critical` 违规（实测记录见 `docs/storybook/accessibility.mdx`）。
 
 ---
@@ -1077,11 +1077,11 @@ npm run build-storybook
 
 - [README.md](README.md)：项目简介与功能特性
 - [ARCHITECTURE.md](ARCHITECTURE.md)：架构文档（详细版）
-- [docs/tutorial/用户使用教程.md](docs/tutorial/用户使用教程.md)：用户使用指南
+- 用户使用指南：随门禁仓库归档（`NikkiGallery-Gates/docs/tutorial/`）
 - [docs/IPC_CONTRACT.md](docs/IPC_CONTRACT.md)：IPC 契约规范
 - [docs/PLUGIN_API.md](docs/PLUGIN_API.md)：插件 API 参考
 - [docs/CODING_CONVENTIONS.md](docs/CODING_CONVENTIONS.md)：四条硬性编码约定与校验/提交口径（唯一真相源）
-- [docs/技术债清单.md](docs/技术债清单.md)：技术债台账
+- 技术债台账：已停用，改走 GitHub Issue（`debt` 标签）
 - [docs/Storybook使用指南.md](docs/Storybook使用指南.md)：组件文档站使用说明
 - [docs/sync-integration/](docs/sync-integration/)：NikkiSync 同步集成的阶段计划与审计报告（17 份 md：16 份计划/报告 + 1 份索引，属设计真相源；文中路径混指本仓与上游仓，见各文件首部「路径作用域」声明）
 - [docs/archive/项目架构全景.md](docs/archive/项目架构全景.md)：项目架构全景（零基础导读）——`docs/archive/` 被 `.gitignore` 排除，仅本机留存，不入仓

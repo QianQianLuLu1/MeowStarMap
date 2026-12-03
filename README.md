@@ -126,7 +126,7 @@ src/
 - [CHANGELOG.md](CHANGELOG.md) — 变更日志
 - [docs/](docs/) — IPC 契约、插件 API、排障手册等
 - [docs/Storybook使用指南.md](docs/Storybook使用指南.md) — 组件文档站（`npm run storybook` 启动，端口 6006）
-- [docs/tutorial/用户使用教程.md](docs/tutorial/用户使用教程.md) — 面向玩家的图文使用教程
+- 用户图文教程：随门禁仓库归档（`NikkiGallery-Gates/docs/tutorial/`）
 
 ### 开发者信息 / 作者与社交平台
 
@@ -259,7 +259,7 @@ src/
 - [CHANGELOG.md](CHANGELOG.md) — Changelog
 - [docs/](docs/) — IPC contracts, plugin API, troubleshooting, and more
 - [docs/Storybook使用指南.md](docs/Storybook使用指南.md) — Component docs site (`npm run storybook`, port 6006)
-- [docs/tutorial/用户使用教程.md](docs/tutorial/用户使用教程.md) — Illustrated user guide (in Chinese)
+- Illustrated user guide (in Chinese): archived with the gate repo (`NikkiGallery-Gates/docs/tutorial/`)
 
 ### Developer Info / Author & Social Platforms
 

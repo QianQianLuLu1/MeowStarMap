@@ -70,7 +70,6 @@
     "i18n:prune-whitelist": "tsx scripts/i18n/prune-whitelist.ts",
     "i18n:codemod": "tsx scripts/i18n/codemod.ts",
     "sync-i18n-keys": "tsx scripts/sync-i18n-keys.ts",
-    "debt:issues": "tsx scripts/debt/create-github-issues.ts",
     "verify:release": "node scripts/verify-release-artifacts.mjs --require-nsis",
     "generate:update-feed": "tsx scripts/generate-update-feed.ts",
     "link:nikkisync": "tsx scripts/link-nikkisync.ts",

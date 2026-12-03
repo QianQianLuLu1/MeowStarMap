@@ -12,7 +12,7 @@
 
 # 项目编码约定（Project Conventions）
 
-适用范围：本仓库全部代码改动。以下六条约定为**硬性规则**，PR 与自动化检查会拒绝违反项。若确需例外，必须在改动处附中文注释说明原因、影响面与回滚方案，并在 `docs/技术债清单.md` 登记。
+适用范围：本仓库全部代码改动。以下六条约定为**硬性规则**，PR 与自动化检查会拒绝违反项。若确需例外，必须在改动处附中文注释说明原因、影响面与回滚方案，并在 GitHub Issue（标签 `debt`） 登记。
 
 ---
 
@@ -126,7 +126,7 @@
 - 行尾口径沿用既有约定，不另起炉灶：`.prettierrc` 固定 `endOfLine: "lf"`，git index 恒为 LF；本机 `core.autocrlf=true` 只影响工作区表现，不改变提交内容。因此脚本化的只读格式检查必须传 `prettier --check --end-of-line auto`——**该参数只豁免行尾，不豁免 BOM**。
 - 编码与行尾约定**只此一套口径**：仓库不新增 `.gitattributes`，避免与上一段的 `--end-of-line auto` 形成两套判定（若将来改为固定 LF，必须同时去掉 `--end-of-line auto`，否则真实行尾违规会被放过）。
 
-**允许的例外**（须附中文注释说明原因、影响面与回滚方案，并在 `docs/技术债清单.md` 登记）
+**允许的例外**（须附中文注释说明原因、影响面与回滚方案，并在 GitHub Issue（标签 `debt`） 登记）
 
 - **当前无例外。** 曾存在的唯一例外——11 个 `src/renderer/components/common/*.test.tsx` 在 HEAD 中带 BOM、于 `eslint.config.js` 测试/stories 豁免块降为 `warn`（登记为 DEBT-030）——已于 **2026-10-21 全量清偿**：`npx eslint --fix` 剥除 BOM 后删除该降级行，测试文件与非测试源码同受 `error` 硬阻断，`npx eslint .` 实测 0 error / 0 warning。该条目在 `docs/debt-registry.json` 保留为 `status: "done"`，明细见 `docs/技术债清单.md` §13；防复发由 `scripts/__tests__/source-encoding.test.ts` 钉住：tracked 文件零 BOM + 不得再现降级行 + 全局 error 规则不得被顺手删。
 
@@ -151,7 +151,7 @@
 - 落档结果要在 `scripts/__tests__/path-semantics-guard.test.ts` 的登记表里登记（PINNED / DIALECT / HOST_IO 三张表，HOST_IO 每条须带真实理由）。新增文件若引入了 win32 钉或方言引用而未登记，该守卫即红。
 - 验证口径：**「装置全绿 + 真宿主全绿」才是 Linux 全绿的充分证据**，只看其一都不算。装置是 `npm run test:ci-linux`（配置 `vitest.ci-linux.config.ts`、装配 `tests/ci-linux.setup.ts`），它补齐宿主身份四轴（path 绑定、`process.platform`、`cwd`/`homedir`/`tmpdir`、容器根不可写 + `fileURLToPath` 落点），其有效性由 `src/main/utils/ci-linux-emulation.test.ts` 逐轴自检。
 
-**允许的例外**（须附中文注释说明原因、影响面与回滚方案，并在 `docs/技术债清单.md` 登记）
+**允许的例外**（须附中文注释说明原因、影响面与回滚方案，并在 GitHub Issue（标签 `debt`） 登记）
 
 - 渲染层与共享层不接触磁盘路径语义，`src/renderer/**`、`src/shared/**` 不适用本条；主进程里纯 IO 拼接（如 `path.join(cacheDir, name)` 后立刻 `writeFile`）属第 2 档，无需登记为钉。
 - 测试文件若用 `require('path')` 造期望值，会绕过 `vi.mock('path')` 与装置（装置里取到 win32 而 CI 取到 posix ⇒ 假红灯）。期望值必须用与被测代码**同一绑定**的 `import` 形式，或显式 `path.win32`。
@@ -174,5 +174,5 @@
 - 修改 IPC / 错误码 / 主题变量时，PR 描述必须列出：受影响的通道清单、`docs/IPC_CONTRACT.md` 是否更新、是否有 i18n key 新增（`npm run gate -- i18n:guard`）。
 - `CHANGELOG.md` 的版本节引用当轮取证时**只写 commit 短哈希，不得写 `docs/plans/**` 路径**。`scripts/check-changelog-release.ts` 只校验 package 版本节唯一存在与 `[Unreleased]` 无待发布条目，不自动核对 Git diff 的条目覆盖；每条出货改动仍须由审查流程人工归入对应版本节。若版本节点名引用轮次快照路径，该快照一落盘就自带外部入站引用，`docs/plans/` 因此每轮只增不减。历史行里已存在的路径引用**保留不改**（它们是当轮审计轨迹的一部分，改了等于销毁取证），只从新增行起执行本规则；轮次结论以 CHANGELOG 版本节与 `git log` 为准，不在 CHANGELOG 里复述计划路径。
   - **轮次快照清理判据**（原受跟踪归档台账 §1，归档区已于 2026-11-26 清理、文件物理删除）：满足以下全部条件即可删除——① 对外零入站引用（`git -c core.quotePath=false grep -l -F <basename>`，注意中文名在默认 quotepath 下转义、纯否定 pathspec 会让 `git grep` 静默返回空）；② 文内已自声明结案/已交付（「未 amend ≠ 未回填」，不得用创建后是否被改动判断）；③ 实质结论已被 CHANGELOG 或 `git log` 覆盖，且不是任何决策/机制/唯一开放待办的唯一出处。命中任一逆向否决项则必留：被测试 `read()`/`existsSync()` 钉住、是机制/契约/裁示的唯一出处、状态仍为待确认/执行中。
-  - **引用改写后的扫描盲区**：`docs:links`（`scripts/check-md-links.ts`）只检查被跟踪 `.md`，对源码注释、`.github/workflows/build.yml`、`docs/debt-registry.json`、`.cs` 等非 md 指针失明；移动/删除快照时须另跑 `git -c core.quotePath=false grep -nE 'docs/plans/' -- ':!*.md'` 逐条改写。
+  - **引用改写后的扫描盲区**：`docs:links`（门禁仓库的 `check-md-links.ts`）只检查被跟踪 `.md`，对源码注释、`.github/workflows/build.yml`、`docs/debt-registry.json`、`.cs` 等非 md 指针失明；移动/删除快照时须另跑 `git -c core.quotePath=false grep -nE 'docs/plans/' -- ':!*.md'` 逐条改写。
 - Commit message 遵循 Conventional Commits（`feat:` / `fix:` / `refactor:` / `chore:` / `docs:`）。

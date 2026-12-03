@@ -214,6 +214,12 @@ npm run gate:all        # 只有提 PR 前才需要（门禁在独立项目里�
 - 远端：`upstream` = `QianQianLuLu1/MeowStarMap`（主仓库，原名 NikkiGallery，旧地址 302 跳转），`origin` = `Utaoki-henji/NikkiGallery`（fork）。2.3.6 与 2.5.x 两条历史线**无共同祖先**，不要直接 merge。
 - 文档同步：`CHANGELOG.md` 版本节只写 commit 短哈希、**不写 `docs/plans/**` 路径**；版本变更要同步 5 处版本声明位（`package.json`、lock 根、lock `packages[""]`、preview mock、`release/latest.yml`）。
 
+## 文档边界与缺陷跟踪
+
+- **`docs/` 只放开发相关文档**：契约（IPC / 插件 API）、编码规范、i18n 基线与修复 SOP、同步设计、Storybook 规范、安装与迁移兼容、排障笔记、开发计划（`docs/plans/`）。
+- 非开发类资料（发布说明与配图、用户教程、取证报告、性能记录、历史技术债台账）已归档到门禁仓库 `NikkiGallery-Gates/docs/`，**不再在本仓维护**。
+- **缺陷 / 技术债 / 已知问题一律开 GitHub Issue**（主仓库 `QianQianLuLu1/MeowStarMap`，标签 `bug` / `debt` / `known-issue`），修复 PR 里写 `Closes #<n>`。本仓不再有本地台账，也不再跑技术债检查门禁。
+
 ## 编码约定
 
 - TypeScript `strict: true`；主进程与脚本有独立 tsconfig。
