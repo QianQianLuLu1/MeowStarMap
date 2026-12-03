@@ -26,8 +26,10 @@ const e2eDir = path.join(repoRoot, 'e2e')
 
 /**
  * launch + firstWindow + 一次 domcontentloaded 的最短成本预留：
- * helpers.ts 的 launch 上限 30s、探针/smoke 的 domcontentloaded 各 15s。
- * 等待值必须留出这段余量，否则「等待跑满」与「用例被杀」之间没有可区分空间。
+ * 打包态 helpers.ts 的 launch 上限现为 90s（Defender 云查杀下冷启可达 70s），
+ * 探针/smoke 的 domcontentloaded 各 15s。本值刻意保持粗粒度——它只用来在
+ * 「等待跑满」与「用例被杀」之间留可区分空间，launch 预算本身由 helpers 与
+ * playwright.config 的 120s 用例预算共同约束，不在这里重复建模。
  */
 const SETUP_MARGIN_MS = 15_000
 
@@ -173,7 +175,10 @@ describe('e2e 超时预算：显式等待不得超过用例预算', () => {
 
   it('配置读数不得漂移（期望值写死字面量，绝不从被解析文件反推）', () => {
     const cfg = readFileSync(path.join(e2eDir, 'playwright.config.ts'), 'utf-8')
-    expect(readConfigTimeouts(cfg)).toEqual({ testTimeout: 60_000, expectTimeout: 15_000 })
+    // 2026-12-02 实测：全新产物受 Defender 云查杀影响冷启到窗口可达 70s，
+    // 单用例预算 60s 不够（`b5a8548` 放宽到 120s，launch 同步 30s→90s）。
+    // 本断言钉的是「当前生效值」，配置再动必须在同一批改这里，避免预算被静默放宽。
+    expect(readConfigTimeouts(cfg)).toEqual({ testTimeout: 120_000, expectTimeout: 15_000 })
   })
 
   it('覆盖面：冒烟只跑这三个文件（探针被改名/删除即在此暴露）', () => {

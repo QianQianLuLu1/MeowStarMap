@@ -637,10 +637,18 @@ test.describe('内嵌 NikkiSync Runtime（真实应用会话）', () => {
       wechatStatus: 'function'
     })
     // 装配动作本身（started 或未建链时的 unavailable）必须留一条可诊断日志；
-    // electron-log 异步落盘，读不到文本时不把「尚未 flush」误判成装配缺失。
-    const text = await readMainLogTail(launched)
+    // electron-log 异步落盘：读不到文本时不把「尚未 flush」误判成装配缺失，
+    // 读到文本但装配行还没落（assembly 紧随 runtime start 之后、与主日志共用缓冲）时
+    // 必须有界重试——单次读取会把「晚 1~2s 落盘」误判成「装配缺失」。
+    const ASSEMBLY_TRACE = /\[NIKKISYNC\] pc companion services (started|unavailable)/
+    const deadline = Date.now() + 15_000
+    let text = await readMainLogTail(launched)
+    while (text && !ASSEMBLY_TRACE.test(text) && Date.now() < deadline) {
+      await page.waitForTimeout(500)
+      text = await readMainLogTail(launched)
+    }
     if (text) {
-      expect(text).toMatch(/\[NIKKISYNC\] pc companion services (started|unavailable)/)
+      expect(text).toMatch(ASSEMBLY_TRACE)
     }
   })
 
