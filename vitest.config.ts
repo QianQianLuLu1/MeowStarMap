@@ -78,8 +78,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'json-summary'],
-      // vitest 1.6 v8 provider：include/exclude 条目不能带 './' 前缀，否则 glob 不匹配、报告为空（历史坑）
-      all: true,
+      // Vitest 5 移除了 `coverage.all`：现在由 `include` 决定统计面（未覆盖文件也纳入）。
+      // include/exclude 条目不能带 './' 前缀，否则 glob 不匹配、报告为空（历史坑）。
       include: ['src/**/*.{ts,tsx}'],
       exclude: [
         // 测试与类型声明（显式声明，不依赖默认值）
@@ -120,6 +120,13 @@ export default defineConfig({
         functions: 59,
         lines: 68
       }
+    },
+    // 让 vi.mock 能拦截 node_modules 依赖（如 react-virtuoso 虚拟列表），否则外部化后 mock 不生效。
+    // Vitest 5 把 deps.inline 收进 test.server.deps（根级 `server` 是 Vite 的 ServerOptions，没有 deps）。
+    server: {
+      deps: {
+        inline: ['react-virtuoso']
+      }
     }
   },
   resolve: {
@@ -131,12 +138,6 @@ export default defineConfig({
       // require('electron') 会当场抛「Electron failed to install correctly」。
       // 详见 tests/mocks/electron-inert.ts（形状与开发机现状逐字等价）。
       electron: path.resolve(__dirname, './tests/mocks/electron-inert.ts')
-    }
-  },
-  // 让 vi.mock 能拦截 node_modules 依赖（如 react-virtuoso 虚拟列表），否则外部化后 mock 不生效
-  server: {
-    deps: {
-      inline: ['react-virtuoso']
     }
   }
 })

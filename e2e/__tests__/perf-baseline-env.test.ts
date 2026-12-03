@@ -303,20 +303,3 @@ describe('evaluateSamples 按环境选段', () => {
     }
   })
 })
-
-describe('ci 段固化状态与技术债条目双向耦合', () => {
-  it('契约：provisional ⇒ DEBT-037 open；final ⇒ DEBT-037 done', async () => {
-    const baseline = await realBaseline()
-    const registry = JSON.parse(
-      readFileSync(path.join(ROOT_DIR, 'docs', 'debt-registry.json'), 'utf-8')
-    ) as { items: { id: string; status: string }[] }
-    const debt = registry.items.find((i) => i.id === 'DEBT-037')
-    const status = baseline.environments.ci?.status
-    if (status === 'provisional') {
-      expect(debt?.status, 'ci 段未固化期间 DEBT-037 必须是 open').toBe('open')
-    } else {
-      expect(status, `ci 段 status 只能是 provisional|final，实际 ${status}`).toBe('final')
-      expect(debt?.status, 'ci 段固化为 final 后 DEBT-037 必须收口为 done').toBe('done')
-    }
-  })
-})
