@@ -1,8 +1,8 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { viteSingleFile } from 'vite-plugin-singlefile'
-import path from 'path'
-import fs from 'fs'
+import path from 'node:path'
+import fs from 'node:fs'
 
 // 预览版独立构建配置：将 src/renderer/ React 源码构建为单文件 preview.html
 // 与 exe 版 vite.config.ts 完全解耦，不影响主构建链

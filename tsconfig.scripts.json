@@ -7,7 +7,15 @@
     "allowJs": true,
     "noEmit": true
   },
-  "include": ["scripts/**/*.ts"],
+  // 根构建/测试配置也纳入本工程：否则 IDE 用「推断项目」（默认 esModuleInterop=false）
+  // 报 TS1259（`import path from 'node:path'`），且 CI 收不到这些文件的类型检查。
+  "include": [
+    "scripts/**/*.ts",
+    "vite.preview.config.ts",
+    "vitest.config.ts",
+    "vitest.ci-linux.config.ts",
+    "vitest.posix-host.config.ts"
+  ],
   // perf-baseline.ts 是粘贴到 DevTools Console 运行的浏览器脚本（依赖 window.electronAPI），
   // 不属于 Node 工具链范围，从 scripts 类型检查排除。
   "exclude": ["scripts/perf-test/perf-baseline.ts"],
