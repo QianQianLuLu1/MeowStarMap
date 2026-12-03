@@ -1083,7 +1083,7 @@ npm run build-storybook
 - [docs/CODING_CONVENTIONS.md](docs/CODING_CONVENTIONS.md)：四条硬性编码约定与校验/提交口径（唯一真相源）
 - 技术债台账：已停用，改走 GitHub Issue（`debt` 标签）
 - [docs/Storybook使用指南.md](docs/Storybook使用指南.md)：组件文档站使用说明
-- [docs/sync-integration/](docs/sync-integration/)：NikkiSync 同步集成的阶段计划与审计报告（17 份 md：16 份计划/报告 + 1 份索引，属设计真相源；文中路径混指本仓与上游仓，见各文件首部「路径作用域」声明）
+- 同步集成的阶段计划与审计报告：已归档到门禁仓 `NikkiGallery-Gates/docs/sync-integration/`（17 份 md：16 份计划/报告 + 1 份索引，属设计真相源；文中路径混指本仓与上游仓，见各文件首部「路径作用域」声明）
 - [docs/archive/项目架构全景.md](docs/archive/项目架构全景.md)：项目架构全景（零基础导读）——`docs/archive/` 被 `.gitignore` 排除，仅本机留存，不入仓
 
 ---

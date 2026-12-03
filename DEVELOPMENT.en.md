@@ -1104,7 +1104,7 @@ you no longer need.
 - [docs/CODING_CONVENTIONS.md](docs/CODING_CONVENTIONS.md): the four hard coding conventions and the verify/commit contract (single source of truth)
 - [docs/技术债清单.md](docs/技术债清单.md): tech debt ledger (Chinese)
 - [docs/Storybook使用指南.md](docs/Storybook使用指南.md): component docs site usage (Chinese)
-- [docs/sync-integration/](docs/sync-integration/): NikkiSync integration stage plans and audit reports (17 md files: 16 plans/reports + 1 index, design-of-record; paths mix this repo and upstream — see the scope declaration at the top of each file)
+- NikkiSync integration stage plans and audit reports: archived with the gate repo (`NikkiGallery-Gates/docs/sync-integration/`) (17 md files: 16 plans/reports + 1 index, design-of-record; paths mix this repo and upstream — see the scope declaration at the top of each file)
 - [docs/archive/项目架构全景.md](docs/archive/项目架构全景.md): project architecture overview (Chinese) — `docs/archive/` is excluded by `.gitignore`, kept locally only, not in the repo
 
 ---
