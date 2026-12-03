@@ -1,0 +1,18 @@
+import type { z } from 'zod'
+import { healthChannels } from './domains/health'
+import { pluginsChannels } from './domains/plugins'
+import type { ChannelContract } from './registry'
+
+/** 契约通道总表（新增域时在此汇总；键即通道名） */
+export const channels = {
+  ...pluginsChannels,
+  ...healthChannels
+} satisfies Record<string, ChannelContract<z.ZodType, z.ZodType>>
+
+export type ChannelName = keyof typeof channels
+export type ChannelInput<K extends ChannelName> = z.input<(typeof channels)[K]['input']>
+export type ChannelOutput<K extends ChannelName> = z.output<(typeof channels)[K]['output']>
+
+export function isKnownChannel(name: string): name is ChannelName {
+  return Object.hasOwn(channels, name)
+}

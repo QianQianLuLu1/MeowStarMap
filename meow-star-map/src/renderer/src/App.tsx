@@ -1,0 +1,171 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  invoke,
+  type PageContribution,
+  type RendererPluginContext,
+  type SidebarEntryContribution
+} from '@shared/plugin-sdk'
+import { BUILTIN_RENDERER_PLUGINS } from './builtin-registry'
+import { PluginErrorBoundary } from './shell/PluginErrorBoundary'
+import {
+  SlotRegistry,
+  type RegisteredPage,
+  type RegisteredSidebarEntry
+} from './shell/slot-registry'
+
+interface ShellState {
+  status: 'loading' | 'ready' | 'failed'
+  pages: RegisteredPage[]
+  sidebar: RegisteredSidebarEntry[]
+  activePageId: string | null
+  error: string | null
+}
+
+const INITIAL_STATE: ShellState = {
+  status: 'loading',
+  pages: [],
+  sidebar: [],
+  activePageId: null,
+  error: null
+}
+
+/** 逐个激活已启用插件：贡献暂存 → commit → 上报 ui-ready；失败即时上报异常 */
+async function activatePlugins(): Promise<
+  Pick<ShellState, 'pages' | 'sidebar' | 'activePageId'>
+> {
+  const registry = new SlotRegistry()
+  const plugins = await invoke('plugins:list', undefined)
+
+  for (const info of plugins) {
+    if (!info.enabled || info.type !== 'renderer') continue
+    const loader = BUILTIN_RENDERER_PLUGINS[info.name]
+    if (!loader) {
+      await invoke('health:plugin-error', {
+        plugin: info.name,
+        message: '未找到内置加载器（静态装配表缺失）'
+      })
+      continue
+    }
+    try {
+      const plugin = await loader()
+      const stagedPages: PageContribution[] = []
+      const stagedEntries: SidebarEntryContribution[] = []
+      const ctx: RendererPluginContext = {
+        manifest: plugin.manifest,
+        registerPage: (page) => stagedPages.push(page),
+        registerSidebarEntry: (entry) => stagedEntries.push(entry),
+        invoke
+      }
+      await plugin.activate(ctx)
+      registry.commit(info, stagedPages, stagedEntries)
+      await invoke('health:ui-ready', { plugin: info.name })
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      console.error(`[shell] 插件激活失败 ${info.name}:`, err)
+      try {
+        await invoke('health:plugin-error', { plugin: info.name, message })
+      } catch (reportErr) {
+        console.error(`[shell] 异常上报失败 ${info.name}:`, reportErr)
+      }
+    }
+  }
+
+  const sidebar = registry.getSidebar()
+  const pages = registry.getPages()
+  return { pages, sidebar, activePageId: sidebar[0]?.pageId ?? pages[0]?.id ?? null }
+}
+
+function BootScreen({ text }: { text: string }) {
+  return (
+    <div className="flex h-full items-center justify-center bg-neutral-950 text-sm text-neutral-400">
+      {text}
+    </div>
+  )
+}
+
+export default function App() {
+  const [state, setState] = useState<ShellState>(INITIAL_STATE)
+  const booted = useRef(false)
+
+  useEffect(() => {
+    if (booted.current) return
+    booted.current = true
+    activatePlugins()
+      .then((result) => setState({ status: 'ready', error: null, ...result }))
+      .catch((err: unknown) => {
+        console.error('[shell] 启动失败:', err)
+        setState({
+          ...INITIAL_STATE,
+          status: 'failed',
+          error: err instanceof Error ? err.message : String(err)
+        })
+      })
+  }, [])
+
+  const handlePluginError = useCallback((plugin: string, error: Error) => {
+    void invoke('health:plugin-error', {
+      plugin,
+      message: error.message.slice(0, 2000)
+    }).catch((reportErr: unknown) => {
+      console.error(`[shell] 异常上报失败 ${plugin}:`, reportErr)
+    })
+  }, [])
+
+  if (state.status === 'loading') return <BootScreen text="界面插件加载中…" />
+  if (state.status === 'failed') {
+    return <BootScreen text={`界面启动失败：${state.error ?? '未知错误'}`} />
+  }
+
+  const activePage = state.activePageId
+    ? state.pages.find((page) => page.id === state.activePageId)
+    : undefined
+  const ActiveComponent = activePage?.component
+
+  return (
+    <div className="flex h-full bg-neutral-950 text-neutral-100">
+      <aside className="flex w-56 shrink-0 flex-col border-r border-neutral-800 bg-neutral-900/60 p-3">
+        <div className="px-2 py-3 text-lg font-semibold tracking-wide">喵星图</div>
+        <nav className="mt-2 flex flex-1 flex-col gap-1">
+          {state.sidebar.map((entry) => (
+            <button
+              key={`${entry.plugin}:${entry.pageId}`}
+              type="button"
+              onClick={() => setState((prev) => ({ ...prev, activePageId: entry.pageId }))}
+              className={
+                'rounded px-3 py-2 text-left text-sm transition-colors ' +
+                (entry.pageId === state.activePageId
+                  ? 'bg-neutral-700 text-white'
+                  : 'text-neutral-300 hover:bg-neutral-800')
+              }
+            >
+              {entry.label}
+            </button>
+          ))}
+        </nav>
+        <div className="px-2 py-2 text-xs text-neutral-500">框架骨架 v0.1</div>
+      </aside>
+      <main className="min-w-0 flex-1 overflow-auto p-6">
+        {ActiveComponent && activePage ? (
+          <PluginErrorBoundary
+            key={activePage.plugin}
+            plugin={activePage.plugin}
+            onError={handlePluginError}
+          >
+            <ActiveComponent />
+          </PluginErrorBoundary>
+        ) : (
+          <div className="flex h-full flex-col items-center justify-center gap-4 text-neutral-400">
+            <p>没有可用的界面页面：核心 UI 插件未提供页面</p>
+            <button
+              type="button"
+              className="rounded bg-neutral-700 px-4 py-2 text-sm text-neutral-100 hover:bg-neutral-600"
+              onClick={() => window.location.reload()}
+            >
+              重新加载
+            </button>
+          </div>
+        )}
+      </main>
+    </div>
+  )
+}

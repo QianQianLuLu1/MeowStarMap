@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest'
+import {
+  isCoreSlotId,
+  pluginManifestSchema,
+  satisfiesEngine,
+  validateManifest
+} from './manifest'
+
+describe('validateManifest', () => {
+  const valid = {
+    name: 'meow-star-map.core-ui',
+    version: '0.1.0',
+    kind: 'core-ui',
+    type: 'renderer',
+    engines: { meowStarMap: '^0.1.0' },
+    slots: ['page', 'sidebar.entry']
+  }
+
+  it('接受合法清单并填充默认值', () => {
+    const manifest = validateManifest(valid)
+    expect(manifest.slots).toEqual(['page', 'sidebar.entry'])
+    expect(manifest.permissions).toEqual([])
+  })
+
+  it('拒绝非法插件名', () => {
+    expect(() => validateManifest({ ...valid, name: 'Bad_Name' })).toThrow()
+    expect(() => validateManifest({ ...valid, name: 'ab' })).toThrow()
+  })
+
+  it('拒绝非 x.y.z 版本', () => {
+    expect(() => validateManifest({ ...valid, version: '1.0' })).toThrow()
+  })
+
+  it('拒绝未知字段（strict）', () => {
+    expect(() => validateManifest({ ...valid, extra: true })).toThrow()
+  })
+
+  it('拒绝非法插槽', () => {
+    expect(() => validateManifest({ ...valid, slots: ['page', 'not-a-slot'] })).toThrow()
+  })
+
+  it('拒绝非法引擎约束形式', () => {
+    expect(() => validateManifest({ ...valid, engines: { meowStarMap: '>=0.1.0' } })).toThrow()
+  })
+
+  it('schema 可复用（parse 不修改入参）', () => {
+    const copy = { ...valid, slots: [...valid.slots] }
+    pluginManifestSchema.parse(copy)
+    expect(copy).toEqual(valid)
+  })
+})
+
+describe('satisfiesEngine', () => {
+  it('^ 约束：同主版本且不低于', () => {
+    expect(satisfiesEngine('^0.1.0', '0.1.0')).toBe(true)
+    expect(satisfiesEngine('^0.1.0', '0.1.5')).toBe(true)
+    expect(satisfiesEngine('^0.1.0', '0.2.0')).toBe(false)
+    expect(satisfiesEngine('^1.2.3', '1.3.0')).toBe(true)
+    expect(satisfiesEngine('^1.2.3', '2.0.0')).toBe(false)
+  })
+
+  it('^0.x 按 semver 锁次版本', () => {
+    expect(satisfiesEngine('^0.2.0', '0.2.5')).toBe(true)
+    expect(satisfiesEngine('^0.2.0', '0.3.0')).toBe(false)
+    expect(satisfiesEngine('^0.0.3', '0.0.3')).toBe(true)
+    expect(satisfiesEngine('^0.0.3', '0.0.4')).toBe(false)
+  })
+
+  it('精确约束：完全相等', () => {
+    expect(satisfiesEngine('1.2.3', '1.2.3')).toBe(true)
+    expect(satisfiesEngine('1.2.3', '1.2.4')).toBe(false)
+  })
+})
+
+describe('isCoreSlotId', () => {
+  it('识别 core: 前缀', () => {
+    expect(isCoreSlotId('core:gallery')).toBe(true)
+    expect(isCoreSlotId('extension:demo')).toBe(false)
+  })
+})

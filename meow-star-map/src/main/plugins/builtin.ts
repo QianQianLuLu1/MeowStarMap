@@ -1,0 +1,26 @@
+import { validateManifest, type PluginManifest } from '../../shared/plugin-kernel/manifest'
+
+/**
+ * 内置插件清单（第一批：静态装配，随应用发行）。
+ * core-ui 为默认 UI 插件：包办全部核心界面，保底且不可禁用。
+ */
+export const BUILTIN_PLUGINS: PluginManifest[] = [
+  validateManifest({
+    name: 'meow-star-map.core-ui',
+    version: '0.1.0',
+    kind: 'core-ui',
+    type: 'renderer',
+    description: '内置默认界面：图库核心 UI（保底插件，不可禁用）',
+    engines: { meowStarMap: '^0.1.0' },
+    slots: ['page', 'sidebar.entry', 'settings.section']
+  }),
+  validateManifest({
+    name: 'meow-star-map.example-extension',
+    version: '0.1.0',
+    kind: 'extension',
+    type: 'renderer',
+    description: '示例扩展插件：演示运行时启停与热拔插',
+    engines: { meowStarMap: '^0.1.0' },
+    slots: ['page', 'sidebar.entry']
+  })
+]

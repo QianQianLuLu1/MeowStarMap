@@ -1,0 +1,62 @@
+import { z } from 'zod'
+
+/** 插件可用插槽白名单 */
+export const SLOT_IDS = ['page', 'sidebar.entry', 'settings.section', 'main.handlers'] as const
+export type SlotId = (typeof SLOT_IDS)[number]
+
+export const PLUGIN_KINDS = ['core-ui', 'extension'] as const
+export type PluginKind = (typeof PLUGIN_KINDS)[number]
+
+export const PLUGIN_TYPES = ['renderer', 'main-process', 'hybrid'] as const
+export type PluginType = (typeof PLUGIN_TYPES)[number]
+
+export const pluginManifestSchema = z
+  .object({
+    name: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9.-]{2,63}$/, '插件名须为小写字母/数字/./-，长度 3-64'),
+    version: z.string().regex(/^\d+\.\d+\.\d+$/, '版本须为 x.y.z'),
+    kind: z.enum(PLUGIN_KINDS),
+    type: z.enum(PLUGIN_TYPES),
+    description: z.string().max(200).optional(),
+    engines: z.object({
+      meowStarMap: z.string().regex(/^\^?\d+\.\d+\.\d+$/, '仅支持 ^x.y.z 或 x.y.z 形式')
+    }),
+    slots: z.array(z.enum(SLOT_IDS)).default([]),
+    permissions: z.array(z.string()).default([])
+  })
+  .strict()
+
+export type PluginManifest = z.infer<typeof pluginManifestSchema>
+
+export function validateManifest(raw: unknown): PluginManifest {
+  return pluginManifestSchema.parse(raw)
+}
+
+/** 极简引擎约束检查：支持 ^x.y.z（caret 语义，0.x 锁次版本）与 x.y.z（完全相等） */
+export function satisfiesEngine(range: string, appVersion: string): boolean {
+  const parse = (v: string) =>
+    v
+      .replace(/^\^/, '')
+      .split('.')
+      .map((n) => Number(n)) as [number, number, number]
+  const [rMajor, rMinor, rPatch] = parse(range)
+  const [aMajor, aMinor, aPatch] = parse(appVersion)
+  if (!range.startsWith('^')) {
+    return aMajor === rMajor && aMinor === rMinor && aPatch === rPatch
+  }
+  if (rMajor > 0) {
+    return aMajor === rMajor && (aMinor > rMinor || (aMinor === rMinor && aPatch >= rPatch))
+  }
+  if (rMinor > 0) {
+    return aMajor === 0 && aMinor === rMinor && aPatch >= rPatch
+  }
+  return aMajor === 0 && aMinor === 0 && aPatch === rPatch
+}
+
+/** 内置保留的页面 id 前缀：仅 core-ui 类插件可用 */
+export const CORE_SLOT_PREFIX = 'core:'
+
+export function isCoreSlotId(id: string): boolean {
+  return id.startsWith(CORE_SLOT_PREFIX)
+}

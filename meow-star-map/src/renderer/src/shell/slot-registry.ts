@@ -1,0 +1,66 @@
+import type { PluginInfo } from '@shared/contracts/domains/plugins'
+import { CORE_SLOT_PREFIX, isCoreSlotId } from '@shared/plugin-kernel/manifest'
+import type { PageContribution, SidebarEntryContribution } from '@shared/plugin-sdk'
+
+export interface RegisteredPage extends PageContribution {
+  plugin: string
+}
+
+export interface RegisteredSidebarEntry extends SidebarEntryContribution {
+  plugin: string
+}
+
+const DEFAULT_ORDER = 100
+
+/**
+ * 界面贡献注册表：页面 + 侧边栏入口。
+ * 插件激活期间贡献先暂存，激活成功后才 commit 落地；校验失败整体拒绝。
+ */
+export class SlotRegistry {
+  private readonly pages = new Map<string, RegisteredPage>()
+  private readonly sidebar: RegisteredSidebarEntry[] = []
+
+  commit(plugin: PluginInfo, pages: PageContribution[], entries: SidebarEntryContribution[]): void {
+    for (const page of pages) {
+      if (!plugin.slots.includes('page')) {
+        throw new Error(`插件 ${plugin.name} 未声明 page 插槽，不能注册页面`)
+      }
+      if (page.id.length === 0) throw new Error('页面 id 不能为空')
+      if (isCoreSlotId(page.id) && plugin.kind !== 'core-ui') {
+        throw new Error(`页面 id 前缀 "${CORE_SLOT_PREFIX}" 为内置 UI 插件保留: ${page.id}`)
+      }
+      if (this.pages.has(page.id)) throw new Error(`页面 id 冲突: ${page.id}`)
+    }
+    for (const entry of entries) {
+      if (!plugin.slots.includes('sidebar.entry')) {
+        throw new Error(`插件 ${plugin.name} 未声明 sidebar.entry 插槽，不能注册侧边栏入口`)
+      }
+      const known =
+        this.pages.has(entry.pageId) || pages.some((page) => page.id === entry.pageId)
+      if (!known) {
+        throw new Error(`侧边栏入口引用了未注册页面: ${entry.pageId}`)
+      }
+    }
+
+    for (const page of pages) {
+      this.pages.set(page.id, { ...page, plugin: plugin.name })
+    }
+    for (const entry of entries) {
+      this.sidebar.push({ ...entry, plugin: plugin.name })
+    }
+  }
+
+  getPages(): RegisteredPage[] {
+    return [...this.pages.values()]
+  }
+
+  getPage(id: string): RegisteredPage | undefined {
+    return this.pages.get(id)
+  }
+
+  getSidebar(): RegisteredSidebarEntry[] {
+    return [...this.sidebar].sort(
+      (a, b) => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER)
+    )
+  }
+}
