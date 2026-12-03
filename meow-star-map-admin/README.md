@@ -4,49 +4,68 @@
 
 ## 目录结构
 
-- `server/` — API 服务：Fastify 5 + Drizzle ORM + better-sqlite3 + CASL 7 RBAC
-- `web/` — 管理控制台前端：React 19 + Vite + Tailwind + CASL
+- `server/` — API 服务：Fastify 5 + Drizzle ORM + MySQL 8（mysql2）+ CASL 7 RBAC
+- `web/` — 管理控制台前端：Vue 3 + Vite + Element Plus + CASL
 
 ## 角色与权限
 
-| 角色       | 权限                                       |
-| ---------- | ------------------------------------------ |
-| `admin`    | 管理全部资源                               |
-| `operator` | 只读查看上报数据                           |
+RBAC 数据落库、由角色聚合出 CASL 规则：
+
+```
+users ──< user_roles >── roles ──< role_permissions(action, subject)
+```
+
+| 角色       | 标识             | 权限                     | 说明               |
+| ---------- | ---------------- | ------------------------ | ------------------ |
+| `admin`    | `role-admin`     | `manage all`             | 内置，不可编辑/删除 |
+| `operator` | `role-operator`  | `read Report`            | 内置，不可编辑/删除 |
+| 自定义角色 | 接口创建         | 从权限目录勾选           | 可编辑/删除         |
+
+权限目录（可授予范围）：`Report`（查看/删除）、`User`（查看/新建/修改/删除）、`Role`（查看/新建/修改/删除）。
+
+管理保护：不能授予超出自身权限的权限点/角色（`CANNOT_GRANT`）、不能修改自己的角色或删除自己（`SELF_MODIFY`）、不能移除最后一个管理员（`LAST_ADMIN`）、使用中的角色不可删除（`ROLE_IN_USE`）。
 
 CASL 规则由 `GET /api/me` 统一下发，前端用同一份规则构建能力（`createMongoAbility`），前后端权限口径一致。
 
 ## server 快速开始
 
+> 依赖本地 MySQL 8 实例；连接串写在 `.env.dev`（不入仓），首次启动自动建库建表。
+
 ```bash
 cd server
 npm install
-cp .env.example .env   # 可选，不建则使用默认值
-npm run seed:admin     # 创建默认管理员 admin / admin123（生产环境务必改密）
-npm run dev            # http://127.0.0.1:8787
+cp .env.example .env.dev   # 填入 DATABASE_URL
+npm run seed:admin         # 创建默认管理员 admin / admin123（生产环境务必改密）
+npm run dev                # http://127.0.0.1:8787
 ```
 
 ### 环境变量
 
-| 变量                        | 默认值              | 说明                   |
-| --------------------------- | ------------------- | ---------------------- |
-| `HOST`                      | `127.0.0.1`         | 监听地址               |
-| `PORT`                      | `8787`              | 监听端口               |
-| `DB_PATH`                   | `./data/admin.db`   | SQLite 文件路径（WAL） |
-| `SESSION_TTL_HOURS`         | `24`                | 会话有效期             |
-| `LOGIN_RATE_WINDOW_SECONDS` | `300`               | 登录限速窗口           |
-| `LOGIN_RATE_MAX_FAILURES`   | `5`                 | 窗口内最大失败次数     |
-| `ADMIN_USERNAME`            | `admin`             | seed 管理员用户名      |
-| `ADMIN_PASSWORD`            | `admin123`          | seed 管理员密码        |
+| 变量                        | 默认值                                        | 说明                                    |
+| --------------------------- | --------------------------------------------- | --------------------------------------- |
+| `HOST`                      | `127.0.0.1`                                   | 监听地址                                |
+| `PORT`                      | `8787`                                        | 监听端口                                |
+| `DATABASE_URL`              | `mysql://root@127.0.0.1:3306/meow_star_map_admin` | MySQL 8 连接串（库不存在时自动创建）    |
+| `TEST_DATABASE_URL`         | 派生自 `DATABASE_URL`                         | 测试库（默认 `<库名>_test_<worker>` 自动建） |
+| `SESSION_TTL_HOURS`         | `24`                                          | 会话有效期                              |
+| `LOGIN_RATE_WINDOW_SECONDS` | `300`                                         | 登录限速窗口                            |
+| `LOGIN_RATE_MAX_FAILURES`   | `5`                                           | 窗口内最大失败次数                      |
+| `ADMIN_USERNAME`            | `admin`                                       | seed 管理员用户名                       |
+| `ADMIN_PASSWORD`            | `admin123`                                    | seed 管理员密码                         |
+
+环境文件默认为 `.env.dev`，可用 `ENV_FILE` 指定其他文件；已存在的进程环境变量优先。
 
 ### API 一览
 
 - `GET  /api/health` — 健康检查
-- `POST /api/auth/login` / `POST /api/auth/logout` — 会话登录 / 登出（httpOnly cookie）
+- `POST /api/login` / `POST /api/logout` — 会话登录 / 登出（httpOnly cookie）
 - `GET  /api/me` — 当前用户与 CASL 规则
 - `POST /api/v1/reports` — 客户端上报（无需登录）
 - `GET  /api/admin/reports` — 分页查询上报（需 `read Report`）
-- `GET  /api/admin/users` — 用户列表（仅 admin）
+- `GET  /api/admin/users` / `POST /api/admin/users` / `DELETE /api/admin/users/:id` — 用户管理（需对应 `User` 权限）
+- `PUT  /api/admin/users/:id/roles` — 分配用户角色
+- `GET  /api/admin/roles` / `POST /api/admin/roles` / `PUT /api/admin/roles/:id` / `DELETE /api/admin/roles/:id` — 角色管理（需对应 `Role` 权限）
+- `GET  /api/admin/permissions` — 权限目录（角色编辑器用）
 
 错误响应统一为 `{ error: { code, message, details? } }`。
 
@@ -71,5 +90,5 @@ npm run dev   # http://localhost:5173，/api 代理到 127.0.0.1:8787
 
 ## 测试
 
-- server：43 个单元/集成测试（密码、会话、限速、RBAC、契约校验、路由）
-- web：RBAC 规则映射测试
+- server：58 个单元/集成测试（密码、会话、限速、RBAC、契约校验、路由）；需本地 MySQL 8，测试库按 worker 自动派生（`<库名>_test_<worker>`）并自动建表
+- web：RBAC 导航过滤测试（5 个）

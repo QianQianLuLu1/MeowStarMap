@@ -1,5 +1,5 @@
 /**
- * 种子管理员（幂等）：存在同名用户则更新密码与角色，否则创建。
+ * 种子管理员（幂等）：存在同名用户则更新密码，否则创建；并确保拥有内置 admin 角色。
  * 凭据读取 ADMIN_USERNAME / ADMIN_PASSWORD 环境变量，缺省 admin / admin123（仅限本地）。
  *
  * 用法：npm run seed:admin
@@ -8,11 +8,14 @@ import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { hashPassword } from '../auth/password.js'
 import { loadConfig } from '../config.js'
+import { loadEnvFile } from '../env.js'
 import { createDb } from './index.js'
-import { users } from './schema.js'
+import { BUILTIN_ROLE_IDS, userRoles, users } from './schema.js'
+
+loadEnvFile()
 
 const config = loadConfig()
-const { db, sqlite } = createDb(config.dbPath)
+const { db, close } = await createDb(config.databaseUrl)
 
 const username = process.env.ADMIN_USERNAME ?? 'admin'
 const password = process.env.ADMIN_PASSWORD ?? 'admin123'
@@ -22,16 +25,26 @@ if (password === 'admin123') {
 }
 
 const passwordHash = await hashPassword(password)
-const existing = db.select().from(users).where(eq(users.username, username)).get()
+const rows = await db.select().from(users).where(eq(users.username, username)).limit(1)
+const existing = rows[0]
 
+let userId: string
 if (existing) {
-  db.update(users).set({ passwordHash, role: 'admin' }).where(eq(users.id, existing.id)).run()
-  console.log(`[seed] 已重置管理员 ${username} 的密码（角色 admin）`)
+  await db.update(users).set({ passwordHash }).where(eq(users.id, existing.id))
+  userId = existing.id
+  console.log(`[seed] 已重置管理员 ${username} 的密码`)
 } else {
-  db.insert(users)
-    .values({ id: randomUUID(), username, passwordHash, role: 'admin', createdAt: Date.now() })
-    .run()
+  userId = randomUUID()
+  await db
+    .insert(users)
+    .values({ id: userId, username, passwordHash, createdAt: Date.now() })
   console.log(`[seed] 已创建管理员 ${username}`)
 }
 
-sqlite.close()
+await db
+  .insert(userRoles)
+  .values({ userId, roleId: BUILTIN_ROLE_IDS.admin })
+  .onDuplicateKeyUpdate({ set: { roleId: BUILTIN_ROLE_IDS.admin } })
+console.log('[seed] 已确保账号拥有 admin 角色')
+
+await close()

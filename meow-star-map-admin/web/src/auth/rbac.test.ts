@@ -1,18 +1,27 @@
 import { describe, expect, it } from 'vitest'
-import { abilityFromRules, can, visibleNavItems } from './rbac'
+import { abilityFromRules, can, visibleNavGroups } from './rbac'
 
 const adminRules = [{ action: 'manage', subject: 'all' }]
 const operatorRules = [{ action: 'read', subject: 'Report' }]
 
 describe('前端 RBAC 门控', () => {
-  it('admin 看到全部导航项', () => {
+  it('admin 看到系统管理全部菜单', () => {
     const ability = abilityFromRules(adminRules)
-    expect(visibleNavItems(ability).map((i) => i.id)).toEqual(['dashboard', 'reports', 'users'])
+    const groups = visibleNavGroups(ability)
+    expect(groups.map((g) => g.title)).toEqual(['系统管理'])
+    expect(groups[0]!.items.map((i) => i.id)).toEqual(['users', 'roles'])
   })
 
-  it('operator 只看到上报相关导航项', () => {
+  it('operator（只读上报）看不到系统管理菜单', () => {
     const ability = abilityFromRules(operatorRules)
-    expect(visibleNavItems(ability).map((i) => i.id)).toEqual(['dashboard', 'reports'])
+    expect(visibleNavGroups(ability)).toEqual([])
+  })
+
+  it('仅持有 User:read 的账号只看到用户管理', () => {
+    const ability = abilityFromRules([{ action: 'read', subject: 'User' }])
+    const groups = visibleNavGroups(ability)
+    expect(groups).toHaveLength(1)
+    expect(groups[0]!.items.map((i) => i.id)).toEqual(['users'])
   })
 
   it('能力矩阵与后端一致', () => {
@@ -24,10 +33,11 @@ describe('前端 RBAC 门控', () => {
     const admin = abilityFromRules(adminRules)
     expect(can(admin, 'read', 'User')).toBe(true)
     expect(can(admin, 'manage', 'all')).toBe(true)
+    expect(can(admin, 'delete', 'Role')).toBe(true)
   })
 
   it('空规则没有任何能力', () => {
     const ability = abilityFromRules([])
-    expect(visibleNavItems(ability)).toHaveLength(0)
+    expect(visibleNavGroups(ability)).toHaveLength(0)
   })
 })

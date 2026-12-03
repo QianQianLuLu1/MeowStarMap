@@ -30,15 +30,24 @@ export const api = {
     request<T>(path, {
       method: 'POST',
       body: payload === undefined ? undefined : JSON.stringify(payload)
-    })
+    }),
+  put: <T>(path: string, payload?: unknown) =>
+    request<T>(path, {
+      method: 'PUT',
+      body: payload === undefined ? undefined : JSON.stringify(payload)
+    }),
+  delete: <T>(path: string) => request<T>(path, { method: 'DELETE' })
 }
 
 // ===== 与 server 契约对齐的类型（第一批手工同步；后续可用 zod→JSON Schema 生成） =====
 
+export type Action = 'manage' | 'read' | 'create' | 'update' | 'delete'
+export type Subject = 'Report' | 'User' | 'Role' | 'all'
+
 export interface AdminUser {
   id: string
   username: string
-  role: 'admin' | 'operator'
+  roles: string[]
 }
 
 export interface MeResponse {
@@ -46,30 +55,42 @@ export interface MeResponse {
   rules: unknown[]
 }
 
-export interface ReportItem {
-  id: number
-  deviceId: string
-  appVersion: string
-  platform: string
-  kind: string
-  payload: string
-  receivedAt: number
-}
-
-export interface ReportsResponse {
-  items: ReportItem[]
-  total: number
-  page: number
-  pageSize: number
+export interface PermissionRule {
+  action: Action
+  subject: Subject
 }
 
 export interface UserListItem {
   id: string
   username: string
-  role: 'admin' | 'operator'
+  roles: string[]
+  roleIds: string[]
   createdAt: number
 }
 
 export interface UsersResponse {
   items: UserListItem[]
+}
+
+export interface RoleItem {
+  id: string
+  name: string
+  description: string
+  builtin: boolean
+  permissions: PermissionRule[]
+  createdAt: number
+}
+
+export interface RolesResponse {
+  items: RoleItem[]
+}
+
+export interface PermissionGroup {
+  subject: string
+  label: string
+  actions: Array<{ action: string; label: string }>
+}
+
+export interface PermissionsResponse {
+  items: PermissionGroup[]
 }

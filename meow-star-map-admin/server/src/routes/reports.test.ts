@@ -45,7 +45,7 @@ describe('上报接收 POST /api/v1/reports', () => {
       appVersion: validReport.appVersion,
       kind: 'crash'
     })
-    expect(JSON.parse(body.items[0].payload)).toEqual(validReport.payload)
+    expect(body.items[0].payload).toEqual(validReport.payload)
   })
 
   it('schema 违约 400 且指出字段', async () => {

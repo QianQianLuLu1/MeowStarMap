@@ -38,8 +38,8 @@ meow-star-map-admin/server/data/
 
 # ===== 环境变量（密钥不入仓；.env.example 可入仓） =====
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
 # ===== 测试与覆盖率产物 =====
 coverage/

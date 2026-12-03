@@ -20,7 +20,7 @@ describe('登录 / 会话 / RBAC', () => {
     })
     expect(res.statusCode).toBe(200)
     expect(res.json()).toEqual({
-      user: { id: 'u-admin', username: 'admin', role: 'admin' }
+      user: { id: 'u-admin', username: 'admin', roles: ['admin'] }
     })
     const setCookie = res.headers['set-cookie']
     const raw = Array.isArray(setCookie) ? setCookie[0]! : setCookie!
@@ -33,9 +33,9 @@ describe('登录 / 会话 / RBAC', () => {
     const res = await h.app.inject({ method: 'GET', url: '/api/me', headers: { cookie } })
     expect(res.statusCode).toBe(200)
     const body = res.json()
-    expect(body.user).toEqual({ id: 'u-admin', username: 'admin', role: 'admin' })
+    expect(body.user).toEqual({ id: 'u-admin', username: 'admin', roles: ['admin'] })
     expect(Array.isArray(body.rules)).toBe(true)
-    expect(body.rules.length).toBeGreaterThan(0)
+    expect(body.rules.some((r: { action: string; subject: string }) => r.action === 'manage' && r.subject === 'all')).toBe(true)
   })
 
   it('错误密码 401，未登录访问 /api/me 401', async () => {

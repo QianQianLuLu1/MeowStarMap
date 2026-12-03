@@ -9,7 +9,7 @@
 | 目录 | 说明 | 技术栈 |
 | --- | --- | --- |
 | [`meow-star-map/`](meow-star-map/) | 客户端（桌面相册应用，插件化框架） | Electron 41 + React 19 + TypeScript 5.9 + zod |
-| [`meow-star-map-admin/`](meow-star-map-admin/) | 远程管理控制台（`server/` API + `web/` 管理前端） | Fastify + Drizzle + SQLite + CASL（RBAC）+ React 19 / Vite |
+| [`meow-star-map-admin/`](meow-star-map-admin/) | 远程管理控制台（`server/` API + `web/` 管理前端） | Fastify + Drizzle + MySQL 8 + CASL（RBAC）+ Vue 3 / Vite / Element Plus |
 | [`legacy/`](legacy/) | 旧项目冻结参考（原单仓库全部代码），**只读**，重构完成后删除 | Electron + React |
 
 三者依赖完全独立（各自 `package.json` / lockfile），不使用 npm workspaces（规避 Electron 原生模块 hoist 风险）。
@@ -19,21 +19,21 @@
 - **客户端插件化**：核心七能力（扫描 / 浏览 / 导入 / 删除 / 收藏 / 回收站 / 分类）留在内核并提供插槽；UI 由插件接管——内置一个默认 UI 插件包办核心界面（保底、不可卸载、可回滚），其余功能以扩展插件接入，支持运行时启停。
 - **插件健康监测**：加载超时 → ErrorBoundary → 就绪心跳 watchdog → 异常弹窗（超时默认异常）→ 核心 UI 回滚保底 / 扩展插件禁用。
 - **契约单源**：zod schema 定义 IPC 与上报协议，通道注册表驱动主进程校验 / preload 桥 / 渲染类型三端；可导出语言中立 JSON Schema。
-- **管理后台**：RBAC（CASL）管理控制台，接收客户端上报数据；本阶段先交付骨架（认证 / 权限 / 上报接收与查询 / 管理前端）。
+- **管理后台**：数据库驱动的 RBAC（用户 ↔ 角色 ↔ 权限点，CASL 规则按用户聚合下发），内置 admin/operator 角色 + 自定义角色管理；当前界面只开放「系统管理」（用户管理、角色权限），同时接收客户端上报数据。
 
 ## 快速启动
 
 > 环境：Node ≥ 22.12（`.node-version`），Windows x64。各目录内 `npm install` 后使用各自脚本。
 
 ```bash
-# 后台 API（默认 127.0.0.1:8787）
+# 后台 API（需本地 MySQL 8；连接串写在 server/.env.dev，首次启动自动建库建表）
 cd meow-star-map-admin/server && npm install && npm run seed:admin && npm run dev
 
 # 后台管理前端（Vite dev server，代理 /api 到 8787）
 cd meow-star-map-admin/web && npm install && npm run dev
 
-# 客户端（首次先 build 生成 CJS shim；better-sqlite3 需 Electron ABI）
-cd meow-star-map && npm install && npx @electron/rebuild && npm run build && npm run dev
+# 客户端（首次先 build 生成 CJS shim）
+cd meow-star-map && npm install && npm run build && npm run dev
 ```
 
 ## 开发验证

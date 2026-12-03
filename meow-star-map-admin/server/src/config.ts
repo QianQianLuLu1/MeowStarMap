@@ -1,7 +1,7 @@
 export interface AppConfig {
   host: string
   port: number
-  dbPath: string
+  databaseUrl: string
   sessionTtlMs: number
   loginRateWindowMs: number
   loginRateMaxFailures: number
@@ -18,7 +18,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     host: env.HOST ?? '127.0.0.1',
     port: positiveNumber(env.PORT, 8787),
-    dbPath: env.DB_PATH ?? './data/admin.db',
+    databaseUrl: env.DATABASE_URL ?? 'mysql://root@127.0.0.1:3306/meow_star_map_admin',
     sessionTtlMs: positiveNumber(env.SESSION_TTL_HOURS, 24) * 3_600_000,
     loginRateWindowMs: positiveNumber(env.LOGIN_RATE_WINDOW_SECONDS, 300) * 1000,
     loginRateMaxFailures: positiveNumber(env.LOGIN_RATE_MAX_FAILURES, 5),
