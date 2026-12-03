@@ -1035,6 +1035,8 @@ HTTP/协议）：本机控制页根路径 `/` 免 token 返回内嵌 token 的�
   | `app:update:check`                                                                             | `checkUpdate()`               | `{ checking: true }`       |
   | `app:update:download`                                                                          | `downloadUpdate()`            | `{ downloading: true }`    |
   | `app:update:install`                                                                           | `installUpdate()`             | `{ installing: true }`     |
+  | `app:getUpdateSource`（§24）                                                                   | `getUpdateSource()`           | `{ source }`               |
+  | `app:setUpdateSource`（§24）                                                                   | `setUpdateSource(source)`     | `{ saved, source }`        |
   | `app:update`（主→渲染推送）                                                                    | `onUpdate(cb)`（`subscribe`） | `UpdatePayload`            |
   | 弹窗「确定」按钮复用既有 `shell:openExternal`（§参数校验 `schemas.httpUrl`），本轮未改该通道。 |
 - **安装器路径安全约束（2.5.7 Tauri 更新链路）**：`app:update:install` **不接受**渲染层传入的安装器路径；
@@ -1276,3 +1278,73 @@ preload 侧对应 `src/main/preload/api/shell.ts` 的 `electronAPI.shell` 命名
   `media-read-guard` 的全部拒绝分支最终落到该单点，无需逐处加日志。
 - `settings:set` 在值大小校验后记录 `[Settings] <key>: <old> → <new>`（单值序列化 >1KB
   截断，纯体积约束）；读旧值失败 fail-open，不影响写入。
+
+## 24. 更新源切换 `app:getUpdateSource` / `app:setUpdateSource`（2026-12-03 自定义更新源）
+
+- **背景**：检查更新原先只认 electron-builder 从 `build.publish` 生成的 GitHub provider。
+  本轮将其改为运行期可切换的两源，并**默认 AtomGit**（用户裁决）：
+  - GitHub `https://github.com/QianQianLuLu1/MeowStarMap/releases`（GitHubProvider，原有链路）；
+  - AtomGit `https://atomgit.com/gcw_UrA9sdDn/MeowStarMap/releases`（GenericProvider 优先 + 手动比对兜底）。
+- **单一真相源**：`src/shared/update-sources.ts` 导出 `UpdateSource = 'atomgit' | 'github'`、
+  `UPDATE_SOURCE_DEFAULT = 'atomgit'`、两源 releases URL 与仓库坐标、`ATOMGIT_RELEASES_API`、
+  `normalizeUpdateSource(unknown)`。主进程、preload 类型、关于页、更新弹窗全部引用此处，
+  禁止再各自抄 URL（本轮已删除 `about-sections.tsx` / `UpdateDialog.tsx` 各自的 `GITHUB_URL` 常量）。
+- **通道契约**（注册于 `src/main/ipc/handlers/app-handler.ts`；preload 见 `src/main/preload/api/app.ts`）：
+
+  | 通道                  | preload 方法                                | 入参           | 返回（`IpcResponse.data`） | 校验                                                                |
+  | --------------------- | ------------------------------------------- | -------------- | -------------------------- | ------------------------------------------------------------------- |
+  | `app:getUpdateSource` | `app.getUpdateSource()`                     | 无（无参包装） | `{ source: UpdateSource }` | —                                                                   |
+  | `app:setUpdateSource` | `app.setUpdateSource(source: UpdateSource)` | 单个枚举字符串 | `{ saved: true, source }`  | `schemas.updateSource`（zod enum，越界值 → `IPC_VALIDATION_ERROR`） |
+
+- **持久化**：键 `update.source`（`src/shared/settings-keys.ts` 的 `SETTING_KEY_UPDATE_SOURCE`），
+  走既有 `ctx.dbManager.getSetting/setSetting`（SQLite settings 表，非 electron-store），重启保持。
+  该键**刻意不进** `RENDERER_PREF_KEYS`：值决定出站目标与安装包来源，只允许经专用通道写入，
+  避免 `settings:set` 只落库不换 provider 造成「显示已切换、实际仍在旧源」。
+- **主进程语义**（`src/main/app/auto-update.ts`）：
+  - `initAutoUpdater` 读持久化值（读失败 fail-open 回落 `atomgit`）；GitHub 立即
+    `setFeedURL({ provider: 'github', owner, repo })`；AtomGit 延后到检查期（feed base 依赖 release 资产，见下）。
+  - `checkForUpdates` 按源分派：GitHub → 重配 provider 后 `autoUpdater.checkForUpdates()`；
+    AtomGit → 先读元数据再决定 generic 或手动比对；dev 假源生效期（见下）一律走本地 feed。
+  - `downloadUpdate` 在 AtomGit 手动比对分支（无 channel 文件）前置失败
+    `IPC_PRECONDITION_FAILED`（`main.error.updateManualDownloadRequired`），不调用 electron-updater，
+    避免"无 updateInfo 状态下抛内部错误"或"点了下载没反应"。
+- **AtomGit 为何是两级策略（实测结论）**：
+  - `GET https://atomgit.com/api/v5/repos/gcw_UrA9sdDn/MeowStarMap/releases` 匿名可读，当前返回 `[]`；
+    仓库页显示 `Release 0` / `Tag 12`，`releases/download/2.5.7/latest.yml` 为 404 ——
+    **目前不具备 electron-updater 兼容的 generic 目录结构**，且 12 个既有 tag 全非合法 semver。
+  - 因此实现为：元数据里只要有 `latest.yml`（macOS `latest-mac.yml`）资产，就以该资产父 URL 作
+    GenericProvider base（`files[].url` 相对解析即落在同一 tag 目录），下载/校验/安装全部复用
+    electron-updater；没有该资产时按 `tag_name` 解析版本号与 `app.getVersion()` 手动比对
+    （`src/main/app/atomgit-release.ts`，稳定版口径同 `allowPrerelease=false`），
+    有新版则推 `stage:'available'` 并附 `downloadUrl`，下载交回浏览器。
+  - 元数据请求 12s 超时（`ATOMGIT_METADATA_TIMEOUT_MS`），URL 过 `assertSafeRemoteUrl`，
+    资产仅接受 http/https（防止外链被喂 `file:` / `javascript:`）。
+- **载荷变更**：`UpdatePayload` 新增**可选** `downloadUrl?: string`，仅 AtomGit 手动比对分支的
+  `available` 携带。旧客户端忽略该字段，行为与「无外链」一致；其余字段语义不变。
+- **失败归类**：沿用 §17 的 `errorKind`（`src/main/app/update-error-class.ts`，未改）。
+  AtomGit 元数据 0 Release / 只有预发布 → 抛 `code='ERR_UPDATER_CHANNEL_FILE_NOT_FOUND'` ⇒ `source`；
+  HTTP 5xx/403/429 → 挂 `statusCode` ⇒ `network`；超时 → `ETIMEDOUT` ⇒ `network`；
+  DNS/拒连原样上抛，由 `cause` 链识别 ⇒ `network`。
+- **dev 假源优先级**：`!app.isPackaged && MEOW_DEV_UPDATE_FEED=1` 时 `devFeedActive=true`，
+  任何源都**不** `setFeedURL`、也不请求 AtomGit 元数据，始终使用仓库根 `dev-app-update.yml`
+  的 `provider: generic`（`http://127.0.0.1:8123/`）。故 dev 下选 AtomGit 不报错、也不改写本地夹具；
+  选择仍会持久化并在关于页回显。`scripts/serve-dev-update-feed.ts` 本身与源无关，无需改动。
+- **i18n 新增键**（12 个语言包已补齐，`npm run i18n:check` / `i18n:guard` 通过）：
+  `settings.about.updateSourceName`、`updateSourceAtomgit`、`updateSourceGithub`、
+  `updateSourceSwitched`（`{{source}}` 插值）、`updateSourceSwitchFailed`、
+  `updateDialog.availablePromptExternal`、`main.error.updateManualDownloadRequired`、
+  `main.validator.updateSourceInvalid`。
+- **消费方**：`AboutInfoSection`（设置→关于，新增 `SegmentedControl` 更新源选择 + 切换 toast；
+  检查更新的 `IPC_PRECONDITION_FAILED` 兜底改为打开**当前源**的 releases 页）、
+  `UpdateDialog`（「确定」按钮目标随源、`available` 带 `downloadUrl` 时「立即下载」改开外链）。
+- **钉住测试**：
+  - `src/main/app/atomgit-release.test.ts`（20 例：版本比较含 prerelease、脏 JSON 收敛、channel/安装包识别）；
+  - `src/main/app/auto-update.test.ts`（51 例：默认 AtomGit、持久化与 provider 重配、AtomGit 四级出口、
+    `source`/`network` 归类、dev 假源不改写 provider、手动分支 `downloadUpdate` 拒绝）；
+  - `src/main/ipc/handlers/app-handler.test.ts`（两通道注册 / 透传 / 落库失败不谎报成功）；
+  - `src/renderer/pages/settings/about-sections.test.tsx`（默认选中、切换 toast、失败回滚、兜底跳转随源）；
+  - `src/renderer/components/common/UpdateDialog.test.tsx`（跳转随源、`downloadUrl` 走外链、无外链仍走应用内下载）；
+  - `scripts/__tests__/serve-dev-update-feed.test.ts`（dev 夹具恒为 generic 本地环回、与源解耦）。
+- **风险提示**：AtomGit 当前 0 Release ⇒ 默认源下「检查更新」会稳定提示「未获取到可用的更新信息」
+  （`errorKind: 'source'`，不是网络故障）。在该仓库发布带 `latest.yml` + 安装包的 Release 即自动恢复
+  应用内更新；若暂不接受该体验，把 `UPDATE_SOURCE_DEFAULT` 改回 `'github'` 即可（单点常量，无数据迁移）。

@@ -94,7 +94,7 @@
     "owner": "QianQianLuLu1",
     "extra": ["github.com/your-repo/issues", "QQ群: 123456789", "QQ Group: 123456789"]
   },
-  "expectedTotal": 194,
+  "expectedTotal": 197,
   "allowed": {
     "ARCHITECTURE.en.md": {
       "reason": "模块导航表指称插件清单类型名 NikkiGalleryManifest（§1.2 禁改的类名，非产品自称）",
@@ -363,6 +363,12 @@
       "reason": "旧版数据迁移脚本注释/参数说明必须写旧产品名与旧库名",
       "hits": {
         "wxnn-photo-manager": 1
+      }
+    },
+    "src/main/app/atomgit-release.test.ts": {
+      "reason": "AtomGit 远端既有 tag 名（NikkiGallery2.5.5-beta 等）作为 extractVersion 与解析器的回归夹具，属历史产物名事实而非产品自称",
+      "hits": {
+        "NikkiGallery": 3
       }
     },
     "src/main/app/lifecycle.ts": {

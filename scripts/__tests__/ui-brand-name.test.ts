@@ -193,11 +193,20 @@ describe('语包软件名值锁（阶段 2 已落地，此处防回归）', () =
 })
 
 describe('禁改项未被动 —— 证明更名没有越界', () => {
-  it('关于页与更新弹窗的 GitHub URL 逐字保留（原判据「仓库尚未改名，动即 404」；阶段 7 起远端已改名为 MeowStarMap）', () => {
+  it('GitHub releases 地址逐字保留在单一真相源（原判据「仓库尚未改名，动即 404」；阶段 7 起远端已改名为 MeowStarMap）', () => {
+    // 2026-12-03 加第二个更新源：URL 收敛到 shared/update-sources.ts，
+    // 关于页与更新弹窗改为按当前源取用；两处各抄一份正是「显示 AtomGit 却跳 GitHub」的来源
+    expect(read('src/shared/update-sources.ts')).toContain(`${REPO_URL}/releases`)
     expect(read('src/renderer/pages/settings/about-sections.tsx')).toContain(
-      `const GITHUB_URL = '${REPO_URL}'`
+      'UPDATE_SOURCE_RELEASES_URL'
     )
     expect(read('src/renderer/components/common/UpdateDialog.tsx')).toContain(
+      'UPDATE_SOURCE_RELEASES_URL'
+    )
+  })
+
+  it('关于页仓库主页地址仍逐字保留（与 releases 页是两回事）', () => {
+    expect(read('src/renderer/pages/settings/about-sections.tsx')).toContain(
       `const GITHUB_URL = '${REPO_URL}'`
     )
   })

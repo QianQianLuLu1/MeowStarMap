@@ -15,6 +15,15 @@ export function normalizeLaunchAtLoginSetting(value: unknown): boolean {
   return typeof value === 'boolean' ? value : LAUNCH_AT_LOGIN_DEFAULT
 }
 
+/**
+ * 更新源设置键（'atomgit' | 'github'，默认 AtomGit，见 shared/update-sources.ts）。
+ *
+ * 刻意**不**加进 RENDERER_PREF_KEYS：该值决定出站请求目标与安装包来源，
+ * 只允许经营养 `app:setUpdateSource` 专用通道写入（值域校验与 provider 重配必须成对发生，
+ * 走 settings:set 会只落库不换 provider ⇒ 用户以为切了源、实际检查仍在旧源上）。
+ */
+export const SETTING_KEY_UPDATE_SOURCE = 'update.source' as const
+
 export const RENDERER_PREF_KEYS = [
   'uiTheme',
   'autoScanOnStartup',

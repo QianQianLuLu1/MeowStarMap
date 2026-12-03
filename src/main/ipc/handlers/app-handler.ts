@@ -1,9 +1,16 @@
-// @core-change: app:update:install 等待安装器 spawn 成功后才返回 installing
+// @core-change: 新增 app:getUpdateSource / app:setUpdateSource 更新源切换通道
 import { ipcMain, app } from 'electron'
+import { z } from 'zod'
 import type { HandlerContext } from '../handler-context'
-import { wrapHandlerNoArgs } from '../validator'
+import { schemas, wrapHandler, wrapHandlerNoArgs } from '../validator'
 // 自动更新：handler 直接委托给 auto-update 模块的已初始化实例
-import { checkForUpdates, downloadUpdate, quitAndInstall } from '../../app/auto-update'
+import {
+  checkForUpdates,
+  downloadUpdate,
+  quitAndInstall,
+  getUpdateSource,
+  setUpdateSource
+} from '../../app/auto-update'
 // 需求五.2：权限不足（E003）时由渲染层触发「一键重启并提升权限」
 import { requestAdminRelaunch } from '../../app/permission'
 // GPU 状态可观测：只读聚合探针（硬件加速开关态/活动显卡/特性降级/独显偏好）
@@ -77,6 +84,23 @@ export function registerAppHandlers(_ctx: HandlerContext): void {
     wrapHandlerNoArgs(_ctx, async () => {
       await quitAndInstall()
       return { installing: true }
+    })
+  )
+
+  // 更新源：读取当前选择（'atomgit' | 'github'，持久化在 settings 的 update.source）。
+  // 单独开通道而不是复用 settings:get/set：该值决定出站请求目标与安装包来源，
+  // 值域校验与 provider 重配必须成对发生（见 auto-update.setUpdateSource）。
+  ipcMain.handle(
+    'app:getUpdateSource',
+    wrapHandlerNoArgs(_ctx, async () => ({ source: getUpdateSource() }))
+  )
+
+  // 更新源：切换。落库失败会 reject（不谎报成功），渲染层据此提示并回滚选中态
+  ipcMain.handle(
+    'app:setUpdateSource',
+    wrapHandler(_ctx, z.tuple([schemas.updateSource]), async ([source]) => {
+      setUpdateSource(source)
+      return { saved: true, source }
     })
   )
 }

@@ -155,7 +155,16 @@ export const schemas = {
   shortId: z.string().min(1).max(100),
 
   /** 缓存上限字节数（正有限数） */
-  cacheLimitBytes: z.number().finite().positive(t('main.validator.limitBytesPositive'))
+  cacheLimitBytes: z.number().finite().positive(t('main.validator.limitBytesPositive')),
+
+  /**
+   * 更新源标识（`app:setUpdateSource`）。
+   * 值域只认这两个：越界值（renderer 传 'gitee' 之类）必须在本层拦成 IPC_VALIDATION_ERROR，
+   * 而不是下沉到 auto-update 里被 normalize 静默改写成默认源（那会让用户「切了但没切」）。
+   */
+  updateSource: z.enum(['github', 'atomgit'], {
+    message: t('main.validator.updateSourceInvalid')
+  })
 } as const
 
 // ============ 路径白名单 ============

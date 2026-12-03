@@ -1363,6 +1363,11 @@
       "updateTitle": "업데이트",
       "updateNetworkBusy": "네트워크가 혼잡합니다. 확인을 눌러 공식 사이트로 이동하세요.",
       "updateSourceUnavailable": "업데이트 정보를 불러올 수 없습니다. 확인을 눌러 공식 사이트로 이동하세요.",
+      "updateSourceName": "업데이트 소스",
+      "updateSourceAtomgit": "AtomGit",
+      "updateSourceGithub": "GitHub",
+      "updateSourceSwitched": "업데이트 소스가 {{source}}(으)로 변경되었습니다",
+      "updateSourceSwitchFailed": "업데이트 소스 전환에 실패했습니다. 다시 시도해 주세요.",
       "updateInstallerLaunchFailed": "설치 관리자를 시작할 수 없습니다. 다시 시도하거나 수동으로 실행하세요.",
       "updateNoNewVersion": "이미 최신 버전입니다",
       "depDescTodo": {
@@ -2928,6 +2933,8 @@
       "mainWindowNotInit": "",
       "updaterNotInit": "자동 업데이트가 초기화되지 않았습니다 (개발 빌드에서는 기본적으로 건너뜁니다)",
       "updateInstallerNotReady": "업데이트 설치 프로그램이 준비되지 않았습니다. 업데이트를 다시 다운로드하세요.",
+      "updateManualDownloadRequired": "이 업데이트 소스는 릴리스 페이지에서 설치 파일을 직접 내려받아야 합니다",
+      "updateSourceNoRelease": "이 업데이트 소스에는 아직 안정 버전이 없습니다. 잠시 후 다시 시도해 주세요.",
       "databaseNotInit": ""
     },
     "favorites": {
@@ -3056,6 +3063,7 @@
       "urlHttpOnly": "",
       "backupFilenameInvalid": "",
       "limitBytesPositive": "",
+      "updateSourceInvalid": "잘못된 업데이트 소스입니다. atomgit / github 만 지원합니다",
       "pathNotAllowed": "Path is not in the whitelist, {{op}} operation is forbidden",
       "opWrite": "write",
       "opRead": "read",
@@ -4276,6 +4284,7 @@
     "ariaLabel": "",
     "foundNewVersion": "",
     "availablePrompt": "",
+    "availablePromptExternal": "이 업데이트 소스는 앱 내 다운로드를 지원하지 않습니다. \"지금 다운로드\"를 누르면 릴리스 페이지가 열립니다.",
     "later": "",
     "downloadNow": "",
     "downloadedTitle": "",

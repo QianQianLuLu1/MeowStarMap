@@ -443,6 +443,14 @@ export interface UpdatePayload {
   errorKind?: UpdateErrorKind
   /** 下载完成后为 true，渲染端据此展示「安装并重启」按钮 */
   readyToInstall?: boolean
+  /**
+   * 应用内下载不可用时的外链下载地址（2026-12-03 更新源切换新增，可选）。
+   *
+   * 仅 AtomGit 源的「手动比对」分支携带：该源没有 electron-updater 的 channel 文件，
+   * 主进程只能比对版本号，下载交回浏览器（releases 页或安装包资产 URL）。
+   * 旧客户端忽略本字段即可，行为与「无外链」完全一致。
+   */
+  downloadUrl?: string
 }
 
 // ============ GPU 状态（app:gpu-status 只读探针，2026-10-24 硬件加速优化） ============

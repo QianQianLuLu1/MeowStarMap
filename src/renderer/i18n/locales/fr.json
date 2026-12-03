@@ -1363,6 +1363,11 @@
       "updateTitle": "Mise à jour",
       "updateNetworkBusy": "Le réseau est occupé. Cliquez sur OK pour ouvrir le site officiel.",
       "updateSourceUnavailable": "Impossible de récupérer les informations de mise à jour. Cliquez sur OK pour ouvrir le site officiel.",
+      "updateSourceName": "Source des mises à jour",
+      "updateSourceAtomgit": "AtomGit",
+      "updateSourceGithub": "GitHub",
+      "updateSourceSwitched": "Source des mises à jour définie sur {{source}}",
+      "updateSourceSwitchFailed": "Échec du changement de source des mises à jour. Veuillez réessayer.",
       "updateInstallerLaunchFailed": "Impossible de démarrer l’installateur. Réessayez ou lancez-le manuellement.",
       "updateNoNewVersion": "Vous utilisez déjà la dernière version",
       "depDescTodo": {
@@ -2928,6 +2933,8 @@
       "mainWindowNotInit": "",
       "updaterNotInit": "L'outil de mise à jour automatique n'est pas initialisé (ignoré par défaut dans les versions de développement)",
       "updateInstallerNotReady": "Le programme d’installation de la mise à jour n’est pas prêt. Veuillez la télécharger à nouveau.",
+      "updateManualDownloadRequired": "Cette source de mise à jour nécessite un téléchargement manuel de l’installateur depuis la page des versions",
+      "updateSourceNoRelease": "Aucune version stable n’est encore disponible sur cette source de mises à jour. Réessayez plus tard.",
       "databaseNotInit": ""
     },
     "favorites": {
@@ -3056,6 +3063,7 @@
       "urlHttpOnly": "",
       "backupFilenameInvalid": "",
       "limitBytesPositive": "",
+      "updateSourceInvalid": "Source de mise à jour invalide. Seuls atomgit / github sont pris en charge",
       "pathNotAllowed": "Path is not in the whitelist, {{op}} operation is forbidden",
       "opWrite": "write",
       "opRead": "read",
@@ -4276,6 +4284,7 @@
     "ariaLabel": "",
     "foundNewVersion": "",
     "availablePrompt": "",
+    "availablePromptExternal": "Cette source de mise à jour ne permet pas le téléchargement intégré ; « Télécharger maintenant » ouvre la page des versions.",
     "later": "",
     "downloadNow": "",
     "downloadedTitle": "",

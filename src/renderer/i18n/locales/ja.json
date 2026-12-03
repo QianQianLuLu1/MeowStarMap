@@ -1363,6 +1363,11 @@
       "updateTitle": "アップデート",
       "updateNetworkBusy": "ネットワークが混雑しています。OKをクリックして公式サイトを開きます。",
       "updateSourceUnavailable": "更新情報を取得できませんでした。OKをクリックして公式サイトを開きます。",
+      "updateSourceName": "更新ソース",
+      "updateSourceAtomgit": "AtomGit",
+      "updateSourceGithub": "GitHub",
+      "updateSourceSwitched": "更新ソースを {{source}} に切り替えました",
+      "updateSourceSwitchFailed": "更新ソースの切り替えに失敗しました。もう一度お試しください。",
       "updateInstallerLaunchFailed": "インストーラーを起動できませんでした。再試行するか、手動で実行してください。",
       "updateNoNewVersion": "すでに最新バージョンです",
       "depDescTodo": {
@@ -2928,6 +2933,8 @@
       "mainWindowNotInit": "",
       "updaterNotInit": "自動アップデータが初期化されていません（開発ビルドでは既定でスキップされます）",
       "updateInstallerNotReady": "更新インストーラーの準備ができていません。更新を再ダウンロードしてください。",
+      "updateManualDownloadRequired": "この更新ソースではリリースページからインストーラーを手動でダウンロードする必要があります",
+      "updateSourceNoRelease": "この更新ソースにはまだ安定版がありません。しばらくしてから再度お試しください。",
       "databaseNotInit": ""
     },
     "favorites": {
@@ -3056,6 +3063,7 @@
       "urlHttpOnly": "",
       "backupFilenameInvalid": "",
       "limitBytesPositive": "",
+      "updateSourceInvalid": "更新ソースが無効です。atomgit / github のみ対応しています",
       "pathNotAllowed": "Path is not in the whitelist, {{op}} operation is forbidden",
       "opWrite": "write",
       "opRead": "read",
@@ -4276,6 +4284,7 @@
     "ariaLabel": "",
     "foundNewVersion": "",
     "availablePrompt": "",
+    "availablePromptExternal": "この更新ソースはアプリ内ダウンロードに対応していません。「今すぐダウンロード」でリリースページが開きます。",
     "later": "",
     "downloadNow": "",
     "downloadedTitle": "",

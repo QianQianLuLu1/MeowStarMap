@@ -1363,6 +1363,11 @@
       "updateTitle": "อัปเดต",
       "updateNetworkBusy": "เครือข่ายไม่ว่าง คลิกตกลงเพื่อเปิดเว็บไซต์ทางการ",
       "updateSourceUnavailable": "ไม่สามารถโหลดข้อมูลอัปเดตได้ คลิกตกลงเพื่อเปิดเว็บไซต์ทางการ",
+      "updateSourceName": "แหล่งอัปเดต",
+      "updateSourceAtomgit": "AtomGit",
+      "updateSourceGithub": "GitHub",
+      "updateSourceSwitched": "เปลี่ยนแหล่งอัปเดตเป็น {{source}} แล้ว",
+      "updateSourceSwitchFailed": "สลับแหล่งอัปเดตไม่สำเร็จ โปรดลองอีกครั้ง",
       "updateInstallerLaunchFailed": "ไม่สามารถเริ่มตัวติดตั้งได้ โปรดลองอีกครั้งหรือเริ่มตัวติดตั้งด้วยตนเอง",
       "updateNoNewVersion": "คุณใช้เวอร์ชันล่าสุดอยู่แล้ว",
       "depDescTodo": {
@@ -2928,6 +2933,8 @@
       "mainWindowNotInit": "",
       "updaterNotInit": "ตัวอัปเดตอัตโนมัติยังไม่ถูกเริ่มต้น (จะข้ามไปตามค่าเริ่มต้นในรุ่นนักพัฒนา)",
       "updateInstallerNotReady": "ตัวติดตั้งอัปเดตยังไม่พร้อม โปรดดาวน์โหลดอัปเดตอีกครั้ง",
+      "updateManualDownloadRequired": "แหล่งอัปเดตนี้ต้องดาวน์โหลดตัวติดตั้งจากหน้าเผยแพร่ด้วยตนเอง",
+      "updateSourceNoRelease": "ยังไม่มีเวอร์ชันเสถียรบนแหล่งอัปเดตนี้ โปรดลองอีกครั้งภายหลัง",
       "databaseNotInit": ""
     },
     "favorites": {
@@ -3056,6 +3063,7 @@
       "urlHttpOnly": "",
       "backupFilenameInvalid": "",
       "limitBytesPositive": "",
+      "updateSourceInvalid": "แหล่งอัปเดตไม่ถูกต้อง รองรับเฉพาะ atomgit / github",
       "pathNotAllowed": "Path is not in the whitelist, {{op}} operation is forbidden",
       "opWrite": "write",
       "opRead": "read",
@@ -4276,6 +4284,7 @@
     "ariaLabel": "",
     "foundNewVersion": "",
     "availablePrompt": "",
+    "availablePromptExternal": "แหล่งอัปเดตนี้ไม่รองรับการดาวน์โหลดในแอป “ดาวน์โหลดเลย” จะเปิดหน้าเผยแพร่",
     "later": "",
     "downloadNow": "",
     "downloadedTitle": "",

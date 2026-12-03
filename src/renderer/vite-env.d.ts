@@ -1448,8 +1448,16 @@ interface WindowElectronAPI {
         releaseName?: string
         errorMessage?: string
         readyToInstall?: boolean
+        /** AtomGit 手动比对分支：应用内下载不可用时改走的外链地址 */
+        downloadUrl?: string
       }) => void
     ) => () => void
+    // 更新源：读取当前选择（'atomgit' | 'github'，默认 AtomGit）
+    getUpdateSource: () => Promise<{ source: import('../shared/update-sources').UpdateSource }>
+    // 更新源：切换（主进程落库 + 重配 provider，失败 reject）
+    setUpdateSource: (
+      source: import('../shared/update-sources').UpdateSource
+    ) => Promise<{ saved: boolean; source: import('../shared/update-sources').UpdateSource }>
   }
   // 性能重构 v3 改造项三：统一任务进度通道
   // - task.onProgress 订阅 task:progress 事件（主进程节流 4~6 FPS 推送）

@@ -23,6 +23,13 @@ export const REFERENCE_DATA_CHECK_DELAY_MS = STARTUP_SCAN_DELAY_MS + 8000
 /** 缩略图批量生成并发数（控制 sharp/ffmpeg 并发，避免 OOM） */
 export const THUMBNAIL_CONCURRENCY = 4
 
+/**
+ * AtomGit releases 元数据请求超时（毫秒）。
+ * 与 electron-updater 内部 60s socket 超时同语义但更短：这段预检只用来发现 tag/资产，
+ * 拿不到就按「源未就绪」收场，不该让用户对着「正在检查」干等一分钟。
+ */
+export const ATOMGIT_METADATA_TIMEOUT_MS = 12_000
+
 /** 扫描驱动器字母范围：C(67) 到 Z(90) */
 export const DRIVE_LETTER_START = 67 // 'C'
 export const DRIVE_LETTER_END = 90 // 'Z'

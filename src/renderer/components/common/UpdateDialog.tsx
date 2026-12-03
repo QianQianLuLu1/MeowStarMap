@@ -14,8 +14,14 @@ import { useTranslation } from 'react-i18next'
  *   - error / not-available   → 居中模态（关闭 / 确定跳转官网）
  */
 
-// 与 about-sections.tsx 保持一致的项目官网
-const GITHUB_URL = 'https://github.com/QianQianLuLu1/MeowStarMap'
+// 更新源决定「跳转官网」的落点：GitHub 与 AtomGit 各自指向自己的 releases 页。
+// 单一真相源在 shared（此前这里与 about-sections.tsx 各抄过一份 GITHUB_URL，加第二个源后必然漂移）
+import {
+  UPDATE_SOURCE_DEFAULT,
+  UPDATE_SOURCE_RELEASES_URL,
+  normalizeUpdateSource,
+  type UpdateSource
+} from '../../../shared/update-sources'
 
 // 契约类型的单一来源在 shared（同一份载荷也由 preload 桥与主进程状态机引用）。
 // 此处只做再导出：历史上组件内抄了一份副本，新增 errorKind 时两处会静默漂移。
@@ -80,14 +86,49 @@ export const UpdateDialog: React.FC = () => {
     }
   }, [t])
 
-  // 「确定」按钮：打开项目官网（网络繁忙 / 已是最新均跳官网）
+  // 当前更新源：只用于决定跳转落点，读不到就按默认源（AtomGit）。
+  // 依赖 stage 而非 payload：下载进度每秒多次推送，逐事件读 IPC 会白打几十次往返
+  const [source, setSource] = useState<UpdateSource>(UPDATE_SOURCE_DEFAULT)
+  useEffect(() => {
+    let mounted = true
+    const getSource = window.electronAPI?.app?.getUpdateSource
+    if (typeof getSource !== 'function') return
+    getSource()
+      .then((res) => {
+        if (mounted) setSource(normalizeUpdateSource(res?.source))
+      })
+      .catch(() => {
+        // 保持默认：源读取失败不该影响关闭/跳转这类兜底操作
+      })
+    return () => {
+      mounted = false
+    }
+  }, [payload?.stage])
+
+  // 「确定」按钮：打开当前源的 releases 页（网络繁忙 / 源未就绪 / 已是最新均跳此处）
   const handleOpenOfficial = useCallback(async () => {
     try {
-      await window.electronAPI?.shell?.openExternal?.(GITHUB_URL)
+      await window.electronAPI?.shell?.openExternal?.(UPDATE_SOURCE_RELEASES_URL[source])
     } catch (err) {
       console.error(t('updateDialog.log.openOfficialFailed'), err)
     }
-  }, [t])
+  }, [source, t])
+
+  // 「立即下载」：AtomGit 手动比对分支没有应用内下载能力（payload.downloadUrl 存在）
+  // ⇒ 改开外链；其余情况仍走 electron-updater 的应用内下载
+  const handleAvailableDownload = useCallback(async () => {
+    const externalUrl = payload?.downloadUrl
+    if (!externalUrl) {
+      await handleDownload()
+      return
+    }
+    try {
+      await window.electronAPI?.shell?.openExternal?.(externalUrl)
+      setDismissed(true)
+    } catch (err) {
+      console.error(t('updateDialog.log.openOfficialFailed'), err)
+    }
+  }, [payload?.downloadUrl, handleDownload, t])
 
   // 下载进度：右下角非阻塞卡片（与 TaskProgressOverlay 同源样式）
   if (payload?.stage === 'downloading') {
@@ -172,7 +213,10 @@ export const UpdateDialog: React.FC = () => {
               {versionText}
             </h2>
             <p className="text-xs mb-3" style={{ color: 'var(--text-tertiary)' }}>
-              {t('updateDialog.availablePrompt')}
+              {/* 外链下载分支（AtomGit 无 channel 文件）要把「应用内下载」的承诺换成「前往发布页」 */}
+              {payload.downloadUrl
+                ? t('updateDialog.availablePromptExternal')
+                : t('updateDialog.availablePrompt')}
             </p>
             {payload.releaseNotes && (
               <pre
@@ -199,7 +243,7 @@ export const UpdateDialog: React.FC = () => {
               <button
                 className="px-3 py-1.5 rounded text-sm font-medium text-white"
                 style={{ background: 'var(--accent)' }}
-                onClick={handleDownload}
+                onClick={handleAvailableDownload}
               >
                 {t('updateDialog.downloadNow')}
               </button>

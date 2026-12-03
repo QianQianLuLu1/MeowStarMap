@@ -1363,6 +1363,11 @@
       "updateTitle": "Cập nhật",
       "updateNetworkBusy": "Mạng đang bận. Nhấn OK để mở trang chủ.",
       "updateSourceUnavailable": "Không tải được thông tin cập nhật. Nhấn OK để mở trang chủ.",
+      "updateSourceName": "Nguồn cập nhật",
+      "updateSourceAtomgit": "AtomGit",
+      "updateSourceGithub": "GitHub",
+      "updateSourceSwitched": "Đã chuyển nguồn cập nhật sang {{source}}",
+      "updateSourceSwitchFailed": "Chuyển nguồn cập nhật thất bại. Vui lòng thử lại.",
       "updateInstallerLaunchFailed": "Không thể khởi động trình cài đặt. Vui lòng thử lại hoặc chạy trình cài đặt thủ công.",
       "updateNoNewVersion": "Bạn đã dùng phiên bản mới nhất",
       "depDescTodo": {
@@ -2928,6 +2933,8 @@
       "mainWindowNotInit": "",
       "updaterNotInit": "Trình cập nhật tự động chưa được khởi tạo (bản dev bỏ qua theo mặc định)",
       "updateInstallerNotReady": "Trình cài đặt bản cập nhật chưa sẵn sàng. Vui lòng tải lại bản cập nhật.",
+      "updateManualDownloadRequired": "Nguồn cập nhật này cần tải bộ cài thủ công từ trang phát hành",
+      "updateSourceNoRelease": "Nguồn cập nhật này chưa có phiên bản ổn định. Vui lòng thử lại sau.",
       "databaseNotInit": ""
     },
     "favorites": {
@@ -3056,6 +3063,7 @@
       "urlHttpOnly": "",
       "backupFilenameInvalid": "",
       "limitBytesPositive": "",
+      "updateSourceInvalid": "Nguồn cập nhật không hợp lệ. Chỉ hỗ trợ atomgit / github",
       "pathNotAllowed": "Path is not in the whitelist, {{op}} operation is forbidden",
       "opWrite": "write",
       "opRead": "read",
@@ -4276,6 +4284,7 @@
     "ariaLabel": "",
     "foundNewVersion": "",
     "availablePrompt": "",
+    "availablePromptExternal": "Nguồn cập nhật này không hỗ trợ tải xuống trong ứng dụng; “Tải xuống ngay” sẽ mở trang phát hành.",
     "later": "",
     "downloadNow": "",
     "downloadedTitle": "",

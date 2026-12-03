@@ -1363,6 +1363,11 @@
       "updateTitle": "更新",
       "updateNetworkBusy": "當前網路繁忙，點擊確定跳轉官網",
       "updateSourceUnavailable": "未獲取到可用的更新資訊，點擊確定跳轉官網",
+      "updateSourceName": "更新來源",
+      "updateSourceAtomgit": "AtomGit",
+      "updateSourceGithub": "GitHub",
+      "updateSourceSwitched": "更新來源已切換為 {{source}}",
+      "updateSourceSwitchFailed": "更新來源切換失敗，請重試",
       "updateInstallerLaunchFailed": "安裝器啟動失敗，請重試或手動執行安裝包",
       "updateNoNewVersion": "當前已是最新版本",
       "depDescTodo": {
@@ -2928,6 +2933,8 @@
       "mainWindowNotInit": "",
       "updaterNotInit": "自動更新器未初始化（開發版預設跳過）",
       "updateInstallerNotReady": "更新安裝程式尚未就緒，請重新下載更新。",
+      "updateManualDownloadRequired": "目前更新來源需至發佈頁面手動下載安裝檔",
+      "updateSourceNoRelease": "更新來源目前沒有可用的穩定版本，請稍後再試",
       "databaseNotInit": ""
     },
     "favorites": {
@@ -3056,6 +3063,7 @@
       "urlHttpOnly": "",
       "backupFilenameInvalid": "",
       "limitBytesPositive": "",
+      "updateSourceInvalid": "更新來源無效，僅支援 atomgit / github",
       "pathNotAllowed": "路徑不在白名單內，禁止 {{op}} 操作",
       "opWrite": "寫入",
       "opRead": "讀取",
@@ -4276,6 +4284,7 @@
     "ariaLabel": "",
     "foundNewVersion": "",
     "availablePrompt": "",
+    "availablePromptExternal": "此更新來源不提供應用程式內下載，點擊「立即下載」將前往發佈頁面取得安裝檔",
     "later": "",
     "downloadNow": "",
     "downloadedTitle": "",

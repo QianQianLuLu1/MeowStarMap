@@ -572,6 +572,9 @@ export const IPC_CHANNELS = {
   APP_UPDATE_CHECK: 'app:update:check',
   APP_UPDATE_DOWNLOAD: 'app:update:download',
   APP_UPDATE_INSTALL: 'app:update:install',
+  // 更新源选择（'atomgit' | 'github'，默认 AtomGit；持久化到 settings 的 update.source）
+  APP_GET_UPDATE_SOURCE: 'app:getUpdateSource',
+  APP_SET_UPDATE_SOURCE: 'app:setUpdateSource',
   // 主进程 → 渲染端 单向推送通道（webContents.send）
   APP_UPDATE_PUSH: 'app:update',
 

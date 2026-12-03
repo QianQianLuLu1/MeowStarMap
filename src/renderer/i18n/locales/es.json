@@ -1363,6 +1363,11 @@
       "updateTitle": "Actualización",
       "updateNetworkBusy": "La red está ocupada. Haga clic en Aceptar para abrir el sitio web.",
       "updateSourceUnavailable": "No se pudo obtener la información de actualización. Haga clic en Aceptar para abrir el sitio web.",
+      "updateSourceName": "Fuente de actualización",
+      "updateSourceAtomgit": "AtomGit",
+      "updateSourceGithub": "GitHub",
+      "updateSourceSwitched": "Fuente de actualización cambiada a {{source}}",
+      "updateSourceSwitchFailed": "No se pudo cambiar la fuente de actualización. Inténtalo de nuevo.",
       "updateInstallerLaunchFailed": "No se pudo iniciar el instalador. Reinténtelo o ejecútelo manualmente.",
       "updateNoNewVersion": "Ya tiene la última versión",
       "depDescTodo": {
@@ -2928,6 +2933,8 @@
       "mainWindowNotInit": "",
       "updaterNotInit": "El actualizador automático no está inicializado (se omite de forma predeterminada en versiones de desarrollo)",
       "updateInstallerNotReady": "El instalador de actualización no está listo. Vuelve a descargar la actualización.",
+      "updateManualDownloadRequired": "Esta fuente de actualización requiere descargar el instalador manualmente desde la página de versiones",
+      "updateSourceNoRelease": "Todavía no hay una versión estable disponible en esta fuente de actualización. Inténtalo más tarde.",
       "databaseNotInit": ""
     },
     "favorites": {
@@ -3056,6 +3063,7 @@
       "urlHttpOnly": "",
       "backupFilenameInvalid": "",
       "limitBytesPositive": "",
+      "updateSourceInvalid": "Fuente de actualización no válida. Solo se admiten atomgit / github",
       "pathNotAllowed": "Path is not in the whitelist, {{op}} operation is forbidden",
       "opWrite": "write",
       "opRead": "read",
@@ -4276,6 +4284,7 @@
     "ariaLabel": "",
     "foundNewVersion": "",
     "availablePrompt": "",
+    "availablePromptExternal": "Esta fuente de actualización no permite la descarga dentro de la aplicación; «Descargar ahora» abre la página de versiones.",
     "later": "",
     "downloadNow": "",
     "downloadedTitle": "",

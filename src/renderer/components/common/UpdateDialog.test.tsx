@@ -11,7 +11,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { render, screen, fireEvent, act, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, act, cleanup, waitFor } from '@testing-library/react'
 import { UpdateDialog } from './UpdateDialog'
 import type { UpdatePayload } from '../../../shared/types/electron-api'
 
@@ -70,17 +70,18 @@ describe('UpdateDialog 检查更新弹窗改造（error / not-available）', () 
     expect(code).toContain("t('settings.about.updateNoNewVersion')")
   })
 
-  it('"确定"按钮调用 handleOpenOfficial，且该函数打开官网（openExternal + GITHUB_URL），不再重试 checkUpdate', () => {
+  it('"确定"按钮调用 handleOpenOfficial，且该函数按当前源打开 releases 页（openExternal + UPDATE_SOURCE_RELEASES_URL），不再重试 checkUpdate', () => {
     expect(code).toContain('handleOpenOfficial')
-    expect(code).toContain('GITHUB_URL')
+    expect(code).toContain('UPDATE_SOURCE_RELEASES_URL')
     expect(code).toContain('openExternal')
     // 不应存在重试逻辑（旧 handleRetry / 再次 checkUpdate）
     expect(code).not.toContain('handleRetry')
     expect(code).not.toMatch(/app\?\.checkUpdate\(\)/)
   })
 
-  it('模块级 GITHUB_URL 常量指向目标官网', () => {
-    expect(dialogSrc).toContain("const GITHUB_URL = 'https://github.com/QianQianLuLu1/MeowStarMap'")
+  it('不再硬编码单一官网常量：跳转目标从 shared 的更新源表取（两源各自 releases 页）', () => {
+    expect(code).not.toContain('const GITHUB_URL =')
+    expect(code).toContain("from '../../../shared/update-sources'")
   })
 
   it('error 分支按 errorKind 分流：源码同时具备 source 专属文案与 network 原文案', () => {
@@ -119,17 +120,23 @@ type FakeElectronAPI = {
     onUpdate: (cb: (payload: UpdatePayload) => void) => () => void
     downloadUpdate: () => Promise<unknown>
     installUpdate: () => Promise<unknown>
+    getUpdateSource: () => Promise<{ source: string }>
   }
   shell: { openExternal: (url: string) => Promise<unknown> }
 }
 
-const OFFICIAL_URL = 'https://github.com/QianQianLuLu1/MeowStarMap'
+// 默认源为 AtomGit ⇒ 「确定」跳 AtomGit releases 页（另一个源的单测见下方 render 套件）
+const ATOMGIT_RELEASES_URL = 'https://atomgit.com/gcw_UrA9sdDn/MeowStarMap/releases'
+const GITHUB_RELEASES_URL = 'https://github.com/QianQianLuLu1/MeowStarMap/releases'
 
 let updateListener: ((payload: UpdatePayload) => void) | null = null
 const openExternalMock = vi.fn(async () => undefined)
+// 用 vi.fn 的推断类型（而非 ReturnType<typeof vi.fn>）：后者是 Mock<Procedure|Constructable>，与 FakeElectronAPI 的 () => Promise<unknown> 不兼容
+let downloadUpdateMock = vi.fn(async () => undefined)
 
-function installFakeApi(): void {
+function installFakeApi(source = 'atomgit'): void {
   updateListener = null
+  downloadUpdateMock = vi.fn(async () => undefined)
   ;(window as unknown as { electronAPI: FakeElectronAPI }).electronAPI = {
     app: {
       onUpdate: (cb) => {
@@ -138,8 +145,9 @@ function installFakeApi(): void {
           updateListener = null
         }
       },
-      downloadUpdate: vi.fn(async () => undefined),
-      installUpdate: vi.fn(async () => undefined)
+      downloadUpdate: downloadUpdateMock,
+      installUpdate: vi.fn(async () => undefined),
+      getUpdateSource: vi.fn(async () => ({ source }))
     },
     shell: { openExternal: openExternalMock }
   }
@@ -194,20 +202,34 @@ describe('UpdateDialog error 分支按 errorKind 分流（render 型）', () => 
     expect(screen.queryByText('settings.about.updateNetworkBusy')).toBeInTheDocument()
   })
 
-  it('source 分支的「确定」依旧跳官网（回归锁：跳转行为不变）', () => {
+  it('source 分支的「确定」打开当前源 releases 页（默认 AtomGit）', async () => {
     render(<UpdateDialog />)
     pushUpdate({ stage: 'error', errorKind: 'source' })
+    await waitFor(() => expect(screen.getByText('common.ok')).toBeInTheDocument())
+    // 源是异步读主进程的：等它落地后再点，断言才落在真实分支上
+    await waitFor(() => expect(window.electronAPI!.app.getUpdateSource).toHaveBeenCalled())
     fireEvent.click(screen.getByText('common.ok'))
 
-    expect(openExternalMock).toHaveBeenCalledWith(OFFICIAL_URL)
+    expect(openExternalMock).toHaveBeenCalledWith(ATOMGIT_RELEASES_URL)
   })
 
-  it('network 分支的「确定」依旧跳官网（回归锁）', () => {
+  it('所选源为 GitHub 时「确定」改跳 GitHub releases 页（弹窗链接随源变化）', async () => {
+    installFakeApi('github')
+    render(<UpdateDialog />)
+    pushUpdate({ stage: 'not-available', version: '2.5.7' })
+
+    await waitFor(() => expect(window.electronAPI!.app.getUpdateSource).toHaveBeenCalled())
+    fireEvent.click(screen.getByText('common.ok'))
+
+    expect(openExternalMock).toHaveBeenCalledWith(GITHUB_RELEASES_URL)
+  })
+
+  it('network 分支的「确定」依旧跳 releases 页（回归锁）', () => {
     render(<UpdateDialog />)
     pushUpdate({ stage: 'error', errorKind: 'network' })
     fireEvent.click(screen.getByText('common.ok'))
 
-    expect(openExternalMock).toHaveBeenCalledWith(OFFICIAL_URL)
+    expect(openExternalMock).toHaveBeenCalledWith(ATOMGIT_RELEASES_URL)
   })
 
   it('available 阶段仍是「发现新版本」+ 版本号 + 下载按钮（回归锁：下载弹窗不受影响）', () => {
@@ -227,6 +249,30 @@ describe('UpdateDialog error 分支按 errorKind 分流（render 型）', () => 
 
     expect(screen.queryByText('settings.about.updateNoNewVersion')).toBeInTheDocument()
     fireEvent.click(screen.getByText('common.ok'))
-    expect(openExternalMock).toHaveBeenCalledWith(OFFICIAL_URL)
+    expect(openExternalMock).toHaveBeenCalledWith(ATOMGIT_RELEASES_URL)
+  })
+
+  it('available 带 downloadUrl（AtomGit 手动比对）⇒「立即下载」开外链，不调用应用内下载', () => {
+    render(<UpdateDialog />)
+    const externalUrl =
+      'https://atomgit.com/gcw_UrA9sdDn/MeowStarMap/releases/download/2.5.8/setup.exe'
+    pushUpdate({ stage: 'available', version: '2.5.8', downloadUrl: externalUrl })
+
+    expect(screen.queryByText('updateDialog.availablePromptExternal')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('updateDialog.downloadNow'))
+
+    expect(openExternalMock).toHaveBeenCalledWith(externalUrl)
+    expect(downloadUpdateMock).not.toHaveBeenCalled()
+  })
+
+  it('available 无 downloadUrl ⇒ 仍走应用内下载（回归锁：electron-updater 链路不被改道）', () => {
+    render(<UpdateDialog />)
+    pushUpdate({ stage: 'available', version: '9.9.9' })
+
+    expect(screen.queryByText('updateDialog.availablePrompt')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('updateDialog.downloadNow'))
+
+    expect(downloadUpdateMock).toHaveBeenCalledTimes(1)
+    expect(openExternalMock).not.toHaveBeenCalled()
   })
 })

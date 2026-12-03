@@ -1,7 +1,8 @@
-// @core-change: installUpdate 恢复无参契约（不再向渲染层暴露安装器路径）
+// @core-change: 新增 getUpdateSource / setUpdateSource 更新源读写方法
 // 应用控制命名空间：对应主进程 handlers/app-handler.ts 注册的 app:* 通道
 import { call, subscribe } from '../ipc'
 import type { UpdatePayload, GpuStatusSummary } from '../../../shared/types/electron-api'
+import type { UpdateSource } from '../../../shared/update-sources'
 
 /** electronAPI.app：应用重启 / 版本 / 自动更新 / GPU 状态 */
 export const appAPI = {
@@ -20,5 +21,10 @@ export const appAPI = {
   // 安全约束：不向渲染层暴露安装器路径参数（主进程内部持有可信产物）
   installUpdate: () => call<{ installing: boolean }>('app:update:install'),
   // 自动更新：订阅主进程推送的更新状态/进度事件
-  onUpdate: (callback: (payload: UpdatePayload) => void) => subscribe('app:update', callback)
+  onUpdate: (callback: (payload: UpdatePayload) => void) => subscribe('app:update', callback),
+  // 更新源：读取当前选择（'atomgit' | 'github'，默认 AtomGit，持久化在 settings）
+  getUpdateSource: () => call<{ source: UpdateSource }>('app:getUpdateSource'),
+  // 更新源：切换（主进程负责落库 + 重配 provider，失败会 reject）
+  setUpdateSource: (source: UpdateSource) =>
+    call<{ saved: boolean; source: UpdateSource }>('app:setUpdateSource', source)
 }

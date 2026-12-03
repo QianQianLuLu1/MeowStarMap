@@ -1363,6 +1363,11 @@
       "updateTitle": "Обновление",
       "updateNetworkBusy": "Сеть перегружена. Нажмите OK, чтобы открыть официальный сайт.",
       "updateSourceUnavailable": "Не удалось получить данные об обновлении. Нажмите OK, чтобы открыть официальный сайт.",
+      "updateSourceName": "Источник обновлений",
+      "updateSourceAtomgit": "AtomGit",
+      "updateSourceGithub": "GitHub",
+      "updateSourceSwitched": "Источник обновлений изменён на {{source}}",
+      "updateSourceSwitchFailed": "Не удалось изменить источник обновлений. Повторите попытку.",
       "updateInstallerLaunchFailed": "Не удалось запустить установщик. Повторите попытку или запустите его вручную.",
       "updateNoNewVersion": "У вас уже установлена последняя версия",
       "depDescTodo": {
@@ -2928,6 +2933,8 @@
       "mainWindowNotInit": "",
       "updaterNotInit": "Автоматический обновитель не инициализирован (в dev-сборках пропускается по умолчанию)",
       "updateInstallerNotReady": "Установщик обновления не готов. Скачайте обновление повторно.",
+      "updateManualDownloadRequired": "Для этого источника обновлений установщик нужно скачать вручную со страницы релизов",
+      "updateSourceNoRelease": "На этом источнике обновлений пока нет стабильной версии. Повторите попытку позже.",
       "databaseNotInit": ""
     },
     "favorites": {
@@ -3056,6 +3063,7 @@
       "urlHttpOnly": "",
       "backupFilenameInvalid": "",
       "limitBytesPositive": "",
+      "updateSourceInvalid": "Недопустимый источник обновлений. Поддерживаются только atomgit / github",
       "pathNotAllowed": "Path is not in the whitelist, {{op}} operation is forbidden",
       "opWrite": "write",
       "opRead": "read",
@@ -4276,6 +4284,7 @@
     "ariaLabel": "",
     "foundNewVersion": "",
     "availablePrompt": "",
+    "availablePromptExternal": "Этот источник обновлений не поддерживает загрузку внутри приложения; «Скачать сейчас» откроет страницу релизов.",
     "later": "",
     "downloadNow": "",
     "downloadedTitle": "",

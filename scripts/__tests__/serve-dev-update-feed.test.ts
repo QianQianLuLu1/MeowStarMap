@@ -365,3 +365,28 @@ describe('F9/F10/F11 请求处理健壮性', () => {
     expect(fakeServer.closeAllConnections).toHaveBeenCalledTimes(1)
   })
 })
+
+/**
+ * 2026-12-03 更新源切换（AtomGit 默认 / GitHub 备用）后，dev 假源必须与源选择解耦：
+ * 本地 generic feed 是唯一的检查目标，选 AtomGit 不得改写它、也不得报错。
+ * 这里钉的是「假源夹具本身仍是 generic + 本地环回」，主进程侧的“忽略源切换”由
+ * src/main/app/auto-update.test.ts 的 dev 假源用例覆盖。
+ */
+describe('dev 假更新源夹具与更新源选择解耦', () => {
+  const DEV_FEED_YML = path.join(ROOT, 'dev-app-update.yml')
+
+  it('dev-app-update.yml 仍是 generic provider + 本地环回（不随 AtomGit/GitHub 选择变化）', () => {
+    const yml = readFileSync(DEV_FEED_YML, 'utf-8')
+    expect(yml).toContain('provider: generic')
+    expect(yml).toContain('url: http://127.0.0.1:8123/')
+    // 假源不得指向真实 GitHub / AtomGit 仓库：否则 dev 会绕过本地夹具去打线上
+    expect(yml).not.toContain('github.com')
+    expect(yml).not.toContain('atomgit.com')
+  })
+
+  it('假源服务端不依赖更新源字段（同一 URL 结构同时服务两源场景）', () => {
+    const src = stripComments(readFileSync(SCRIPT_PATH, 'utf-8'))
+    expect(src).not.toContain('atomgit')
+    expect(src).not.toMatch(/update-source|updateSource/)
+  })
+})

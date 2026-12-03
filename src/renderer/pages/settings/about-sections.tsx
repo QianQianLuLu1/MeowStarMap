@@ -11,7 +11,14 @@ import {
   IconChevronDown
 } from '../../icons'
 import { SectionShell, GlobalToastContext, SettingsCard } from './shared'
+import { SegmentedControl, type SegmentedOption } from '../../components/common/SegmentedControl'
 import { IPC_ERROR_CODES } from '../../../shared/types/ipc-types'
+import {
+  UPDATE_SOURCE_DEFAULT,
+  UPDATE_SOURCE_RELEASES_URL,
+  normalizeUpdateSource,
+  type UpdateSource
+} from '../../../shared/update-sources'
 
 // ============ 关于 ============
 
@@ -38,7 +45,7 @@ export const AboutInfoSection: React.FC = () => {
     }
   }, [])
   const handleCheckUpdate = async () => {
-    // 优先走应用内自动更新：主进程经 electron-updater 检查 GitHub Release，
+    // 优先走应用内自动更新：主进程按当前更新源检查（GitHub 走 provider、AtomGit 走元数据），
     // 结果通过 app:update 推送给 UpdateDialog 弹窗。
     const checkUpdate = window.electronAPI?.app?.checkUpdate
     if (typeof checkUpdate !== 'function') {
@@ -49,13 +56,66 @@ export const AboutInfoSection: React.FC = () => {
     try {
       await checkUpdate()
     } catch (err) {
-      // 按错误码分流：更新器未初始化是预期降级（开发版），回退官网手动下载；
+      // 按错误码分流：更新器未初始化是预期降级（开发版），回退当前源的 releases 页手动下载；
       // 其余错误码（含 IPC_INTERNAL_ERROR）是真故障，给可见提示，不误导用户跳官网。
       if ((err as { code?: string } | null)?.code === IPC_ERROR_CODES.PRECONDITION_FAILED) {
-        window.electronAPI?.shell?.openExternal?.(GITHUB_URL)
+        window.electronAPI?.shell?.openExternal?.(UPDATE_SOURCE_RELEASES_URL[updateSource])
         return
       }
       showMessage(t('settings.about.updateSourceUnavailable'), 'error')
+    }
+  }
+
+  // 更新源：默认 AtomGit（与主进程 shared/update-sources.ts 同一常量）。
+  // 读不到（preload 缺席 / 请求失败）时保持默认，不阻塞「检查更新」入口。
+  const [updateSource, setUpdateSource] = useState<UpdateSource>(UPDATE_SOURCE_DEFAULT)
+  const [switchingSource, setSwitchingSource] = useState(false)
+  useEffect(() => {
+    let mounted = true
+    const getSource = window.electronAPI?.app?.getUpdateSource
+    if (typeof getSource !== 'function') return
+    getSource()
+      .then((res) => {
+        if (mounted) setUpdateSource(normalizeUpdateSource(res?.source))
+      })
+      .catch(() => {
+        // 保持默认：源读取失败不该让关于页报错（真正影响在检查更新时才体现）
+      })
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  const updateSourceOptions: ReadonlyArray<SegmentedOption<UpdateSource>> = [
+    { value: 'atomgit', label: t('settings.about.updateSourceAtomgit') },
+    { value: 'github', label: t('settings.about.updateSourceGithub') }
+  ]
+
+  const handleSelectUpdateSource = async (next: UpdateSource) => {
+    if (next === updateSource || switchingSource) return
+    const setSource = window.electronAPI?.app?.setUpdateSource
+    if (typeof setSource !== 'function') {
+      showMessage(t('settings.about.updateSourceUnavailable'), 'error')
+      return
+    }
+    setSwitchingSource(true)
+    try {
+      await setSource(next)
+      // 只有主进程确认落库+重配成功才改选中态：失败时控件停在原值，避免「显示已切换、实际没切」
+      setUpdateSource(next)
+      showMessage(
+        t('settings.about.updateSourceSwitched', {
+          source:
+            next === 'atomgit'
+              ? t('settings.about.updateSourceAtomgit')
+              : t('settings.about.updateSourceGithub')
+        }),
+        'success'
+      )
+    } catch {
+      showMessage(t('settings.about.updateSourceSwitchFailed'), 'error')
+    } finally {
+      setSwitchingSource(false)
     }
   }
 
@@ -93,6 +153,21 @@ export const AboutInfoSection: React.FC = () => {
 
       {/* T07：检查更新入口 */}
       <div className="pt-4 space-y-2" style={{ borderTop: '1px solid var(--divider)' }}>
+        {/* 更新源选择：切换即时生效，后续 checkForUpdates/downloadUpdate 全用新源 */}
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+            {t('settings.about.updateSourceName')}
+          </span>
+          <SegmentedControl
+            options={updateSourceOptions}
+            value={updateSource}
+            onChange={(value) => {
+              void handleSelectUpdateSource(value)
+            }}
+            ariaLabel={t('settings.about.updateSourceName')}
+            size="sm"
+          />
+        </div>
         <button className="btn-primary w-full" onClick={handleCheckUpdate}>
           <span className="flex items-center justify-center gap-2">
             <IconRotateCw size={16} />

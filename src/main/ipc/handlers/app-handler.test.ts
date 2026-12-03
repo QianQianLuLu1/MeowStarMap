@@ -16,7 +16,9 @@ const {
   collectGpuStatusMock,
   checkForUpdatesMock,
   downloadUpdateMock,
-  quitAndInstallMock
+  quitAndInstallMock,
+  getUpdateSourceMock,
+  setUpdateSourceMock
 } = vi.hoisted(() => ({
   handleMock: vi.fn(),
   appRelaunchMock: vi.fn(),
@@ -25,7 +27,9 @@ const {
   collectGpuStatusMock: vi.fn(),
   checkForUpdatesMock: vi.fn(async () => undefined),
   downloadUpdateMock: vi.fn(async () => undefined),
-  quitAndInstallMock: vi.fn(async () => undefined)
+  quitAndInstallMock: vi.fn(async () => undefined),
+  getUpdateSourceMock: vi.fn(() => 'atomgit'),
+  setUpdateSourceMock: vi.fn()
 }))
 
 vi.mock('electron', () => ({
@@ -42,7 +46,9 @@ vi.mock('../validator', async () => await import('../../../../tests/mocks/mock-v
 vi.mock('../../app/auto-update', () => ({
   checkForUpdates: checkForUpdatesMock,
   downloadUpdate: downloadUpdateMock,
-  quitAndInstall: quitAndInstallMock
+  quitAndInstall: quitAndInstallMock,
+  getUpdateSource: getUpdateSourceMock,
+  setUpdateSource: setUpdateSourceMock
 }))
 
 vi.mock('../../app/gpu-status', () => ({
@@ -61,6 +67,8 @@ describe('registerAppHandlers', () => {
     checkForUpdatesMock.mockReset().mockResolvedValue(undefined)
     downloadUpdateMock.mockReset().mockResolvedValue(undefined)
     quitAndInstallMock.mockReset().mockResolvedValue(undefined)
+    getUpdateSourceMock.mockReset().mockReturnValue('atomgit')
+    setUpdateSourceMock.mockReset()
   })
 
   it('应注册 app:relaunch / app:getVersion channel', () => {
@@ -137,5 +145,49 @@ describe('registerAppHandlers', () => {
     expect(result.success).toBe(false)
     expect(result.data?.installing).toBeUndefined()
     expect(result.error?.message).toBe('spawn failed')
+  })
+
+  it('注册 app:getUpdateSource / app:setUpdateSource（更新源读写专用通道）', () => {
+    registerAppHandlers(makeCtx({}))
+    const channels = handleMock.mock.calls.map((c) => c[0])
+    expect(channels).toContain('app:getUpdateSource')
+    expect(channels).toContain('app:setUpdateSource')
+  })
+
+  it('app:getUpdateSource 透传当前源（默认 AtomGit 由主进程裁决，handler 不做默认值兜底）', async () => {
+    registerAppHandlers(makeCtx({}))
+    const result = (await getHandler(handleMock, 'app:getUpdateSource')()) as {
+      success: boolean
+      data?: { source: string }
+    }
+    expect(result.success).toBe(true)
+    expect(result.data).toEqual({ source: 'atomgit' })
+    expect(getUpdateSourceMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('app:setUpdateSource 把入参交给 setUpdateSource，并回显落库结果', async () => {
+    registerAppHandlers(makeCtx({}))
+    const result = (await getHandler(handleMock, 'app:setUpdateSource')('github')) as {
+      success: boolean
+      data?: { saved: boolean; source: string }
+    }
+    expect(result.success).toBe(true)
+    expect(result.data).toEqual({ saved: true, source: 'github' })
+    expect(setUpdateSourceMock).toHaveBeenCalledWith('github')
+  })
+
+  it('落库失败时 app:setUpdateSource 不得返回 saved:true', async () => {
+    setUpdateSourceMock.mockImplementationOnce(() => {
+      throw AppError.internal('disk full')
+    })
+    registerAppHandlers(makeCtx({}))
+    const result = (await getHandler(handleMock, 'app:setUpdateSource')('atomgit')) as {
+      success: boolean
+      data?: { saved: boolean }
+      error?: { code: string }
+    }
+    expect(result.success).toBe(false)
+    expect(result.data?.saved).toBeUndefined()
+    expect(result.error?.code).toBe(IPC_ERROR_CODES.INTERNAL_ERROR)
   })
 })

@@ -2142,7 +2142,7 @@ DB 写 / 扫描 / 缩略图+pHash+重复检测 / sharp 缩放 / 视频编辑 各
 
 ### C.3 测试规模
 
-- **测试文件数（静态可核，不必实跑）**：Vitest 5.0，**570 个测试文件** = src 510 + scripts 50 + e2e 6 + installer 4
+- **测试文件数（静态可核，不必实跑）**：Vitest 5.0，**571 个测试文件** = src 511 + scripts 50 + e2e 6 + installer 4
   （`git ls-files --cached --others --exclude-standard -- '*.test.ts' '*.test.tsx' '*.test.mjs'` 分目录计数；2026-12-02 复核为 570 = 2026-11-28 盘点 569 + 关于页 `AboutPage.test.tsx` 1，第 9 轮审查未新增测试文件）。
 - **用例通过数（必须实跑才有资格写）**：最近一次全量实跑为 **2026-12-02 第 9 轮**
   `Test Files 567 passed | 3 skipped (570)`、`Tests 9134 passed | 80 skipped (9214)`、0 failed、499.71s
