@@ -149,9 +149,9 @@ npm run e2e:smoke
 npm run dist:win:smoke
 ```
 
-- 用例与配置：`e2e/smoke.e2e.ts` / `e2e/playwright.config.ts`；手工核对清单见 `docs/manual-smoke-checklist.md`（入仓），原方案文档已归档至 `docs/archive/plans/e2e-smoke-playwright.md`（该目录被 `.gitignore` 排除、不入仓，仅本机留存，git 历史可查）
+- 用例与配置：`e2e/smoke.e2e.ts` / `e2e/playwright.config.ts`；手工核对清单见门禁仓 `NikkiGallery-Gates/docs/reports/manual-smoke-checklist.md`（入仓），原方案文档已归档至 `docs/archive/plans/e2e-smoke-playwright.md`（该目录被 `.gitignore` 排除、不入仓，仅本机留存，git 历史可查）
 - CI 在 build job 打包后自动执行，失败时上传截图与主进程日志（artifact `e2e-smoke-failure`）
-- 发布前还需按 `docs/manual-smoke-checklist.md` 人工清单逐项验证（扫描/解密/编辑等依赖真实样本的项）
+- 发布前还需按门禁仓 `docs/reports/manual-smoke-checklist.md` 人工清单逐项验证（扫描/解密/编辑等依赖真实样本的项）
 - 脚本名冒号两侧**不能有空格**：`npm run e2e : smoke` 会被 npm 切成脚本名 `e2e`，由误输入守卫 `scripts/e2e-usage.ts` 拦下（列出真实子命令、退出码 1），而不是 npm 的 Missing script 报错
 
 ---
@@ -871,7 +871,7 @@ node scripts/generate-icon.js
 3. 首次启动会触发全盘扫描定位游戏目录（首次扫描较慢，请耐心等待）
 4. 程序会自动在桌面创建快捷方式（若已存在则跳过）
 5. 发布前先跑自动化冒烟：`npm run e2e:smoke`（需先 `npm run dist:win`）
-6. 再按 `docs/manual-smoke-checklist.md` 人工冒烟清单逐项勾选（扫描/缩略图/解密/编辑导出等）
+6. 再按门禁仓 `docs/reports/manual-smoke-checklist.md` 人工冒烟清单逐项勾选（扫描/缩略图/解密/编辑导出等）
 
 ### 7.8 发布版本号管理
 

@@ -236,7 +236,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force .cache/e2e-packaged | Out-Null
           Copy-Item release/win-unpacked .cache/e2e-packaged/win-unpacked -Recurse -Force
-      # 打包产物运行时冒烟（清单见 docs/manual-smoke-checklist.md；原方案文档已归档至
+      # 打包产物运行时冒烟（清单见门禁仓 docs/reports/manual-smoke-checklist.md；原方案文档已归档至
       # docs/archive/plans/e2e-smoke-playwright.md，该目录被 .gitignore 排除、不入仓，仅本机留存）：
       # tag 发布与 PR 两条分支的两个构建步骤之后都会到达此 step，发布前必须冒烟通过
       - name: E2E smoke test on isolated win-unpacked copy

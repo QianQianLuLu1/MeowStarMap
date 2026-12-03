@@ -149,9 +149,9 @@ npm run e2e:smoke
 npm run dist:win:smoke
 ```
 
-- Tests & config: `e2e/smoke.e2e.ts` / `e2e/playwright.config.ts`; manual checklist in `docs/manual-smoke-checklist.md` (tracked), while the original design doc was archived to `docs/archive/plans/e2e-smoke-playwright.md` (excluded by `.gitignore`, kept locally only, recoverable from git history)
+- Tests & config: `e2e/smoke.e2e.ts` / `e2e/playwright.config.ts`; manual checklist in `NikkiGallery-Gates/docs/reports/manual-smoke-checklist.md` (tracked), while the original design doc was archived to `docs/archive/plans/e2e-smoke-playwright.md` (excluded by `.gitignore`, kept locally only, recoverable from git history)
 - CI runs it automatically after the build job; failures upload screenshots and main-process logs (artifact `e2e-smoke-failure`)
-- Before a release, also walk through the manual checklist in `docs/manual-smoke-checklist.md` (items that need real samples: scanning/decryption/editing etc.)
+- Before a release, also walk through the manual checklist in `NikkiGallery-Gates/docs/reports/manual-smoke-checklist.md` (items that need real samples: scanning/decryption/editing etc.)
 - Script names must have **no spaces around the colon**: `npm run e2e : smoke` is parsed by npm as the script name `e2e`; the mis-input guard `scripts/e2e-usage.ts` intercepts it (listing the real subcommands, exit code 1) instead of npm's "Missing script" error
 
 ---
@@ -878,7 +878,7 @@ Judgements are pinned permanently by `scripts/__tests__/app-icon.test.ts` (four-
 3. On first launch a full-disk scan runs to locate the game directory (first scan is slow; please be patient)
 4. A desktop shortcut is created automatically (skipped if it already exists)
 5. Before release, run the automated smoke test first: `npm run e2e:smoke` (requires `npm run dist:win` beforehand)
-6. Then walk through the manual smoke checklist in `docs/manual-smoke-checklist.md` (scanning / thumbnails / decryption / edit & export etc.)
+6. Then walk through the manual smoke checklist in `NikkiGallery-Gates/docs/reports/manual-smoke-checklist.md` (scanning / thumbnails / decryption / edit & export etc.)
 
 ### 7.8 Version Number Management
 

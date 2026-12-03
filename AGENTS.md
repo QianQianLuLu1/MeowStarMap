@@ -96,7 +96,7 @@ npm run build        # 清理 + electron-vite build
 npm run dist:win     # 打包 Windows 安装包（含预检查与产物校验）
 
 npm test             # vitest run（变体：test:watch / test:coverage / test:main / test:renderer / test:db）
-npm run test:ci-linux # 在开发机上按 CI（ubuntu-latest）的宿主语义跑同一批用例（path 绑定/平台/cwd 与家目录/根不可写/electron 未装）；只读诊断，不进 CI
+npm run gate -- ci:linux   # 按 CI（ubuntu-latest）宿主语义跑同一批用例（配置归门禁仓）；只读诊断，不进 CI
 npm run typecheck    # tsc -b（src 层，emit 落在 .cache/tsmain，不写 dist/main）+ tsc -p tsconfig.scripts.json（scripts/ 工具层）+ tsc --noEmit -p installer/tsconfig.json（安装器前端）；local verify/pre-commit 只跑前者，CI 跑全量
 npm run typecheck:e2e # tsc --noEmit -p e2e（e2e/ 层）；上面两者都收不到 e2e/，CI 的 lint-typecheck job 也跑它，不得折进 typecheck（TS6310）
 npm run lint         # eslint .（lint:fix 自动修复）
@@ -191,7 +191,7 @@ npm run gate:all        # 只有提 PR 前才需要（门禁在独立项目里�
 
 **分步与闭环**：每完成一个子任务立即验证通过后才进入下一步；每个功能节点走「红灯-绿灯」——先写可复现场景的测试用例并确认其运行失败（红灯），再改代码，最后重跑同一用例确认通过（绿灯）；无红灯可立须说明理由，不得编造测试凑流程。回归用例在开发前必须处于失败状态，若开发前已通过说明测试未覆盖目标场景，须重写后再执行。每小节点后跑相关测试子集（`npx vitest run <路径>`）。
 
-**全量收口**：全部子任务完成后本地补跑全量并确认无新增失败项——静态检查 `npm run lint`；类型检查 `npm run typecheck` 与 `npm run typecheck:e2e`；全量测试 `npm test`；准备提 PR 时另跑 `npm run gate:all`（i18n / 文档 / 契约 / 打包产物门禁）（CI 分片叠加 `npm run test:coverage` 阈值门控，`npm run test:ci-linux` 复现 CI 宿主语义、只读诊断）；安全检查 `npm run audit`（配置 `audit-ci.jsonc`，与 CI 同源）。命令以「常用命令」与 `.github/workflows/build.yml` 为准，不得假设不存在的脚本。
+**全量收口**：全部子任务完成后本地补跑全量并确认无新增失败项——静态检查 `npm run lint`；类型检查 `npm run typecheck` 与 `npm run typecheck:e2e`；全量测试 `npm test`；准备提 PR 时另跑 `npm run gate:all`（i18n / 文档 / 契约 / 打包产物门禁）（CI 分片叠加 `npm run test:coverage` 阈值门控，`npm run gate -- ci:linux` 复现 CI 宿主语义、只读诊断）；安全检查 `npm run audit`（配置 `audit-ci.jsonc`，与 CI 同源）。命令以「常用命令」与 `.github/workflows/build.yml` 为准，不得假设不存在的脚本。
 
 **禁止**：不得假设项目中不存在的命令、文件、流程，使用前先确认，不存在则先创建或改用已有等价实现；所有代码报错由 Agent 自行修复，不得让用户代跑命令；不得跳过测试，不得伪造、忽略或弱化失败结果。
 

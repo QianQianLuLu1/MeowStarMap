@@ -149,7 +149,7 @@
   3. **同一函数两侧都会收到**（既可能是库里的 `D:\Game`，也可能是 `os.tmpdir()` 遍历出的 `/tmp/x`）⇒ 走 `pathOf` / `sepOf` / `joinUnder`，判据是**串的形态**而不是 `process.platform`。样板 `src/main/scanner/uid-discovery.ts`、`src/main/scanner/gameplayphotos-root.ts`。
 - 大小写折叠同理：NTFS 不区分大小写是产品事实，比较两侧的折叠必须无条件成立。
 - 落档结果要在 `scripts/__tests__/path-semantics-guard.test.ts` 的登记表里登记（PINNED / DIALECT / HOST_IO 三张表，HOST_IO 每条须带真实理由）。新增文件若引入了 win32 钉或方言引用而未登记，该守卫即红。
-- 验证口径：**「装置全绿 + 真宿主全绿」才是 Linux 全绿的充分证据**，只看其一都不算。装置是 `npm run test:ci-linux`（配置 `vitest.ci-linux.config.ts`、装配 `tests/ci-linux.setup.ts`），它补齐宿主身份四轴（path 绑定、`process.platform`、`cwd`/`homedir`/`tmpdir`、容器根不可写 + `fileURLToPath` 落点），其有效性由 `src/main/utils/ci-linux-emulation.test.ts` 逐轴自检。
+- 验证口径：**「装置全绿 + 真宿主全绿」才是 Linux 全绿的充分证据**，只看其一都不算。装置是门禁 `npm run gate -- ci:linux`（配置 `NikkiGallery-Gates/config/vitest.ci-linux.config.ts`、装配 `tests/ci-linux.setup.ts`），它补齐宿主身份四轴（path 绑定、`process.platform`、`cwd`/`homedir`/`tmpdir`、容器根不可写 + `fileURLToPath` 落点），其有效性由 `src/main/utils/ci-linux-emulation.test.ts` 逐轴自检。
 
 **允许的例外**（须附中文注释说明原因、影响面与回滚方案，并在 GitHub Issue（标签 `debt`） 登记）
 
