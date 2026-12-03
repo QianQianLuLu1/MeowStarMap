@@ -173,41 +173,30 @@
 
 ## npm scripts 速查
 
-| 命令                           | 说明                                                                             |
-| ------------------------------ | -------------------------------------------------------------------------------- |
-| `npm run reset`                | 全量清理构建产物                                                                 |
-| `npm run stage:nikkisync-pc`   | 从上游暂存 PC 资产到 `resources/nikkisync/pc/`（`dist:win` 链前置步）            |
-| `npm run test:precommit`       | pre-commit 测试运行器：按共享匹配规则仅跑暂存文件的相关测试                      |
-| `npm run pre-dist-check`       | 打包前产物校验                                                                   |
-| `npm run verify:dist`          | 打包后 asar 校验                                                                 |
-| `npm run verify:release`       | 严格发布产物校验（payload/footer/双 feed/NSIS/build-identity）                   |
-| `npm run verify:nikkisync`     | NikkiSync 依赖与装载面只读诊断（自包含 / 链接 / dist 产物 / schema）             |
-| `npm run link:nikkisync`       | 为开发机建立 `node_modules/@nikkisync/*` junction（未链接是默认态）              |
-| `npm run link:nikkisync:check` | 只读预览上述链接现状                                                             |
-| `npm run doctor`               | 环境健康诊断                                                                     |
-| `npm run e2e`                  | e2e 误输入守卫：列出真实子命令并以退出码 1 结束                                  |
-| `npm run verify`               | 变更后只读验证（工作区 vs HEAD）                                                 |
-| `npm run verify:staged`        | 仅暂存文件的只读验证（检查集对齐 pre-commit，但不改写文件）                      |
-| `npm run i18n:check`           | i18n key 对齐检查                                                                |
-| `npm run sync-i18n-keys`       | 以 zh-CN.json 为基线同步 locale key（缺失补空串、多余删除）                      |
-| `npm run i18n:guard`           | CI i18n 守卫                                                                     |
-| `npm run i18n:status`          | 白名单现状报告                                                                   |
-| `npm run i18n:extract-legacy`  | 提取硬编码中文                                                                   |
-| `npm run i18n:prune-whitelist` | 白名单瘦身                                                                       |
-| `npm run i18n:codemod`         | i18n 自动改写                                                                    |
-| `npm run preview:check`        | preview.html 漂移检测                                                            |
-| `npm run docs:links`           | 被跟踪 Markdown 的死引用守护（只读，死引用即退出码 1）                           |
-| `npm run debt:check`           | 技术债 CI 检查                                                                   |
-| `npm run debt:issues`          | 批量创建技术债 Issue                                                             |
-| `npm run perf:save-baseline`   | 保存性能基线（`--env dev\|ci` 选段、`--samples` 多样取中位数、`--dry-run` 预览） |
-| `npm run perf:readings`        | 把最近一次性能实测读数打成一行 CI 注解（只读；供免鉴权取回 ci 段采样）           |
+| 命令                           | 说明                                                                                               |
+| ------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `npm run reset`                | 全量清理构建产物                                                                                   |
+| `npm run stage:nikkisync-pc`   | 从上游暂存 PC 资产到 `resources/nikkisync/pc/`（`dist:win` 链前置步）                              |
+| `npm run test:precommit`       | pre-commit 测试运行器：按共享匹配规则仅跑暂存文件的相关测试                                        |
+| `npm run verify:release`       | 严格发布产物校验（payload/footer/双 feed/NSIS/build-identity）；`build-installer.mjs` 内部也会调用 |
+| `npm run link:nikkisync`       | 为开发机建立 `node_modules/@nikkisync/*` junction（未链接是默认态）                                |
+| `npm run link:nikkisync:check` | 只读预览上述链接现状                                                                               |
+| `npm run e2e`                  | e2e 误输入守卫：列出真实子命令并以退出码 1 结束                                                    |
+| `npm run sync-i18n-keys`       | 以 zh-CN.json 为基线同步 locale key（缺失补空串、多余删除）                                        |
+| `npm run i18n:status`          | 白名单现状报告                                                                                     |
+| `npm run i18n:extract-legacy`  | 提取硬编码中文                                                                                     |
+| `npm run i18n:prune-whitelist` | 白名单瘦身                                                                                         |
+| `npm run i18n:codemod`         | i18n 自动改写                                                                                      |
+| `npm run debt:issues`          | 批量创建技术债 Issue                                                                               |
+| `npm run perf:save-baseline`   | 保存性能基线（`--env dev\|ci` 选段、`--samples` 多样取中位数、`--dry-run` 预览）                   |
+| `npm run perf:readings`        | 把最近一次性能实测读数打成一行 CI 注解（只读；供免鉴权取回 ci 段采样）                             |
 
 ## 注意事项
 
 - **禁止** 在脚本中直接 `import` 主进程模块（`src/main/`）——脚本运行在 Node 环境，无 Electron 上下文。例外一：`copy-resonance-thumbnails.ts` 等数据生成脚本动态导入 `src/renderer/utils/` 中的纯函数。例外二（记录在案）：`sync-e2e/launch-server.ts` 静态 import 8 个 `src/main/` 模块以装配**真实**同步服务端（不复制装配逻辑，见 `docs/sync-integration/06-e2e-plan.md` §8 的有意决策），运行方式为 `ELECTRON_RUN_AS_NODE=1 electron --import tsx`——原生 better-sqlite3 是 Electron ABI，plain Node 不可加载，Electron 的 Node 侧无渲染进程上下文问题。例外三（记录在案）：`sync-e2e/mdns-loop-probe.ts` 静态 import `src/main/nikkisync/runtime-facade.ts` 与 `runtime-types.ts`，目的是经**真实装载缝**起上游 `LocalSyncServer` 来量组播行为——复制装配逻辑就测不到要测的东西（判据与参数解析仍在 `mdns-loop-verdict.ts` 纯层）。该链零 `electron` import、只用 `node:sqlite`，因此 plain Node（`npx tsx`）可直接运行，不需要 `ELECTRON_RUN_AS_NODE`；前提是四条 junction 在位。例外四（记录在案，2026-11-17 取证存储统一收口）：`simulate-gpu-crash.cjs` 惰性 require `../src/main/utils/forensics-dir.ts`（零 electron 依赖叶子模块），使模拟标记与生产读写侧 `gpu-fallback.ts` 共用取证根单一真相源——复制候选链逻辑会造成双处漂移；运行方式为 `npx tsx scripts/simulate-gpu-crash.cjs`（plain node 直跑会给出 tsx 指引报错），行为级单测在 `__tests__/simulate-gpu-crash.test.ts`。
-- 修改 `pre-dist-check.ts` 的校验项时需同步更新 `npm run dist:win` 的 CI 预期。
+- 修改 `pre-dist-check.ts` 的校验项时需同步更新门禁仓 CI/PR 预期（该文件已迁到 NikkiGallery-Gates）。
 - i18n 脚本链（`_shared.ts` → `guard.ts` / `codemod.ts` / `prune-whitelist.ts`）有内部依赖，修改 `_shared.ts` 需回归测试全部消费方。
 - `after-pack-vc-runtime.cjs` 是 CommonJS 格式（electron-builder 钩子要求），不得改为 ESM。
-- `doctor.ts` 的诊断结果会被 CI 和 `npm run verify` 引用，修改输出格式需评估下游。
+- `doctor.ts` 的诊断结果会被门禁与 CI 引用，修改输出格式需评估下游（文件已迁到门禁仓库）。
 - 修改 `package.json` 的 `lint-staged` 键**形态**（不只是内容）时必须同步 `verify-format-scope.ts`，否则新增键会被跳过格式检查；`__tests__/verify-format-scope.test.ts` 中的配置契约测试会先失败（不可解析键另在 `npm run verify` 输出 `[VERIFY] ⚠`）。
 - 测试配对率偏低：37 个顶层非测试脚本中 16 个有同名配套单测（`X.ts` ↔ `__tests__/X.test.ts`，约 43%；2026-11-28 复核）；且 `scripts/**` 不在 `vitest.config.ts` 的 `include: 'src/**'` 覆盖率统计范围内，本目录**没有行覆盖率读数**，历史写的「约 8%」无法复现，已改为可实测的文件配对口径。新增脚本时建议将核心逻辑导出为纯函数并补充单测。

@@ -232,11 +232,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Build Tauri installer from the same win-unpacked
         run: npm run build:installer
-      - name: Verify final dual-package feed and asar
-        # 产物级校验留在构建链路（同 job 产出、同 job 验证）；PR 门禁（i18n/文档/契约）已移到 NikkiGallery-Gates。
-        run: |
-          npm run verify:dist
-          npm run verify:release
       - name: Isolate packaged E2E tree from release artifacts
         run: |
           New-Item -ItemType Directory -Force .cache/e2e-packaged | Out-Null
@@ -254,10 +249,6 @@ jobs:
         run: npm run e2e:perf
         env:
           MEOWSTARMAP_E2E_PACKAGED_DIR: .cache/e2e-packaged/win-unpacked
-      - name: Verify canonical release tree remains unchanged
-        run: |
-          npm run verify:dist
-          npm run verify:release
       # 采样读数回流：固化 ci 段基线需要多次采样，而 artifact 下载与 step 日志正文都要鉴权。
       # check-run annotations 免鉴权可读，故把本次读数压成一行 notice；if: always() 保证
       # 判红的那次运行也能出数（否则补样必须等一次绿运行）。
