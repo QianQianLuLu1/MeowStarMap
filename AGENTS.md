@@ -130,6 +130,7 @@ cd ../NikkiGallery/.. && npm run gate:all          # 在本仓库根执行；完
 ```
 
 - 门禁项目位置：环境变量 `NIKKIGALLERY_GATES`，否则自动找同级的 `../NikkiGallery-Gates`。
+- 门禁自测（改门禁本身时才需要，在产品仓库根看不到实现）：在门禁仓跑 `npx vitest run --testTimeout=60000 --hookTimeout=60000`；门禁仓没有 vite/vitest 配置文件，参数一律显式给出。
 - 单项门禁：`npm run gate -- <gate 名>`（`npm run gate -- --help` 列出全部）。
 - 打包链路里的 `pre-dist-check` / `verify:dist` / `verify:release` 仍会经转发器调用门禁；门禁不在本机时只提示不阻断。
 
