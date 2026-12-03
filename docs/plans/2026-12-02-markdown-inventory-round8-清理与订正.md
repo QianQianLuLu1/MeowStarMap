@@ -7,15 +7,15 @@
 
 ## 1. 结论摘要
 
-| 项                   | 数量       | 说明                                                              |
-| -------------------- | ---------- | ----------------------------------------------------------------- |
-| 盘点前在仓 `.md`     | 158        | 不含排除目录                                                      |
-| 本轮物理删除         | 87         | `docs/plans/` 86 + `docs/startup-silent-failure-plan.md` 1        |
-| 清理后存量 `.md`     | 71         | `git ls-files '*.md'` 实测（尚未计入本文）                        |
-| 终态 `.md`（含本文） | 72         | 本轮新增本报告 1 份，提交后 `git ls-files` 应为 72                |
-| `docs/plans/` 存量   | 7 → 8      | 7 份被闸门/契约钉住的机制档 + 本报告                              |
-| 死引用               | 53 → 0     | `npm run docs:links`，末次复跑仍 0 死引用                         |
-| 非 md 指针           | 75 → 25 行 | 余 25 行全部合法留存（保留契约 / 闸门夹具 / 脚本文档举例，见 §6） |
+| 项                   | 数量       | 说明                                                                 |
+| -------------------- | ---------- | -------------------------------------------------------------------- |
+| 盘点前在仓 `.md`     | 158        | 不含排除目录                                                         |
+| 本轮已删除           | 87         | `docs/plans/` 86 + `docs/startup-silent-failure-plan.md` 1（已删除） |
+| 清理后存量 `.md`     | 71         | `git ls-files '*.md'` 实测（尚未计入本文）                           |
+| 终态 `.md`（含本文） | 72         | 本轮新增本报告 1 份，提交后 `git ls-files` 应为 72                   |
+| `docs/plans/` 存量   | 7 → 8      | 7 份被闸门/契约钉住的机制档 + 本报告                                 |
+| 死引用               | 53 → 0     | `npm run docs:links`，末次复跑仍 0 死引用                            |
+| 非 md 指针           | 75 → 25 行 | 余 25 行全部合法留存（保留契约 / 闸门夹具 / 脚本文档举例，见 §6）    |
 
 ## 2. 处置总表
 
@@ -179,7 +179,7 @@
 | `docs/IPC_CONTRACT.md`                   | 2 处                    | 同上；保留对契约文件 `cloth-outfit-data-contract.md` 与 `2026-11-08-拍摄参数扩展…` 的有效引用                                                                                                                                  |
 | `docs/packaged-scan-crash-report.md`     | 头部                    | 失效的 `archive/…-diagnosis-plan.md` 链接 → 文字说明                                                                                                                                                                           |
 | `scripts/AGENTS.md`                      | 2 处                    | emit 隔离原因改指 `CODING_CONVENTIONS`；更新源判据改指脚本头注释                                                                                                                                                               |
-| `scripts/__tests__/old-name-ledger.json` | `readme`                | 「逐条归属理由见 `docs/plans/…rename-final-pass.md`」→ 指向本台账 `skipPaths` 与改名轮提交                                                                                                                                     |
+| `scripts/__tests__/old-name-ledger.json` | `readme`                | 「逐条归属理由见 `docs/plans/…rename-final-pass.md`」（该快照已删除）→ 指向本台账 `skipPaths` 与改名轮提交                                                                                                                     |
 | `docs/debt-registry.json`                | 3 处                    | 取证指向已删快照 → 「该轮记录（快照已清理）」                                                                                                                                                                                  |
 | `CHANGELOG.md`                           | 头部口径 + 43 处        | 「计划见 `docs/plans/…`」→「该轮提交」，并按新口径重写头部说明（两轮清理、现留 7 份）；事实叙述与 commit 哈希一字未动                                                                                                          |
 
@@ -190,7 +190,7 @@
   - 指向保留契约 `cloth-outfit-data-contract.md`：9 处（`decrypt-handler.ts`、`cloth-data-config.ts`、`cloth-data-service.ts`、`decryption-service.ts`×2、`decryption.ts`×2、`vite-env.d.ts`、`electron-api.ts`）；
   - 闸门夹具：`check-md-links.test.ts`×6、`changelog-and-checklist.test.ts`×2、`legal-notices.test.ts`×1、`windows-shell-plan-pin.test.ts`×2、`old-name-ledger.json` 的 `skipPaths`×1；
   - 脚本自身说明：`check-md-links.ts`×2、`debt-registry.json`（指向保留的 CDN 计划）×1、`miraland-coords.test.ts` 的省略式举例 ×1。
-  - 改写方式：`docs/plans/2026-xx-xx-….md` → `2026-xx-xx 修复轮记录`（保留轮次日期，去掉已失效路径），指向保留契约/保留计划的引用一字未动。
+  - 改写方式：`docs/plans/2026-xx-xx-….md`（该形态的旧路径已删除）→ `2026-xx-xx 修复轮记录`（保留轮次日期，去掉已失效路径），指向保留契约/保留计划的引用一字未动。
   - 本轮改动面：`git status` 实测被跟踪文件改动 **64 个**（其中非 `.md` 49 个：`src/` 27 = 非测试源 6 + 测试 21，`e2e/` 7，`scripts/` 12，`docs/debt-registry.json` 1，`tests/ci-linux-node.setup.ts` 1，`.github/workflows/build.yml` 1），另有 1 个新增报告文件（本文）。`.github/workflows/build.yml` 只改了 1 行注释指针（已还原被 prettier 顺手带出的空行/空格格式变动）。
 - **闸门关联件未动**：`check-md-links.test.ts`、`legal-notices.test.ts`、`windows-shell-plan-pin.test.ts`、`changelog-and-checklist.test.ts` 的夹具与被钉文件全部保留；`old-name-ledger.json` 的扫描域已含 `docs/plans/` 于 `skipPaths`，删文件不影响旧名计数（实测 5 例全绿）。
 
