@@ -1,13 +1,18 @@
 # ============================================================
 # pre-commit 钩子
 # 钩子职责：
-#   1. lint-staged — 对暂存文件运行 eslint + prettier + 相关单测
-#   2. core-gate   — 核心路径授权闸门（scripts/core-path-gate.ts，对暂存 diff 判定授权注释）
+#   1. lint-staged — 对暂存文件运行 eslint + prettier + 相关单测（本地开发体验）
+#   2. core-gate   — 核心路径授权闸门：转发到可选门禁项目（不在时跳过）
 #   3. typecheck   — tsc -b 全项目类型检查（产物落点与 dist/main 隔离，见下）
+#
+# 注意：完整的「硬性门禁」不在本仓库，而在可选的独立项目 NikkiGallery-Gates。
+#   门禁只在「向主仓库提交 PR 前」运行：npm run gate:all
+#   日常开发无需检出该仓库，本钩子里的 core-gate 步会自动跳过。
+#
 # 跳过策略：本钩子始终完整执行（[skip lint] 仅跳过 commit-msg）
 # 失败处理：任一步骤失败即阻止提交
 # 输出约定：每步以 [PRE-COMMIT] 前缀标记阶段结果，供 Agent 解析
-# 详见：AGENTS.md「核心路径保护」与 AGENTS.md「verify 与 pre-commit 闸门的差异」
+# 详见：AGENTS.md「门禁仓库（可选）」与 docs/CODING_CONVENTIONS.md
 # ============================================================
 
 echo "[PRE-COMMIT] ▶ 开始验证（lint-staged + core-gate + typecheck）"
@@ -29,10 +34,11 @@ if [ $LINT_STATUS -ne 0 ]; then
 fi
 echo "[PRE-COMMIT] ✓ Step 1/3 PASSED — lint-staged 通过"
 
-# ── 仅当暂存区包含受保护路径文件时执行核心路径授权闸门 ──
-# 受保护文件存在实质改动时，暂存 diff 必须同批新增含真实原因的 @core-change 授权注释
-echo "[PRE-COMMIT] ▶ Step 2/3: 核心路径授权闸门 (core-path-gate --staged)"
-npx --no-install tsx scripts/core-path-gate.ts --staged
+# ── Step 2: 核心路径授权闸门（可选门禁项目） ──
+# 受保护文件存在实质改动时，暂存 diff 必须同批新增含真实原因的 @core-change 授权注释。
+# 门禁项目未检出时（日常开发），桥接器打印提示并按非阻断处理。
+echo "[PRE-COMMIT] ▶ Step 2/3: 核心路径授权闸门（可选门禁项目）"
+node scripts/gate-bridge.mjs core-gate
 GATE_STATUS=$?
 if [ $GATE_STATUS -ne 0 ]; then
   echo ""

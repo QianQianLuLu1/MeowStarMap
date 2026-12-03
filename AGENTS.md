@@ -57,11 +57,11 @@ Electron 三层分层（注意：**preload 位于 `src/main/` 下，没有独立
 两层闸门分工：
 
 1. **ESLint 静态格式护栏**（`local/core-path-guard`）：不强制要求授权注释存在；一旦存在 `// @core-change:` 行注释（文件顶部前 5 行内），则校验「至多一条、原因非空、不得为批量占位文案」，违规即 lint 报错。
-2. **提交面 diff 闸门**（`scripts/core-path-gate.ts`，接入 `.husky/pre-commit` 与 `npm run verify`）：对本次 diff（pre-commit 为暂存区，verify 为工作区）判定——受保护文件存在实质改动（授权注释行之外的增删）时，必须**同批新增**一行含真实原因的授权注释，否则拦截。删除文件、纯注释增删不触发。
+2. **提交面 diff 闸门**（门禁仓库 `core-gate`，接入 `.husky/pre-commit` 与 `npm run verify`）：对本次 diff（pre-commit 为暂存区，verify 为工作区）判定——受保护文件存在实质改动（授权注释行之外的增删）时，必须**同批新增**一行含真实原因的授权注释，否则拦截。删除文件、纯注释增删不触发。实现已移出本仓库，见下文「门禁仓库（可选）」。
 
 **变更流程**：修改受保护路径中的文件时，在文件顶部（前 5 行内）放置**至多一条** `// @core-change: <本次真实中文原因>`（如 `// @core-change: 新增 media:cleanup 清理通道`），并随同一批改动提交；下次改动需**替换**该注释为新原因，旧原因不复用。测试文件（`*.test.ts` / `*.spec.ts` / `__tests__/`）与 handlers 下 `_` 前缀共享文件豁免。
 
-**范围同步守护**：`scripts/__tests__/core-path-gate.test.ts` 校验闸门的 `PROTECTED_GLOBS` 与 eslint.config.js 中 `core-path-guard` 各块的 files 并集一致（双侧漂移即测试失败），并守护受保护目录中不得残留「核心路径保护规则初始化」批量占位文案。
+**范围同步守护**：门禁仓库内的 core-path-gate 单测（同名文件）校验闸门的 `PROTECTED_GLOBS` 与 eslint.config.js 中 `core-path-guard` 各块的 files 并集一致（双侧漂移即门禁失败），并守护受保护目录中不得残留「核心路径保护规则初始化」批量占位文案。本仓库内的 ESLint 护栏仍由 `npm run lint` 覆盖。
 
 ### `src/main/`（主进程）
 
@@ -101,13 +101,39 @@ npm run typecheck    # tsc -b（src 层，emit 落在 .cache/tsmain，不写 dis
 npm run typecheck:e2e # tsc --noEmit -p e2e（e2e/ 层）；上面两者都收不到 e2e/，CI 的 lint-typecheck job 也跑它，不得折进 typecheck（TS6310）
 npm run lint         # eslint .（lint:fix 自动修复）
 npm run format       # prettier
-npm run verify       # 变更后只读验证（typecheck + eslint 只读 + prettier --check + 相关单测；不改动文件）
+npm run verify       # 变更后只读验证（转发到可选门禁项目；未检出时提示并跳过）
 npm run audit       # audit-ci --config ./audit-ci.jsonc（依赖漏洞审计，与 CI 同源，需网络）
-npm run i18n:guard  # i18n key/白名单守卫（CI 必跑）
+npm run i18n:guard   # i18n key/白名单守卫（转发到可选门禁项目）
+npm run gate:all     # PR 前完整硬性门禁（需检出 NikkiGallery-Gates）
 
 npm run e2e:smoke    # Playwright 冒烟测试（perf 为性能用例）
 npm run e2e          # 误输入守卫：冒号两侧被打上空格时列出真实子命令并以 1 退出
 ```
+
+## 门禁仓库（可选，只在提 PR 前用）
+
+**本仓库不内置门禁实现。** 硬性门禁（打包产物 / 发布产物 / 热链合规 / 文档版本与链接 / CHANGELOG 收口 / i18n 白名单 / 核心路径授权 / NikkiSync 装载面 / 环境诊断）全部住在独立项目 **NikkiGallery-Gates**，本仓库只保留一个转发器 `scripts/gate-bridge.mjs`。
+
+**给所有 Agent 的规则（重要）**：
+
+- 门禁仓库**只在向主仓库提交 PR 前**跑一次硬性检查，日常开发**不需要检出、不需要阅读、不需要安装**它。
+- 日常改代码的验证口径是：`npm run lint`、`npm run typecheck`、`npm run typecheck:e2e`、`npm test`、`npm run format`。这些仍在本仓库，照旧执行。
+- 本仓库的 npm 门禁脚本（`verify` / `i18n:guard` / `docs:links` / `preview:check` / `debt:check` / `doctor` / `verify:dist` / `verify:release` / `verify:nikkisync` / `pre-dist-check`）都是**转发器**：门禁项目不存在时，人工门禁报错退出、打包链路上的检查打印提示后跳过（不阻塞本地构建）。
+- **禁止**为了"让门禁变绿"而复制门禁实现回本仓库、放宽断言或删除门禁；门禁不通过就修代码。
+
+**提 PR 前的标准动作**：
+
+```bash
+git clone <门禁仓库地址> ../NikkiGallery-Gates    # 首次；之后 git pull
+cd ../NikkiGallery-Gates && npm install            # 首次
+cd ../NikkiGallery/.. && npm run gate:all          # 在本仓库根执行；完整硬性门禁
+```
+
+- 门禁项目位置：环境变量 `NIKKIGALLERY_GATES`，否则自动找同级的 `../NikkiGallery-Gates`。
+- 单项门禁：`npm run gate -- <gate 名>`（`npm run gate -- --help` 列出全部）。
+- 打包链路里的 `pre-dist-check` / `verify:dist` / `verify:release` 仍会经转发器调用门禁；门禁不在本机时只提示不阻断。
+
+**分工边界**：本仓库负责"能不能编译、能不能跑、单测是否通过"；门禁仓库负责"能不能发布、能不能提 PR"。两边都不通过时先修本仓库的问题。
 
 ## 变更后验证工作流（Agent 必读）
 
@@ -122,11 +148,11 @@ npm run verify:staged   # 仅验证暂存文件（检查集与 pre-commit 对齐
 
 ### 验证闭环说明
 
-| 时机            | 触发方式                                            | 验证内容                                                                                       | 输出标记       |
-| --------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------- |
-| Agent 变更后    | `npm run verify`                                    | typecheck + eslint（无 `--fix`）+ 核心路径授权闸门 + prettier `--check` + 相关单测             | `[VERIFY]`     |
-| `git commit` 前 | `.husky/pre-commit`                                 | lint-staged（`eslint --fix` + `prettier --write` + `test:precommit`）+ 核心路径闸门 + `tsc -b` | `[PRE-COMMIT]` |
-| 手动指定文件    | `npx tsx scripts/verify-changes.ts path/to/file.ts` | 同 `npm run verify`（只读）                                                                    | `[VERIFY]`     |
+| 时机            | 触发方式                                          | 验证内容                                                                                       | 输出标记       |
+| --------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------- |
+| Agent 变更后    | `npm run verify`（转发门禁项目）                  | typecheck + eslint（无 `--fix`）+ 核心路径授权闸门 + prettier `--check` + 相关单测             | `[VERIFY]`     |
+| `git commit` 前 | `.husky/pre-commit`                               | lint-staged（`eslint --fix` + `prettier --write` + `test:precommit`）+ 核心路径闸门 + `tsc -b` | `[PRE-COMMIT]` |
+| 手动指定文件    | `npm run gate -- verify -- <path>` （门禁项目内） | 同 `npm run verify`（只读）                                                                    | `[VERIFY]`     |
 
 ### verify 与 pre-commit 闸门的差异（必读）
 
@@ -148,7 +174,7 @@ npm run verify:staged   # 仅验证暂存文件（检查集与 pre-commit 对齐
 3. **行尾不参与判定**：本机 `core.autocrlf=true` 时工作区为 CRLF、提交内容为 LF，故格式检查传 `--end-of-line auto` 避免假失败（钩子改写行尾不会改变提交内容）。
 4. **`tsc -b` 的 emit 与产物树隔离**：落点由 `src/main/tsconfig.json` 的 `outDir`（现为 `.cache/tsmain`）决定，不得指回 `dist/main`。被引用的 composite 项目不能禁 emit（`tsc -b --noEmit` 会报 TS6310），所以只能迁 outDir；一旦写回 `dist/main`，electron-vite 的 `preload.js` 会被覆写成 per-file CJS，`sandbox: true` 的 preload 无法 require 兄弟模块，走 `launchBuiltApp()` 的 e2e 用例（如 NikkiSync N1）便以 `window.electronAPI` undefined 假失败。防线两处：`e2e/dist-guard.ts` 在启动前拦截并提示先 `npm run build`，`scripts/__tests__/typecheck-emit-isolation.test.ts` 守护落点不回搬。
 
-本地闸门只做增量检查：全量 `npm run lint`、`npm run typecheck`、`npm run typecheck:e2e`、`npm run i18n:guard` 与全量 `npm test` 由 CI 保障。`e2e/` 必须单独走 `typecheck:e2e`——`tsc -b` 只看根 tsconfig（include 为 `src/renderer` 与 `src/common`、reference 为 `src/main`），`tsc -p tsconfig.scripts.json` 只收 `scripts/`、`tsc --noEmit -p installer/tsconfig.json` 只收安装器前端，三类都覆盖不到 `e2e/**`；该覆盖面由 `scripts/__tests__/typecheck-emit-isolation.test.ts` 的「闸门覆盖面」用例钉住。
+本地闸门只做增量检查：全量 `npm run lint`、`npm run typecheck`、`npm run typecheck:e2e` 与全量 `npm test` 由 CI 保障；i18n / 文档 / 打包产物等硬性门禁由可选门禁项目在 PR 前跑（见下节）。`e2e/` 必须单独走 `typecheck:e2e`——`tsc -b` 只看根 tsconfig（include 为 `src/renderer` 与 `src/common`、reference 为 `src/main`），`tsc -p tsconfig.scripts.json` 只收 `scripts/`、`tsc --noEmit -p installer/tsconfig.json` 只收安装器前端，三类都覆盖不到 `e2e/**`；该覆盖面由 `scripts/__tests__/typecheck-emit-isolation.test.ts` 的「闸门覆盖面」用例钉住。
 
 ### Agent 工作流
 
@@ -162,7 +188,7 @@ npm run verify:staged   # 仅验证暂存文件（检查集与 pre-commit 对齐
 
 **分步与闭环**：每完成一个子任务立即验证通过后才进入下一步；每个功能节点走「红灯-绿灯」——先写可复现场景的测试用例并确认其运行失败（红灯），再改代码，最后重跑同一用例确认通过（绿灯）；无红灯可立须说明理由，不得编造测试凑流程。回归用例在开发前必须处于失败状态，若开发前已通过说明测试未覆盖目标场景，须重写后再执行。每小节点后跑相关测试子集（已含在 `npm run verify` 的相关单测阶段内）。
 
-**全量收口**：全部子任务完成后，在增量 `npm run verify` 之外还须本地补跑全量并确认无新增失败项——静态检查 `npm run lint` 与 `npm run i18n:guard`；类型检查 `npm run typecheck` 与 `npm run typecheck:e2e`；全量测试 `npm test`（CI 分片叠加 `npm run test:coverage` 阈值门控，`npm run test:ci-linux` 复现 CI 宿主语义、只读诊断）；安全检查 `npm run audit`（配置 `audit-ci.jsonc`，与 CI 同源）。命令以「常用命令」与 `.github/workflows/build.yml` 为准，不得假设不存在的脚本。
+**全量收口**：全部子任务完成后，在增量 `npm run verify` 之外还须本地补跑全量并确认无新增失败项——静态检查 `npm run lint`；类型检查 `npm run typecheck` 与 `npm run typecheck:e2e`；准备提 PR 时另跑 `npm run gate:all`（i18n / 文档 / 契约 / 打包产物门禁）；全量测试 `npm test`（CI 分片叠加 `npm run test:coverage` 阈值门控，`npm run test:ci-linux` 复现 CI 宿主语义、只读诊断）；安全检查 `npm run audit`（配置 `audit-ci.jsonc`，与 CI 同源）。命令以「常用命令」与 `.github/workflows/build.yml` 为准，不得假设不存在的脚本。
 
 **禁止**：不得假设项目中不存在的命令、文件、流程，使用前先确认，不存在则先创建或改用已有等价实现；所有代码报错由 Agent 自行修复，不得让用户代跑命令；不得跳过测试，不得伪造、忽略或弱化失败结果。
 
@@ -231,6 +257,6 @@ npm run verify:staged   # 仅验证暂存文件（检查集与 pre-commit 对齐
 
 **版本更新**：版本化 UA 随 `app.getVersion()` 自动生效，无需手工同步；改动打进安装包前由打包闸门核验（下条），未同步即阻断。
 
-### 5. 打包闸门（`scripts/hotlink-policy.ts`）
+### 5. 打包闸门（门禁仓库 `dist:check`，实现 `hotlink-policy.ts`）
 
-接入 `npm run pre-dist-check`（即 `dist:win` 链路）的热链一致性闸门，核验：CSP `img-src` 外部主机 == 渲染层直连注册表并集（不多不少）；versioned-ua 主机不入 CSP；两处 CSP（响应头/产物 meta）一致；固定 UA 串完好；`src/` 无硬编码 `MeowStarMap/<semver>` 字面量；本节章节在场。判据解析自注册表源文件（本节清单与闸门都不抄录主机清单），改动任何一处而未同批同步其余处 → 打包失败并列出缺口。
+接入 `npm run pre-dist-check`（`dist:win` 链路，转发到门禁项目）的热链一致性闸门，核验：CSP `img-src` 外部主机 == 渲染层直连注册表并集（不多不少）；versioned-ua 主机不入 CSP；两处 CSP（响应头/产物 meta）一致；固定 UA 串完好；`src/` 无硬编码 `MeowStarMap/<semver>` 字面量；本节章节在场。判据解析自注册表源文件（本节清单与闸门都不抄录主机清单），改动任何一处而未同批同步其余处 → 打包失败并列出缺口。

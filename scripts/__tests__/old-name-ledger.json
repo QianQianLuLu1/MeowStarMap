@@ -94,18 +94,18 @@
     "owner": "QianQianLuLu1",
     "extra": ["github.com/your-repo/issues", "QQ群: 123456789", "QQ Group: 123456789"]
   },
-  "expectedTotal": 194,
+  "expectedTotal": 216,
   "allowed": {
     "ARCHITECTURE.en.md": {
-      "reason": "模块导航表指称插件清单类型名 NikkiGalleryManifest（§1.2 禁改的类名，非产品自称）",
+      "reason": "模块导航表指称插件清单类型名 NikkiGalleryManifest（§1.2 禁改的类名），以及「门禁仓库（可选）」一节写出的门禁项目名 NikkiGallery-Gates",
       "hits": {
-        "NikkiGallery": 1
+        "NikkiGallery": 2
       }
     },
     "ARCHITECTURE.md": {
-      "reason": "模块导航表指称插件清单类型名 NikkiGalleryManifest（§1.2 禁改的类名，与 en 版同行）",
+      "reason": "模块导航表指称插件清单类型名 NikkiGalleryManifest（§1.2 禁改的类名），以及「门禁仓库（可选）」一节写出的门禁项目名 NikkiGallery-Gates",
       "hits": {
-        "NikkiGallery": 1
+        "NikkiGallery": 2
       }
     },
     "DEVELOPMENT.en.md": {
@@ -185,9 +185,9 @@
       }
     },
     "scripts/__tests__/pack-identity-name.test.ts": {
-      "reason": "打包身份守卫的反向锁与禁改锁（OLD_PACK_TOKENS、perf-real/装置/e2e 逐字比对），属判据而非残留；2026-11-17 GPU 脚本用例收口到取证真相源，NikkiGallery 12→11",
+      "reason": "本守卫自身：模式在场断言逐字写着旧名（含 NikkiGallery），并注明门禁已移到 NikkiGallery-Gates",
       "hits": {
-        "NikkiGallery": 11,
+        "NikkiGallery": 14,
         "nikkiGallery": 1,
         "nikki-gallery": 1,
         "无限暖暖相册管理工具": 2,
@@ -382,6 +382,31 @@
       "reason": "真实 SQLite 迁移夹具必须使用旧版数据库文件名才能验证首启合并",
       "hits": {
         "wxnn_photo_manager": 1
+      }
+    },
+    "scripts/gate-bridge.mjs": {
+      "reason": "门禁转发器：帮助文本里必须写出产品名与门禁项目名，才能让协作者认出自己在哪个仓库",
+      "hits": {
+        "NikkiGallery": 6,
+        "nikkigallery": 2
+      }
+    },
+    "AGENTS.md": {
+      "reason": "「门禁仓库（可选）」一节必须写出产品仓库名与门禁项目名，供 Agent 判断该跑哪一侧",
+      "hits": {
+        "NikkiGallery": 6
+      }
+    },
+    "scripts/AGENTS.md": {
+      "reason": "「门禁脚本已迁出」横幅必须写出门禁项目名，避免 Agent 在本目录寻找已迁出的实现",
+      "hits": {
+        "NikkiGallery": 1
+      }
+    },
+    ".github/workflows/build.yml": {
+      "reason": "CI 注释说明门禁已移出本仓库，需点名门禁项目",
+      "hits": {
+        "NikkiGallery": 2
       }
     }
   },

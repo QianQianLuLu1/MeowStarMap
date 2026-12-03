@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { removeFromWarnBlock } from '../prune-whitelist'
 import { applyEdits, fileHasTScope } from '../codemod'
-import { evaluateGuard, type GuardInput } from '../guard'
 import { loadWhitelistFiles, loadZhCNValueIndex } from '../_shared'
 
 const SAMPLE_CONFIG = `const config = [
@@ -70,30 +69,6 @@ describe('codemod.fileHasTScope', () => {
   })
   it('无 t 作用域返回 false', () => {
     expect(fileHasTScope(`const x = 1\nconsole.log('hi')`)).toBe(false)
-  })
-})
-
-describe('guard.evaluateGuard', () => {
-  const mk = (files: string[]): GuardInput => ({
-    currentFiles: files,
-    stats: new Map(files.map((f) => [f, { file: f, violations: 5, loc: [] }])),
-    baseline: { files: ['src/main/a.ts', 'src/renderer/b.tsx', 'src/shared/c.ts'] }
-  })
-
-  it('正常收敛（子集且无清零）通过', () => {
-    expect(evaluateGuard(mk(['src/main/a.ts']))).toEqual([])
-  })
-
-  it('新增白名单文件则失败（只减不增）', () => {
-    const r = evaluateGuard(mk(['src/main/a.ts', 'src/extra/new.ts']))
-    expect(r.some((v) => v.includes('只减不增'))).toBe(true)
-  })
-
-  it('清零却未移除则失败', () => {
-    const input = mk(['src/main/a.ts'])
-    input.stats.set('src/main/a.ts', { file: 'src/main/a.ts', violations: 0, loc: [] })
-    const r = evaluateGuard(input)
-    expect(r.some((v) => v.includes('i18n:prune-whitelist'))).toBe(true)
   })
 })
 

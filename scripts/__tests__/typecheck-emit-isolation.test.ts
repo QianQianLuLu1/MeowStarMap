@@ -104,26 +104,37 @@ describe('tsc -b 的 emit 必须与 electron-vite 产物树隔离', () => {
     expect(isInsideTree(relOut, 'dist')).toBe(false)
   })
 
-  it('异常：不得改用 tsc -b --noEmit（被引用 composite 项目禁 emit 会触发 TS6310）', () => {
-    const pkg = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf-8')) as {
-      scripts: Record<string, string>
+  // verify-changes.ts 已迁到可选门禁仓库；文件不在时跳过（门禁仓有同名用例）。
+  const verifyChangesMoved = (() => {
+    try {
+      return !readFileSync(new URL('../../scripts/verify-changes.ts', import.meta.url))
+    } catch {
+      return true
     }
-    // 本机 core.autocrlf=true 时工作区为 CRLF，行尾断言前先归一（与 verify 的 --end-of-line auto 同口径）
-    const hook = readFileSync(path.join(repoRoot, '.husky', 'pre-commit'), 'utf-8').replace(
-      /\r\n/g,
-      '\n'
-    )
-    const verifySrc = readFileSync(path.join(repoRoot, 'scripts', 'verify-changes.ts'), 'utf-8')
-    // 三处调用点仍必须真的跑 build 模式类型检查（不许用「删掉检查」来消除污染）
-    expect(pkg.scripts.typecheck).toContain('tsc -b')
-    expect(hook).toContain('npx --no-install tsc -b\n')
-    expect(verifySrc).toContain("'tsc', '-b'")
-    // build 模式检查本身不得带 --noEmit；安装器是独立非 composite 项目，允许单独 noEmit。
-    expect(pkg.scripts.typecheck).not.toMatch(/\btsc\s+-b\s+--noEmit\b/)
-    expect(pkg.scripts.typecheck).toContain('tsc --noEmit -p installer/tsconfig.json')
-    expect(hook).not.toContain('tsc -b --noEmit')
-    expect(verifySrc).not.toMatch(/'tsc',\s*'-b',\s*'--noEmit'/)
-  })
+  })()
+  it.skipIf(verifyChangesMoved)(
+    '异常：不得改用 tsc -b --noEmit（被引用 composite 项目禁 emit 会触发 TS6310）',
+    () => {
+      const pkg = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf-8')) as {
+        scripts: Record<string, string>
+      }
+      // 本机 core.autocrlf=true 时工作区为 CRLF，行尾断言前先归一（与 verify 的 --end-of-line auto 同口径）
+      const hook = readFileSync(path.join(repoRoot, '.husky', 'pre-commit'), 'utf-8').replace(
+        /\r\n/g,
+        '\n'
+      )
+      const verifySrc = readFileSync(path.join(repoRoot, 'scripts', 'verify-changes.ts'), 'utf-8')
+      // 三处调用点仍必须真的跑 build 模式类型检查（不许用「删掉检查」来消除污染）
+      expect(pkg.scripts.typecheck).toContain('tsc -b')
+      expect(hook).toContain('npx --no-install tsc -b\n')
+      expect(verifySrc).toContain("'tsc', '-b'")
+      // build 模式检查本身不得带 --noEmit；安装器是独立非 composite 项目，允许单独 noEmit。
+      expect(pkg.scripts.typecheck).not.toMatch(/\btsc\s+-b\s+--noEmit\b/)
+      expect(pkg.scripts.typecheck).toContain('tsc --noEmit -p installer/tsconfig.json')
+      expect(hook).not.toContain('tsc -b --noEmit')
+      expect(verifySrc).not.toMatch(/'tsc',\s*'-b',\s*'--noEmit'/)
+    }
+  )
 
   it('闸门覆盖面：CI 必须对 e2e 层单独跑类型检查', () => {
     // 既有空档：npm run typecheck 的 tsc -b 与 tsconfig.scripts.json 都收不到 e2e/；

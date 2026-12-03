@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 
 /**
  * 打包与流水线身份名守卫（阶段 4：打包、构建与流水线配置更名）。
@@ -141,7 +141,8 @@ describe('流水线与发布面的产品名', () => {
     expect(wf).toContain('npm --prefix .cache/NikkiSync ci')
     expect(wf).toContain('npm --prefix .cache/NikkiSync run build')
     expect(wf).toContain('npm run link:nikkisync')
-    expect(wf).toContain('npm run verify:nikkisync')
+    // verify:nikkisync 属 PR 门禁，已移到 NikkiGallery-Gates；CI 只保留构建链路。
+    expect(wf).toContain('NikkiGallery-Gates')
     expect(wf).toContain('npm run build:installer')
     expect(wf).toContain('npm run verify:dist')
     expect(builder).toContain("path.join(releaseDir, 'latest.yml')")
@@ -306,7 +307,9 @@ describe('开发自检脚本的自称', () => {
       return n + (wide ? 2 : 1)
     }, 0)
 
-  it('doctor 横幅取带空格的英文品牌形，且与上下边框显示宽度相等', () => {
+  // doctor.ts 已迁到可选门禁仓库 NikkiGallery-Gates；文件不在时跳过（门禁仓有同名用例）。
+  const doctorMoved = !existsSync(new URL('doctor.ts', new URL('../../scripts/', selfUrl)))
+  it.skipIf(doctorMoved)('doctor 横幅取带空格的英文品牌形，且与上下边框显示宽度相等', () => {
     const lines = read('scripts/doctor.ts').split('\n')
     const top = lines.find((l) => l.includes('╔'))
     const banner = lines.find((l) => l.includes('环境诊断报告') && l.includes('║'))

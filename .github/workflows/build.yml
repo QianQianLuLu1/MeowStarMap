@@ -65,8 +65,9 @@ jobs:
       - name: Commitlint（校验 PR 提交信息规范）
         if: ${{ github.event_name == 'pull_request' }}
         run: npx commitlint --from "${{ github.event.pull_request.base.sha }}" --to "${{ github.event.pull_request.head.sha }}" --verbose
-      - name: i18n 守卫（白名单只减不增 / 清零必移除 / key 已同步）
-        run: npm run i18n:guard
+        # 打包产物/发布产物/热链/NikkiSync 装载面的硬性门禁已移出本仓库，
+        # 位于可选项目 NikkiGallery-Gates（只在向主仓库提 PR 前跑：npm run gate:all）。
+        # CI 只保证「能构建、能打包、测试与类型/lint 通过」，不承担该门禁。
       - run: npm run typecheck
       # e2e/** 落在 npm run typecheck 的两个覆盖面之外：`tsc -b` 只看根 tsconfig（include 为
       # src/renderer 与 src/common，reference 为 src/main），`tsc -p tsconfig.scripts.json` 只收 scripts/。
@@ -78,9 +79,6 @@ jobs:
         run: npm run typecheck:e2e
       # 技术债修复跟踪：当 PR 变更的源码文件命中 docs/debt-registry.json 中已登记的技术债条目时，
       # 输出 ::warning:: 注解提醒开发者关闭对应 Issue 并更新技术债清单（提醒性质，不阻断 CI）
-      - name: Tech debt fix tracker
-        if: ${{ github.event_name == 'pull_request' }}
-        run: npx tsx scripts/debt/check-debt-fix.ts
       # IPC 契约交叉校验：当 IPC handler 或 preload 桥文件变更时，强制要求同步更新 docs/IPC_CONTRACT.md
       # 若 PR 已标注 skip-contract 标签则跳过（适用于纯重构、不影响通道语义的改动）
       - name: IPC contract sync check
@@ -211,7 +209,6 @@ jobs:
           npm --prefix .cache/NikkiSync run build
           "NIKKISYNC_ROOT=${{ github.workspace }}/.cache/NikkiSync" >> $env:GITHUB_ENV
           npm run link:nikkisync
-          npm run verify:nikkisync
       # 原 clean-clone-build job 的验证意图：在干净克隆环境优先编译主进程产物，
       # 漏提交的源文件会在此直接暴露为编译失败，再进入完整打包（dist:win）。
       # 合并进本 job 前置 step，省去一台独立 windows-latest runner 的 checkout + npm ci 原生编译开销。
@@ -236,6 +233,7 @@ jobs:
       - name: Build Tauri installer from the same win-unpacked
         run: npm run build:installer
       - name: Verify final dual-package feed and asar
+        # 产物级校验留在构建链路（同 job 产出、同 job 验证）；PR 门禁（i18n/文档/契约）已移到 NikkiGallery-Gates。
         run: |
           npm run verify:dist
           npm run verify:release
