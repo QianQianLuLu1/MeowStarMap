@@ -407,7 +407,7 @@ Verifies translation key completeness across 12 languages.
 ### 4.11 Preview Drift Check
 
 ```bash
-npm run preview:check
+npm run gate -- preview:drift
 ```
 
 Checks `preview.html` vs `src/renderer/` for critical drift (nav items, CSS variables, i18n coverage).
@@ -541,10 +541,10 @@ npm run format:check
 npm test
 ```
 
-The four checks above are what `npm run verify` composes. **After a change, run one command**:
+The four checks above are what `npm run gate:all` composes. **After a change, run one command**:
 
 ```bash
-npm run verify
+npm run gate:all
 ```
 
 It is a **read-only** check set (`tsc -b` + eslint without `--fix` + `prettier --check` + the core-path
@@ -555,7 +555,7 @@ afterwards. The division of labor and item-by-item differences are in `AGENTS.md
 "verify vs. the pre-commit gate"; the rules themselves live in `docs/CODING_CONVENTIONS.md` under
 "Validation and committing".
 
-Full `npm run lint`, `npm run typecheck`, `npm run typecheck:e2e`, `npm run i18n:guard` and the complete
+Full `npm run lint`, `npm run typecheck`, `npm run typecheck:e2e`, `npm run gate -- i18n:guard` and the complete
 `npm test` are enforced by CI's `lint-typecheck` / `test` / `coverage` jobs; local gates only check increments.
 
 ---
@@ -775,9 +775,9 @@ This runs sequentially:
 1. `npm run build:recycle-helper`: `node scripts/build-recycle-helper.cjs` compiles `resources/nikkisync/recycle-helper.cs` into `nikkisync-recycle-helper.exe` with the .NET Framework `csc.exe` (skipped with exit 0 on non-win32; ordered before `clean` because `clean` does not touch `resources/`)
 2. `npm run stage:nikkisync-pc`: `tsx scripts/stage-nikkisync-pc-assets.ts --apply` stages upstream NikkiSync PC assets (compliance docs, branding icons, photo-filter icons, etc., see `resources/nikkisync/`) into the packaging resource location so they ship with the installer
 3. `npm run build`: `clean` → `electron-vite build` → write `dist/main/package.json` (`{"type":"commonjs"}`)
-4. `npm run pre-dist-check`: three chained steps — artifacts newer than sources (this replaced the old main-vs-renderer timestamp comparison), key fixpoints, Git working tree; README Electron version matching `package.json`; the CHANGELOG back-fill obligation for the version section
+4. `npm run gate -- pre-dist`: three chained steps — artifacts newer than sources (this replaced the old main-vs-renderer timestamp comparison), key fixpoints, Git working tree; README Electron version matching `package.json`; the CHANGELOG back-fill obligation for the version section
 5. `electron-builder --win --publish never`: package the Windows NSIS installer
-6. `npm run verify:dist`: verify runtime dependencies such as the VC++ runtime are bundled inside the asar
+6. `npm run gate -- dist:asar`: verify runtime dependencies such as the VC++ runtime are bundled inside the asar
 
 ### 7.3 Step-by-Step (for debugging)
 
@@ -799,9 +799,9 @@ npx electron-builder --win --publish never
 > npm run build:recycle-helper
 > npm run stage:nikkisync-pc   # stage upstream NikkiSync PC assets into resources/nikkisync/
 > npx electron-vite build
-> npm run pre-dist-check
+> npm run gate -- pre-dist
 > npx electron-builder --win --publish never
-> npm run verify:dist
+> npm run gate -- dist:asar
 > npm run build:installer # reuse the same win-unpacked for payload, Tauri exe and dual feeds; strict verification runs automatically
 > npm run verify:release  # require NSIS/Tauri/payload/manifest/dual feeds to agree again
 > ```
@@ -906,12 +906,12 @@ Every change to the exe app must also be applied to `preview.html` (if it exists
 Drift check:
 
 ```bash
-npm run preview:check
+npm run gate -- preview:drift
 ```
 
 #### 7.9.1 Sync Checklist
 
-After changing any of the following files under `src/renderer/`, `preview.html` must be updated in step and `npm run preview:check` must pass:
+After changing any of the following files under `src/renderer/`, `preview.html` must be updated in step and `npm run gate -- preview:drift` must pass:
 
 | Changed exe file                                                         | preview.html content to sync                                |
 | ------------------------------------------------------------------------ | ----------------------------------------------------------- |
@@ -929,12 +929,12 @@ After changing any of the following files under `src/renderer/`, `preview.html` 
 #### 7.9.2 Required Before Commit
 
 ```bash
-npm run preview:check    # must PASS or only WARN
+npm run gate -- preview:drift    # must PASS or only WARN
 npm run typecheck        # TypeScript type check
 npm run lint             # ESLint check
 ```
 
-> Governance strategy and detection dimensions: see the output of `npm run preview:check` and the source of `scripts/check-preview-drift.ts`.
+> Governance strategy and detection dimensions: see the output of `npm run gate -- preview:drift` and the source of `scripts/check-preview-drift.ts`.
 
 ---
 
@@ -1067,30 +1067,30 @@ you no longer need.
 
 ## Appendix: Common Commands Cheat Sheet
 
-| Task                         | Command                         |
-| ---------------------------- | ------------------------------- |
-| Install dependencies         | `npm install`                   |
-| Rebuild native modules       | `npx @electron/rebuild`         |
-| Dev mode (exe app)           | `npm run dev`                   |
-| HTML preview build           | `npm run build:preview`         |
-| Type check                   | `npm run typecheck`             |
-| Lint                         | `npm run lint`                  |
-| Lint auto-fix                | `npm run lint:fix`              |
-| Code formatting              | `npm run format`                |
-| Run unit tests               | `npm test`                      |
-| Watch tests                  | `npm run test:watch`            |
-| Test coverage                | `npm run test:coverage`         |
-| i18n key check               | `npm run i18n:check`            |
-| Preview drift check          | `npm run preview:check`         |
-| Markdown dead-ref check      | `npm run docs:links`            |
-| Tech-debt CI reminder        | `npm run debt:check`            |
-| Link NikkiSync deps          | `npm run link:nikkisync`        |
-| Diagnose NikkiSync load seam | `npm run verify:nikkisync`      |
-| Build artifacts              | `npm run build`                 |
-| Build Windows installer      | `npm run dist:win`              |
-| Regenerate icon              | `node scripts/generate-icon.js` |
-| Start component docs site    | `npm run storybook`             |
-| Build docs static site       | `npm run build-storybook`       |
+| Task                         | Command                            |
+| ---------------------------- | ---------------------------------- |
+| Install dependencies         | `npm install`                      |
+| Rebuild native modules       | `npx @electron/rebuild`            |
+| Dev mode (exe app)           | `npm run dev`                      |
+| HTML preview build           | `npm run build:preview`            |
+| Type check                   | `npm run typecheck`                |
+| Lint                         | `npm run lint`                     |
+| Lint auto-fix                | `npm run lint:fix`                 |
+| Code formatting              | `npm run format`                   |
+| Run unit tests               | `npm test`                         |
+| Watch tests                  | `npm run test:watch`               |
+| Test coverage                | `npm run test:coverage`            |
+| i18n key check               | `npm run i18n:check`               |
+| Preview drift check          | `npm run gate -- preview:drift`    |
+| Markdown dead-ref check      | `npm run docs:links`               |
+| Tech-debt CI reminder        | `npm run debt:check`               |
+| Link NikkiSync deps          | `npm run link:nikkisync`           |
+| Diagnose NikkiSync load seam | `npm run gate -- nikkisync:verify` |
+| Build artifacts              | `npm run build`                    |
+| Build Windows installer      | `npm run dist:win`                 |
+| Regenerate icon              | `node scripts/generate-icon.js`    |
+| Start component docs site    | `npm run storybook`                |
+| Build docs static site       | `npm run build-storybook`          |
 
 ---
 

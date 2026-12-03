@@ -576,8 +576,6 @@ MeowStarMap/
 ├── tests/
 │   ├── setup.ts
 │   └── mocks/                         # electron / sqlite / parent-port test stubs
-├── tools/                             # Auxiliary tools
-│   └── scripts/                       # Only extract_js.ps1 / setup-env.ps1 — no subproject here
 ├── .gitignore / .npmrc / .prettierrc / .prettierignore
 ├── .husky/ / commitlint.config.cjs    # Git hooks and commit validation
 ├── electron.vite.config.ts            # Main/preload/renderer three-segment build config
@@ -1679,17 +1677,15 @@ commit (preload cannot import main-process modules, so the two cannot share a si
 "build": "npm run clean && electron-vite build && node -e \"...write dist/main/package.json {\"type\":\"commonjs\"}...\"",
 "build:preview": "vite build --config vite.preview.config.ts",
 "preview": "electron-vite preview",
-"dist": "npm run build && electron-builder --publish never",
-"dist:win": "npm run build:recycle-helper && npm run stage:nikkisync-pc && npm run build && npm run pre-dist-check && electron-builder --win --publish never && npm run verify:dist",
-"pre-dist-check": "tsx scripts/pre-dist-check.ts && tsx scripts/check-doc-versions.ts && tsx scripts/check-changelog-release.ts",
-"verify:dist": "tsx scripts/pre-dist-check.ts --verify-asar",
+"dist": "npm run rebuild:electron && npm run build && electron-builder --publish never",
+"dist:win": "npm run rebuild:electron && npm run build:recycle-helper && npm run stage:nikkisync-pc && npm run build && electron-builder --win --publish never && node scripts/build-installer.mjs --record-nsis-identity",
 "typecheck": "tsc -b && tsc -p tsconfig.scripts.json && tsc --noEmit -p installer/tsconfig.json",
 "typecheck:e2e": "tsc --noEmit -p e2e",
 "lint / lint:fix": "eslint . (--fix for auto-fix)",
 "format / format:check": "prettier (covers src / scripts / .storybook / root)",
 "test / test:watch / test:coverage / test:main / test:renderer / test:db": "vitest (directory variants)",
-"i18n:check / i18n:extract / i18n:extract:gallery / i18n:status / i18n:extract-legacy / i18n:prune-whitelist / i18n:codemod / i18n:guard / sync-i18n-keys": "i18n script family (scripts/i18n/)",
-"preview:check": "tsx scripts/check-preview-drift.ts",
+"i18n:extract / i18n:extract:gallery / i18n:status / i18n:extract-legacy / i18n:prune-whitelist / i18n:codemod / sync-i18n-keys": "i18n script family (scripts/i18n/)",
+"gate / gate:all": "forward to the optional NikkiGallery-Gates project (pre-PR only)",
 "e2e:smoke": "playwright test --config e2e/playwright.config.ts --grep-invert @perf",
 "e2e:perf": "playwright test --config e2e/playwright.config.ts --grep @perf",
 "dist:win:smoke / dist:win:perf": "package + smoke / perf one-shot",

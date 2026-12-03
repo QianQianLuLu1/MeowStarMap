@@ -202,6 +202,18 @@ npm run gate:all        # 只有提 PR 前才需要（门禁在独立项目里�
 - `[PRE-COMMIT] ▶/✓/✗/⊘` — 提交钩子的阶段结果（lint-staged / core-gate / typecheck）
 - `[gates]` — 门禁 CLI 的进度与结论（`npm run gate:all`）
 
+## 运行环境与常见坑
+
+- Node ≥ 22.12（`.node-version`）；技术栈版本以 `package.json` 为准（Electron 41 / React 19 / TS 5.9 strict / Vitest 5）。
+- **启动三步**：① 先 `npm run build`，生成 `dist/main/package.json` 的 `{"type":"commonjs"}` shim（缺它时 Electron 把 CJS 当 ESM，启动即崩）；② 清掉终端里继承的 `ELECTRON_RUN_AS_NODE`（否则 electron 以纯 node 运行秒退，日志报 `Cannot read properties of undefined (reading 'getPath')`）；③ `npm install` 后跑 `npx @electron/rebuild`（better-sqlite3 要 Electron ABI；反过来跑 Node 单测前需 `npm rebuild better-sqlite3` 切回 Node ABI，跑完记得切回）。
+- **`npm install` 会剪断 `@nikkisync` 的 junction**：装完必须 `npm run link:nikkisync`，否则相关用例静默 skip 而 `npm test` 仍 exit 0（假绿）。
+- **`tsc -b` 的 emit 落 `.cache/tsmain`**，绝不写回 `dist/main`（写回会把 preload 覆写成 per-file CJS，`launchBuiltApp()` 类 e2e 假失败）；`e2e/` 单独走 `npm run typecheck:e2e`。
+- 构建产物：`dist/`（入口 `dist/main/main/app/index.js`）与 `release/MeowStarMap-Setup-<version>.exe`，都不入库。
+- 运行日志：`%TEMP%\nikki-dev.log`、`%APPDATA%\meow-star-map\logs\main.log`、`<用户文档>\喵星图\Diagnostics\{diag,startup-errors}.log`。
+- 已知问题 **#12**：`electron.vite.config.ts` 的 shim 插件当前挂在 `main.build.plugins`（dev 构建不执行），临时绕过是先 `npm run build` 一次；彻底修复是把插件移到 `main.plugins`。
+- 远端：`upstream` = `QianQianLuLu1/MeowStarMap`（主仓库，原名 NikkiGallery，旧地址 302 跳转），`origin` = `Utaoki-henji/NikkiGallery`（fork）。2.3.6 与 2.5.x 两条历史线**无共同祖先**，不要直接 merge。
+- 文档同步：`CHANGELOG.md` 版本节只写 commit 短哈希、**不写 `docs/plans/**` 路径**；版本变更要同步 5 处版本声明位（`package.json`、lock 根、lock `packages[""]`、preview mock、`release/latest.yml`）。
+
 ## 编码约定
 
 - TypeScript `strict: true`；主进程与脚本有独立 tsconfig。

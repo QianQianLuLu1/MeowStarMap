@@ -406,7 +406,7 @@ npm run i18n:check
 ### 4.11 预览版漂移检查
 
 ```bash
-npm run preview:check
+npm run gate -- preview:drift
 ```
 
 检查 `preview.html` 与 `src/renderer/` 是否存在关键漂移（导航项、CSS 变量、i18n 覆盖率）。
@@ -540,10 +540,10 @@ npm run format:check
 npm test
 ```
 
-上述四项是 `npm run verify` 的组成部分。**日常变更后只跑一条命令**：
+上述四项是 `npm run gate:all` 的组成部分。**日常变更后只跑一条命令**：
 
 ```bash
-npm run verify
+npm run gate:all
 ```
 
 它是**只读**检查集（`tsc -b` + 不带 `--fix` 的 eslint + `prettier --check` + 核心路径授权闸门 + 相关单测），
@@ -552,7 +552,7 @@ npm run verify
 `git status --porcelain` 复核钩子留下的改动。两侧分工与逐项差异见 `AGENTS.md` 的「verify 与 pre-commit 闸门的差异」，
 规约本体在 `docs/CODING_CONVENTIONS.md` 的「校验与提交」。
 
-全量 `npm run lint`、`npm run typecheck`、`npm run typecheck:e2e`、`npm run i18n:guard` 与完整 `npm test`
+全量 `npm run lint`、`npm run typecheck`、`npm run typecheck:e2e`、`npm run gate -- i18n:guard` 与完整 `npm test`
 由 CI 的 `lint-typecheck` / `test` / `coverage` job 强制，本地闸门只做增量。
 
 ---
@@ -766,10 +766,10 @@ npm run dist:win
 1. `npm run build:recycle-helper`：`node scripts/build-recycle-helper.cjs` 用 .NET Framework 的 `csc.exe` 编译 `resources/nikkisync/recycle-helper.cs` → `nikkisync-recycle-helper.exe`（非 win32 跳过退出 0；排在 `clean` 前是因为 `clean` 不动 `resources/`）
 2. `npm run stage:nikkisync-pc`：`tsx scripts/stage-nikkisync-pc-assets.ts --apply` 从上游 NikkiSync 仓库暂存 PC 端资产（合规文档、品牌图标、滤镜图标等，见 `resources/nikkisync/`）到打包资源位，保证随安装包分发
 3. `npm run build`：`clean` → `electron-vite build` → 写入 `dist/main/package.json`（`{"type":"commonjs"}`）
-4. `npm run pre-dist-check`：三段串接——产物比源码新（已替代旧的 main vs renderer 时间戳差比较）、关键修复点、Git 工作区；README 中 Electron 版本与 `package.json` 一致；版本节的 CHANGELOG 补录义务
+4. `npm run gate -- pre-dist`：三段串接——产物比源码新（已替代旧的 main vs renderer 时间戳差比较）、关键修复点、Git 工作区；README 中 Electron 版本与 `package.json` 一致；版本节的 CHANGELOG 补录义务
 5. `electron-builder --win --publish never`：打包 Windows NSIS 安装程序
 6. `node scripts/build-installer.mjs --record-nsis-identity`：记录本次 `app.asar` 与 NSIS 的大小/SHA-256 同源标识
-7. `npm run verify:dist`：校验 asar 内 VC++ 运行库等原生依赖已随包
+7. `npm run gate -- dist:asar`：校验 asar 内 VC++ 运行库等原生依赖已随包
 
 ### 7.3 分步执行（用于排错）
 
@@ -791,9 +791,9 @@ npx electron-builder --win --publish never
 > npm run build:recycle-helper
 > npm run stage:nikkisync-pc   # 暂存上游 NikkiSync PC 资产到 resources/nikkisync/
 > npx electron-vite build
-> npm run pre-dist-check   # 产物比源码新、关键修复点、Git 工作区；README 的 Electron 版本与 package.json 一致；CHANGELOG 收口
+> npm run gate -- pre-dist   # 产物比源码新、关键修复点、Git 工作区；README 的 Electron 版本与 package.json 一致；CHANGELOG 收口
 > npx electron-builder --win --publish never
-> npm run verify:dist      # 校验 asar 内 VC++ 运行库等原生依赖已随包
+> npm run gate -- dist:asar      # 校验 asar 内 VC++ 运行库等原生依赖已随包
 > npm run build:installer # 从同一次 win-unpacked 生成 payload、Tauri exe 与双 feed，并自动严格校验
 > npm run verify:release  # 再次要求 NSIS/Tauri/payload/manifest/双 feed 全部一致
 > ```
@@ -899,12 +899,12 @@ npm version 2.4.0 --no-git-tag-version
 漂移检查：
 
 ```bash
-npm run preview:check
+npm run gate -- preview:drift
 ```
 
 #### 7.9.1 同步检查清单
 
-修改 `src/renderer/` 以下文件后，必须同步修改 `preview.html` 并通过 `npm run preview:check`：
+修改 `src/renderer/` 以下文件后，必须同步修改 `preview.html` 并通过 `npm run gate -- preview:drift`：
 
 | 修改的 exe 文件                                                          | 必须同步的 preview.html 内容                           |
 | ------------------------------------------------------------------------ | ------------------------------------------------------ |
@@ -922,12 +922,12 @@ npm run preview:check
 #### 7.9.2 提交前必跑
 
 ```bash
-npm run preview:check    # 必须 PASS 或仅 WARN
+npm run gate -- preview:drift    # 必须 PASS 或仅 WARN
 npm run typecheck        # TypeScript 类型检查
 npm run lint             # ESLint 检查
 ```
 
-> 治理方案与检测维度详见 `npm run preview:check` 命令输出与 `scripts/check-preview-drift.ts` 源码。
+> 治理方案与检测维度详见 `npm run gate -- preview:drift` 命令输出与 `scripts/check-preview-drift.ts` 源码。
 
 ---
 
@@ -1046,30 +1046,30 @@ npm run build-storybook
 
 ## 附录：常用命令速查
 
-| 任务                  | 命令                            |
-| --------------------- | ------------------------------- |
-| 安装依赖              | `npm install`                   |
-| 重建原生模块          | `npx @electron/rebuild`         |
-| 开发模式启动 exe      | `npm run dev`                   |
-| 构建 HTML 预览        | `npm run build:preview`         |
-| 类型检查              | `npm run typecheck`             |
-| Lint 检查             | `npm run lint`                  |
-| Lint 自动修复         | `npm run lint:fix`              |
-| 代码格式化            | `npm run format`                |
-| 运行单元测试          | `npm test`                      |
-| 测试监听模式          | `npm run test:watch`            |
-| 测试覆盖率            | `npm run test:coverage`         |
-| i18n 键检查           | `npm run i18n:check`            |
-| 预览版漂移检查        | `npm run preview:check`         |
-| 文档死引用检查        | `npm run docs:links`            |
-| 技术债 CI 提醒        | `npm run debt:check`            |
-| NikkiSync 依赖链接    | `npm run link:nikkisync`        |
-| NikkiSync 装载面诊断  | `npm run verify:nikkisync`      |
-| 构建产物              | `npm run build`                 |
-| 打包 Windows 安装程序 | `npm run dist:win`              |
-| 重新生成图标          | `node scripts/generate-icon.js` |
-| 启动组件文档站        | `npm run storybook`             |
-| 构建组件文档静态站点  | `npm run build-storybook`       |
+| 任务                  | 命令                               |
+| --------------------- | ---------------------------------- |
+| 安装依赖              | `npm install`                      |
+| 重建原生模块          | `npx @electron/rebuild`            |
+| 开发模式启动 exe      | `npm run dev`                      |
+| 构建 HTML 预览        | `npm run build:preview`            |
+| 类型检查              | `npm run typecheck`                |
+| Lint 检查             | `npm run lint`                     |
+| Lint 自动修复         | `npm run lint:fix`                 |
+| 代码格式化            | `npm run format`                   |
+| 运行单元测试          | `npm test`                         |
+| 测试监听模式          | `npm run test:watch`               |
+| 测试覆盖率            | `npm run test:coverage`            |
+| i18n 键检查           | `npm run i18n:check`               |
+| 预览版漂移检查        | `npm run gate -- preview:drift`    |
+| 文档死引用检查        | `npm run docs:links`               |
+| 技术债 CI 提醒        | `npm run debt:check`               |
+| NikkiSync 依赖链接    | `npm run link:nikkisync`           |
+| NikkiSync 装载面诊断  | `npm run gate -- nikkisync:verify` |
+| 构建产物              | `npm run build`                    |
+| 打包 Windows 安装程序 | `npm run dist:win`                 |
+| 重新生成图标          | `node scripts/generate-icon.js`    |
+| 启动组件文档站        | `npm run storybook`                |
+| 构建组件文档静态站点  | `npm run build-storybook`          |
 
 ---
 
