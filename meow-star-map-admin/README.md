@@ -83,6 +83,14 @@ npm run dev   # http://localhost:5173，/api 代理到 127.0.0.1:8787
 
 先启动 server 再启动 web，使用 seed 的管理员账号登录。
 
+## 部署（服务器）
+
+前端与后端都运行在服务器上，不产出 exe：
+
+- **server**：`npm run build` 产出 `dist/`，以 `npm start` 启动，环境变量提供 `HOST` / `PORT` / `DATABASE_URL` 等；进程常驻交给服务器上的进程管理器（systemd / pm2 / 容器）托管。
+- **web**：`npm run build` 产出静态文件，由 Nginx / Caddy 托管，并把 `/api` 反向代理到 server。
+- **MySQL 8** 独立部署；连接串与初始管理员口令只走环境变量，不入仓。
+
 ## 命令
 
 - `server/`：`dev` `build` `start` `test` `typecheck` `lint` `seed:admin` `export:schema`

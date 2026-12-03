@@ -1,7 +1,7 @@
 import { validateManifest } from '@shared/plugin-kernel/manifest'
 import type { RendererPlugin } from '@shared/plugin-sdk'
 import { GalleryPage } from './GalleryPage'
-import { SettingsPage } from './SettingsPage'
+import { PluginsPage } from './PluginsPage'
 
 export const plugin: RendererPlugin = {
   manifest: validateManifest({
@@ -15,8 +15,12 @@ export const plugin: RendererPlugin = {
   }),
   activate(ctx) {
     ctx.registerPage({ id: 'core:gallery', title: '图库', component: GalleryPage })
-    ctx.registerPage({ id: 'core:settings', title: '设置', component: SettingsPage })
+    ctx.registerPage({ id: 'core:settings.plugins', title: '插件管理', component: PluginsPage })
     ctx.registerSidebarEntry({ pageId: 'core:gallery', label: '图库', order: 10 })
-    ctx.registerSidebarEntry({ pageId: 'core:settings', label: '设置', order: 90 })
+    ctx.registerSidebarEntry({
+      label: '设置',
+      order: 90,
+      children: [{ pageId: 'core:settings.plugins', label: '插件管理' }]
+    })
   }
 }

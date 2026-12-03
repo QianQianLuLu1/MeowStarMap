@@ -7,3 +7,14 @@ body,
 #root {
   height: 100%;
 }
+
+/* 桌面应用：默认禁止文本选中（避免拖拽窗口/点击时出现选区），输入类控件除外 */
+* {
+  user-select: none;
+}
+
+input,
+textarea,
+[contenteditable='true'] {
+  user-select: text;
+}

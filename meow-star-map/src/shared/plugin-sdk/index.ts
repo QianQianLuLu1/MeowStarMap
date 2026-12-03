@@ -8,10 +8,24 @@ export interface PageContribution {
   component: ComponentType
 }
 
-export interface SidebarEntryContribution {
+/** 侧边栏叶子入口：点击打开对应页面 */
+export interface SidebarPageEntry {
   pageId: string
   label: string
   order?: number
+}
+
+/** 侧边栏分组入口：展开显示子页面，如「设置 → 插件管理」 */
+export interface SidebarGroupEntry {
+  label: string
+  order?: number
+  children: SidebarPageEntry[]
+}
+
+export type SidebarEntryContribution = SidebarPageEntry | SidebarGroupEntry
+
+export function isSidebarGroup(entry: SidebarEntryContribution): entry is SidebarGroupEntry {
+  return 'children' in entry
 }
 
 /** 契约调用的渲染层入口（窗口桥由 preload 注入） */

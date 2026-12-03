@@ -1,14 +1,16 @@
 import type { PluginInfo } from '@shared/contracts/domains/plugins'
 import { CORE_SLOT_PREFIX, isCoreSlotId } from '@shared/plugin-kernel/manifest'
-import type { PageContribution, SidebarEntryContribution } from '@shared/plugin-sdk'
+import {
+  isSidebarGroup,
+  type PageContribution,
+  type SidebarEntryContribution
+} from '@shared/plugin-sdk'
 
 export interface RegisteredPage extends PageContribution {
   plugin: string
 }
 
-export interface RegisteredSidebarEntry extends SidebarEntryContribution {
-  plugin: string
-}
+export type RegisteredSidebarEntry = SidebarEntryContribution & { plugin: string }
 
 const DEFAULT_ORDER = 100
 
@@ -35,9 +37,18 @@ export class SlotRegistry {
       if (!plugin.slots.includes('sidebar.entry')) {
         throw new Error(`插件 ${plugin.name} 未声明 sidebar.entry 插槽，不能注册侧边栏入口`)
       }
-      const known =
-        this.pages.has(entry.pageId) || pages.some((page) => page.id === entry.pageId)
-      if (!known) {
+      const known = (pageId: string): boolean =>
+        this.pages.has(pageId) || pages.some((page) => page.id === pageId)
+      if (isSidebarGroup(entry)) {
+        if (entry.children.length === 0) {
+          throw new Error(`侧边栏分组不能为空: ${entry.label}`)
+        }
+        for (const child of entry.children) {
+          if (!known(child.pageId)) {
+            throw new Error(`侧边栏入口引用了未注册页面: ${child.pageId}`)
+          }
+        }
+      } else if (!known(entry.pageId)) {
         throw new Error(`侧边栏入口引用了未注册页面: ${entry.pageId}`)
       }
     }

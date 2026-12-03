@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { PluginInfo } from '@shared/contracts/domains/plugins'
 import { invoke } from '@shared/plugin-sdk'
 
-export function SettingsPage() {
+export function PluginsPage() {
   const [plugins, setPlugins] = useState<PluginInfo[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -37,9 +37,9 @@ export function SettingsPage() {
   return (
     <section className="space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold">设置</h1>
+        <h1 className="text-2xl font-semibold">插件管理</h1>
         <p className="mt-1 text-sm text-neutral-400">
-          插件管理：扩展插件可停启用，核心 UI 插件保底不可禁用。
+          扩展插件可停启用，核心 UI 插件保底不可禁用。
         </p>
       </header>
       {error && <p className="text-sm text-red-400">{error}</p>}

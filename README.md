@@ -1,59 +1,101 @@
-# 喵星图 Monorepo（Meow Star Map）
+<h1 align="center">喵星图 · Meow Star Map</h1>
 
-《无限暖暖》玩家的本地桌面相册管理器 —— **客户端 + 远程管理后台** 双项目 monorepo。
+<p align="center">
+  专为「无限暖暖」玩家打造的本地桌面相册管理器<br/>
+  <em>A local photo album manager for Infinity Nikki players</em>
+</p>
 
-> 状态：**框架级重构进行中**（2026-12-03 起）。新架构以插件平台为核心，旧项目已冻结至 `legacy/` 供参考，重构完成后统一删除。
+<p align="center">
+  <img src="https://img.shields.io/badge/status-重构中-orange?style=flat-square" alt="status">
+  <img src="https://img.shields.io/badge/platform-Windows%20x64-success?style=flat-square" alt="platform">
+  <img src="https://img.shields.io/badge/Electron-41-blueviolet?style=flat-square" alt="electron">
+  <img src="https://img.shields.io/badge/React-19-61dafb?style=flat-square" alt="react">
+  <img src="https://img.shields.io/badge/Node-%E2%89%A522.12-339933?style=flat-square&logo=node.js&logoColor=white" alt="node">
+  <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="license">
+  <img src="https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square" alt="PRs welcome">
+</p>
 
-## 目录结构
+<p align="center">
+  <a href="docs/DEVELOPMENT.md">开发指南</a> ·
+  <a href="meow-star-map/">客户端</a> ·
+  <a href="meow-star-map-admin/">管理后台</a> ·
+  <a href="#贡献">贡献</a> ·
+  <a href="#支持作者">支持作者</a>
+</p>
 
-| 目录 | 说明 | 技术栈 |
-| --- | --- | --- |
-| [`meow-star-map/`](meow-star-map/) | 客户端（桌面相册应用，插件化框架） | Electron 41 + React 19 + TypeScript 5.9 + zod |
-| [`meow-star-map-admin/`](meow-star-map-admin/) | 远程管理控制台（`server/` API + `web/` 管理前端） | Fastify + Drizzle + MySQL 8 + CASL（RBAC）+ Vue 3 / Vite / Element Plus |
-| [`legacy/`](legacy/) | 旧项目冻结参考（原单仓库全部代码），**只读**，重构完成后删除 | Electron + React |
+---
 
-三者依赖完全独立（各自 `package.json` / lockfile），不使用 npm workspaces（规避 Electron 原生模块 hoist 风险）。
+## 项目简介
 
-## 架构方向
+喵星图是一款面向《无限暖暖》玩家的 **Windows 桌面相册管理软件**：自动扫描游戏截图与录屏，提供浏览、整理、检索与分享能力，所有照片与数据都保存在本机，不上传云端。
 
-- **客户端插件化**：核心七能力（扫描 / 浏览 / 导入 / 删除 / 收藏 / 回收站 / 分类）留在内核并提供插槽；UI 由插件接管——内置一个默认 UI 插件包办核心界面（保底、不可卸载、可回滚），其余功能以扩展插件接入，支持运行时启停。
-- **插件健康监测**：加载超时 → ErrorBoundary → 就绪心跳 watchdog → 异常弹窗（超时默认异常）→ 核心 UI 回滚保底 / 扩展插件禁用。
-- **契约单源**：zod schema 定义 IPC 与上报协议，通道注册表驱动主进程校验 / preload 桥 / 渲染类型三端；可导出语言中立 JSON Schema。
-- **管理后台**：数据库驱动的 RBAC（用户 ↔ 角色 ↔ 权限点，CASL 规则按用户聚合下发），内置 admin/operator 角色 + 自定义角色管理；当前界面只开放「系统管理」（用户管理、角色权限），同时接收客户端上报数据。
+当前仓库处于 **框架级重构**（2026-12-03 起）：
 
-## 快速启动
+- 新架构以 **插件平台** 为核心，客户端内核提供插槽，界面与功能由插件接管；
+- 配套一个 **远程管理后台**，用于接收客户端上报数据与账号权限管理；
+- 旧版 2.x 全部代码冻结在 [`legacy/`](legacy/) 只作参考，重构收尾时整体删除。
 
-> 环境：Node ≥ 22.12（`.node-version`），Windows x64。各目录内 `npm install` 后使用各自脚本。
+## 仓库结构
 
-```bash
-# 后台 API（需本地 MySQL 8；连接串写在 server/.env.dev，首次启动自动建库建表）
-cd meow-star-map-admin/server && npm install && npm run seed:admin && npm run dev
+| 目录 | 说明 |
+| --- | --- |
+| [`meow-star-map/`](meow-star-map/) | 客户端：Electron + React + TypeScript，插件化桌面框架 |
+| [`meow-star-map-admin/`](meow-star-map-admin/) | 管理后台：Fastify + MySQL + CASL 服务端，Vue 3 + Element Plus 管理前端 |
+| [`legacy/`](legacy/) | 旧版 2.x 冻结参考，**只读**，重构完成后删除 |
 
-# 后台管理前端（Vite dev server，代理 /api 到 8787）
-cd meow-star-map-admin/web && npm install && npm run dev
+三个子项目依赖独立，不使用 npm workspaces。详细的目录、架构与启动方式见 [开发指南](docs/DEVELOPMENT.md)。
 
-# 客户端（首次先 build 生成 CJS shim）
-cd meow-star-map && npm install && npm run build && npm run dev
-```
+## 当前进度与路线图
 
-## 开发验证
+- [x] 客户端插件内核：Manifest 校验、插槽注册、启停持久化、健康监测与回滚
+- [x] 客户端 Shell：默认 UI 插件（图库 / 设置 → 插件管理）与示例扩展插件
+- [x] 契约层：zod 定义 IPC 通道，主进程 / preload / 渲染三端同源校验
+- [x] 管理后台：数据库驱动 RBAC（用户 / 角色 / 权限）、登录鉴权与系统管理界面
+- [ ] 图库核心能力：扫描 / 浏览 / 导入 / 删除 / 收藏 / 回收站 / 分类
+- [ ] 数据层与旧版数据迁移
+- [ ] 安装包与自动更新链路
 
-各子项目独立执行：
+## 技术栈
 
-```bash
-npm run lint        # ESLint
-npm run typecheck   # tsc
-npm test            # Vitest
-```
+| 模块 | 技术 |
+| --- | --- |
+| 客户端 | Electron 41 · React 19 · TypeScript · Vite / electron-vite · zod · Tailwind CSS |
+| 管理后台 API | Fastify 5 · Drizzle ORM · MySQL 8 · CASL 7 |
+| 管理后台前端 | Vue 3 · Vite · Element Plus · CASL |
 
-提交信息遵循 Conventional Commits（commit-msg 钩子零依赖校验）；pre-commit 在过渡期为直通。
+## 快速开始
 
-## legacy/ 说明
+环境要求、各子项目的安装与启动命令、验证流程，统一见 [开发指南](docs/DEVELOPMENT.md)。
 
-- 旧项目（版本线 2.x）全部代码、配置、文档与脚本原样冻结在 `legacy/`，**不再修改**。
-- 仅作重构期参考：接口契约、业务逻辑、测试用例可从其中移植。
-- 重构收尾时整目录删除，本 README 与两个新项目不受影响。
+## 贡献
+
+欢迎通过 Issue 反馈问题、提交 PR 改进项目。
+
+- 提交信息遵循 [Conventional Commits](https://www.conventionalcommits.org/)；
+- 改动后请在各子项目内运行 `lint` / `typecheck` / `test`；
+- `legacy/` 目录为只读参考，请勿在其中提交改动。
+
+## 贡献者
+
+- [QianQianLuLu1](https://github.com/QianQianLuLu1) — 原作者（旧版 2.x）
+- [Utaoki-henji](https://github.com/Utaoki-henji) — 重构与维护
+- gcw_UrA9sdDn、痕迹 — 历史提交贡献
+
+## 支持作者
+
+如果这个项目对你有帮助，欢迎在爱发电支持作者：
+
+<!-- TODO: 替换为真实爱发电主页地址 -->
+<a href="https://afdian.com/a/你的主页">
+  <img src="https://img.shields.io/badge/%E7%88%B1%E5%8F%91%E7%94%B5-%E6%94%AF%E6%8C%81%E4%BD%9C%E8%80%85-946ce6?style=for-the-badge" alt="爱发电">
+</a>
+
+## 致谢
+
+- 《无限暖暖》游戏素材版权归叠纸游戏（Papergames）所有，本项目仅提供本地管理工具；
+- 旧版实现与第三方资源授权说明见 [`legacy/`](legacy/)（THIRD_PARTY_NOTICES）；
+- 上游旧仓库：[QianQianLuLu1/MeowStarMap](https://github.com/QianQianLuLu1/MeowStarMap)。
 
 ## 许可证
 
-见 [LICENSE](LICENSE)。第三方资源与致谢见 [legacy/THIRD_PARTY_NOTICES](legacy/THIRD_PARTY_NOTICES)（待迁移至新项目）。
+[MIT](LICENSE) © 2026 QianLu

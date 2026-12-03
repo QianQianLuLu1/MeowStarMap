@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  isSidebarGroup,
   invoke,
   type PageContribution,
   type RendererPluginContext,
@@ -27,6 +28,18 @@ const INITIAL_STATE: ShellState = {
   sidebar: [],
   activePageId: null,
   error: null
+}
+
+/** 默认打开侧边栏第一项（分组取其第一个子页面） */
+function firstPageId(sidebar: RegisteredSidebarEntry[]): string | null {
+  for (const entry of sidebar) {
+    if (isSidebarGroup(entry)) {
+      if (entry.children[0]) return entry.children[0].pageId
+    } else {
+      return entry.pageId
+    }
+  }
+  return null
 }
 
 /** 逐个激活已启用插件：贡献暂存 → commit → 上报 ui-ready；失败即时上报异常 */
@@ -72,7 +85,7 @@ async function activatePlugins(): Promise<
 
   const sidebar = registry.getSidebar()
   const pages = registry.getPages()
-  return { pages, sidebar, activePageId: sidebar[0]?.pageId ?? pages[0]?.id ?? null }
+  return { pages, sidebar, activePageId: firstPageId(sidebar) ?? pages[0]?.id ?? null }
 }
 
 function BootScreen({ text }: { text: string }) {
@@ -85,6 +98,7 @@ function BootScreen({ text }: { text: string }) {
 
 export default function App() {
   const [state, setState] = useState<ShellState>(INITIAL_STATE)
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([])
   const booted = useRef(false)
 
   useEffect(() => {
@@ -121,26 +135,78 @@ export default function App() {
     : undefined
   const ActiveComponent = activePage?.component
 
+  const toggleGroup = (key: string): void => {
+    setCollapsedGroups((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    )
+  }
+
+  const openPage = (pageId: string): void => {
+    setState((prev) => ({ ...prev, activePageId: pageId }))
+  }
+
+  const navButtonClass = (active: boolean): string =>
+    'rounded px-3 py-2 text-left text-sm transition-colors ' +
+    (active ? 'bg-neutral-700 text-white' : 'text-neutral-300 hover:bg-neutral-800')
+
   return (
     <div className="flex h-full bg-neutral-950 text-neutral-100">
       <aside className="flex w-56 shrink-0 flex-col border-r border-neutral-800 bg-neutral-900/60 p-3">
         <div className="px-2 py-3 text-lg font-semibold tracking-wide">喵星图</div>
         <nav className="mt-2 flex flex-1 flex-col gap-1">
-          {state.sidebar.map((entry) => (
-            <button
-              key={`${entry.plugin}:${entry.pageId}`}
-              type="button"
-              onClick={() => setState((prev) => ({ ...prev, activePageId: entry.pageId }))}
-              className={
-                'rounded px-3 py-2 text-left text-sm transition-colors ' +
-                (entry.pageId === state.activePageId
-                  ? 'bg-neutral-700 text-white'
-                  : 'text-neutral-300 hover:bg-neutral-800')
-              }
-            >
-              {entry.label}
-            </button>
-          ))}
+          {state.sidebar.map((entry) => {
+            if (isSidebarGroup(entry)) {
+              const key = `${entry.plugin}:group:${entry.label}`
+              const collapsed = collapsedGroups.includes(key)
+              const hasActive = entry.children.some((child) => child.pageId === state.activePageId)
+              return (
+                <div key={key} className="flex flex-col gap-1">
+                  <button
+                    type="button"
+                    aria-expanded={!collapsed}
+                    onClick={() => toggleGroup(key)}
+                    className={
+                      'flex items-center justify-between rounded px-3 py-2 text-left text-sm transition-colors ' +
+                      (hasActive
+                        ? 'text-neutral-100'
+                        : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200')
+                    }
+                  >
+                    <span>{entry.label}</span>
+                    <span aria-hidden className="text-xs">
+                      {collapsed ? '▸' : '▾'}
+                    </span>
+                  </button>
+                  {!collapsed &&
+                    entry.children.map((child) => (
+                      <button
+                        key={`${key}:${child.pageId}`}
+                        type="button"
+                        onClick={() => openPage(child.pageId)}
+                        className={
+                          'ml-3 rounded px-3 py-2 text-left text-sm transition-colors ' +
+                          (child.pageId === state.activePageId
+                            ? 'bg-neutral-700 text-white'
+                            : 'text-neutral-300 hover:bg-neutral-800')
+                        }
+                      >
+                        {child.label}
+                      </button>
+                    ))}
+                </div>
+              )
+            }
+            return (
+              <button
+                key={`${entry.plugin}:${entry.pageId}`}
+                type="button"
+                onClick={() => openPage(entry.pageId)}
+                className={navButtonClass(entry.pageId === state.activePageId)}
+              >
+                {entry.label}
+              </button>
+            )
+          })}
         </nav>
         <div className="px-2 py-2 text-xs text-neutral-500">框架骨架 v0.1</div>
       </aside>

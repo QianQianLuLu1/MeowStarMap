@@ -85,4 +85,32 @@ describe('SlotRegistry', () => {
     ).toThrow()
     expect(registry.getPages()).toHaveLength(0)
   })
+
+  it('分组入口的子页面须已注册', () => {
+    const registry = new SlotRegistry()
+    registry.commit(plugin(), [page('core:settings.plugins')], [
+      {
+        label: '设置',
+        order: 90,
+        children: [{ pageId: 'core:settings.plugins', label: '插件管理' }]
+      }
+    ])
+    expect(registry.getSidebar()).toHaveLength(1)
+  })
+
+  it('空分组被拒绝', () => {
+    const registry = new SlotRegistry()
+    expect(() =>
+      registry.commit(ext(), [], [{ label: '设置', children: [] }])
+    ).toThrow('侧边栏分组不能为空')
+  })
+
+  it('分组引用未注册页面被拒绝', () => {
+    const registry = new SlotRegistry()
+    expect(() =>
+      registry.commit(ext(), [], [
+        { label: '设置', children: [{ pageId: 'extension:missing', label: '插件管理' }] }
+      ])
+    ).toThrow('引用了未注册页面')
+  })
 })
