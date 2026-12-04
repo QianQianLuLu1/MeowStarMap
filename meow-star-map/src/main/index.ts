@@ -2,6 +2,7 @@ import path from 'node:path'
 import { app, BrowserWindow, dialog, shell } from 'electron'
 import { CONTRACT_EVENT } from '../shared/contracts/events'
 import { DatabaseManager, resolveDatabasePath } from './database/connection'
+import { runLegacyImportOnStartup } from './database/legacy-import-runner'
 import { CategoriesRepository } from './database/repositories/categories-repository'
 import { MediaRepository } from './database/repositories/media-repository'
 import { DatabaseWorkerBridge } from './database/worker/database-worker-bridge'
@@ -90,6 +91,16 @@ app.whenReady().then(async () => {
     app.quit()
     return
   }
+
+  // 旧版 A 代（wxnn-photo-manager）数据自动合并：只在打包态或显式开启时执行，
+  // 失败只记日志不阻塞启动；源库快照、目标库备份与幂等标记都在 runner 内处理
+  runLegacyImportOnStartup({
+    appDataPath: app.getPath('appData'),
+    userDataPath: app.getPath('userData'),
+    db: database.db,
+    enabled: app.isPackaged || process.env.MSM_LEGACY_IMPORT === '1',
+    log
+  })
 
   const writeBridge = new DatabaseWorkerBridge(
     path.join(__dirname, 'database-worker.js'),

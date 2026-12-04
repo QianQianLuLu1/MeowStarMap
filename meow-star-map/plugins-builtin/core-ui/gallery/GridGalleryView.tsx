@@ -9,7 +9,8 @@ export function GridGalleryView({
   onOpen,
   onToggleFavorite,
   onLoadMore,
-  loadingMore
+  loadingMore,
+  selection
 }: GalleryViewProps) {
   if (files.length === 0) {
     return (
@@ -30,8 +31,11 @@ export function GridGalleryView({
           <MediaCard
             file={file}
             size={size}
+            selectable={selection?.enabled === true}
+            selected={selection?.enabled === true && selection.selectedIds.includes(file.id)}
             onOpen={() => onOpen(file)}
             onToggleFavorite={() => onToggleFavorite(file)}
+            onToggleSelect={selection ? () => selection.onToggle(file.id) : undefined}
           />
         )}
       />

@@ -64,6 +64,7 @@ cd meow-star-map && npm install && npm run rebuild:electron && npm run build && 
 - 扫描在独立 `utilityProcess`（`out/main/scan-worker.js`）执行：根发现（注册表 + 自定义根）→ 通道解析（官方相册 `GamePlayPhotos` 豁免过滤，`ScreenShot`/`Video` 次级通道保留缓存目录与小图过滤）→ 递归遍历 → 路径分类（UID、稳定相册键、来源、场景）。
 - worker 只读不写库：每 500 条经 `scan:batch` 回主进程，由单一写 worker 事务 upsert，避免旧版多写连接并发。增量扫描按路径 + mtime（1 秒容差）跳过未修改文件；扫描结束后对覆盖根做完整性校验，文件连续两次缺失才置 `is_missing`。
 - 重扫只复位非用户主动删除的软删记录（命中游戏目录树且 `delete_origin <> 'user'`），用户删除不会被扫描复活。
+- 扫描根 = 自动发现的游戏根 ∪ **启用的导入目录**（`import_roots`）。导入目录由“导入目录”弹窗登记，文件留在原位置（引用式，不做复制）；添加后立即增量扫描该目录。扫描入口弹层提供自动发现候选（推荐项预选）、增量扫描与全量重扫（重新比对所有文件、不清库）。
 - 缩略图按内容 hash 缓存在 `{userData}/thumbnails`，经 `media://thumb/?path=...&q=low|standard|high` 按需生成（64/320/512，sharp）；原图走 `media://photo/?path=...`。协议只服务数据库中已入库的路径。
 - 渲染层订阅主进程事件统一走 `contract:event`（preload 暴露 `window.msm.on`，事件名白名单见 `src/shared/contracts/events.ts`）。
 - 视频时长/分辨率需要 ffprobe，目前扫描先留空（不影响入库与浏览），后续媒体分析阶段补齐。
@@ -74,6 +75,20 @@ cd meow-star-map && npm install && npm run rebuild:electron && npm run build && 
 - 图库视图是插件贡献：`gallery.view` 插槽注册 `{ id, label, component, order? }`，宿主通过 React 上下文注入 `files` 与打开/收藏/加载更多回调；数据获取（分页、刷新、收藏乐观更新）留在 Shell，视图只负责呈现。内置网格视图 id 为 `core:gallery.grid`。
 - 主题令牌：`src/renderer/src/theme/tokens.css` 定义全部设计变量（颜色/圆角/阴影/间距/语义色），`tailwind.config.js` 将常用项映射到令牌；主题覆盖文件放 `src/renderer/src/theme/themes/*.css`，以 `html[data-theme='<id>']` 选择器生效。
 - 主题注册表与控制器在 `src/shared/theme`（`registry.ts` / `theme-controller.ts`）：`initTheme` 在渲染前应用 `data-theme`，切换写入 localStorage（`msm.ui.theme`）。新增主题只需注册 + 导入覆盖 CSS，为后续主题插件化预留同构入口。
+- 内置页面（`meow-star-map.core-ui` 插件贡献）：图库（来源/相册/分类/收藏筛选 + 详情浮层）、分类管理、回收站、关于、外观与插件管理。
+
+### 删除与回收站
+
+- 时间列统一写 ISO-Z；读取时把旧版无时区标记串按 UTC 归一，避免回收站“删除时间”偏 8 小时。
+- 软删除写 `is_deleted=1` + `deleted_at` + `delete_origin`：`user` = 用户主动删除；`root` = 移除导入源整批触发。回收站按来源分区，“清空回收站”只处理用户删除的条目。
+- 彻底删除由 `MediaLifecycleService` 批量处理：文件先移入系统回收站（可移动盘失败时保留记录待重试，连续 10 次失败熔断，**绝不降级为永久删除**）；同图衍生副本（原生 LQ、`X6Game\ScreenShot` 同名截图）随原图一并处理，但副本若已在回收站（用户删除）则保留不动。
+- 移除导入目录时整批软删为 `root` 来源；重新添加同一目录按前缀恢复，绝不复活用户主动删除的记录。缓存缩略图在文件移除前按内容 hash 清理。
+
+### 更新源
+
+- 核心只内置 **AtomGit** 一个更新源；其他更新源由插件在 manifest 的 `updateProviders` 中声明（`id/label/https feed`）。
+- 主进程 `UpdateSourceRegistry` 合并“内置源 + 已启用插件源”（按 id 去重、内置优先），选择持久化在 `app_settings.update.source`；插件被禁用/卸载时自动回落内置源。
+- 边界：插件只提供元数据地址，元数据拉取、版本比较与安装包校验留在主进程，插件无法指定任意安装包。检查更新/下载/安装（含签名或哈希校验）在更新器接入后启用。
 
 ## 客户端打包
 

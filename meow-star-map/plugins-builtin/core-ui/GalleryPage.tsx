@@ -33,6 +33,8 @@ function GridSkeleton() {
 export function GalleryPage() {
   const [query, setQuery] = useState<GalleryQuery>(INITIAL_QUERY)
   const [detailId, setDetailId] = useState<number | null>(null)
+  const [selectionMode, setSelectionMode] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
   const media = useGalleryMedia(query)
   const scanner = useScanner()
   const actions = useMediaActions()
@@ -41,6 +43,59 @@ export function GalleryPage() {
 
   const activeView = views.find((view) => view.id === activeViewId) ?? views[0]
   const ViewComponent = activeView?.component
+
+  const selection = useMemo(
+    () => ({
+      enabled: selectionMode,
+      selectedIds: [...selectedIds],
+      onToggle: (id: number): void => {
+        setSelectedIds((prev) => {
+          const next = new Set(prev)
+          if (next.has(id)) next.delete(id)
+          else next.add(id)
+          return next
+        })
+      }
+    }),
+    [selectionMode, selectedIds]
+  )
+
+  const exitSelection = (): void => {
+    setSelectionMode(false)
+    setSelectedIds(new Set())
+  }
+
+  const selectedList = [...selectedIds]
+
+  const handleBatchTrash = (): void => {
+    if (selectedList.length === 0) return
+    exitSelection()
+    void actions.trash(selectedList)
+  }
+
+  const handleBatchFavorite = (favorite: boolean): void => {
+    if (selectedList.length === 0) return
+    void actions.setFavorite(selectedList, favorite).then((ok) => {
+      if (ok) {
+        for (const id of selectedList) media.patchFile(id, { isFavorite: favorite })
+      }
+      exitSelection()
+    })
+  }
+
+  const handleBatchCategory = (categoryId: number | null): void => {
+    if (selectedList.length === 0) return
+    void (async () => {
+      let ok = true
+      for (const id of selectedList) {
+        ok = (await actions.setCategory(id, categoryId)) && ok
+      }
+      if (ok) {
+        for (const id of selectedList) media.patchFile(id, { categoryId })
+      }
+      exitSelection()
+    })()
+  }
 
   const detailIndex = detailId === null ? -1 : media.files.findIndex((file) => file.id === detailId)
   const detailFile = detailIndex >= 0 ? media.files[detailIndex] : undefined
@@ -110,6 +165,81 @@ export function GalleryPage() {
           {media.error ?? actions.error}
         </div>
       )}
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+        <button
+          type="button"
+          onClick={() => (selectionMode ? exitSelection() : setSelectionMode(true))}
+          className={`h-7 rounded-md border px-2.5 ${
+            selectionMode
+              ? 'border-accent bg-accent-soft text-accent-deep'
+              : 'border-[var(--border-strong)] text-ink-2 hover:bg-hover'
+          }`}
+        >
+          {selectionMode ? '退出选择' : '批量选择'}
+        </button>
+        {selectionMode && (
+          <>
+            <span className="text-ink-3">已选 {selectedIds.size} 项</span>
+            <button
+              type="button"
+              disabled={selectedIds.size === 0 || actions.busy}
+              onClick={handleBatchTrash}
+              className="h-7 rounded-md border border-[var(--border-strong)] px-2.5 text-ink-2 hover:bg-hover disabled:opacity-40"
+            >
+              移到回收站
+            </button>
+            <button
+              type="button"
+              disabled={selectedIds.size === 0 || actions.busy}
+              onClick={() => handleBatchFavorite(true)}
+              className="h-7 rounded-md border border-[var(--border-strong)] px-2.5 text-ink-2 hover:bg-hover disabled:opacity-40"
+            >
+              收藏
+            </button>
+            <button
+              type="button"
+              disabled={selectedIds.size === 0 || actions.busy}
+              onClick={() => handleBatchFavorite(false)}
+              className="h-7 rounded-md border border-[var(--border-strong)] px-2.5 text-ink-2 hover:bg-hover disabled:opacity-40"
+            >
+              取消收藏
+            </button>
+            <select
+              aria-label="批量设置分类"
+              value=""
+              disabled={selectedIds.size === 0 || actions.busy}
+              onChange={(event) => {
+                const value = event.target.value
+                if (value === '') return
+                handleBatchCategory(value === '0' ? null : Number(value))
+              }}
+              className="h-7 rounded-md border border-[var(--border-strong)] bg-surface px-2 text-xs text-ink-2 outline-none disabled:opacity-40"
+            >
+              <option value="">设置分类…</option>
+              <option value="0">未分类</option>
+              {categories.categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set(media.files.map((file) => file.id)))}
+              className="h-7 rounded-md px-2 text-ink-3 hover:bg-hover"
+            >
+              全选本页
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set())}
+              className="h-7 rounded-md px-2 text-ink-3 hover:bg-hover"
+            >
+              清空选择
+            </button>
+          </>
+        )}
+      </div>
       <div className="min-h-0 flex-1">
         {media.loading ? (
           <GridSkeleton />
@@ -120,6 +250,7 @@ export function GalleryPage() {
             onToggleFavorite={handleToggleFavorite}
             onLoadMore={media.loadMore}
             loadingMore={media.loadingMore}
+            selection={selection}
           />
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-ink-3">

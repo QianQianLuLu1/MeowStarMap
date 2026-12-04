@@ -1,6 +1,6 @@
 # 喵星图客户端（meow-star-map）
 
-《无限暖暖》图库桌面应用（Electron + React 19）。当前为插件化框架骨架：微内核 + 默认 UI 插件 + 扩展插件，图库核心能力随后续模块迁移接入。
+《无限暖暖》图库桌面应用（Electron + React 19）。微内核 + 默认 UI 插件 + 扩展插件；扫描、浏览、导入（指定目录）、删除/回收站、收藏、分类、关于与更新源管理已接入。
 
 ## 架构
 
@@ -94,9 +94,11 @@ export function activate(ctx) {
 
 ## 界面与主题
 
-- 外壳按旧版布局复刻：标题栏（`app-drag` 拖拽区）、可折叠侧边栏（220px ↔ 64px，折叠状态存 `msm.ui.sidebar-collapsed`）、主内容区、底部状态栏（插件经 `useShellStatus` 发布状态）。
+- 内置页面：图库（来源/相册/分类/收藏筛选、详情浮层、移动到回收站）、分类管理、回收站（来源分区、恢复/彻底删除/清空）、关于、外观与插件管理；侧边栏与页面均由插件贡献。
+- 图库工具栏：导入目录（引用式，文件不搬家）、扫描弹层（自动发现候选 + 增量/全量重扫）、只看收藏、分类筛选。
 - 主题基于 CSS 设计令牌：`src/renderer/src/theme/tokens.css` 定义全部变量，主题包在 `theme/themes/*.css` 中用 `html[data-theme='<id>']` 覆盖；组件只引用令牌，不写死颜色。
 - 主题注册表在 `src/shared/theme/registry.ts`（`default`、`soft-pink-luxury`），控制器 `theme-controller.ts` 负责持久化（`msm.ui.theme`）与切换；新增主题 = 注册 + 导入覆盖文件，后续可直接插件化下发。
+- 更新源：核心内置 AtomGit；插件可在 manifest 的 `updateProviders` 声明其他源（只提供 https feed 地址，校验在主进程）。检查更新/下载/安装待更新器接入。
 
 ## 健康监测
 
@@ -131,7 +133,8 @@ MSM_SMOKE=1 npx electron .
 src/main/          主进程：IPC 契约通道、插件宿主、健康监测、弹窗定责
 src/main/database/ SQLite 连接与加法式迁移、仓储层、写 worker
 src/main/scanner/  路径分类、根发现、扫描 worker 与编排
-src/main/media/    缩略图服务与 media:// 协议
+src/main/media/    缩略图服务、media:// 协议、删除生命周期（系统回收站/熔断）
+src/main/update/   更新源注册表（内置 AtomGit + 插件声明）
 src/preload/       预加载桥：window.msm.call / window.msm.on
 src/shared/        契约层、插件内核、插件 SDK、主题注册表、领域常量（三端共享类型）
 src/renderer/      Shell：插件装配、插槽注册表、错误边界、主题令牌
@@ -140,8 +143,11 @@ plugins-builtin/   内置插件（core-ui 含网格图库/详情/外观设置，
 
 ## 当前阶段
 
-- 框架骨架：契约层 + 插件宿主 + Shell + 默认 UI 插件 + 示例扩展。
-- 数据底座：`{userData}/database/meow_star_map.db` 加法式原地升级、媒体/分类仓储、写 worker、媒体列表/详情/收藏/评分/分类/软删恢复通道。
-- 扫描链路：游戏根发现、官方相册/次级通道、增量扫描、完整性校验、缩略图按需生成与 `media://` 读取。
-- 图库 UI：外壳布局（标题栏/可折叠侧边栏/状态栏）、网格视图（行虚拟化 + 游标分页）、详情覆盖层、收藏切换、主题切换（令牌化 + 注册表），`gallery.view` 插槽已开放。
-- 回收站、分类页、导入链路随后续阶段接入。
+- 框架骨架：契约层 + 插件宿主 + Shell + 默认 UI 插件 + 示例扩展；`gallery.view` 已开放，`settings.section`/`main.handlers` 仅清单可声明。
+- 数据底座：`{userData}/database/meow_star_map.db` 加法式原地升级、媒体/分类/导入根仓储、写 worker。
+- 扫描链路：游戏根发现 + 启用的导入目录、官方相册/次级通道、增量扫描与全量重扫、完整性校验、缩略图按需生成与 `media://` 读取。
+- 图库 UI：外壳（标题栏/可折叠侧边栏/状态栏）、网格视图（行虚拟化 + 游标分页）、详情与分类赋值、收藏与分类筛选、主题切换。
+- 删除与回收站：时间口径统一 ISO-Z、来源分区、系统回收站优先、衍生副本策略、失败熔断与可重试。
+- 导入：引用式导入目录（登记/启停/移除整批软删、重加按前缀恢复）；复制式导入经决策不做。
+- 关于页与更新源：一级入口；核心内置 AtomGit，插件可声明其他源；更新器（检查/下载/安装）待接入。
+- 待办：UI 与旧版布局逐页对齐（宿主完成后）；旧版 wxnn 数据自动合并。

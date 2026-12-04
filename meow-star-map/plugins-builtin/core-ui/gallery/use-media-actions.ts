@@ -16,6 +16,7 @@ export interface MediaActions {
   trash(ids: number[]): Promise<number>
   restore(ids: number[]): Promise<number>
   setCategory(id: number, categoryId: number | null): Promise<boolean>
+  setFavorite(ids: number[], favorite: boolean): Promise<boolean>
   permanentDelete(ids: number[], options?: PermanentDeleteOptions): Promise<void>
   emptyTrash(options?: PermanentDeleteOptions): Promise<void>
   clearResult(): void
@@ -65,6 +66,20 @@ export function useMediaActions(): MediaActions {
     [run]
   )
 
+  /** 批量收藏：逐条走单条通道，任一条失败即整体报错，由界面回滚 */
+  const setFavorite = useCallback(
+    async (ids: number[], favorite: boolean) => {
+      const result = await run(async () => {
+        for (const id of ids) {
+          await invoke('media:set-favorite', { id, favorite })
+        }
+        return true
+      })
+      return result === true
+    },
+    [run]
+  )
+
   const permanentDelete = useCallback(
     async (ids: number[], options?: PermanentDeleteOptions) => {
       const skipSystemTrash = options?.skipSystemTrash ?? false
@@ -103,6 +118,7 @@ export function useMediaActions(): MediaActions {
     trash,
     restore,
     setCategory,
+    setFavorite,
     permanentDelete,
     emptyTrash,
     clearResult,

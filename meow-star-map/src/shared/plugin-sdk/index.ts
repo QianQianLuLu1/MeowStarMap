@@ -37,6 +37,12 @@ export interface GalleryViewProps {
   /** 滚动接近底部时请求下一页 */
   onLoadMore(): void
   loadingMore: boolean
+  /** 宿主批量选择模式；视图可选支持（内置网格已支持），不支持的视图忽略即可 */
+  selection?: {
+    enabled: boolean
+    selectedIds: number[]
+    onToggle(id: number): void
+  }
 }
 
 /** 图库布局策略贡献：grid 为内置默认，后续时间轴/瀑布流等可经插件注册 */

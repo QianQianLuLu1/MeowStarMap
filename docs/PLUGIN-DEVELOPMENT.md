@@ -50,6 +50,13 @@ hello-plugin.zip
   "engines": { "meowStarMap": "^0.1.0" },
   "entry": "dist/index.js",
   "slots": ["page", "sidebar.entry"],
+  "updateProviders": [
+    {
+      "id": "github",
+      "label": "GitHub",
+      "feedUrl": "https://github.com/example/repo/releases/latest/download/latest.yml"
+    }
+  ],
   "signatures": {
     "author": "<作者签名，预留>",
     "marketplace": "<插件市场签名，预留>"
@@ -71,6 +78,7 @@ hello-plugin.zip
 | `entry` | 否 | 包内相对路径，默认 `index.js`；拒绝绝对路径、盘符、`\`、`.`、`..` |
 | `slots` | 否 | 声明需要的插槽，默认 `[]` |
 | `permissions` | 否 | v0.1 仅记录不强制，默认 `[]` |
+| `updateProviders` | 否 | 更新源声明（最多 5 个）：`{ id, label, feedUrl }`；`id` 为小写字母/数字/`.`/`-`（2–32），不得占用内置 `atomgit`；`feedUrl` 必须为 `https://` |
 | `signatures.author` | 否 | 作者对插件包的签名；v0.1 仅保留字段、不校验 |
 | `signatures.marketplace` | 否 | 插件市场校验安全性后签发的签名，作用同白名单；v0.1 仅保留字段 |
 
@@ -180,7 +188,7 @@ const plugins = await ctx.invoke('plugins:list', undefined)
 await ctx.invoke('plugins:set-enabled', { name: 'com.example.other', enabled: false })
 ```
 
-当前可用通道：`plugins:list`、`plugins:set-enabled`、`health:ui-ready`、`health:plugin-error`，以及后续迁移中的业务域通道。第三方插件不能自行注册新通道；插件间协作请通过公开通道或未来 `main.handlers` 插槽（未实现）。
+当前可用通道：`plugins:*`、`health:*`，以及业务域 `media:*`、`categories:*`、`scanner:*`、`import:*`、`app:get-info`、`update:*`（通道表见 `src/shared/contracts/index.ts`）。第三方插件不能自行注册新通道；插件间协作请通过公开通道或未来 `main.handlers` 插槽（未实现）。
 
 ### 生命周期与健康监测
 
@@ -232,6 +240,7 @@ npx rollup -c rollup.config.mjs
 | 渲染层扩展插件安装/卸载/启停 | 已支持 |
 | `page`、`sidebar.entry` 插槽 | 已支持 |
 | `gallery.view` 插槽（图库布局切换） | 已支持 |
+| 更新源声明（`updateProviders`，核心仅内置 AtomGit） | 已支持（仅注册与选择；检查/下载/安装待更新器接入） |
 | `settings.section`、`main.handlers` 插槽 | 仅清单可声明，注册不生效 |
 | `permissions` 声明与强制 | 仅记录 |
 | 作者签名 / 市场签名校验（离线公私钥） | 仅保留字段 |
