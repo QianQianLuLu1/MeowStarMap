@@ -27,7 +27,7 @@ function thirdPartyManifest(overrides: Partial<PluginManifest> = {}): PluginMani
     version: '1.0.0',
     kind: 'extension',
     type: 'renderer',
-    engines: { meowStarMap: '^0.1.0' },
+    engines: { meowStarMap: '^3.0.0' },
     entry: 'index.js',
     slots: ['page'],
     permissions: [],
@@ -35,7 +35,7 @@ function thirdPartyManifest(overrides: Partial<PluginManifest> = {}): PluginMani
   }
 }
 
-function createHost(appVersion = '0.1.0', external?: ExternalRegistry) {
+function createHost(appVersion = '3.0.0', external?: ExternalRegistry) {
   const store = new MemoryStore()
   const onCoreUiRollback = vi.fn()
   const host = new PluginHost(
@@ -63,7 +63,7 @@ describe('PluginHost', () => {
     expect(store.state[EXT]).toEqual({ enabled: false, disabledReason: '已被用户禁用' })
 
     const rebuilt = new PluginHost(store as unknown as PluginStateStore, {
-      appVersion: '0.1.0',
+      appVersion: '3.0.0',
       onCoreUiRollback: vi.fn()
     })
     expect(rebuilt.get(EXT)?.enabled).toBe(false)
@@ -76,10 +76,10 @@ describe('PluginHost', () => {
   })
 
   it('引擎不兼容的扩展被禁用并标注原因；core-ui 不受影响', () => {
-    const { host } = createHost('0.2.0')
+    const { host } = createHost('2.0.0')
     expect(host.get(EXT)).toMatchObject({
       enabled: false,
-      disabledReason: '与当前应用版本（0.2.0）不兼容'
+      disabledReason: '与当前应用版本（2.0.0）不兼容'
     })
     expect(host.get(CORE)?.enabled).toBe(true)
   })
@@ -108,7 +108,7 @@ describe('PluginHost', () => {
       list: () => [thirdPartyManifest({ description: '示例', author: 'tester' })],
       get: (name) => (name === THIRD ? thirdPartyManifest() : undefined)
     }
-    const { host, store } = createHost('0.1.0', external)
+    const { host, store } = createHost('3.0.0', external)
     expect(host.list().map((p) => p.name)).toContain(THIRD)
     expect(host.get(THIRD)).toMatchObject({
       builtin: false,
@@ -128,10 +128,10 @@ describe('PluginHost', () => {
       ],
       get: () => undefined
     }
-    const { host } = createHost('0.2.0', external)
+    const { host } = createHost('2.0.0', external)
     expect(host.get(THIRD)).toMatchObject({
       enabled: false,
-      disabledReason: '与当前应用版本（0.2.0）不兼容'
+      disabledReason: '与当前应用版本（2.0.0）不兼容'
     })
     expect(host.get('com.example.fake-core')).toBeNull()
   })
@@ -142,7 +142,7 @@ describe('PluginHost', () => {
       list: () => [...manifests],
       get: (name) => manifests.find((m) => m.name === name)
     }
-    const { host } = createHost('0.1.0', external)
+    const { host } = createHost('3.0.0', external)
     expect(host.get(THIRD)).toBeNull()
     manifests.push(thirdPartyManifest())
     host.refreshExternal()

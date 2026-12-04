@@ -1,11 +1,11 @@
 {
   "name": "com.example.hello",
-  "version": "0.1.0",
+  "version": "3.0.0",
   "kind": "extension",
   "type": "renderer",
   "description": "插件开发示例：页面、侧边栏入口、契约调用与自定义图库视图",
   "author": "喵星图示例",
-  "engines": { "meowStarMap": "^0.1.0" },
+  "engines": { "meowStarMap": "^3.0.0" },
   "entry": "dist/index.js",
   "slots": ["page", "sidebar.entry", "gallery.view"]
 }

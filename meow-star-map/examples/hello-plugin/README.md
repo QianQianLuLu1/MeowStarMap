@@ -19,7 +19,7 @@ npm install
 
 npm run build   # src/index.jsx → dist/index.js（IIFE，全局名 MSM_PLUGIN）
 npm run watch   # 开发时监听改动
-npm run pack    # 构建并压成 release/com.example.hello-0.1.0.zip
+npm run pack    # 构建并压成 release/com.example.hello-3.0.0.zip
 ```
 
 安装：打开客户端 →「设置 → 插件管理 → 安装插件」→ 选择上面的 zip。

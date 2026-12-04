@@ -27,7 +27,7 @@ function manifest(overrides: Record<string, unknown> = {}): string {
     version: '1.0.0',
     kind: 'extension',
     type: 'renderer',
-    engines: { meowStarMap: '^0.1.0' },
+    engines: { meowStarMap: '^3.0.0' },
     slots: ['page'],
     ...overrides
   })
