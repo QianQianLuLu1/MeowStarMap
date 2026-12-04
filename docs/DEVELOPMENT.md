@@ -71,11 +71,17 @@ cd meow-star-map && npm install && npm run rebuild:electron && npm run build && 
 
 ### 渲染层界面与主题
 
-- 外壳按旧版布局复刻：40px 标题栏（`app-drag` 拖拽区）、侧边栏 220px ↔ 64px 可折叠（状态持久化 `msm.ui.sidebar-collapsed`）、主区域 `p-5`、32px 状态栏；页面与侧边栏条目全部来自插件插槽。
-- 图库视图是插件贡献：`gallery.view` 插槽注册 `{ id, label, component, order? }`，宿主通过 React 上下文注入 `files` 与打开/收藏/加载更多回调；数据获取（分页、刷新、收藏乐观更新）留在 Shell，视图只负责呈现。内置网格视图 id 为 `core:gallery.grid`。
-- 主题令牌：`src/renderer/src/theme/tokens.css` 定义全部设计变量（颜色/圆角/阴影/间距/语义色），`tailwind.config.js` 将常用项映射到令牌；主题覆盖文件放 `src/renderer/src/theme/themes/*.css`，以 `html[data-theme='<id>']` 选择器生效。
-- 主题注册表与控制器在 `src/shared/theme`（`registry.ts` / `theme-controller.ts`）：`initTheme` 在渲染前应用 `data-theme`，切换写入 localStorage（`msm.ui.theme`）。新增主题只需注册 + 导入覆盖 CSS，为后续主题插件化预留同构入口。
-- 内置页面（`meow-star-map.core-ui` 插件贡献）：图库（来源/相册/分类/收藏筛选 + 详情浮层）、分类管理、回收站、关于、外观与插件管理。
+- 窗口为**无边框自绘**：`BrowserWindow({ frame:false })`，标题栏与最小化/最大化/关闭全部自绘，窗控统一走 `window:*` 契约（`window:get-state/minimize/toggle-maximize/close`），最大化状态经 `window:state` 事件回推。
+- 壳层（`src/renderer/src/App.tsx`）：主区域铺满整个窗口，顶栏（48px）、悬浮玻璃侧边栏（224px ↔ 68px 可折叠，持久化 `msm.ui.sidebar-collapsed`）与 32px 状态栏都是**覆盖层**，不挤占页面布局；页面可用 `PageContribution.edgeToEdge` 声明自行铺满（图库页即如此），否则壳层注入 `--shell-inset-left` 与顶栏内边距，并把页面内容包进一张与图库面板同款的玻璃卡片（`--panel-bg` / `--panel-border`、圆角 + `backdrop-blur`），保证各页底色一致。页面与侧边栏条目全部来自插件插槽。
+- **首页 / 画廊：同一滚动面，两段菜单**：`core:home`（首页）与 `core:gallery`（画廊）注册的是**同一个组件**（`GalleryPage`，均 `edgeToEdge`），React 按元素类型复用实例，切换 pageId 不重建、滚动位置不丢，所以观感上始终是一个页面：上面是整屏轮播大屏，下面是工具栏 + 瀑布流，面板与首屏之间留了等于标题栏高度的安全区（`mt-14`），停在画廊边界时工具栏不会被标题栏盖住；滚动中可以出现「一半首页一半画廊」的中间态。侧边栏两条菜单点按只是 `openPage` + 平滑滚动到对应段落（首页 0 / 画廊 = 首屏高度），滚动动画期间用 `programmaticRef` 屏蔽反写；高亮只在**首屏完全滑出窗口**（`scrollTop >= heroHeight`）后才切到「画廊」，往回滚只要露出一像素首屏就回到「首页」。选中态是一条在菜单项之间滑动的共享指示器（`.msm-nav-indicator`，此前原地淡入淡出被判「太硬」）：按激活项实测矩形定位，`transform/width/height` 过渡 240ms、强调减速曲线 `cubic-bezier(0.2,0,0,1)`，对应鸿蒙动效规范「局部切换约 200ms、连续减速、共享元素」。首次下滑（`scrollTop > 8`）展开菜单/顶栏，本会话常驻。菜单隐藏时没有标题栏，因此顶部另铺一条与标题栏等高的 `app-drag` 拖拽带（48px），窗口仍可拖动、双击最大化；悬浮关闭键与标题栏关闭键同尺寸同位置（46×48、纯图标），展开瞬间不跳动。窗口控件与关闭键的悬停态用语义色半透明底（浅底黑 ≤12%、深底白 18%），不使用 Windows 红。
+- **滚动指示条**：原生滚动条全局隐藏，Shell 的 `ScrollIndicator` 绘制悬浮圆头条——任意容器滚动时出现，静止 2 秒后淡出。图库视图是插件贡献：`gallery.view` 插槽注册 `{ id, label, component, order? }`，宿主通过 React 上下文注入 `files` 与打开/收藏/加载更多回调；数据获取（分页、刷新、收藏乐观更新）留在 Shell，视图只负责呈现。内置两个视图均由 `core-ui` 注册：瀑布流 `waterfall`（默认，按原始宽高比、2–5 列响应式，支持小/中/大三档密度）与网格 `grid`。
+- 视觉语言：**沉浸光感（强档）= 真实折射，不是白纱**。`src/renderer/src/theme/LiquidGlass.tsx` 按元素实测尺寸（ResizeObserver）生成圆角矩形 SDF 法线贴图，注入 `<filter>` 的 `feImage` + `feDisplacementMap`，顶栏/侧边栏用 `backdrop-filter: url(#…) blur(5px) saturate(175%)` 呈现边缘弯折；折射强度只在玻璃边缘 10px 窄带内最大、向内衰减到 0，保证中心区背景不失真。侧边栏另叠一道 115° 镜面高光条（左上角提亮）做玻璃光泽。白色底色压到 0.06–0.2，模糊上限 5px——再高就变成磨砂，正是「强档反而白蒙蒙」的根因（用户后续仍要求降模糊，目标是对标鸿蒙的通透光泽）。底部状态栏用 THIN 玻璃：`::before` 上 blur + 向上蒙版，让材质与底色一起往上渐变消失，底部压到约 0.7 保证状态文字对比度（用户逐档加到该值）。材质强度不再分档，避免自造指针光等装饰。
+- **文字对比度自适应**：大屏文案不卡片化，直接压在图片上；`HeroCarousel` 把当前底图按 `object-cover` 映射回原图区域，用离屏 canvas 采样五个区域（文案 / 顶栏条 / 侧边栏列 / 轮播圆点 / 沉浸态关闭键）的平均亮度，写入 `html[data-hero-tone-*]=light|dark`，`tokens.css` 据此翻转文字、控件与圆点（覆写 `--text-*` 令牌，作用域内所有 Tailwind 墨色一起翻）。**日间主题下玻璃材质永远是亮色**：深底只翻墨色、不换深色玻璃——深色玻璃是「夜间」主题的身份，两套不能混用；夜间主题的玻璃由 `themes/night.css` 无条件接管。品牌徽标是实底色块，单独按 tone 反色，避免白底白字。依赖 `media://` 的 `corsEnabled` 权限，取样失败（画布被污染等）一律回退为浅色底；滚动越过首屏大部分（进度 > 0.55）后壳层下不再是照片，tone 统一复位为浅色。
+- **滚动流畅度**：Electron 不默认开启 Chromium 的平滑滚轮（该特性只对 Chrome 品牌构建默认启用），主进程需 `app.commandLine.appendSwitch('enable-smooth-scrolling')`，否则滚轮一格就是一次瞬移，观感像十几帧。渲染侧三条约束：`HeroCarousel` 的 tone 只在结果变化时写 `dataset`（逐帧写属性会触发全文档样式重算）；滚过首屏后标题栏/侧边栏退回普通模糊、关掉 `feDisplacementMap` 折射（`html[data-hero-tone-muted=true]`），因为此时玻璃下是瀑布流而非照片；`ScrollIndicator` 直接写元素样式，不用逐帧 setState。
+- 动效与透明度跟随系统设置（`prefers-reduced-motion`、`prefers-reduced-transparency` 自动降级），首屏素材为用户自有游戏截图，随包内置（`plugins-builtin/core-ui/assets/hero/`）。
+- 主题令牌：`src/renderer/src/theme/tokens.css` 定义全部设计变量（颜色/圆角/阴影/间距/语义色），`tailwind.config.js` 将常用项映射到令牌；主题覆盖文件放 `src/renderer/src/theme/themes/*.css`，以 `html[data-theme="<id>"]` 选择器生效。内置两套：「日间 · 暖暖」（默认，画布为无限暖暖柔紫 `#f3eef8`）与「夜间 · 暖暖」（深紫夜色，壳层玻璃同步转深）。画布底纹是一幅自绘手写签名水印（`--canvas-signature`，日/夜各一版），铺在左下角、被浮起的玻璃菜单压住，用来凸显菜单材质。
+- 主题注册表与控制器在 `src/shared/theme`（`registry.ts` / `theme-controller.ts`）：`initTheme` 在渲染前应用 `data-theme`，切换写入 localStorage（`msm.ui.theme`）。主题插件通过 `ctx.registerTheme` 注册，注册后自动出现在「外观」的切换列表里；**用户从未显式选过主题时，启动后默认继承插件注册的第一套主题**（`adoptPluginTheme`，卸载插件后回落内置日间）。UI 插件必须同时适配日间与夜间（见 `docs/PLUGIN-DEVELOPMENT.md` 的主题适配约定）。
+- 内置页面（`meow-star-map.core-ui` 插件贡献）：图库（首屏轮播 + 来源/相册/分类/收藏筛选 + 详情浮层）、分类管理、回收站、关于、外观与插件管理。
 
 ### 删除与回收站
 
@@ -90,6 +96,7 @@ cd meow-star-map && npm install && npm run rebuild:electron && npm run build && 
 - 主进程 `UpdateSourceRegistry` 合并“内置源 + 已启用插件源”（按 id 去重、内置优先），选择持久化在 `app_settings.update.source`；插件被禁用/卸载时自动回落内置源。
 - 元数据格式为 electron-updater 兼容的 `latest.yml`（也接受等价 JSON）：`version` + `files[0].url/sha512(base64)/size`。内置 AtomGit 源经 GitCode API v5 `releases/latest` 解析资产里的 `latest.yml`；插件源直接拉取声明的 `feedUrl`。
 - 边界：插件只提供元数据地址，元数据拉取、版本比较与安装包校验留在主进程，插件无法指定任意安装包。
+- 内置插件 `meow-star-map.custom-update-source` 声明一个 `configurable` 更新源「自定义地址」：manifest 不带地址，用户在「关于」页填写并保存（`update:set-feed-url`，仅 https、持久化在 `app_settings.update.feed.<id>`，留空回落到声明值）。
 - 检查/安装流程：`update:check` 比较版本；`update:install` 通过 https 下载安装包到临时目录，流式计算 sha512 并与元数据逐字节比较，校验通过才启动安装器并退出应用，失败即丢弃文件。签名证书接入前，sha512 是唯一完整性校验（后续叠加 Authenticode）。
 - 目前 AtomGit 尚无 Release，检查会返回 `no-release`；首次发布时需带上 `latest.yml` 与 `MeowStarMap-Installer-<版本>.exe`。
 

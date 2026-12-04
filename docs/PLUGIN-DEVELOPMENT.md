@@ -78,7 +78,7 @@ hello-plugin.zip
 | `entry` | 否 | 包内相对路径，默认 `index.js`；拒绝绝对路径、盘符、`\`、`.`、`..` |
 | `slots` | 否 | 声明需要的插槽，默认 `[]` |
 | `permissions` | 否 | v0.1 仅记录不强制，默认 `[]` |
-| `updateProviders` | 否 | 更新源声明（最多 5 个）：`{ id, label, feedUrl }`；`id` 为小写字母/数字/`.`/`-`（2–32），不得占用内置 `atomgit`；`feedUrl` 必须为 `https://`，返回 electron-updater 兼容的 `latest.yml`（或等价 JSON：`version` + `files[0].url/sha512(base64)/size`） |
+| `updateProviders` | 否 | 更新源声明（最多 5 个）：`{ id, label, feedUrl?, configurable? }`；`id` 为小写字母/数字/`.`/`-`（2–32），不得占用内置 `atomgit`；`feedUrl` 必须为 `https://`，返回 electron-updater 兼容的 `latest.yml`（或等价 JSON：`version` + `files[0].url/sha512(base64)/size`）。`configurable: true` 允许不声明地址，由用户在「关于」页填写（https，持久化覆盖初始值） |
 | `signatures.author` | 否 | 作者对插件包的签名；v0.1 仅保留字段、不校验 |
 | `signatures.marketplace` | 否 | 插件市场校验安全性后签发的签名，作用同白名单；v0.1 仅保留字段 |
 
@@ -175,7 +175,10 @@ export function activate(ctx) {
 | `registerPage(page)` | `{ id, title, component }`；id 不得以保留前缀 `core:` 开头 |
 | `registerSidebarEntry(entry)` | 叶子 `{ pageId, label, order? }` 或分组 `{ label, order?, children: [{ pageId, label, order? }] }`；引用的页面必须已注册或同一插件内同时注册 |
 | `registerGalleryView(view)` | `{ id, label, component, order? }`；需在清单 `slots` 中声明 `gallery.view`；id 不得以 `core:` 开头。`component` 接收 `{ files, onOpen, onToggleFavorite, onLoadMore, loadingMore }`，只负责渲染，数据由宿主提供 |
+| `registerTheme(theme)` | `{ id, label, description?, isDark? }` 注册主题（`isDark` 表示夜间主题）。UI 插件**必须同时提供日间与夜间两套样式**（用 `html[data-theme='<id>']` 覆写令牌，参考内置 `night` 主题）；用户从未在「外观」里选过主题时，安装插件后默认继承该插件注册的第一套主题，卸载后回落内置「日间 · 暖暖」 |
 | `invoke(channel, input)` | 契约调用，见下节 |
+
+主题令牌约定：插件页面**只能用语义令牌**（`text-ink` / `bg-surface` / `border-line` 等）或 `var(--*)`，不要写死颜色；硬编码白色/黑色会让夜间主题失效。
 
 注册采用**暂存后提交**：激活期间贡献先进入暂存区，`activate` 成功返回后才整体落地。提交失败或激活抛错，本插件无任何贡献生效，并上报健康异常。
 
@@ -240,7 +243,7 @@ npx rollup -c rollup.config.mjs
 | 渲染层扩展插件安装/卸载/启停 | 已支持 |
 | `page`、`sidebar.entry` 插槽 | 已支持 |
 | `gallery.view` 插槽（图库布局切换） | 已支持 |
-| 更新源声明（`updateProviders`，核心仅内置 AtomGit） | 已支持（注册/选择/检查/下载校验/安装） |
+| 更新源声明（`updateProviders`，核心仅内置 AtomGit） | 已支持（注册/选择/检查/下载校验/安装；`configurable` 源支持用户自定义地址） |
 | `settings.section`、`main.handlers` 插槽 | 仅清单可声明，注册不生效 |
 | `permissions` 声明与强制 | 仅记录 |
 | 作者签名 / 市场签名校验（离线公私钥） | 仅保留字段 |
