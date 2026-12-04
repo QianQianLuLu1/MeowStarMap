@@ -66,7 +66,8 @@ jobs:
         if: ${{ github.event_name == 'pull_request' }}
         run: npx commitlint --from "${{ github.event.pull_request.base.sha }}" --to "${{ github.event.pull_request.head.sha }}" --verbose
         # 打包产物/发布产物/热链/NikkiSync 装载面的硬性门禁已移出本仓库，
-        # 位于可选项目 NikkiGallery-Gates（只在向主仓库提 PR 前跑：npm run gate:all）。
+        # 位于可选门禁仓 MeowStarMap-Gates（只在向主仓库提 PR 前跑：npm run gate:all）。
+        # 拉取：git clone https://github.com/Utaoki-henji/MeowStarMap-Gates.git ../MeowStarMap-Gates
         # CI 只保证「能构建、能打包、测试与类型/lint 通过」，不承担该门禁。
       - run: npm run typecheck
       # e2e/** 落在 npm run typecheck 的两个覆盖面之外：`tsc -b` 只看根 tsconfig（include 为
@@ -236,7 +237,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force .cache/e2e-packaged | Out-Null
           Copy-Item release/win-unpacked .cache/e2e-packaged/win-unpacked -Recurse -Force
-      # 打包产物运行时冒烟（清单见门禁仓 docs/reports/manual-smoke-checklist.md；原方案文档已归档至
+      # 打包产物运行时冒烟（清单见门禁仓 Utaoki-henji/MeowStarMap-Gates 的
+      # docs/reports/manual-smoke-checklist.md；原方案文档已归档至
       # docs/archive/plans/e2e-smoke-playwright.md，该目录被 .gitignore 排除、不入仓，仅本机留存）：
       # tag 发布与 PR 两条分支的两个构建步骤之后都会到达此 step，发布前必须冒烟通过
       - name: E2E smoke test on isolated win-unpacked copy

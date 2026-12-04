@@ -73,7 +73,14 @@
 
 - 提交信息遵循 [Conventional Commits](https://www.conventionalcommits.org/)；
 - 改动后请在各子项目内运行 `lint` / `typecheck` / `test`；
-- `legacy/` 目录为只读参考，请勿在其中提交改动。
+- `legacy/` 目录为只读参考，请勿在其中提交改动；
+- 向主仓库提交 PR 前，请在可选门禁仓 [Utaoki-henji/MeowStarMap-Gates](https://github.com/Utaoki-henji/MeowStarMap-Gates) 内运行 `npm run gate:all`。首次使用：
+
+  ```bash
+  # 与本仓库同级检出，默认目录名 MeowStarMap-Gates
+  git clone https://github.com/Utaoki-henji/MeowStarMap-Gates.git ../MeowStarMap-Gates
+  cd ../MeowStarMap-Gates && npm install
+  ```
 
 ## 贡献者
 
