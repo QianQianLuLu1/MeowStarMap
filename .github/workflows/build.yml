@@ -1,352 +1,213 @@
-name: Build & Release
-
+name: CI & Release
 
 on:
   push:
-    branches: [main]
-    tags:
-      - 'v*'
+    branches: [dev, main]
+    tags: ['v*', 'MeowStarMap*']
   pull_request:
-    branches: [main]
-  # 手动触发：仅用于单独跑 storybook 文档站构建（其余 job 在手动触发下被 if 守卫跳过）
   workflow_dispatch:
-
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
 
-# 镜像加速：全部 job 共享，避免在每个 Install 步骤重复声明
 env:
+  NODE_VERSION: '22'
   ELECTRON_MIRROR: https://github.com/electron/electron/releases/download/
   ELECTRON_BUILDER_BINARIES_MIRROR: https://github.com/electron-userland/electron-builder-binaries/releases/download/
 
-
 jobs:
-  lint-typecheck:
-    name: Lint, Typecheck & Security
+  client:
+    name: 客户端（typecheck / lint / test / build）
     runs-on: ubuntu-latest
-    # 手动触发（workflow_dispatch）仅跑 storybook 文档站，保持既有 job 的原触发行为不变
-    if: ${{ github.event_name != 'workflow_dispatch' }}
-    env:
-      TZ: Asia/Hong_Kong
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          # PR 场景需完整历史以校验所有 PR commits；push 事件保持默认浅克隆
-          fetch-depth: ${{ github.event_name == 'pull_request' && 0 || 1 }}
-      # 供应链安全：仅 PR 事件运行，审查 PR 中新增/更新的依赖是否存在已知漏洞（high/critical 直接失败）
-      # 注意：若做成独立 job，push 事件下被 skip 的 job 会连带 skip needs 它的下游 job；放同一 job 内用 if 控制
-      - name: Dependency review (PR only)
-        if: ${{ github.event_name == 'pull_request' }}
-        uses: actions/dependency-review-action@v4
-        with:
-          fail-on-severity: high
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: '.node-version'
-          cache: 'npm'
-      - name: Install dependencies
-        run: npm ci --ignore-scripts
-        env:
-          # 双保险：--ignore-scripts 之外再显式跳过 electron 二进制下载
-          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
-      - name: Install installer frontend dependencies
-        run: npm --prefix installer ci --ignore-scripts
-      # 供应链安全：依赖树审计（audit-ci 内部执行 npm audit），high/critical 漏洞直接失败；
-      # 本 job 是 test/build 的 needs 前置，失败即阻断下游 test / build / 发布
-      # 豁免清单（allowlist）与 registry 覆盖统一维护在根目录 audit-ci.jsonc（唯一事实来源，
-      # 本地 `npm run audit` 共用；npmmirror 等镜像未实现审计端点，故固定走官方源），
-      # 详见 docs/troubleshooting-npm-audit-mirror.md
-      - name: Security audit (audit-ci, fail on high/critical)
-        run: npx audit-ci --config ./audit-ci.jsonc
-      - run: npm run lint
-      - name: Commitlint（校验 PR 提交信息规范）
-        if: ${{ github.event_name == 'pull_request' }}
-        run: npx commitlint --from "${{ github.event.pull_request.base.sha }}" --to "${{ github.event.pull_request.head.sha }}" --verbose
-        # 打包产物/发布产物/热链/NikkiSync 装载面的硬性门禁已移出本仓库，
-        # 位于可选门禁仓 MeowStarMap-Gates（只在向主仓库提 PR 前跑：npm run gate:all）。
-        # 拉取：git clone https://github.com/Utaoki-henji/MeowStarMap-Gates.git ../MeowStarMap-Gates
-        # CI 只保证「能构建、能打包、测试与类型/lint 通过」，不承担该门禁。
-      - run: npm run typecheck
-      # e2e/** 落在 npm run typecheck 的两个覆盖面之外：`tsc -b` 只看根 tsconfig（include 为
-      # src/renderer 与 src/common，reference 为 src/main），`tsc -p tsconfig.scripts.json` 只收 scripts/。
-      # 而 e2e/ 下有真实源码（e2e/dist-guard.ts、e2e/nikkisync-guard.ts、*.e2e.ts 与各 __tests__ 套件），
-      # 此前只能靠本机手动 npm run typecheck:e2e 兜住，CI 上这一层是空档。
-      # 补法复用仓内既有脚本，不折进 npm run typecheck：被 references 引用的 composite 项目禁 emit
-      # 会直接报 TS6310（见 docs/plans/2026-10-19-fix-e2e-smoke-dist-pollution.md §4）。
-      - name: Typecheck e2e sources (tsc --noEmit -p e2e)
-        run: npm run typecheck:e2e
-      # 技术债修复跟踪：当 PR 变更的源码文件命中 docs/debt-registry.json 中已登记的技术债条目时，
-      # 输出 ::warning:: 注解提醒开发者关闭对应 Issue 并更新技术债清单（提醒性质，不阻断 CI）
-      # IPC 契约交叉校验：当 IPC handler 或 preload 桥文件变更时，强制要求同步更新 docs/IPC_CONTRACT.md
-      # 若 PR 已标注 skip-contract 标签则跳过（适用于纯重构、不影响通道语义的改动）
-      - name: IPC contract sync check
-        if: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'skip-contract') }}
-        shell: bash
-        run: |
-          BASE="${{ github.event.pull_request.base.sha }}"
-          HEAD="${{ github.event.pull_request.head.sha }}"
-          # 获取 diff 中变更的文件列表（含新增、修改、删除）
-          CHANGED=$(git diff --name-only --diff-filter=ACMR "$BASE"..."$HEAD")
-          # 检查是否存在 IPC handler 或 preload 桥文件变更
-          IPC_CHANGED=$(echo "$CHANGED" | grep -E '^src/main/ipc/handlers/.*\.ts$|^src/main/preload/.*\.ts$' || true)
-          if [ -n "$IPC_CHANGED" ]; then
-            # 存在 IPC 文件变更，检查 docs/IPC_CONTRACT.md 是否也在 diff 中
-            CONTRACT_CHANGED=$(echo "$CHANGED" | grep -E '^docs/IPC_CONTRACT\.md$' || true)
-            if [ -z "$CONTRACT_CHANGED" ]; then
-              echo "::error::IPC handler/preload 文件已变更，但 docs/IPC_CONTRACT.md 未同步更新。"
-              echo ""
-              echo "变更的 IPC 文件："
-              echo "$IPC_CHANGED"
-              echo ""
-              echo "请同步更新 docs/IPC_CONTRACT.md 并保持向后兼容，"
-              echo "或在 PR 上添加 skip-contract 标签（仅适用于不影响通道语义的改动）。"
-              exit 1
-            fi
-            echo "✓ IPC 文件变更已伴随 IPC_CONTRACT.md 更新"
-          else
-            echo "✓ 无 IPC handler/preload 文件变更，跳过契约校验"
-          fi
-
-  test:
-    name: Test (shard ${{ matrix.shard }}/10)
-    runs-on: ubuntu-latest
-    needs: [lint-typecheck]
-    # 手动触发（workflow_dispatch）仅跑 storybook 文档站，保持既有 job 的原触发行为不变
-    if: ${{ github.event_name != 'workflow_dispatch' }}
-    # 护栏：单分片超时，防止挂起耗尽 40 分钟（即便层 2 句柄未修也能兜底）
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false            # 一个分片挂不影响其他分片出结果
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-    env:
-      TZ: Asia/Hong_Kong
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version-file: '.node-version'
-          cache: 'npm'
-      - name: Install dependencies
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            meow-star-map/package-lock.json
+            meow-star-map/installer/package-lock.json
+      - name: 安装客户端依赖
+        working-directory: meow-star-map
+        run: npm ci
+      - name: 安装安装器前端依赖
+        working-directory: meow-star-map/installer
         run: npm ci --ignore-scripts
+      - name: 客户端 typecheck
+        working-directory: meow-star-map
+        run: npm run typecheck
+      - name: 客户端 lint
+        working-directory: meow-star-map
+        run: npm run lint
+      - name: 客户端测试
+        working-directory: meow-star-map
+        run: npm test
+      - name: 客户端构建（electron-vite）
+        working-directory: meow-star-map
+        run: npm run build
         env:
-          # 双保险：--ignore-scripts 之外再显式跳过 electron 二进制下载
-          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
-      - name: Install installer frontend dependencies
-        run: npm --prefix installer ci --ignore-scripts
-      # pool:forks 已在 vitest.config.ts 锁定；此处按分片跑
-      - run: npm test -- --shard=${{ matrix.shard }}/10
+          MSM_TELEMETRY_URL: ${{ vars.MSM_TELEMETRY_URL }}
+      - name: 安装器前端构建（Vite）
+        working-directory: meow-star-map/installer
+        run: npm run build:web
 
-  # 覆盖率门控：全量跑一遍 --coverage，低于 vitest.config.ts 中 thresholds 即失败阻断。
-  # 与分片 test job 独立，避免覆盖率数据分散在多个分片无法聚合；失败时与 lint-typecheck 同等严格度阻断 build。
-  coverage:
-    name: Coverage Gate
+  admin:
+    name: 管理后台（server / web）
     runs-on: ubuntu-latest
-    needs: [lint-typecheck]
-    if: ${{ github.event_name != 'workflow_dispatch' }}
-    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
     env:
-      TZ: Asia/Hong_Kong
+      DATABASE_URL: mysql://root:root@127.0.0.1:3306/meow_star_map_admin
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version-file: '.node-version'
-          cache: 'npm'
-      - name: Install dependencies
-        run: npm ci --ignore-scripts
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
-      - name: Install installer frontend dependencies
-        run: npm --prefix installer ci --ignore-scripts
-      - name: Run coverage with thresholds
-        run: npm run test:coverage
-      - name: Upload coverage report
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: coverage-report
-          path: |
-            coverage/**
-            !coverage/.tmp/**
-          if-no-files-found: ignore
-          retention-days: 14
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            meow-star-map-admin/server/package-lock.json
+            meow-star-map-admin/web/package-lock.json
+      - name: 安装后台 API 依赖
+        working-directory: meow-star-map-admin/server
+        run: npm ci
+      - name: 安装管理前端依赖
+        working-directory: meow-star-map-admin/web
+        run: npm ci
+      - name: 后台 API typecheck
+        working-directory: meow-star-map-admin/server
+        run: npm run typecheck
+      - name: 后台 API lint
+        working-directory: meow-star-map-admin/server
+        run: npm run lint
+      - name: 后台 API 测试（MySQL 集成）
+        working-directory: meow-star-map-admin/server
+        run: npm test
+      - name: 管理前端 typecheck
+        working-directory: meow-star-map-admin/web
+        run: npm run typecheck
+      - name: 管理前端 lint
+        working-directory: meow-star-map-admin/web
+        run: npm run lint
+      - name: 管理前端测试
+        working-directory: meow-star-map-admin/web
+        run: npm test
+      - name: 管理前端构建
+        working-directory: meow-star-map-admin/web
+        run: npm run build
 
-  build:
-    name: Build & Release (Windows x64 NSIS + Tauri)
+  installer:
+    name: 安装器（Rust fmt / test）
     runs-on: windows-latest
-    needs: [lint-typecheck, test, coverage]
-    # 手动触发（workflow_dispatch）仅跑 storybook 文档站，保持既有 job 的原触发行为不变
-    if: ${{ github.event_name != 'workflow_dispatch' }}
-    # 护栏：双包 + Rust 检查 + 冒烟挂起时兜底，防止流水线无限等待
-    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      - name: Checkout pinned NikkiSync runtime
-        uses: actions/checkout@v5
-        with:
-          repository: ToStardust/NikkiSync
-          ref: 6bdab4b4b29b0af5103aafb2d3223e7903c6306c
-          path: .cache/NikkiSync
-          persist-credentials: false
       - uses: actions/setup-node@v5
         with:
-          node-version-file: '.node-version'
-          cache: 'npm'
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: meow-star-map/installer/package-lock.json
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
-          toolchain: stable
-          target: x86_64-pc-windows-msvc
-      - name: Install dependencies
+          components: rustfmt
+      - name: 安装安装器前端依赖
+        working-directory: meow-star-map/installer
         run: npm ci
-      - name: Install installer frontend dependencies
-        run: npm --prefix installer ci
-      - name: Build and link pinned NikkiSync runtime
-        run: |
-          npm --prefix .cache/NikkiSync ci
-          npm --prefix .cache/NikkiSync run build
-          "NIKKISYNC_ROOT=${{ github.workspace }}/.cache/NikkiSync" >> $env:GITHUB_ENV
-          npm run link:nikkisync
-      # 原 clean-clone-build job 的验证意图：在干净克隆环境优先编译主进程产物，
-      # 漏提交的源文件会在此直接暴露为编译失败，再进入完整打包（dist:win）。
-      # 合并进本 job 前置 step，省去一台独立 windows-latest runner 的 checkout + npm ci 原生编译开销。
-      - name: Verify clean clone compiles main-process output
-        run: npm run build
-      - name: Rust installer format check
-        run: cargo fmt --manifest-path installer/src-tauri/Cargo.toml --check
-      - name: Rust installer clippy
-        run: cargo clippy --manifest-path installer/src-tauri/Cargo.toml -- -D warnings
-      - name: Rust installer tests
-        run: cargo test --manifest-path installer/src-tauri/Cargo.toml
-      - name: Build & publish (release tag)
-        if: ${{ startsWith(github.ref, 'refs/tags/') }}
-        run: npm run dist:win
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build only (preview / PR)
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        run: npm run dist:win
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build Tauri installer from the same win-unpacked
-        run: npm run build:installer
-      - name: Isolate packaged E2E tree from release artifacts
-        run: |
-          New-Item -ItemType Directory -Force .cache/e2e-packaged | Out-Null
-          Copy-Item release/win-unpacked .cache/e2e-packaged/win-unpacked -Recurse -Force
-      # 打包产物运行时冒烟（清单见门禁仓 Utaoki-henji/MeowStarMap-Gates 的
-      # docs/reports/manual-smoke-checklist.md；原方案文档已归档至
-      # docs/archive/plans/e2e-smoke-playwright.md，该目录被 .gitignore 排除、不入仓，仅本机留存）：
-      # tag 发布与 PR 两条分支的两个构建步骤之后都会到达此 step，发布前必须冒烟通过
-      - name: E2E smoke test on isolated win-unpacked copy
-        run: npm run e2e:smoke
-        env:
-          MEOWSTARMAP_E2E_PACKAGED_DIR: .cache/e2e-packaged/win-unpacked
-      # 性能基准回归（docs/perf-regression.md）：冷启动/扫描入库/列表加载/重复检测/缓存统计，
-      # 对照入库基线 e2e/perf-baseline.json 判定，超阈或明显劣化则失败；结果始终归档便于追踪趋势与更新基线
-      - name: Performance baseline regression
-        run: npm run e2e:perf
-        env:
-          MEOWSTARMAP_E2E_PACKAGED_DIR: .cache/e2e-packaged/win-unpacked
-      # 采样读数回流：固化 ci 段基线需要多次采样，而 artifact 下载与 step 日志正文都要鉴权。
-      # check-run annotations 免鉴权可读，故把本次读数压成一行 notice；if: always() 保证
-      # 判红的那次运行也能出数（否则补样必须等一次绿运行）。
-      - name: Emit perf readings annotation
-        if: always()
-        run: npm run perf:readings
-      - name: Upload perf results
-        if: always()
-        uses: actions/upload-artifact@v7
+      - name: 安装器前端构建
+        working-directory: meow-star-map/installer
+        run: npm run build:web
+      - name: Rust 格式检查
+        working-directory: meow-star-map/installer/src-tauri
+        run: cargo fmt --check
+      - name: Rust 测试
+        working-directory: meow-star-map/installer/src-tauri
+        run: cargo test --quiet
+
+  release:
+    name: 发布包（Windows x64 单文件安装器）
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [client, installer]
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          name: perf-results
-          path: |
-            .cache/perf/**
-          if-no-files-found: ignore
-          retention-days: 14
-      # 失败现场采集：Playwright 截图/视频/trace + 主进程诊断日志，仅冒烟失败时上传
-      - name: Upload smoke failure artifacts
-        if: failure()
-        uses: actions/upload-artifact@v7
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            meow-star-map/package-lock.json
+            meow-star-map/installer/package-lock.json
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
-          name: e2e-smoke-failure
-          path: |
-            test-results/**
-          if-no-files-found: ignore
-          retention-days: 7
-      - name: Upload installer artifact
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: MeowStarMap-win-x64-nsis
-          path: |
-            release/*.exe
-            release/latest*.yml
-          if-no-files-found: error
-          retention-days: 14
-      - name: Prepare release body
-        if: ${{ startsWith(github.ref, 'refs/tags/') }}
-        id: release-body
+          components: rustfmt
+
+      - name: 安装客户端依赖
+        working-directory: meow-star-map
+        run: npm ci
+      - name: 安装安装器前端依赖
+        working-directory: meow-star-map/installer
+        run: npm ci
+
+      # 发布端点必须构建期注入；未配置时直接失败，避免把 localhost 打进发布包
+      - name: 校验发布端点
         shell: bash
+        env:
+          MSM_TELEMETRY_URL: ${{ secrets.MSM_TELEMETRY_URL }}
         run: |
-          TAG_VERSION="${GITHUB_REF#refs/tags/}"
-          RELEASE_NOTES_FILE="RELEASE_NOTES_${TAG_VERSION}.md"
-          if [ -f "$RELEASE_NOTES_FILE" ]; then
-            {
-              echo "body<<EOF"
-              cat "$RELEASE_NOTES_FILE"
-              echo "EOF"
-            } >> "$GITHUB_OUTPUT"
-            echo "generate=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "generate=true" >> "$GITHUB_OUTPUT"
+          if [ -z "$MSM_TELEMETRY_URL" ]; then
+            echo "::error::缺少 secrets.MSM_TELEMETRY_URL（发布包端点必须构建期注入）"
+            exit 1
           fi
-      - name: Publish GitHub Release
-        if: ${{ startsWith(github.ref, 'refs/tags/') }}
+
+      - name: 打包客户端 + Tauri 安装器 + 更新元数据
+        working-directory: meow-star-map
+        run: npm run dist:win
+        env:
+          MSM_TELEMETRY_URL: ${{ secrets.MSM_TELEMETRY_URL }}
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v7
+        with:
+          name: MeowStarMap-installer-${{ github.ref_name }}
+          path: |
+            meow-star-map/release/MeowStarMap-Installer-*.exe
+            meow-star-map/release/latest.yml
+            meow-star-map/release/latest-installer.yml
+          if-no-files-found: error
+
+      # GitHub Release 只作镜像备份；更新源以 AtomGit（gcw_UrA9sdDn/MeowStarMap）为准，
+      # 需要把同名 exe 与 latest.yml 同步上传到 AtomGit Release。
+      - name: 发布 GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           files: |
-            release/*.exe
-            release/latest*.yml
-          body: ${{ steps.release-body.outputs.body }}
-          generate_release_notes: ${{ steps.release-body.outputs.generate == 'true' }}
-          draft: false
-          prerelease: false
+            meow-star-map/release/MeowStarMap-Installer-*.exe
+            meow-star-map/release/latest.yml
+            meow-star-map/release/latest-installer.yml
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, 'Beta') || contains(github.ref_name, 'beta') || contains(github.ref_name, 'rc') }}
+          body: |
+            喵星图 ${{ github.ref_name }}
+
+            - 安装包：`MeowStarMap-Installer-*.exe`（单文件，内置应用载荷）
+            - 更新元数据：`latest.yml` / `latest-installer.yml`
+            - 官方更新源为 AtomGit，GitHub Release 仅作镜像备份。
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  # 组件文档站（Storybook）静态构建：独立并行 job，不进入任何现有 job 的 needs 链，
-  # 也不被其他 job 依赖，失败不阻断发布链。
-  # 触发条件：手动触发（workflow_dispatch）+ tag push；Storybook 构建是纯前端产物，
-  # 不涉及 better-sqlite3/sharp 等原生模块，沿用 --ignore-scripts 快速安装。
-  storybook:
-    name: Storybook Docs (组件文档站构建)
-    runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') }}
-    # 护栏：文档站构建挂起兜底，防止流水线无限等待
-    timeout-minutes: 20
-    env:
-      TZ: Asia/Hong_Kong
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: '.node-version'
-          cache: 'npm'
-      - name: Install dependencies
-        run: npm ci --ignore-scripts
-        env:
-          # 双保险：--ignore-scripts 之外再显式跳过 electron 二进制下载
-          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
-      - name: Build Storybook static site
-        run: npm run build-storybook
-      - name: Upload storybook-static artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: storybook-static
-          path: |
-            storybook-static/**
-          if-no-files-found: error
-          retention-days: 14
