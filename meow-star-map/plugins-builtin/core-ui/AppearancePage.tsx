@@ -16,24 +16,19 @@ const FALLBACK_PREVIEW: ThemePreview = {
 }
 
 const PREVIEWS: Record<string, ThemePreview> = {
-  default: FALLBACK_PREVIEW,
-  'soft-pink-luxury': {
-    canvas: '#fdf9fb',
-    surface: '#fffdfe',
-    accent: '#e2a4bc',
-    ink: '#2d2a2e'
-  }
+  default: { canvas: '#f3eef8', surface: '#ffffff', accent: '#0078d4', ink: '#141417' },
+  night: { canvas: '#17121f', surface: '#231c30', accent: '#b3a3ff', ink: '#f3eff9' }
 }
 
 export function AppearancePage() {
   const { themeId, themes, setTheme } = useTheme()
 
   return (
-    <section className="h-full overflow-y-auto">
+    <section className="h-full overflow-y-auto p-5">
       <header className="mb-5">
         <h1 className="text-xl font-semibold text-ink">外观</h1>
         <p className="mt-1 text-sm text-ink-2">
-          主题基于设计令牌，后续将以插件形式扩展更多主题。
+          主题基于设计令牌；插件注册的主题也会出现在这里，UI 插件需同时适配日间与夜间。
         </p>
       </header>
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-3">

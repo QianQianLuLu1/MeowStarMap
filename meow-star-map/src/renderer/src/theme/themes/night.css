@@ -1,0 +1,113 @@
+/* ============================================
+   「夜间 · 暖暖」主题：深紫夜色 + 柔光紫强调
+   壳层玻璃同步转深（白纱层换成深紫纱层）
+   ============================================ */
+
+html[data-theme='night'] {
+  color-scheme: dark;
+
+  --bg-primary: #17121f;
+  --bg-secondary: rgba(38, 31, 52, 0.72);
+  --bg-tertiary: rgba(54, 45, 72, 0.9);
+  --text-primary: #f3eff9;
+  --text-secondary: #bcb3cb;
+  --text-tertiary: #8f85a3;
+  --accent: #b3a3ff;
+  --accent-light: #d2c8ff;
+  --accent-deep: #9181f0;
+  --accent-soft: rgba(179, 163, 255, 0.18);
+  --divider: rgba(255, 255, 255, 0.08);
+  --hover-bg: rgba(255, 255, 255, 0.07);
+  --hover-bg-strong: rgba(255, 255, 255, 0.13);
+
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --nav-active-bg: rgba(255, 255, 255, 0.14);
+  --focus-ring: 0 0 0 3px rgba(179, 163, 255, 0.28);
+  --selection-halo: rgba(179, 163, 255, 0.4);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.32);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 14px rgba(0, 0, 0, 0.34);
+  --shadow-md: 0 2px 6px rgba(0, 0, 0, 0.32), 0 12px 32px rgba(0, 0, 0, 0.44);
+  --shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.34), 0 24px 56px rgba(0, 0, 0, 0.5);
+  --shadow-xl: 0 8px 24px rgba(0, 0, 0, 0.36), 0 40px 88px rgba(0, 0, 0, 0.56);
+
+  --surface-glass: linear-gradient(160deg, rgba(52, 44, 70, 0.8), rgba(38, 31, 52, 0.55));
+  --surface-glass-strong: linear-gradient(
+    160deg,
+    rgba(60, 51, 80, 0.92),
+    rgba(45, 37, 62, 0.72)
+  );
+
+  --favorite: #f38fb8;
+  --success: #34d399;
+  --success-deep: #22c55e;
+  --warning-text: #fbbf24;
+  --bg-opaque: #17121f;
+  --grain-opacity: 0.05;
+
+  /* 签名水印（白色墨迹版本） */
+  --canvas-signature: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 260' fill='none' stroke='%23f3eff9' stroke-opacity='0.1' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M70 196c6-40 18-84 34-112 12-21 26-38 38-36 14 2 12 26 2 50-12 29-34 58-34 74 0 12 10 12 22 2 24-20 52-58 70-84 10-15 22-30 30-26 8 4 2 22-8 40-10 19-22 38-16 46 6 8 22-2 36-18 16-18 32-38 44-34 10 3 4 20-4 34-8 15-16 28-10 34 7 7 24-6 34-16'/%3E%3Cpath d='M96 206c96 10 214-6 330-52'/%3E%3Cpath d='M372 214c14-40 30-70 44-76 10-4 8 14 2 28-6 15-14 32-8 40 6 8 20 2 30-8'/%3E%3Cpath d='M470 168c10-10 24-8 22 4-2 12-20 18-26 8-4-7 8-16 18-14'/%3E%3Ccircle cx='546' cy='118' r='2.6'/%3E%3C/svg%3E");
+}
+
+/* —— 壳层材质：深紫玻璃 —— */
+html[data-theme='night'] .msm-titlebar::before {
+  background: linear-gradient(
+    180deg,
+    rgba(23, 18, 31, 0.52) 0%,
+    rgba(23, 18, 31, 0.3) 56%,
+    rgba(23, 18, 31, 0.04) 100%
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+html[data-theme='night'] .msm-sidebar {
+  background: linear-gradient(
+    160deg,
+    rgba(43, 35, 60, 0.62) 0%,
+    rgba(30, 24, 43, 0.42) 46%,
+    rgba(38, 30, 54, 0.56) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.18),
+    inset 0 0 22px rgba(179, 163, 255, 0.06),
+    0 20px 48px rgba(0, 0, 0, 0.45);
+}
+
+html[data-theme='night'] .msm-statusbar::before {
+  background: linear-gradient(
+    180deg,
+    rgba(23, 18, 31, 0) 0%,
+    rgba(23, 18, 31, 0.14) 40%,
+    rgba(23, 18, 31, 0.34) 74%,
+    rgba(23, 18, 31, 0.72) 100%
+  );
+}
+
+html[data-theme='night'] .msm-brand-chip {
+  background: #ffffff;
+  color: #17121f;
+}
+
+html[data-theme='night'] .msm-nav-indicator {
+  background: rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+/* 页面/画廊玻璃面板的夜间版本：深紫纱，同样让底色透出来 */
+html[data-theme='night'] .msm-surface-glass {
+  background:
+    linear-gradient(
+      115deg,
+      rgba(255, 255, 255, 0.05) 0%,
+      rgba(255, 255, 255, 0) 40%
+    ),
+    linear-gradient(
+      160deg,
+      rgba(43, 35, 60, 0.5) 0%,
+      rgba(30, 24, 43, 0.4) 50%,
+      rgba(38, 30, 54, 0.46) 100%
+    );
+  border-color: rgba(255, 255, 255, 0.12);
+}

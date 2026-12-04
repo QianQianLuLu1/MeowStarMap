@@ -1,5 +1,5 @@
 @import './theme/tokens.css';
-@import './theme/themes/soft-pink-luxury.css';
+@import './theme/themes/night.css';
 
 @tailwind base;
 @tailwind components;

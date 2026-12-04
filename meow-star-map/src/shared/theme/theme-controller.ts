@@ -1,5 +1,11 @@
 import { useSyncExternalStore } from 'react'
-import { DEFAULT_THEME_ID, getTheme, listThemes, resolveThemeId } from './registry'
+import {
+  DEFAULT_THEME_ID,
+  firstPluginThemeId,
+  getTheme,
+  listThemes,
+  resolveThemeId
+} from './registry'
 
 const STORAGE_KEY = 'msm.ui.theme'
 
@@ -35,6 +41,16 @@ export function setTheme(themeId: string): void {
   } catch {
     // 存储不可用时仅当前会话生效
   }
+  for (const listener of listeners) listener()
+}
+
+/** 用户没显式选过主题时，已安装的主题插件自动生效（卸载后回落内置日间） */
+export function adoptPluginTheme(): void {
+  if (readStoredTheme()) return
+  const pluginId = firstPluginThemeId()
+  if (!pluginId || pluginId === currentId) return
+  currentId = pluginId
+  applyToDocument(pluginId)
   for (const listener of listeners) listener()
 }
 

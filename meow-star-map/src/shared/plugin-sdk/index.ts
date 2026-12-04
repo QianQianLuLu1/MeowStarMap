@@ -2,11 +2,14 @@ import type { ComponentType } from 'react'
 import { isKnownChannel, type ChannelInput, type ChannelName, type ChannelOutput } from '../contracts/index'
 import type { MediaFileDto } from '../contracts/domains/media'
 import type { PluginManifest } from '../plugin-kernel/manifest'
+import type { ThemeDefinition } from '../theme/registry'
 
 export interface PageContribution {
   id: string
   title: string
   component: ComponentType
+  /** 页面自行铺满窗口（沉浸首屏类页面），壳层不再注入顶栏/侧边栏内边距 */
+  edgeToEdge?: boolean
 }
 
 /** 侧边栏叶子入口：点击打开对应页面 */
@@ -29,6 +32,9 @@ export function isSidebarGroup(entry: SidebarEntryContribution): entry is Sideba
   return 'children' in entry
 }
 
+/** 图库卡片密度：视图可按需响应（不支持则忽略） */
+export type GalleryDensity = 'sm' | 'md' | 'lg'
+
 /** 图库视图拿到的数据由宿主提供，视图只负责呈现与交互回调 */
 export interface GalleryViewProps {
   files: MediaFileDto[]
@@ -37,6 +43,8 @@ export interface GalleryViewProps {
   /** 滚动接近底部时请求下一页 */
   onLoadMore(): void
   loadingMore: boolean
+  /** 卡片密度（用户可调） */
+  density?: GalleryDensity
   /** 宿主批量选择模式；视图可选支持（内置网格已支持），不支持的视图忽略即可 */
   selection?: {
     enabled: boolean
@@ -69,6 +77,8 @@ export interface RendererPluginContext {
   registerPage(page: PageContribution): void
   registerSidebarEntry(entry: SidebarEntryContribution): void
   registerGalleryView(view: GalleryViewContribution): void
+  /** 注册主题：UI 插件必须同时适配日间与夜间；插件首次安装且用户未选过主题时默认继承 */
+  registerTheme(theme: ThemeDefinition): void
   invoke: typeof invoke
 }
 
