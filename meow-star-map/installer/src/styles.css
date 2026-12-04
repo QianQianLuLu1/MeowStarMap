@@ -272,24 +272,10 @@ button:disabled {
 .progress-fill {
   height: 100%;
   border-radius: inherit;
-  width: 40%;
+  /* 宽度只由真实进度驱动：早先的 pulse 无限动画会覆盖内联宽度，造成进度条前后跳 */
+  width: 0;
   background: linear-gradient(90deg, var(--accent) 0%, var(--accent-strong) 100%);
-  animation: pulse 2s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0% {
-    width: 18%;
-    opacity: 0.85;
-  }
-  50% {
-    width: 72%;
-    opacity: 1;
-  }
-  100% {
-    width: 18%;
-    opacity: 0.85;
-  }
+  transition: width 220ms ease-out;
 }
 
 .log-list {

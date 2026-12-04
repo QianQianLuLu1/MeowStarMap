@@ -46,6 +46,11 @@ pub(crate) fn reset_cancel() {
 
 pub(crate) fn begin_install() -> Result<(), String> {
     COMMIT_POINT.store(false, Ordering::SeqCst);
+    // 重试安装时清掉上一轮的进度，否则首屏会先显示上轮残留的 92%/100%
+    PROGRESS_PERCENT.store(0, Ordering::SeqCst);
+    if let Ok(mut guard) = PROGRESS_MESSAGE.lock() {
+        guard.clear();
+    }
     if CANCEL_REQUESTED.swap(false, Ordering::SeqCst) {
         Err("安装已取消".to_string())
     } else {
@@ -78,11 +83,15 @@ pub(crate) fn check_cancel() -> Result<(), String> {
     }
 }
 
-fn set_progress(percent: u8, message: &str) {
-    PROGRESS_PERCENT.store(percent, Ordering::Relaxed);
+fn set_progress(percent: u8, message: &str) -> u8 {
+    // 进度只进不退：轮询与事件是双通道，任何迟到的低值都不允许把进度拉回去
+    let percent = PROGRESS_PERCENT
+        .fetch_max(percent, Ordering::SeqCst)
+        .max(percent);
     if let Ok(mut guard) = PROGRESS_MESSAGE.lock() {
         *guard = message.to_string();
     }
+    percent
 }
 
 pub fn progress_snapshot() -> (u8, String, bool) {
@@ -95,7 +104,8 @@ pub fn progress_snapshot() -> (u8, String, bool) {
 }
 
 pub(crate) fn emit_progress(app: &AppHandle, percent: u8, message: &str) {
-    set_progress(percent, message);
+    // 广播单调钳制后的值，使事件与 get_install_progress 轮询看到同一进度
+    let percent = set_progress(percent, message);
     let _ = app.emit(
         "installer-progress",
         serde_json::json!({
