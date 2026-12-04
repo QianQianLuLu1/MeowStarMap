@@ -16,6 +16,7 @@ permissions:
 
 env:
   NODE_VERSION: '22'
+  MSM_TELEMETRY_URL: https://api.qianqianlulu.cn/api/v1/telemetry/events
   ELECTRON_MIRROR: https://github.com/electron/electron/releases/download/
   ELECTRON_BUILDER_BINARIES_MIRROR: https://github.com/electron-userland/electron-builder-binaries/releases/download/
 
@@ -50,8 +51,6 @@ jobs:
       - name: 客户端构建（electron-vite）
         working-directory: meow-star-map
         run: npm run build
-        env:
-          MSM_TELEMETRY_URL: ${{ vars.MSM_TELEMETRY_URL }}
       - name: 安装器前端构建（Vite）
         working-directory: meow-star-map/installer
         run: npm run build:web
@@ -164,22 +163,10 @@ jobs:
         working-directory: meow-star-map/installer
         run: npm ci
 
-      # 发布端点必须构建期注入；未配置时直接失败，避免把 localhost 打进发布包
-      - name: 校验发布端点
-        shell: bash
-        env:
-          MSM_TELEMETRY_URL: ${{ secrets.MSM_TELEMETRY_URL }}
-        run: |
-          if [ -z "$MSM_TELEMETRY_URL" ]; then
-            echo "::error::缺少 secrets.MSM_TELEMETRY_URL（发布包端点必须构建期注入）"
-            exit 1
-          fi
-
+      # 发布端点由工作流级 env 固定为 api.qianqianlulu.cn，构建期注入
       - name: 打包客户端 + Tauri 安装器 + 更新元数据
         working-directory: meow-star-map
         run: npm run dist:win
-        env:
-          MSM_TELEMETRY_URL: ${{ secrets.MSM_TELEMETRY_URL }}
 
       - name: 上传构建产物
         uses: actions/upload-artifact@v7

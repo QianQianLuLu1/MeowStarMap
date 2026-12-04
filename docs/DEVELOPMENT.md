@@ -189,8 +189,8 @@ npm run build:payload # 只生成安装器载荷
 
 ```bash
 cd meow-star-map
-# 发布包端点必须构建期注入（安装器与客户端共用）；不设则回落本机端点
-MSM_TELEMETRY_URL=https://your-host/api/v1/telemetry/events npm run dist:win
+# 发布包端点必须构建期注入（安装器与客户端共用）；当前发布端点为 api.qianqianlulu.cn
+MSM_TELEMETRY_URL=https://api.qianqianlulu.cn/api/v1/telemetry/events npm run dist:win
 ```
 
 `dist:win` 的产物全部在 `release/`：
