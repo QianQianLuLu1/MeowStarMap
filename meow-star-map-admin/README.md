@@ -18,10 +18,10 @@ users ──< user_roles >── roles ──< role_permissions(action, subject)
 | 角色       | 标识             | 权限                     | 说明               |
 | ---------- | ---------------- | ------------------------ | ------------------ |
 | `admin`    | `role-admin`     | `manage all`             | 内置，不可编辑/删除 |
-| `operator` | `role-operator`  | `read Report`            | 内置，不可编辑/删除 |
+| `operator` | `role-operator`  | `read Report`、`read Metrics` | 内置，不可编辑/删除 |
 | 自定义角色 | 接口创建         | 从权限目录勾选           | 可编辑/删除         |
 
-权限目录（可授予范围）：`Report`（查看/删除）、`User`（查看/新建/修改/删除）、`Role`（查看/新建/修改/删除）。
+权限目录（可授予范围）：`Report`（查看/删除）、`Metrics`（查看数据看板）、`User`（查看/新建/修改/删除）、`Role`（查看/新建/修改/删除）。
 
 管理保护：不能授予超出自身权限的权限点/角色（`CANNOT_GRANT`）、不能修改自己的角色或删除自己（`SELF_MODIFY`）、不能移除最后一个管理员（`LAST_ADMIN`）、使用中的角色不可删除（`ROLE_IN_USE`）。
 
@@ -52,6 +52,7 @@ npm run dev                # http://127.0.0.1:8787
 | `LOGIN_RATE_MAX_FAILURES`   | `5`                                           | 窗口内最大失败次数                      |
 | `ADMIN_USERNAME`            | `admin`                                       | seed 管理员用户名                       |
 | `ADMIN_PASSWORD`            | `admin123`                                    | seed 管理员密码                         |
+| `TELEMETRY_INGEST_TOKEN`    | 空（不鉴权）                                  | 埋点上报共享令牌；配置后客户端/安装器须带 `x-ingest-token` |
 
 环境文件默认为 `.env.dev`，可用 `ENV_FILE` 指定其他文件；已存在的进程环境变量优先。
 
@@ -62,6 +63,8 @@ npm run dev                # http://127.0.0.1:8787
 - `GET  /api/me` — 当前用户与 CASL 规则
 - `POST /api/v1/reports` — 客户端上报（无需登录）
 - `GET  /api/admin/reports` — 分页查询上报（需 `read Report`）
+- `POST /api/v1/telemetry/events` — 埋点上报：日活 / 安装 / 卸载 / 安装异常（可选共享令牌）
+- `GET  /api/admin/metrics/overview` — 首页看板数据（`?days=` 默认 7，或 `?from=&to=` 自定义区间；含今日实时块与三个比率；需 `read Metrics`）
 - `GET  /api/admin/users` / `POST /api/admin/users` / `DELETE /api/admin/users/:id` — 用户管理（需对应 `User` 权限）
 - `PUT  /api/admin/users/:id/roles` — 分配用户角色
 - `GET  /api/admin/roles` / `POST /api/admin/roles` / `PUT /api/admin/roles/:id` / `DELETE /api/admin/roles/:id` — 角色管理（需对应 `Role` 权限）
@@ -73,6 +76,24 @@ npm run dev                # http://127.0.0.1:8787
 
 `npm run export:schema` 产出 `schemas/report.schema.json`（zod → JSON Schema，语言无关），客户端与第三方按此契约对接。
 
+## 埋点与数据看板
+
+`telemetry_events` 存**日维度计数事件**（与 `reports` 的逐条明细分开）：
+
+| 事件 | 上报方 | 计数口径 | 幂等键 |
+| --- | --- | --- | --- |
+| `client_dau` | 客户端 | 同设备同日只计一次 | 留空 |
+| `installer_install` | 安装器 | 每次安装/覆盖升级各计一次 | 每次动作唯一 |
+| `installer_uninstall` | 安装器 | 每次卸载各计一次 | 每次动作唯一 |
+| `installer_install_failed` | 安装器 | 每次安装异常各计一次 | 每次动作唯一 |
+
+- **日归属**：服务端按 UTC+8 切日（`day` 列），与上报方所在时区无关；看板一律按 `day` 聚合。
+- **幂等**：唯一键 `(day, event, device_id, dedupe_key)`，网络重试不会重复计数；卸载与安装是不同事件，独立计数、不互相抵消。
+- **看板接口**：`GET /api/admin/metrics/overview` 一次返回「DAU 趋势 + 今日实时块 + 区间汇总 + 三个比率」。区间参数化：`?days=7`（默认，上限 180）或 `?from=YYYY-MM-DD&to=YYYY-MM-DD`；聚合逻辑按区间复用同一组查询（`src/metrics/aggregate.ts`），加新维度只传区间，不新增接口。首页每 10 秒轮询（页面不可见时暂停）。
+- **首页实现**：展示层全部用 Element Plus（`el-card` / `el-statistic` / `el-row`·`el-col` / `el-divider` / `el-text` / `el-button`），颜色一律引用 `--el-*` 主题变量，不写死十六进制；Element Plus 没有图表组件，DAU 趋势图是**无依赖手写 SVG**（同样只引用主题变量），不额外引入图表库。
+- **比率口径**：最新版更新率 = 使用最新版本的去重设备 ÷ 区间去重设备；卸载率 = 卸载数 ÷ 安装数；安装失败率 = 安装异常数 ÷（安装数 + 安装异常数）。
+- **演示数据**：`npm run seed:telemetry` 生成演示数据（默认近 30 天，`--days 7` 可改窗；设备 id 以 `demo-` 开头，约七成在 0.1.0，`--clear` 只清演示数据）。看板固定展示近七日。
+
 ## web 快速开始
 
 ```bash
@@ -82,6 +103,8 @@ npm run dev   # http://localhost:5173，/api 代理到 127.0.0.1:8787
 ```
 
 先启动 server 再启动 web，使用 seed 的管理员账号登录。
+
+登录后落在**首页（数据看板）**；左侧菜单为「首页」+「系统管理」（用户管理、角色权限）两项，其中系统管理保持原来的二级分组。
 
 ## 部署（服务器）
 
@@ -93,10 +116,10 @@ npm run dev   # http://localhost:5173，/api 代理到 127.0.0.1:8787
 
 ## 命令
 
-- `server/`：`dev` `build` `start` `test` `typecheck` `lint` `seed:admin` `export:schema`
+- `server/`：`dev` `build` `start` `test` `typecheck` `lint` `seed:admin` `seed:telemetry` `export:schema`
 - `web/`：`dev` `build` `preview` `test` `typecheck` `lint`
 
 ## 测试
 
-- server：58 个单元/集成测试（密码、会话、限速、RBAC、契约校验、路由）；需本地 MySQL 8，测试库按 worker 自动派生（`<库名>_test_<worker>`）并自动建表
-- web：RBAC 导航过滤测试（5 个）
+- server：单元/集成测试（密码、会话、限速、RBAC、上报契约、埋点上报与看板聚合、路由）；需本地 MySQL 8，测试库按 worker 自动派生（`<库名>_test_<worker>`）并自动建表
+- web：RBAC 导航过滤测试；数据看板页依赖 `Metrics` 权限才出现在导航

@@ -59,6 +59,15 @@ cd meow-star-map && npm install && npm run rebuild:electron && npm run build && 
 - `better-sqlite3` / `sharp` 是原生模块，`npm install` 后需要 `npm run rebuild:electron` 按 Electron ABI 重建；打包配置已设 `npmRebuild` 与 `asarUnpack`。
 - 测试使用 Node 内置 `node:sqlite` 适配器（`src/main/database/__tests__/node-sqlite-adapter.ts`），不依赖 Electron 原生模块。
 
+### 旧版数据自动合并（wxnn）
+
+- **已接入**：启动时检测 `%APPDATA%/wxnn-photo-manager/database/wxnn_photo_manager.db`，命中即自动合并进当前库。
+- **执行条件**：仅打包态，或 dev 下显式设置 `MSM_LEGACY_IMPORT=1`；dev 默认不执行，避免调试实例误合并正式旧库。
+- **流程**：源库（含 `-wal` / `-shm`）先快照到 `{userData}/legacy/` → 目标库 `VACUUM INTO` 备份到 `{userData}/backups/` → 单连接 `ATTACH` 合并（不开第二条写连接）→ 报告写 `{userData}/logs/legacy-import-report.json`，幂等状态写 `{userData}/legacy/import-state.json`。
+- **兼容口径**：旧库列可用就沿用，缺列按新结构补齐（`album_key` 由 `album_type` 推导、缺失时间列回退索引时间）；分类按名称映射父子关系，媒体按 `file_path` 去重，分类/设置只补缺失。
+- **幂等与失败**：源库 size 与 mtime 未变化时直接跳过；重复执行只会产生 skipped，不产生重复记录；任何一步失败只记日志，不阻塞启动。
+- 实现与用例：`src/main/database/legacy-import.ts`（合并）、`legacy-import-runner.ts`（启动编排）、`legacy-import.test.ts`（标准旧库 / 缺列转换 / 无表安全返回）。
+
 ### 扫描与媒体读取
 
 - 扫描在独立 `utilityProcess`（`out/main/scan-worker.js`）执行：根发现（注册表 + 自定义根）→ 通道解析（官方相册 `GamePlayPhotos` 豁免过滤，`ScreenShot`/`Video` 次级通道保留缓存目录与小图过滤）→ 递归遍历 → 路径分类（UID、稳定相册键、来源、场景）。
@@ -99,6 +108,16 @@ cd meow-star-map && npm install && npm run rebuild:electron && npm run build && 
 - 内置插件 `meow-star-map.custom-update-source` 声明一个 `configurable` 更新源「自定义地址」：manifest 不带地址，用户在「关于」页填写并保存（`update:set-feed-url`，仅 https、持久化在 `app_settings.update.feed.<id>`，留空回落到声明值）。
 - 检查/安装流程：`update:check` 比较版本；`update:install` 通过 https 下载安装包到临时目录，流式计算 sha512 并与元数据逐字节比较，校验通过才启动安装器并退出应用，失败即丢弃文件。签名证书接入前，sha512 是唯一完整性校验（后续叠加 Authenticode）。
 - 目前 AtomGit 尚无 Release，检查会返回 `no-release`；首次发布时需带上 `latest.yml` 与 `MeowStarMap-Installer-<版本>.exe`。
+
+### 埋点与数据看板
+
+- 两类数据分开存：`reports` 是逐条明细（崩溃 / 错误 / 插件健康），`telemetry_events` 是**日维度计数**（客户端日活 + 安装器安装 / 卸载 / 安装异常）。
+- 上报通道：`POST /api/v1/telemetry/events`，契约见 `meow-star-map-admin/server/src/contracts/telemetry.ts`。配置 `TELEMETRY_INGEST_TOKEN` 后必须带 `x-ingest-token`；未配置时不鉴权，只适合内网 / 开发，正式部署务必配置。
+- 日归属统一按 **UTC+8** 切日；唯一键 `(day, event, device_id, dedupe_key)` 保证幂等——日活留空（同设备同日一次），安装 / 卸载 / 异常每次带唯一键（每次动作独立计数，卸载不抵消安装）。
+- 客户端 `src/main/telemetry/reporter.ts`：打包态启动后上报一次日活，按**本地自然日**去重（`app_settings.telemetry.last_dau_day`），失败不写标记、下次启动重试；设备标识是首次生成的随机 UUID（`app_settings.telemetry.device_id`），不含硬件指纹、路径或账号信息。
+  - dev / 冒烟默认不上报（避免污染统计）：`MSM_TELEMETRY_FORCE=1` 才强制开启；`MSM_TELEMETRY_DISABLED=1` 关闭；`MSM_TELEMETRY_URL` 覆盖端点、`MSM_TELEMETRY_TOKEN` 提供共享令牌，默认端点 `http://127.0.0.1:8787/api/v1/telemetry/events`。
+- 安装器 `installer/src-tauri/src/telemetry.rs`：安装成功 / 卸载成功 / 安装异常各上报一次；设备标识由注册表 `MachineGuid` 哈希得到；经系统 `curl.exe` 发送，最坏 5s 超时，任何失败只记日志、绝不影响安装结果。同样支持 `MSM_TELEMETRY_URL` / `MSM_TELEMETRY_TOKEN` / `MSM_TELEMETRY_DISABLED=1`。
+- 看板：`GET /api/admin/metrics/overview`（RBAC `Metrics:read`，内置 operator 默认只读）返回「DAU 趋势 + 今日实时块 + 区间汇总 + 最新版更新率/卸载率/安装失败率」。区间参数化（`?days=` 默认 7、上限 180，或 `?from&to` 自定义），聚合查询按区间复用（`server/src/metrics/aggregate.ts`），以后加维度只传区间。管理前端**首页**即该看板（菜单为「首页」+ 原「系统管理」二级分组），今日数字每 10 秒轮询、页面不可见时暂停。本地演示数据用 `npm run seed:telemetry` 生成（设备 id 以 `demo-` 开头，`--clear` 只清演示数据）。
 
 ## 客户端打包
 

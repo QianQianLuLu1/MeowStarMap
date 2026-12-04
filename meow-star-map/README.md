@@ -94,11 +94,11 @@ export function activate(ctx) {
 
 ## 界面与主题
 
-- 内置页面：图库（来源/相册/分类/收藏筛选、详情浮层、移动到回收站）、分类管理、回收站（来源分区、恢复/彻底删除/清空）、关于、外观与插件管理；侧边栏与页面均由插件贡献。
+- 内置页面：首页 / 画廊（同一滚动面的两段：整屏轮播 + 瀑布流，来源/相册/分类/收藏筛选、详情浮层、移动到回收站）、分类管理、回收站（来源分区、恢复/彻底删除/清空）、关于、外观与插件管理；侧边栏与页面均由插件贡献。
 - 图库工具栏：导入目录（引用式，文件不搬家）、扫描弹层（自动发现候选 + 增量/全量重扫）、只看收藏、分类筛选。
 - 主题基于 CSS 设计令牌：`src/renderer/src/theme/tokens.css` 定义全部变量，主题包在 `theme/themes/*.css` 中用 `html[data-theme='<id>']` 覆盖；组件只引用令牌，不写死颜色。
-- 主题注册表在 `src/shared/theme/registry.ts`（`default`、`soft-pink-luxury`），控制器 `theme-controller.ts` 负责持久化（`msm.ui.theme`）与切换；新增主题 = 注册 + 导入覆盖文件，后续可直接插件化下发。
-- 更新源：核心内置 AtomGit；插件可在 manifest 的 `updateProviders` 声明其他源（只提供 https feed 地址，校验在主进程）。检查更新/下载/安装待更新器接入。
+- 主题注册表在 `src/shared/theme/registry.ts`，内置「日间 · 暖暖」（默认 `default`）与「夜间 · 暖暖」（`night`）两套；控制器 `theme-controller.ts` 负责持久化（`msm.ui.theme`）与切换。插件经 `ctx.registerTheme` 注册的主题自动进入「外观」列表，用户未显式选过主题时默认继承插件注册的第一套，卸载后回落日间。主题切换统一由宿主写 `html[data-theme]`，因此 UI 插件必须同时提供日间与夜间两套样式。
+- 更新源：核心内置 AtomGit；插件可在 manifest 的 `updateProviders` 声明其他源（只提供 https feed 地址，校验在主进程）。更新器已接入：`update:check` 比对版本，`update:install` 下载安装包、逐字节校验 sha512 后启动安装器并退出；AtomGit 尚未发布 Release，因此当前检查返回 `no-release`。
 
 ## 健康监测
 
@@ -131,23 +131,25 @@ MSM_SMOKE=1 npx electron .
 
 ```
 src/main/          主进程：IPC 契约通道、插件宿主、健康监测、弹窗定责
-src/main/database/ SQLite 连接与加法式迁移、仓储层、写 worker
+src/main/database/ SQLite 连接与加法式迁移、仓储层、写 worker、旧版 wxnn 数据合并
+src/main/telemetry/ 日活上报（本地日去重、失败下次重试、匿名设备标识）
 src/main/scanner/  路径分类、根发现、扫描 worker 与编排
 src/main/media/    缩略图服务、media:// 协议、删除生命周期（系统回收站/熔断）
-src/main/update/   更新源注册表（内置 AtomGit + 插件声明）
+src/main/update/   更新源注册表（内置 AtomGit + 插件声明）与更新器（检查/下载/校验/安装）
 src/preload/       预加载桥：window.msm.call / window.msm.on
 src/shared/        契约层、插件内核、插件 SDK、主题注册表、领域常量（三端共享类型）
 src/renderer/      Shell：插件装配、插槽注册表、错误边界、主题令牌
-plugins-builtin/   内置插件（core-ui 含网格图库/详情/外观设置，example-extension 示例）
+plugins-builtin/   内置插件（core-ui 含瀑布流/网格图库、详情、外观设置，example-extension 示例）
 ```
 
 ## 当前阶段
 
 - 框架骨架：契约层 + 插件宿主 + Shell + 默认 UI 插件 + 示例扩展；`gallery.view` 已开放，`settings.section`/`main.handlers` 仅清单可声明。
-- 数据底座：`{userData}/database/meow_star_map.db` 加法式原地升级、媒体/分类/导入根仓储、写 worker。
+- 数据底座：`{userData}/database/meow_star_map.db` 加法式原地升级、媒体/分类/导入根仓储、写 worker；启动时自动合并旧版 wxnn 数据（源库快照 → 目标库备份 → ATTACH 合并 → 幂等标记，失败不阻塞启动）。
 - 扫描链路：游戏根发现 + 启用的导入目录、官方相册/次级通道、增量扫描与全量重扫、完整性校验、缩略图按需生成与 `media://` 读取。
-- 图库 UI：外壳（标题栏/可折叠侧边栏/状态栏）、网格视图（行虚拟化 + 游标分页）、详情与分类赋值、收藏与分类筛选、主题切换。
+- 图库 UI：沉浸玻璃外壳（标题栏/可折叠侧边栏/状态栏）、首页与画廊同一滚动面两段、两个内置视图（瀑布流 `waterfall` 默认、网格 `grid` 行虚拟化）、游标分页、详情与分类赋值、收藏与分类筛选、日间/夜间主题切换。
 - 删除与回收站：时间口径统一 ISO-Z、来源分区、系统回收站优先、衍生副本策略、失败熔断与可重试。
 - 导入：引用式导入目录（登记/启停/移除整批软删、重加按前缀恢复）；复制式导入经决策不做。
-- 关于页与更新源：一级入口；核心内置 AtomGit，插件可声明其他源；更新器（检查/下载/安装）待接入。
-- 待办：UI 与旧版布局逐页对齐（宿主完成后）；旧版 wxnn 数据自动合并。
+- 关于页与更新源：一级入口；核心内置 AtomGit，插件可声明其他源；更新器（检查/下载/安装）已接入。
+- 埋点：仅上报**日活**一种事件（安装 / 卸载 / 安装异常由安装器负责）；打包态每个本地自然日一次，只含匿名设备标识、版本与平台，不含路径、账号与图库内容。dev 默认关闭，`MSM_TELEMETRY_FORCE=1` 强制开启，`MSM_TELEMETRY_DISABLED=1` 关闭，`MSM_TELEMETRY_URL` / `MSM_TELEMETRY_TOKEN` 覆盖端点与令牌。
+- 待办：UI 与旧版布局逐页对齐（宿主完成后）。
