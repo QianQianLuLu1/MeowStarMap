@@ -6,6 +6,7 @@ import { CategoriesRepository } from './database/repositories/categories-reposit
 import { MediaRepository } from './database/repositories/media-repository'
 import { DatabaseWorkerBridge } from './database/worker/database-worker-bridge'
 import { ImportRootRepository } from './database/repositories/import-root-repository'
+import { SettingsRepository } from './database/repositories/settings-repository'
 import { registerContractHandlers, type DataServices, type PluginServices } from './ipc'
 import { MediaLifecycleService } from './media/media-lifecycle'
 import { registerMediaProtocol, registerMediaSchemePrivileges } from './media/protocol'
@@ -18,6 +19,7 @@ import { PluginHost } from './plugins/host'
 import { installFromZip, readPluginEntry, uninstallPlugin } from './plugins/installer'
 import { PluginStateStore } from './plugins/registry-store'
 import { ScannerManager } from './scanner/scanner-manager'
+import { UpdateSourceRegistry } from './update/update-sources'
 
 const SMOKE = process.env.MSM_SMOKE === '1'
 const UI_READY_TIMEOUT_MS = 20_000
@@ -160,6 +162,11 @@ app.whenReady().then(async () => {
     externalStore
   )
 
+  const updateSources = new UpdateSourceRegistry(
+    new SettingsRepository(database.db, writeBridge),
+    host
+  )
+
   const plugins: PluginServices = {
     async install() {
       const options = {
@@ -229,7 +236,13 @@ app.whenReady().then(async () => {
         ? await dialog.showOpenDialog(mainWindow, options)
         : await dialog.showOpenDialog(options)
       return result.canceled ? null : (result.filePaths[0] ?? null)
-    }
+    },
+    appInfo: {
+      version: app.getVersion(),
+      platform: process.platform,
+      arch: process.arch
+    },
+    updateSources
   })
 
   mainWindow = createWindow()

@@ -99,6 +99,15 @@ export function IconFolder(props: IconProps) {
   )
 }
 
+export function IconInfo(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 7.6h.01" />
+    </Icon>
+  )
+}
+
 export function IconTag(props: IconProps) {
   return (
     <Icon {...props}>

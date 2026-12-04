@@ -16,6 +16,28 @@ export type PluginKind = (typeof PLUGIN_KINDS)[number]
 export const PLUGIN_TYPES = ['renderer', 'main-process', 'hybrid'] as const
 export type PluginType = (typeof PLUGIN_TYPES)[number]
 
+/** 内置更新源 id，插件不得占用 */
+export const BUILTIN_UPDATE_SOURCE_ID = 'atomgit'
+
+/**
+ * 插件声明的更新源：只提供 feed 描述符，元数据拉取/版本比较/安装包校验由主进程完成。
+ * 插件无法指定任意安装包地址——`feedUrl` 必须是 https 的更新元数据地址。
+ */
+export const updateProviderSchema = z
+  .object({
+    id: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9.-]{1,31}$/, '更新源 id 须为小写字母/数字/./-，长度 2-32'),
+    label: z.string().min(1).max(32),
+    feedUrl: z
+      .string()
+      .url()
+      .refine((value) => value.startsWith('https://'), '更新源地址必须使用 https')
+  })
+  .strict()
+
+export type UpdateProviderDeclaration = z.infer<typeof updateProviderSchema>
+
 export const pluginManifestSchema = z
   .object({
     name: z
@@ -51,7 +73,20 @@ export const pluginManifestSchema = z
       .refine(isSafeRelativePath, '入口必须是包内相对路径')
       .default('index.js'),
     slots: z.array(z.enum(SLOT_IDS)).default([]),
-    permissions: z.array(z.string()).default([])
+    permissions: z.array(z.string()).default([]),
+    /** 更新源插件声明（可选）：核心只内置 AtomGit，其余源由插件接入 */
+    updateProviders: z
+      .array(updateProviderSchema)
+      .max(5)
+      .refine(
+        (list) => list.every((provider) => provider.id !== BUILTIN_UPDATE_SOURCE_ID),
+        `更新源 id「${BUILTIN_UPDATE_SOURCE_ID}」为内置保留`
+      )
+      .refine(
+        (list) => new Set(list.map((provider) => provider.id)).size === list.length,
+        '同一插件的更新源 id 不能重复'
+      )
+      .optional()
   })
   .strict()
 

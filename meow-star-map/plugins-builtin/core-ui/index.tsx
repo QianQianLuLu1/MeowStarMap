@@ -1,5 +1,6 @@
 import { validateManifest } from '@shared/plugin-kernel/manifest'
 import type { RendererPlugin } from '@shared/plugin-sdk'
+import { AboutPage } from './AboutPage'
 import { AppearancePage } from './AppearancePage'
 import { CategoriesPage } from './CategoriesPage'
 import { GalleryPage } from './GalleryPage'
@@ -27,6 +28,8 @@ export const plugin: RendererPlugin = {
     ctx.registerSidebarEntry({ pageId: 'core:gallery', label: '图库', order: 10 })
     ctx.registerSidebarEntry({ pageId: 'core:categories', label: '分类', order: 15 })
     ctx.registerSidebarEntry({ pageId: 'core:trash', label: '回收站', order: 20 })
+    ctx.registerPage({ id: 'core:about', title: '关于', component: AboutPage })
+    ctx.registerSidebarEntry({ pageId: 'core:about', label: '关于', order: 100 })
     ctx.registerSidebarEntry({
       label: '设置',
       order: 90,

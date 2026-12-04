@@ -12,6 +12,7 @@ import type { MediaLifecycleService } from './media/media-lifecycle'
 import type { HealthMonitor } from './plugins/health'
 import type { PluginHost } from './plugins/host'
 import type { ScannerManager } from './scanner/scanner-manager'
+import type { UpdateSourceRegistry } from './update/update-sources'
 
 export interface PluginServices {
   /** 弹文件选择框并从 zip 安装；用户取消返回 cancelled */
@@ -39,6 +40,10 @@ export interface IpcDeps {
   notify: (event: string, payload: unknown) => void
   /** 系统目录选择框；用户取消返回 null */
   pickDirectory: () => Promise<string | null>
+  /** 应用信息（关于页展示） */
+  appInfo: { version: string; platform: string; arch: string }
+  /** 更新源注册表：内置 AtomGit + 已启用插件声明 */
+  updateSources: UpdateSourceRegistry
 }
 
 function normalizeRootPath(value: string): string {
@@ -156,6 +161,18 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
     case 'import:set-root-enabled': {
       const { rootPath, enabled } = input as ParsedInput<'import:set-root-enabled'>
       await deps.data.importRoots.setDisabled(normalizeRootPath(rootPath), !enabled)
+      return { updated: true as const }
+    }
+    case 'app:get-info':
+      return deps.appInfo
+    case 'update:get-config':
+      return {
+        sources: deps.updateSources.list(),
+        currentId: deps.updateSources.currentId()
+      }
+    case 'update:set-source': {
+      const { sourceId } = input as ParsedInput<'update:set-source'>
+      await deps.updateSources.setCurrent(sourceId)
       return { updated: true as const }
     }
     case 'categories:list':

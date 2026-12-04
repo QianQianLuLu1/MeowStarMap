@@ -1,10 +1,12 @@
 import type { z } from 'zod'
+import { appChannels } from './domains/app'
 import { categoriesChannels } from './domains/categories'
 import { healthChannels } from './domains/health'
 import { importChannels } from './domains/import'
 import { mediaChannels } from './domains/media'
 import { pluginsChannels } from './domains/plugins'
 import { scannerChannels } from './domains/scanner'
+import { updateChannels } from './domains/update'
 import type { ChannelContract } from './registry'
 
 /** 契约通道总表（新增域时在此汇总；键即通道名） */
@@ -14,7 +16,9 @@ export const channels = {
   ...mediaChannels,
   ...categoriesChannels,
   ...scannerChannels,
-  ...importChannels
+  ...importChannels,
+  ...appChannels,
+  ...updateChannels
 } satisfies Record<string, ChannelContract<z.ZodType, z.ZodType>>
 
 export type ChannelName = keyof typeof channels

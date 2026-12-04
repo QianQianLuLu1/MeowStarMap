@@ -90,6 +90,23 @@ export class PluginHost {
     return manifest ? this.buildInfo(manifest) : null
   }
 
+  /** 已启用插件声明的更新源（附带来源插件名），供更新源注册表合并 */
+  listEnabledUpdateProviders(): Array<{
+    plugin: string
+    id: string
+    label: string
+    feedUrl: string
+  }> {
+    const providers: Array<{ plugin: string; id: string; label: string; feedUrl: string }> = []
+    for (const [name, manifest] of this.manifests) {
+      if (!this.buildInfo(manifest).enabled) continue
+      for (const provider of manifest.updateProviders ?? []) {
+        providers.push({ plugin: name, ...provider })
+      }
+    }
+    return providers
+  }
+
   setEnabled(name: string, enabled: boolean): PluginInfo {
     const manifest = this.manifests.get(name)
     if (!manifest) throw new Error(`插件不存在: ${name}`)

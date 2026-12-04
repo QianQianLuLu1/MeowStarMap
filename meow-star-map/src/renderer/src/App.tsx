@@ -18,6 +18,7 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconGallery,
+  IconInfo,
   IconList,
   IconPalette,
   IconSettings,
@@ -141,6 +142,7 @@ function entryIcon(pageId: string): ReactNode {
   if (pageId === 'core:gallery') return <IconGallery size={20} />
   if (pageId === 'core:categories') return <IconTag size={20} />
   if (pageId === 'core:trash') return <IconTrash size={20} />
+  if (pageId === 'core:about') return <IconInfo size={20} />
   if (pageId === 'core:settings.plugins') return <IconSettings size={20} />
   if (pageId === 'core:settings.appearance') return <IconPalette size={20} />
   if (pageId.startsWith('extension:')) return <IconStar size={20} />
