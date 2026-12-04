@@ -97,9 +97,12 @@ export async function versionMix(db: Db, range: DateRange): Promise<VersionMix> 
     }
   }
 
+  // 没有任何版本信息时不能把所有设备都算成「最新版」（否则会显示 100%）
   let latestVersionDevices = 0
-  for (const version of versionOfDevice.values()) {
-    if (version === latestVersion) latestVersionDevices += 1
+  if (latestVersion !== '') {
+    for (const version of versionOfDevice.values()) {
+      if (version === latestVersion) latestVersionDevices += 1
+    }
   }
 
   return {

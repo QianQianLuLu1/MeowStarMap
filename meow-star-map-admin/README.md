@@ -52,7 +52,6 @@ npm run dev                # http://127.0.0.1:8787
 | `LOGIN_RATE_MAX_FAILURES`   | `5`                                           | 窗口内最大失败次数                      |
 | `ADMIN_USERNAME`            | `admin`                                       | seed 管理员用户名                       |
 | `ADMIN_PASSWORD`            | `admin123`                                    | seed 管理员密码                         |
-| `TELEMETRY_INGEST_TOKEN`    | 空（不鉴权）                                  | 埋点上报共享令牌；配置后客户端/安装器须带 `x-ingest-token` |
 
 环境文件默认为 `.env.dev`，可用 `ENV_FILE` 指定其他文件；已存在的进程环境变量优先。
 
@@ -63,7 +62,7 @@ npm run dev                # http://127.0.0.1:8787
 - `GET  /api/me` — 当前用户与 CASL 规则
 - `POST /api/v1/reports` — 客户端上报（无需登录）
 - `GET  /api/admin/reports` — 分页查询上报（需 `read Report`）
-- `POST /api/v1/telemetry/events` — 埋点上报：日活 / 安装 / 卸载 / 安装异常（可选共享令牌）
+- `POST /api/v1/telemetry/events` — 埋点上报：日活 / 安装 / 卸载 / 安装异常（不鉴权，入队后 202；队列满 429）
 - `GET  /api/admin/metrics/overview` — 首页看板数据（`?days=` 默认 7，或 `?from=&to=` 自定义区间；含今日实时块与三个比率；需 `read Metrics`）
 - `GET  /api/admin/users` / `POST /api/admin/users` / `DELETE /api/admin/users/:id` — 用户管理（需对应 `User` 权限）
 - `PUT  /api/admin/users/:id/roles` — 分配用户角色
@@ -88,6 +87,8 @@ npm run dev                # http://127.0.0.1:8787
 | `installer_install_failed` | 安装器 | 每次安装异常各计一次 | 每次动作唯一 |
 
 - **日归属**：服务端按 UTC+8 切日（`day` 列），与上报方所在时区无关；看板一律按 `day` 聚合。
+- **上报入口**：不鉴权；校验后进入有界队列（容量 2000、批量 50、单条 body ≤ 8KB），入队即返回 202，队列满回 429、超大包回 413；`onClose` 前会排空。客户端与安装器对响应只做本地日志，不向用户提示。落库使用 `INSERT IGNORE`，由唯一键静默去重。
+- **异常事件载荷**：`installer_install_failed` 的 `payload` 含 `stage` / `message` / `installDir` / `lastLog`（文本各按字符截断 200，用于定位失败目录与阶段）。
 - **幂等**：唯一键 `(day, event, device_id, dedupe_key)`，网络重试不会重复计数；卸载与安装是不同事件，独立计数、不互相抵消。
 - **看板接口**：`GET /api/admin/metrics/overview` 一次返回「DAU 趋势 + 今日实时块 + 区间汇总 + 三个比率」。区间参数化：`?days=7`（默认，上限 180）或 `?from=YYYY-MM-DD&to=YYYY-MM-DD`；聚合逻辑按区间复用同一组查询（`src/metrics/aggregate.ts`），加新维度只传区间，不新增接口。首页每 10 秒轮询（页面不可见时暂停）。
 - **首页实现**：展示层全部用 Element Plus（`el-card` / `el-statistic` / `el-row`·`el-col` / `el-divider` / `el-text` / `el-button`），颜色一律引用 `--el-*` 主题变量，不写死十六进制；Element Plus 没有图表组件，DAU 趋势图是**无依赖手写 SVG**（同样只引用主题变量），不额外引入图表库。

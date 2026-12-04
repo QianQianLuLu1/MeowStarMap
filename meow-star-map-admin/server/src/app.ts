@@ -9,6 +9,16 @@ import { registerTelemetryRoutes } from './routes/telemetry.js'
 import { registerRolesRoutes } from './routes/roles.js'
 import { registerUsersRoutes } from './routes/users.js'
 import { sendError } from './routes/guard.js'
+import {
+  createTelemetrySink,
+  TelemetryIngestQueue
+} from './telemetry/ingest-queue.js'
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    telemetryQueue: TelemetryIngestQueue
+  }
+}
 
 export interface AppDeps {
   config: AppConfig
@@ -17,6 +27,8 @@ export interface AppDeps {
   now?: () => number
   /** 登录限速器注入（测试用） */
   loginLimiter?: LoginRateLimiter
+  /** 埋点队列注入（测试用）；缺省按默认容量自建 */
+  telemetryQueue?: TelemetryIngestQueue
 }
 
 export interface BuildAppOptions extends AppDeps {
@@ -63,9 +75,23 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     return sendError(reply, 404, 'NOT_FOUND', '接口不存在')
   })
 
+  const telemetryQueue =
+    deps.telemetryQueue ??
+    new TelemetryIngestQueue(createTelemetrySink(deps.db), {
+      log: {
+        warn: (message, data) => app.log.warn(data ?? {}, message),
+        error: (message, data) => app.log.error(data ?? {}, message)
+      }
+    })
+  app.decorate('telemetryQueue', telemetryQueue)
+  // 关停时先排空队列，避免已接收的上报被直接丢掉
+  app.addHook('onClose', async () => {
+    await telemetryQueue.close()
+  })
+
   registerAuthRoutes(app, deps)
   registerReportsRoutes(app, deps)
-  registerTelemetryRoutes(app, deps)
+  registerTelemetryRoutes(app, { ...deps, telemetryQueue })
   registerUsersRoutes(app, deps)
   registerRolesRoutes(app, deps)
 

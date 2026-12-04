@@ -103,16 +103,16 @@ fn failure_is_reportable(cancelled: bool, message: &str) -> bool {
 }
 
 /// 安装结果埋点：三个出口各调一次，因此一次安装恰好一条；阻塞发送，失败只记日志。
-fn report_install_result(result: &Result<InstallSummary, String>) {
+fn report_install_result(result: &Result<InstallSummary, String>, install_dir: &str) {
     match result {
         Ok(summary) => telemetry::report_install(&summary.mode, &summary.version),
         Err(message) => {
             if !failure_is_reportable(platform::is_cancel_requested(), message) {
                 return;
             }
-            // 带上日志末行，看板才能分清是解包、替换还是注册表阶段挂的
+            // 失败事件带安装目录与日志末行，看板才能定位是哪个目录、哪个阶段挂的
             let last_log = platform::install_log().last().cloned();
-            telemetry::report_install_failed("install", message, last_log.as_deref());
+            telemetry::report_install_failed("install", message, last_log.as_deref(), install_dir);
         }
     }
 }
@@ -125,6 +125,7 @@ pub async fn start_install(
     // 安装是大文件 IO（解包/哈希/替换），放到 blocking 线程，避免阻塞主线程导致
     // 进度事件无法重绘（2026-11-25 冒烟测试发现页面会停在 0%）。
     let install_app = app.clone();
+    let install_dir = options.install_dir.clone();
     let result =
         tauri::async_runtime::spawn_blocking(move || platform::install(options, &install_app))
             .await
@@ -135,14 +136,14 @@ pub async fn start_install(
     match resolve_install_completion(silent, force_run, result) {
         InstallCompletion::Exit(code, result) => {
             // 先发埋点再 exit：静默安装退出后就没有发送机会了
-            report_install_result(&result);
+            report_install_result(&result, &install_dir);
             app.exit(code);
             result
         }
         InstallCompletion::LaunchAndExit(result) => {
             // 先拉应用（别让埋点的 5 秒超时推迟启动），再上报，最后才 exit
             let launch_result = platform::launch_app(app.clone());
-            report_install_result(&result);
+            report_install_result(&result, &install_dir);
             if silent {
                 app.exit(if launch_result.is_ok() { 0 } else { 1 });
             }
@@ -150,7 +151,7 @@ pub async fn start_install(
             result
         }
         InstallCompletion::Ui(result) => {
-            report_install_result(&result);
+            report_install_result(&result, &install_dir);
             result
         }
     }

@@ -2,10 +2,13 @@ import { randomUUID } from 'node:crypto'
 import type { SettingsRepository } from '../database/repositories/settings-repository'
 import type { FetchLike } from '../update/atomgit'
 import { TELEMETRY_EVENT_DAU, type DauReport } from '../../shared/telemetry/events'
+import { BoundedTaskQueue } from '../logging/queue'
 
 const DEVICE_ID_KEY = 'telemetry.device_id'
 const LAST_DAU_DAY_KEY = 'telemetry.last_dau_day'
 const DEFAULT_TIMEOUT_MS = 5000
+/** 上报队列上限：只保留最近几次待发任务，溢出直接丢弃（best-effort，不扩内存） */
+const QUEUE_CAPACITY = 8
 
 export type DauReportResult = 'sent' | 'skipped' | 'failed'
 
@@ -14,8 +17,6 @@ export interface TelemetryReporterOptions {
   appVersion: string
   platform: string
   settings: SettingsRepository
-  /** 可选共享令牌（后台配置 TELEMETRY_INGEST_TOKEN 时必填） */
-  token?: string
   fetchImpl?: FetchLike
   now?: () => Date
   log?: (message: string) => void
@@ -23,13 +24,43 @@ export interface TelemetryReporterOptions {
 }
 
 /**
- * 客户端日活上报：每个本地自然日一次，成功才记日期（失败下次启动重试），全程 best-effort。
- * 设备标识是首次生成后落库的随机 UUID，不含硬件指纹。
+ * 客户端埋点上报：观察者命中事件后入有界队列串行发送；每个本地自然日一次，
+ * 成功才记日期（失败下次启动重试），全程 best-effort，后端响应只看成败、不外抛。
  */
 export class TelemetryReporter {
   private deviceIdCache: string | null = null
+  /** 本进程内已排队的自然日，避免同一天重复入队 */
+  private queuedDay: string | null = null
+  private readonly queue: BoundedTaskQueue
 
-  constructor(private readonly options: TelemetryReporterOptions) {}
+  constructor(private readonly options: TelemetryReporterOptions) {
+    this.queue = new BoundedTaskQueue({
+      capacity: QUEUE_CAPACITY,
+      onDrop: (task) => this.log(`[telemetry] 上报队列已满，丢弃任务: ${task.label}`),
+      onError: (task, error) => this.log(`[telemetry] 上报任务异常: ${task.label}: ${String(error)}`)
+    })
+  }
+
+  /**
+   * 观察者入口：按本地自然日去重后入队，立即返回。
+   * 队列满或当天已排过返回 false，调用方无需处理。
+   */
+  enqueueDailyActive(): boolean {
+    const day = localDay(this.options.now?.() ?? new Date())
+    if (this.queuedDay === day) return false
+    if (this.options.settings.get<string>(LAST_DAU_DAY_KEY, '') === day) return false
+    const accepted = this.queue.enqueue({
+      label: 'client_dau',
+      run: () => this.reportDailyActive()
+    })
+    if (accepted) this.queuedDay = day
+    return accepted
+  }
+
+  /** 等待队列排空（测试与退出前使用） */
+  async whenIdle(): Promise<void> {
+    await this.queue.whenIdle()
+  }
 
   /** 上报当日活跃；返回结果便于日志与测试断言 */
   async reportDailyActive(): Promise<DauReportResult> {
@@ -80,7 +111,6 @@ export class TelemetryReporter {
   private async post(payload: DauReport): Promise<boolean> {
     const fetchImpl = this.options.fetchImpl ?? fetch
     const headers: Record<string, string> = { 'content-type': 'application/json' }
-    if (this.options.token) headers['x-ingest-token'] = this.options.token
 
     const response = await fetchImpl(this.options.endpoint, {
       method: 'POST',

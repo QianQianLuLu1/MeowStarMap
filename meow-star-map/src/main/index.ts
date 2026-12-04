@@ -22,9 +22,11 @@ import { installFromZip, readPluginEntry, uninstallPlugin } from './plugins/inst
 import { PluginStateStore } from './plugins/registry-store'
 import { ScannerManager } from './scanner/scanner-manager'
 import { TelemetryReporter } from './telemetry/reporter'
+import { APP_LAUNCH_EVENT, observeTelemetry } from './telemetry/observer'
+import { resolveTelemetryEndpoint } from './telemetry/endpoint'
+import { createAppLogger } from './logging/logger'
 import { UpdateSourceRegistry } from './update/update-sources'
 import { Updater } from './update/updater'
-import { TELEMETRY_ENDPOINT_DEFAULT } from '../shared/telemetry/events'
 
 const SMOKE = process.env.MSM_SMOKE === '1'
 const UI_READY_TIMEOUT_MS = 20_000
@@ -43,12 +45,18 @@ if (!app.isPackaged) {
   app.setPath('userData', path.join(app.getPath('appData'), 'meow-star-map-dev'))
 }
 
+// 标准日志：控制台 + {userData}/logs/main.log（JSON Lines），字段固定便于检索
+const logger = createAppLogger(app.getPath('userData'), {
+  minLevel: SMOKE ? 'debug' : 'info'
+})
+
 let mainWindow: BrowserWindow | null = null
+let telemetryReporter: TelemetryReporter | null = null
 
 function log(message: string): void {
-  console.log(message)
+  logger.info('ipc', message)
   if (SMOKE && message.includes('ui-ready received')) {
-    console.log('[smoke] ui-ready observed, exiting')
+    logger.info('app', '冒烟收到 ui-ready，准备退出')
     setTimeout(() => app.exit(0), 500)
   }
 }
@@ -83,13 +91,13 @@ function createWindow(): BrowserWindow {
     if (mainWindow === win) mainWindow = null
   })
   win.webContents.on('console-message', (event) => {
-    if (SMOKE) log(`[renderer] ${String(event.message)}`)
+    if (SMOKE) logger.debug('renderer', String(event.message))
   })
   win.webContents.on('did-fail-load', (_event, code, description, url) => {
-    log(`[renderer] load failed ${code} ${description} ${url}`)
+    logger.warn('renderer', '页面加载失败', { code, description, url })
   })
   win.webContents.on('render-process-gone', (_event, details) => {
-    log(`[renderer] process gone: ${details.reason}`)
+    logger.error('renderer', '渲染进程退出', { reason: details.reason })
   })
   win.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url)
@@ -106,12 +114,14 @@ function createWindow(): BrowserWindow {
 }
 
 app.whenReady().then(async () => {
-  const database = new DatabaseManager(resolveDatabasePath(app.getPath('userData')), log)
+  const database = new DatabaseManager(resolveDatabasePath(app.getPath('userData')), (message) =>
+    logger.info('database', message)
+  )
   try {
     await database.open()
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
-    log(`[db] init failed: ${message}`)
+    logger.error('database', '数据库初始化失败', { error: message })
     dialog.showErrorBox('数据库初始化失败', message)
     app.quit()
     return
@@ -124,23 +134,29 @@ app.whenReady().then(async () => {
     userDataPath: app.getPath('userData'),
     db: database.db,
     enabled: app.isPackaged || process.env.MSM_LEGACY_IMPORT === '1',
-    log
+    log: (message) => logger.info('legacy', message)
   })
 
   const writeBridge = new DatabaseWorkerBridge(
     path.join(__dirname, 'database-worker.js'),
     database.dbPath,
-    log
+    (message) => logger.debug('database', message)
   )
-  const thumbnails = new ThumbnailService(path.join(app.getPath('userData'), 'thumbnails'), log)
-  registerMediaProtocol({ db: database.db, thumbnails, log })
+  const thumbnails = new ThumbnailService(path.join(app.getPath('userData'), 'thumbnails'), (message) =>
+    logger.debug('media', message)
+  )
+  registerMediaProtocol({
+    db: database.db,
+    thumbnails,
+    log: (message) => logger.warn('media', message)
+  })
 
   const importRoots = new ImportRootRepository(database.db, writeBridge)
   const scanner = new ScannerManager(
     database.db,
     writeBridge,
     path.join(__dirname, 'scan-worker.js'),
-    log,
+    (message) => logger.info('scanner', message),
     () => importRoots.listActivePaths()
   )
   const broadcast = (event: string, payload: unknown): void => {
@@ -159,7 +175,7 @@ app.whenReady().then(async () => {
     media,
     trashToSystem: (filePath) => shell.trashItem(filePath),
     purgeThumbnail: (filePath) => thumbnails.purge(filePath),
-    log
+    log: (message) => logger.info('media', message)
   })
   const data: DataServices = {
     media,
@@ -175,6 +191,8 @@ app.whenReady().then(async () => {
     shuttingDown = true
     event.preventDefault()
     void (async () => {
+      // 退出前给上报队列一个排空窗口（best-effort，失败也继续退出）
+      await telemetryReporter?.whenIdle().catch(() => {})
       await scanner.dispose().catch(() => {})
       await writeBridge.dispose().catch(() => {})
       database.close()
@@ -191,7 +209,7 @@ app.whenReady().then(async () => {
     {
       appVersion: app.getVersion(),
       onCoreUiRollback: (reason) => {
-        log(`[health] core-ui rollback: ${reason}`)
+        logger.warn('plugins', '核心 UI 已回滚', { reason })
         if (mainWindow && !mainWindow.isDestroyed()) mainWindow.reload()
       }
     },
@@ -210,7 +228,7 @@ app.whenReady().then(async () => {
       spawn(installerPath, [], { detached: true, stdio: 'ignore' }).unref()
     },
     quit: () => app.quit(),
-    log
+    log: (message) => logger.info('update', message)
   })
 
   const plugins: PluginServices = {
@@ -233,14 +251,14 @@ app.whenReady().then(async () => {
       host.refreshExternal()
       const info = host.get(manifest.name)
       if (!info) throw new Error(`安装后未找到插件：${manifest.name}`)
-      log(`[plugins] installed ${manifest.name}@${manifest.version}`)
+      logger.info('plugins', '插件已安装', { name: manifest.name, version: manifest.version })
       return { status: 'installed', plugin: info }
     },
     uninstall(name) {
       uninstallPlugin(externalStore, name)
       host.forget(name)
       host.refreshExternal()
-      log(`[plugins] uninstalled ${name}`)
+      logger.info('plugins', '插件已卸载', { name })
     },
     readEntry(name) {
       const manifest = externalStore.get(name)
@@ -261,7 +279,7 @@ app.whenReady().then(async () => {
       if (decision === 'plugin-abnormal') {
         host.markAbnormal(target.name, '启动后未响应（健康监测超时）')
       } else {
-        log(`[health] user kept waiting plugin=${target.name}`)
+        logger.warn('plugins', '健康监测超时，用户选择继续等待', { plugin: target.name })
       }
     }
   })
@@ -305,22 +323,31 @@ app.whenReady().then(async () => {
 
   mainWindow = createWindow()
 
-  // 日活埋点：打包态默认开启（dev/冒烟/显式关闭时不上报，避免污染统计）；
-  // 每个本地自然日最多一次，失败只记日志，绝不阻塞启动
+  // 埋点：打包态默认开启（dev/冒烟/显式关闭时不上报，避免污染统计）。
+  // 日志观察者只把白名单事件（当前为 app.launch）抽成上报任务，进有界队列后后台发送。
   const telemetryEnabled =
     process.env.MSM_TELEMETRY_DISABLED !== '1' &&
     ((app.isPackaged && !SMOKE) || process.env.MSM_TELEMETRY_FORCE === '1')
   if (telemetryEnabled) {
-    const reporter = new TelemetryReporter({
-      endpoint: process.env.MSM_TELEMETRY_URL ?? TELEMETRY_ENDPOINT_DEFAULT,
+    const endpoint = resolveTelemetryEndpoint()
+    telemetryReporter = new TelemetryReporter({
+      endpoint,
       appVersion: app.getVersion(),
       platform: process.platform,
       settings,
-      token: process.env.MSM_TELEMETRY_TOKEN,
-      log
+      log: (message) => logger.debug('telemetry', message)
     })
-    void reporter.reportDailyActive().then((result) => log(`[telemetry] dau=${result}`))
+    observeTelemetry(logger, telemetryReporter)
+    logger.info('telemetry', '埋点已启用', { endpoint })
+  } else {
+    logger.info('telemetry', '埋点未启用')
   }
+
+  // 启动事件是日志事实；是否上报由观察者白名单决定
+  logger.event('info', 'app', APP_LAUNCH_EVENT, '应用启动', {
+    version: app.getVersion(),
+    packaged: app.isPackaged
+  })
 
   // 渲染层加载完成后，为每个已启用的 renderer 插件布置心跳 watchdog
   mainWindow.webContents.on('did-finish-load', () => {
@@ -344,7 +371,7 @@ app.on('window-all-closed', () => {
 
 if (SMOKE) {
   setTimeout(() => {
-    console.log('[smoke] timeout waiting for ui-ready')
+    logger.error('app', '冒烟等待 UI 就绪超时')
     app.exit(2)
   }, UI_READY_TIMEOUT_MS + 10_000)
 }

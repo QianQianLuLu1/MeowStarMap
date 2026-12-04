@@ -52,11 +52,16 @@ pub(crate) fn report_install(mode: &str, version: &str) {
 }
 
 /// 安装异常：`stage` 是失败阶段（如 "install"），`message` 是原始错误串，
-/// `last_log` 是安装日志最后一行（可为空）。
-pub(crate) fn report_install_failed(stage: &str, message: &str, last_log: Option<&str>) {
+/// `last_log` 是安装日志最后一行（可为空），`install_dir` 是本次目标安装目录。
+pub(crate) fn report_install_failed(
+    stage: &str,
+    message: &str,
+    last_log: Option<&str>,
+    install_dir: &str,
+) {
     report(
         EVENT_INSTALL_FAILED,
-        install_failed_payload(stage, message, last_log),
+        install_failed_payload(stage, message, last_log, install_dir),
     );
 }
 
@@ -75,7 +80,6 @@ pub(crate) fn report(event: &str, payload: Value) {
         return;
     }
     let url = endpoint();
-    let token = token();
     let body = build_body(
         event,
         &device_id(),
@@ -83,7 +87,7 @@ pub(crate) fn report(event: &str, payload: Value) {
         &occurred_at_from(SystemTime::now()),
         &payload,
     );
-    match send(&url, token.as_deref(), &body) {
+    match send(&url, &body) {
         Ok(code) if code.is_empty() => trace(&format!("埋点已发送（未取到状态码）: {event}")),
         Ok(code) => trace(&format!("埋点上报成功: {event} HTTP {code}")),
         // 埋点失败绝不能冒泡到安装流程：这里吞掉，只留一行日志
@@ -99,10 +103,17 @@ fn install_payload(mode: &str, version: &str) -> Value {
     json!({ "mode": mode, "version": version })
 }
 
-fn install_failed_payload(stage: &str, message: &str, last_log: Option<&str>) -> Value {
+fn install_failed_payload(
+    stage: &str,
+    message: &str,
+    last_log: Option<&str>,
+    install_dir: &str,
+) -> Value {
     let mut payload = json!({
         "stage": stage,
         "message": truncate_chars(message, MAX_TEXT_CHARS),
+        // 安装路径用于定位失败现场（本地安装位置，非账号信息）
+        "installDir": truncate_chars(install_dir, MAX_TEXT_CHARS),
     });
     // 日志末行拿不到（比如安装还没开始就失败）就不带这个字段
     if let Some(last_log) = last_log.map(str::trim).filter(|line| !line.is_empty()) {
@@ -116,7 +127,7 @@ fn uninstall_payload(version: &str) -> Value {
 }
 
 // ---------------------------------------------------------------------------
-// 端点 / 开关 / 令牌
+// 端点 / 开关
 // ---------------------------------------------------------------------------
 
 /// 端点优先级：运行时环境变量 → 编译期 `option_env!` → 默认本机端点。
@@ -154,14 +165,6 @@ fn disabled_by_env() -> bool {
     let disabled = env::var("MSM_TELEMETRY_DISABLED").ok();
     let smoke = env::var("MSM_SMOKE").ok();
     is_disabled_from(disabled.as_deref(), smoke.as_deref())
-}
-
-/// 可选共享令牌：后台配了 `TELEMETRY_INGEST_TOKEN` 时必须带上，否则 401。
-fn token() -> Option<String> {
-    env::var("MSM_TELEMETRY_TOKEN")
-        .ok()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
 }
 
 // ---------------------------------------------------------------------------
@@ -322,12 +325,12 @@ fn build_body(
 
 /// 用系统自带 `curl.exe` 发送：JSON 先落临时文件再 `--data-binary @file`，
 /// 绕开 Windows 命令行引号地狱；结束删临时文件。
-fn send(url: &str, token: Option<&str>, body: &Value) -> Result<String, String> {
+fn send(url: &str, body: &Value) -> Result<String, String> {
     let data = serde_json::to_vec(body).map_err(|err| format!("序列化埋点 JSON 失败: {err}"))?;
     let path = body_file();
     fs::write(&path, &data).map_err(|err| format!("写入埋点临时文件失败: {err}"))?;
     let output = platform::hidden_command("curl.exe")
-        .args(curl_args(url, &path, token))
+        .args(curl_args(url, &path))
         .stdin(Stdio::null())
         .output();
     let _ = fs::remove_file(&path);
@@ -349,12 +352,12 @@ fn send(url: &str, token: Option<&str>, body: &Value) -> Result<String, String> 
         // 空状态码（老 curl 不支持 -w）只能算「已投递、结果未知」，不当失败刷日志
         Ok(code)
     } else {
-        // 4xx/5xx：后台拒收（令牌不对、契约不符），必须留痕
+        // 4xx/5xx：后台拒收（契约不符或队列已满），必须留痕
         Err(format!("服务端返回 HTTP {code}"))
     }
 }
 
-fn curl_args(url: &str, body_path: &Path, token: Option<&str>) -> Vec<String> {
+fn curl_args(url: &str, body_path: &Path) -> Vec<String> {
     let mut args: Vec<String> = [
         "-s",
         "-S",
@@ -368,10 +371,6 @@ fn curl_args(url: &str, body_path: &Path, token: Option<&str>) -> Vec<String> {
     .iter()
     .map(|arg| arg.to_string())
     .collect();
-    if let Some(token) = token.map(str::trim).filter(|token| !token.is_empty()) {
-        args.push("-H".to_string());
-        args.push(format!("x-ingest-token: {token}"));
-    }
     // 只要状态码：正文丢给 NUL（安装器是 Windows 专用，NUL 就是空设备）
     args.push("-o".to_string());
     args.push("NUL".to_string());
@@ -562,25 +561,31 @@ mod tests {
     }
 
     #[test]
-    fn install_failed_payload_has_stage_message_and_last_log() {
-        let payload =
-            install_failed_payload("install", "删除安装目录失败: 拒绝访问", Some("安装失败"));
+    fn install_failed_payload_has_stage_message_path_and_last_log() {
+        let payload = install_failed_payload(
+            "install",
+            "删除安装目录失败: 拒绝访问",
+            Some("安装失败"),
+            r"D:\Games\MeowStarMap",
+        );
         assert_eq!(payload["stage"], "install");
         assert_eq!(payload["message"], "删除安装目录失败: 拒绝访问");
+        assert_eq!(payload["installDir"], r"D:\Games\MeowStarMap");
         assert_eq!(payload["lastLog"], "安装失败");
 
         // 没有日志末行就不带这个字段，别上报空串
-        let payload = install_failed_payload("install", "磁盘空间不足", None);
+        let payload = install_failed_payload("install", "磁盘空间不足", None, "");
         assert!(payload.get("lastLog").is_none());
-        let payload = install_failed_payload("install", "磁盘空间不足", Some("   "));
+        let payload = install_failed_payload("install", "磁盘空间不足", Some("   "), "");
         assert!(payload.get("lastLog").is_none());
+        assert_eq!(payload["installDir"], "");
     }
 
     #[test]
     fn failure_message_is_truncated_to_two_hundred_chars() {
         let message = "错误".repeat(500);
         let last_log = "日志".repeat(500);
-        let payload = install_failed_payload("install", &message, Some(&last_log));
+        let payload = install_failed_payload("install", &message, Some(&last_log), "C:\\Games");
 
         let message = payload["message"].as_str().unwrap();
         assert_eq!(message.chars().count(), MAX_TEXT_CHARS);
@@ -636,11 +641,11 @@ mod tests {
     }
 
     #[test]
-    fn curl_args_carry_required_flags_and_optional_token() {
+    fn curl_args_carry_required_flags() {
         let path = Path::new(r"C:\Temp\meow-telemetry-1.json");
         let url = "http://127.0.0.1:8787/api/v1/telemetry/events";
 
-        let plain = curl_args(url, path, None);
+        let args = curl_args(url, path);
         let head: Vec<String> = [
             "-s",
             "-S",
@@ -654,24 +659,17 @@ mod tests {
         .iter()
         .map(|arg| arg.to_string())
         .collect();
-        assert_eq!(&plain[..8], head.as_slice());
-        assert!(plain.contains(&"--data-binary".to_string()));
-        assert!(plain.contains(&r"@C:\Temp\meow-telemetry-1.json".to_string()));
-        assert_eq!(plain.last().unwrap(), url);
-        assert!(!plain.iter().any(|arg| arg.starts_with("x-ingest-token")));
+        assert_eq!(&args[..8], head.as_slice());
+        assert!(args.contains(&"--data-binary".to_string()));
+        assert!(args.contains(&r"@C:\Temp\meow-telemetry-1.json".to_string()));
+        assert_eq!(args.last().unwrap(), url);
+        // 上报入口不鉴权
+        assert!(!args.iter().any(|arg| arg.starts_with("x-ingest-token")));
         // 超时兜底必须存在，否则端点不通会卡住安装器退出
         assert_eq!(
-            plain[plain.iter().position(|arg| arg == "-m").unwrap() + 1],
+            args[args.iter().position(|arg| arg == "-m").unwrap() + 1],
             "5"
         );
-
-        let with_token = curl_args(url, path, Some("  s3cret  "));
-        assert!(with_token.contains(&"x-ingest-token: s3cret".to_string()));
-        // 空令牌等于没配
-        let empty_token = curl_args(url, path, Some("   "));
-        assert!(!empty_token
-            .iter()
-            .any(|arg| arg.starts_with("x-ingest-token")));
     }
 
     #[test]

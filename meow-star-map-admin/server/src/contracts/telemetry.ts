@@ -66,6 +66,9 @@ export const telemetryEventSchema = z
     }
   })
 
+/** 上报体（校验并填好默认值后的形态） */
+export type TelemetryEventInput = z.infer<typeof telemetryEventSchema>
+
 /** 看板默认窗口：近七日（含今日）；其它维度用同一个接口传参数即可 */
 export const METRICS_DEFAULT_DAYS = 7
 export const METRICS_MAX_DAYS = 180

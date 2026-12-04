@@ -7,10 +7,16 @@ const alias = {
   '@plugins': resolve(__dirname, 'plugins-builtin')
 }
 
+// 发布包端点必须构建期固化（终端用户不会设置环境变量）；dev 仍可用运行时 env 覆盖
+const telemetryUrl = (process.env.MSM_TELEMETRY_URL ?? '').trim()
+
 export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin()],
     resolve: { alias },
+    define: {
+      __MSM_TELEMETRY_URL__: JSON.stringify(telemetryUrl)
+    },
     build: {
       rollupOptions: {
         input: {

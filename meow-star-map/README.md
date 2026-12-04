@@ -17,6 +17,7 @@ main（主进程）                  preload                  renderer（Shell +
 - **插件内核**：`src/shared/plugin-kernel` — Manifest v2 严格校验（名称、版本、kind、engines、slots）、引擎约束（`^x.y.z` / `x.y.z`）、插槽 id 规则。
 - **插件宿主**：`src/main/plugins` — 内置清单、已注册第三方插件、启停状态持久化（`userData/plugins-state.json`，原子写）、健康 watchdog、超时弹窗定责。
 - **第三方插件（注册制）**：仅经客户端内安装、写入 `userData/plugins/registry.json` 的插件才会加载；不扫描插件目录，避免被随意投放文件注入。
+- **日志与埋点**：`src/main/logging` 提供统一日志器（`LogEntry { time, level, scope, event, message, data }`，控制台 + `userData/logs/main.log` JSON Lines，超限轮转）；`src/main/telemetry` 用观察者只订阅白名单日志事件（当前 `app.launch`）触发日活上报，上报走容量 8 的有界队列，端点由构建期 `MSM_TELEMETRY_URL` 注入。
 - **内置插件**：`plugins-builtin/core-ui`（默认 UI，保底不可禁用）、`plugins-builtin/example-extension`（示例扩展）。
 
 ## 插槽与插件规则
@@ -131,8 +132,9 @@ MSM_SMOKE=1 npx electron .
 
 ```
 src/main/          主进程：IPC 契约通道、插件宿主、健康监测、弹窗定责
+src/main/logging/  统一日志器：标准化条目、控制台 + JSON Lines 落盘、订阅者
 src/main/database/ SQLite 连接与加法式迁移、仓储层、写 worker、旧版 wxnn 数据合并
-src/main/telemetry/ 日活上报（本地日去重、失败下次重试、匿名设备标识）
+src/main/telemetry/ 日志观察者 → 日活上报（有界队列、本地日去重、匿名设备标识）
 src/main/scanner/  路径分类、根发现、扫描 worker 与编排
 src/main/media/    缩略图服务、media:// 协议、删除生命周期（系统回收站/熔断）
 src/main/update/   更新源注册表（内置 AtomGit + 插件声明）与更新器（检查/下载/校验/安装）
@@ -152,5 +154,5 @@ examples/          第三方插件开发示例（hello-plugin：可构建、打�
 - 删除与回收站：时间口径统一 ISO-Z、来源分区、系统回收站优先、衍生副本策略、失败熔断与可重试。
 - 导入：引用式导入目录（登记/启停/移除整批软删、重加按前缀恢复）；复制式导入经决策不做。
 - 关于页与更新源：一级入口；核心内置 AtomGit，插件可声明其他源；更新器（检查/下载/安装）已接入。
-- 埋点：仅上报**日活**一种事件（安装 / 卸载 / 安装异常由安装器负责）；打包态每个本地自然日一次，只含匿名设备标识、版本与平台，不含路径、账号与图库内容。dev 默认关闭，`MSM_TELEMETRY_FORCE=1` 强制开启，`MSM_TELEMETRY_DISABLED=1` 关闭，`MSM_TELEMETRY_URL` / `MSM_TELEMETRY_TOKEN` 覆盖端点与令牌。
+- 埋点：仅上报**日活**一种事件（安装 / 卸载 / 安装异常由安装器负责）；打包态每个本地自然日一次，只含匿名设备标识、版本与平台，不含账号与图库内容；安装异常额外带安装目录、错误摘要与日志末行。端点构建期注入（`MSM_TELEMETRY_URL`），运行时 env 仅本机调试覆盖；dev 默认关闭，`MSM_TELEMETRY_FORCE=1` 强制开启，`MSM_TELEMETRY_DISABLED=1` 关闭。主进程日志为 JSON Lines，埋点由观察者从白名单事件抽取，经有界队列后台上报。
 - 待办：UI 与旧版布局逐页对齐（宿主完成后）。

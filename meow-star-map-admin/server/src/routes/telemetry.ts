@@ -1,4 +1,3 @@
-import { timingSafeEqual } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import type { AppDeps } from '../app.js'
 import {
@@ -8,64 +7,34 @@ import {
 } from '../contracts/telemetry.js'
 import { sumEventCounts, dauSeries, versionMix } from '../metrics/aggregate.js'
 import { ratio, resolveRange, telemetryDay } from '../metrics/day.js'
-import { telemetryEvents } from '../db/schema.js'
+import type { TelemetryIngestQueue } from '../telemetry/ingest-queue.js'
 import { requireAbility, sendError, zodDetails } from './guard.js'
 
-const INGEST_HEADER = 'x-ingest-token'
-
-function isDuplicateKeyError(err: unknown): boolean {
-  const direct = (err as { code?: string } | undefined)?.code
-  const cause = (err as { cause?: { code?: string } } | undefined)?.cause?.code
-  return direct === 'ER_DUP_ENTRY' || cause === 'ER_DUP_ENTRY'
+export interface TelemetryRouteDeps extends AppDeps {
+  telemetryQueue: TelemetryIngestQueue
 }
 
-function tokenMatches(expected: string, provided: string | undefined): boolean {
-  if (!provided) return false
-  const a = Buffer.from(expected)
-  const b = Buffer.from(provided)
-  return a.length === b.length && timingSafeEqual(a, b)
-}
-
-export function registerTelemetryRoutes(app: FastifyInstance, deps: AppDeps): void {
-  // 客户端 / 安装器上报入口：可选共享令牌（TELEMETRY_INGEST_TOKEN），未配置时不鉴权
-  app.post('/api/v1/telemetry/events', async (req, reply) => {
-    const expectedToken = deps.config.telemetryIngestToken
-    if (expectedToken) {
-      const provided = req.headers[INGEST_HEADER]
-      const token = Array.isArray(provided) ? provided[0] : provided
-      if (!tokenMatches(expectedToken, token)) {
-        return sendError(reply, 401, 'INVALID_TOKEN', '上报凭据无效')
-      }
-    }
-
+export function registerTelemetryRoutes(app: FastifyInstance, deps: TelemetryRouteDeps): void {
+  // 上报入口不鉴权：只做契约校验后入队，客户端对任何响应都静默（不弹给用户）。
+  // 单条上报很小，单独收紧 bodyLimit，避免队列内存被大包撑爆。
+  app.post('/api/v1/telemetry/events', { bodyLimit: 8 * 1024 }, async (req, reply) => {
     const parsed = telemetryEventSchema.safeParse(req.body)
     if (!parsed.success) {
       return sendError(reply, 400, 'VALIDATION', '埋点上报体不合法', zodDetails(parsed.error.issues))
     }
     const input = parsed.data
     const now = deps.now?.() ?? Date.now()
-    const day = telemetryDay(input.occurredAt, now)
-
-    try {
-      const [result] = await deps.db.insert(telemetryEvents).values({
-        day,
-        event: input.event,
-        source: input.source,
-        deviceId: input.deviceId,
-        appVersion: input.appVersion,
-        platform: input.platform,
-        dedupeKey: input.dedupeKey,
-        payload: input.payload,
-        receivedAt: now
-      })
-      return reply.code(201).send({ id: Number(result.insertId), day, deduped: false })
-    } catch (err) {
-      // 幂等：同一天同设备同事件同幂等键重复上报（重试/重放）只算一次
-      if (isDuplicateKeyError(err)) {
-        return reply.code(200).send({ deduped: true, day })
-      }
-      throw err
+    const accepted = deps.telemetryQueue.enqueue({
+      ...input,
+      day: telemetryDay(input.occurredAt, now),
+      receivedAt: now
+    })
+    if (!accepted) {
+      // 队列满：直接拒绝，客户端不重试也不提示
+      return reply.code(429).header('retry-after', '1').send({ accepted: false })
     }
+    // 202：已入队，落库异步完成；本地重放由唯一键去重
+    return reply.code(202).send({ accepted: true })
   })
 
   /** 大屏数据（Metrics:read）：区间可参数化；三个比率在服务端算，换维度口径不变。 */

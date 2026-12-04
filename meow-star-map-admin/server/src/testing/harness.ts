@@ -20,6 +20,8 @@ export interface TestHarness {
     admin: { username: string; password: string }
     operator: { username: string; password: string }
   }
+  /** 等埋点队列落库完成（路由 202 只代表已入队） */
+  flushTelemetry: () => Promise<void>
   close: () => Promise<void>
 }
 
@@ -88,6 +90,7 @@ export async function createTestHarness(): Promise<TestHarness> {
       admin: { username: 'admin', password: adminPassword },
       operator: { username: 'operator', password: operatorPassword }
     },
+    flushTelemetry: () => app.telemetryQueue.whenIdle(),
     close: async () => {
       await app.close()
       await close()

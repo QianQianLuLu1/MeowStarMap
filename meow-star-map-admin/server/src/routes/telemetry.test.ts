@@ -3,6 +3,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { buildApp } from '../app.js'
 import { telemetryEvents } from '../db/schema.js'
 import { telemetryDay } from '../metrics/day.js'
+import { TelemetryIngestQueue } from '../telemetry/ingest-queue.js'
 import { createTestHarness, loginAs, type TestHarness } from '../testing/harness.js'
 
 let h: TestHarness
@@ -56,62 +57,47 @@ async function clearTelemetry(): Promise<void> {
 
 async function ingest(body: Record<string, unknown>): Promise<void> {
   const res = await h.app.inject({ method: 'POST', url: INGEST, payload: body })
-  expect(res.statusCode).toBe(201)
+  // 202 只代表入队成功；断言数据前必须等队列落库
+  expect(res.statusCode).toBe(202)
+  expect(res.json().accepted).toBe(true)
+  await h.flushTelemetry()
 }
 
 describe('埋点上报 POST /api/v1/telemetry/events', () => {
-  it('日活上报 201，落库为当天业务日', async () => {
-    const res = await h.app.inject({
-      method: 'POST',
-      url: INGEST,
-      payload: dauPayload('device-dau-aaaaaaaa')
-    })
-    expect(res.statusCode).toBe(201)
-    const body = res.json()
-    expect(body.deduped).toBe(false)
-    expect(body.day).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  it('上报入队 202，落库为当天业务日', async () => {
+    const device = 'device-dau-aaaaaaaa'
+    await ingest(dauPayload(device))
+
+    const [row] = await h.db
+      .select({ day: telemetryEvents.day })
+      .from(telemetryEvents)
+      .where(and(eq(telemetryEvents.event, 'client_dau'), eq(telemetryEvents.deviceId, device)))
+    expect(row?.day).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(await countEvents('client_dau', device)).toBe(1)
   })
 
-  it('同设备同日重复日活只计一次（200 deduped）', async () => {
-    const again = await h.app.inject({
-      method: 'POST',
-      url: INGEST,
-      payload: dauPayload('device-dau-aaaaaaaa')
-    })
-    expect(again.statusCode).toBe(200)
-    expect(again.json().deduped).toBe(true)
-    expect(await countEvents('client_dau', 'device-dau-aaaaaaaa')).toBe(1)
+  it('同设备同日重复日活只计一次（唯一键去重）', async () => {
+    const device = 'device-dau-aaaaaaaa'
+    await ingest(dauPayload(device))
+    await ingest(dauPayload(device))
+    expect(await countEvents('client_dau', device)).toBe(1)
   })
 
   it('安装事件每次独立计数；同幂等键重放被去重', async () => {
     const device = 'a1b2c3d4e5f6a1b2'
-    const first = await h.app.inject({
-      method: 'POST',
-      url: INGEST,
-      payload: installerPayload('installer_install', device, 'key-install-0001', {
+    await ingest(
+      installerPayload('installer_install', device, 'key-install-0001', {
         payload: { mode: 'install' }
       })
-    })
-    expect(first.statusCode).toBe(201)
-
+    )
     // 同一台机器同一天再装一次（覆盖升级）——不同幂等键，必须各自计数
-    const second = await h.app.inject({
-      method: 'POST',
-      url: INGEST,
-      payload: installerPayload('installer_install', device, 'key-install-0002', {
+    await ingest(
+      installerPayload('installer_install', device, 'key-install-0002', {
         payload: { mode: 'upgrade' }
       })
-    })
-    expect(second.statusCode).toBe(201)
-
+    )
     // 重放同一条（网络重试）不重复计数
-    const replay = await h.app.inject({
-      method: 'POST',
-      url: INGEST,
-      payload: installerPayload('installer_install', device, 'key-install-0001')
-    })
-    expect(replay.statusCode).toBe(200)
-    expect(replay.json().deduped).toBe(true)
+    await ingest(installerPayload('installer_install', device, 'key-install-0001'))
 
     expect(await countEvents('installer_install', device)).toBe(2)
   })
@@ -120,12 +106,7 @@ describe('埋点上报 POST /api/v1/telemetry/events', () => {
     const device = 'b2c3d4e5f6a1b2c3'
     const events = ['installer_uninstall', 'installer_install'] as const
     for (const [index, event] of events.entries()) {
-      const res = await h.app.inject({
-        method: 'POST',
-        url: INGEST,
-        payload: installerPayload(event, device, `key-mixed-000${index}`)
-      })
-      expect(res.statusCode).toBe(201)
+      await ingest(installerPayload(event, device, `key-mixed-000${index}`))
     }
     expect(await countEvents('installer_uninstall', device)).toBe(1)
     expect(await countEvents('installer_install', device)).toBe(1)
@@ -143,36 +124,40 @@ describe('埋点上报 POST /api/v1/telemetry/events', () => {
     expect(body.error.details.some((d: { path: string }) => d.path === 'source')).toBe(true)
   })
 
-  it('配置共享令牌后：无令牌 401、令牌正确 201、令牌错误 401', async () => {
-    const app = await buildApp({
-      config: { ...h.config, telemetryIngestToken: 'ingest-secret' },
-      db: h.db
+  it('超大上报体被 413 拒绝，不进队列', async () => {
+    const res = await h.app.inject({
+      method: 'POST',
+      url: INGEST,
+      payload: {
+        ...dauPayload('device-big-bbbbbbbb'),
+        payload: { blob: 'x'.repeat(16 * 1024) }
+      }
     })
+    expect(res.statusCode).toBe(413)
+  })
+
+  it('队列满时回 429，不把压力转给数据库', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const queue = new TelemetryIngestQueue(async () => {
+      await gate
+    }, { capacity: 1, batchSize: 1 })
+    const app = await buildApp({ config: h.config, db: h.db, telemetryQueue: queue })
     await app.ready()
     try {
-      const denied = await app.inject({
-        method: 'POST',
-        url: INGEST,
-        payload: dauPayload('device-token-cccccccc')
-      })
-      expect(denied.statusCode).toBe(401)
-
-      const accepted = await app.inject({
-        method: 'POST',
-        url: INGEST,
-        headers: { 'x-ingest-token': 'ingest-secret' },
-        payload: dauPayload('device-token-cccccccc')
-      })
-      expect(accepted.statusCode).toBe(201)
-
-      const wrong = await app.inject({
-        method: 'POST',
-        url: INGEST,
-        headers: { 'x-ingest-token': 'nope' },
-        payload: dauPayload('device-token-dddddddd')
-      })
-      expect(wrong.statusCode).toBe(401)
+      const send = (device: string) =>
+        app.inject({ method: 'POST', url: INGEST, payload: dauPayload(device) })
+      // 第一条被 worker 取走并阻塞；第二条占住容量；第三条必须被拒
+      expect((await send('device-queue-aaa')).statusCode).toBe(202)
+      expect((await send('device-queue-bbb')).statusCode).toBe(202)
+      const rejected = await send('device-queue-ccc')
+      expect(rejected.statusCode).toBe(429)
+      expect(rejected.json().accepted).toBe(false)
+      expect(queue.droppedCount).toBe(1)
     } finally {
+      release()
       await app.close()
     }
   })
@@ -314,6 +299,21 @@ describe('大屏 GET /api/admin/metrics/overview', () => {
       installFailureRate: 0
     })
     expect(body.series.every((point: { dau: number }) => point.dau === 0)).toBe(true)
+  })
+
+  it('设备都没上报版本时更新率为 0，而不是全员「最新版」', async () => {
+    await clearTelemetry()
+    const cookie = await loginAs(h.app, h.credentials.operator)
+    await ingest(dauPayload('device-nover-1', new Date().toISOString(), ''))
+    await ingest(dauPayload('device-nover-2', new Date().toISOString(), ''))
+    const res = await h.app.inject({ method: 'GET', url: OVERVIEW, headers: { cookie } })
+    expect(res.statusCode).toBe(200)
+    expect(res.json().window).toMatchObject({
+      uniqueDevices: 2,
+      latestVersion: '',
+      latestVersionDevices: 0,
+      latestVersionRate: 0
+    })
   })
 
   it('区间可参数化：days=30 返回 30 个点，超出上限被 clamp 到 180', async () => {

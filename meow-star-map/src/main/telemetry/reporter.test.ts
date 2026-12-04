@@ -44,7 +44,6 @@ function createReporter(
   overrides: {
     settings?: FakeSettings
     fetchImpl?: ReturnType<typeof makeFetch>['fetchImpl']
-    token?: string
     now?: () => Date
   } = {}
 ) {
@@ -54,7 +53,6 @@ function createReporter(
     appVersion: '0.1.0',
     platform: 'win32',
     settings: settings as unknown as SettingsRepository,
-    token: overrides.token,
     fetchImpl: overrides.fetchImpl,
     now: overrides.now ?? (() => new Date('2026-12-04T13:30:00.000Z'))
   })
@@ -141,11 +139,16 @@ describe('客户端日活上报', () => {
     await expect(reporter.reportDailyActive()).resolves.toBe('failed')
   })
 
-  it('配置共享令牌时带上 x-ingest-token', async () => {
+  it('观察者入口同一天只入队一次，排空后只发送一条', async () => {
     const { fetchImpl, calls } = makeFetch()
-    const { reporter } = createReporter({ fetchImpl, token: 'ingest-secret' })
-    await reporter.reportDailyActive()
-    expect(calls[0]!.headers['x-ingest-token']).toBe('ingest-secret')
+    const { reporter } = createReporter({ fetchImpl })
+
+    expect(reporter.enqueueDailyActive()).toBe(true)
+    expect(reporter.enqueueDailyActive()).toBe(false)
+    await reporter.whenIdle()
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0]!.body['event']).toBe('client_dau')
   })
 
   it('本地自然日按用户时区补零', () => {
