@@ -6,7 +6,7 @@ import { z } from 'zod'
  * 与 `report` 的区别：report 是逐条明细（崩溃/错误等原文），
  * telemetry 是**日维度计数**事件，看板只按 day 聚合，不做明细展示。
  */
-export const TELEMETRY_EVENTS = [
+const TELEMETRY_EVENTS = [
   /** 客户端日活：同设备同一天只计一次 */
   'client_dau',
   /** 安装成功：每次安装各计一次（覆盖升级同样计一次） */
@@ -17,10 +17,10 @@ export const TELEMETRY_EVENTS = [
   'installer_install_failed'
 ] as const
 
-export type TelemetryEventName = (typeof TELEMETRY_EVENTS)[number]
+type TelemetryEventName = (typeof TELEMETRY_EVENTS)[number]
 
-export const TELEMETRY_SOURCES = ['client', 'installer'] as const
-export type TelemetrySource = (typeof TELEMETRY_SOURCES)[number]
+const TELEMETRY_SOURCES = ['client', 'installer'] as const
+type TelemetrySource = (typeof TELEMETRY_SOURCES)[number]
 
 /** 事件与上报方的绑定关系：安装器事件不接受客户端伪造，反之亦然 */
 const EVENT_SOURCE: Record<TelemetryEventName, TelemetrySource> = {
@@ -71,8 +71,6 @@ export const telemetryEventSchema = z
     }
   })
 
-export type TelemetryEventInput = z.infer<typeof telemetryEventSchema>
-
 /** 看板默认窗口：近七日（含今日）；其它维度用同一个接口传参数即可 */
 export const METRICS_DEFAULT_DAYS = 7
 export const METRICS_MAX_DAYS = 180
@@ -88,8 +86,6 @@ export const metricsRangeQuerySchema = z.object({
   from: z.string().regex(DAY_PATTERN, 'from 须为 YYYY-MM-DD').optional(),
   to: z.string().regex(DAY_PATTERN, 'to 须为 YYYY-MM-DD').optional()
 })
-
-export type MetricsRangeQuery = z.infer<typeof metricsRangeQuerySchema>
 
 /** 近七日 DAU 趋势点 */
 export interface MetricsDayPoint {

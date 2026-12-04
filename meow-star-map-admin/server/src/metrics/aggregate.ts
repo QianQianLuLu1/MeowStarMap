@@ -15,7 +15,7 @@ import {
  * - 未来 30 天 / 自定义区间同样只传区间。
  */
 
-export interface EventCounts {
+interface EventCounts {
   /** 日活事件行数（同设备同日已去重） */
   dau: number
   installs: number
@@ -71,7 +71,7 @@ export async function dauSeries(
   return series
 }
 
-export interface VersionMix {
+interface VersionMix {
   /** 区间内去重设备数 */
   uniqueDevices: number
   /** 区间内出现过的最高客户端版本；没有日活时为空串 */

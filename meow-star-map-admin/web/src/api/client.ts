@@ -123,37 +123,11 @@ export interface MetricsWindow {
   installFailureRate: number
 }
 
-/** 大屏接口（固定近七日窗口 + 今日实时块） */
+/** 大屏接口（区间可参数化 + 今日实时块） */
 export interface MetricsOverviewResponse {
   range: { from: string; to: string; days: number }
   series: MetricsDayPoint[]
   today: MetricsToday
   window: MetricsWindow
   asOf: string
-}
-
-/** 看板逐日计数：dau 为同设备同日去重后的客户端日活，安装/卸载/异常每次动作各计一次 */
-export interface MetricsDayPoint {
-  day: string
-  dau: number
-  installs: number
-  uninstalls: number
-  failures: number
-}
-
-export interface MetricsResponse {
-  range: { days: number; from: string; to: string }
-  /** 已由服务端补齐空白天，长度 = days，按日期升序 */
-  series: MetricsDayPoint[]
-  totals: {
-    /** 活跃人日（各天去重后的日活之和） */
-    activeDeviceDays: number
-    /** 窗口内去重设备数 */
-    uniqueDevices: number
-    installs: number
-    uninstalls: number
-    failures: number
-    /** 净增安装 = installs - uninstalls */
-    netInstalls: number
-  }
 }
