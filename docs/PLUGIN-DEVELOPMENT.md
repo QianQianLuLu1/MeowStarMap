@@ -257,7 +257,7 @@ await ctx.invoke('plugins:set-enabled', { name: 'com.example.other', enabled: fa
 
 ## 开发与调试流程
 
-建议直接从示例工程起步，改 `manifest.json` 的 `name` / `version` 与 `src/index.jsx`：
+建议直接从示例工程起步，改 `manifest.json` 的 `name` / `version` 与 `examples/hello-plugin/src/index.jsx`：
 
 ```bash
 cd meow-star-map/examples/hello-plugin

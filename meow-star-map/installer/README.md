@@ -8,7 +8,7 @@
 
 - 首次安装 / 覆盖安装（升级）/ 修复 / 卸载；
 - 读取并复用已有安装（NSIS 旧版或自定义安装器安装的目录/卸载项）；
-- 安装信息清单 `install-manifest.json`（由应用启动时写入，见 `src/main/app/install-manifest.ts`）；
+- 安装信息清单 `install-manifest.json`（安装器用于版本探测；应用侧写入尚未接入，当前以卸载项注册表为准）；
 - 导入自签名根证书（`certutil -user -addstore -f`，失败仅告警）；
 - 快捷方式（桌面/开始菜单）、HKCU 卸载项、版本登记；
 - 兼容旧客户端更新契约：`--updated` / `--force-run` / `/S`（静默）/ `/D=<dir>`；载荷可由单文件内嵌、同级 `payload.zip` 或 `MEOW_INSTALLER_PAYLOAD` 提供；
