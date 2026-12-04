@@ -72,13 +72,7 @@ export const reports = mysqlTable('reports', {
   receivedAt: bigint('received_at', { mode: 'number' }).notNull()
 })
 
-/**
- * 埋点事件（日维度计数）：客户端日活 + 安装器安装/卸载/安装异常。
- *
- * - `day` 为 UTC+8 切分出的业务日，看板一律按日聚合
- * - `dedupeKey` 决定幂等：日活留空（同设备同日只计一次），
- *   安装/卸载/失败各带唯一值（每次动作独立计数，同日多次也不合并）
- */
+/** 日维度计数事件；`dedupeKey` 留空 = 同日去重（日活），带唯一值 = 每次动作各计一次。 */
 export const telemetryEvents = mysqlTable(
   'telemetry_events',
   {

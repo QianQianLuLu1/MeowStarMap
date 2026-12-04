@@ -97,18 +97,12 @@ fn resolve_install_completion(
     }
 }
 
-/// 安装失败是否值得记为「安装异常」。
-///
-/// 用户主动取消也会以 `Err("安装已取消")` 冒上来，但它既不是成功也不是异常，
-/// 计入失败会把看板的失败率带偏，所以直接跳过、不产生事件。
+/// 用户取消也走 Err("安装已取消")，但它既不是成功也不是异常，计失败会带偏失败率。
 fn failure_is_reportable(cancelled: bool, message: &str) -> bool {
     !(cancelled || message == "安装已取消")
 }
 
-/// 安装结果埋点：成功报 `installer_install`，失败报 `installer_install_failed`。
-///
-/// 三个出口（Exit / LaunchAndExit / Ui）各自只调用一次，所以一次 `start_install` 恰好一次上报。
-/// 上报是阻塞的（静默安装随后就 `app.exit`，异步发不出去），失败只记日志，不影响返回值。
+/// 安装结果埋点：三个出口各调一次，因此一次安装恰好一条；阻塞发送，失败只记日志。
 fn report_install_result(result: &Result<InstallSummary, String>) {
     match result {
         Ok(summary) => telemetry::report_install(&summary.mode, &summary.version),
@@ -116,7 +110,7 @@ fn report_install_result(result: &Result<InstallSummary, String>) {
             if !failure_is_reportable(platform::is_cancel_requested(), message) {
                 return;
             }
-            // 失败时把安装日志最后一行带上，看板才能区分是解包、替换还是注册表阶段挂的
+            // 带上日志末行，看板才能分清是解包、替换还是注册表阶段挂的
             let last_log = platform::install_log().last().cloned();
             telemetry::report_install_failed("install", message, last_log.as_deref());
         }

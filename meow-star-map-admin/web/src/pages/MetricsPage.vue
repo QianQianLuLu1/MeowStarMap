@@ -4,16 +4,8 @@ import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import { api, ApiError, type MetricsOverviewResponse } from '../api/client'
 
-/**
- * 首页（数据看板）。
- *
- * 展示层全部用 Element Plus：el-card / el-statistic / el-row / el-col / el-divider / el-button，
- * 配色一律走 `--el-*` 主题变量，不写死颜色；趋势图 Element 没有图表组件，这里用手写 SVG，
- * 但同样只引用主题变量，跟随后台主题变化。
- *
- * 数据侧：接口是参数化的（`?days=` / `?from&to`），这里目前只取近七日；
- * 加别的维度只改 WINDOW_DAYS 或传入区间。
- */
+// 首页看板。展示层用 Element Plus + `--el-*` 变量（不写死颜色）；趋势图手写 SVG，
+// 因为 Element 没有图表组件。接口支持 `?days=` / `?from&to`，这里固定近七日。
 
 const WINDOW_DAYS = 7
 const POLL_MS = 10_000

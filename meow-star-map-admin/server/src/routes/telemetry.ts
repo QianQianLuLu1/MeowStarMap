@@ -68,14 +68,7 @@ export function registerTelemetryRoutes(app: FastifyInstance, deps: AppDeps): vo
     }
   })
 
-  /**
-   * 大屏数据（RBAC：Metrics:read）：
-   * - 区间可参数化（`?days=` 或 `?from=&to=`），默认近七日；今日块固定为「今天」这一天的区间
-   * - 三个比率在服务端算好，换维度时口径不变
-   *
-   * 复用点：`sumEventCounts` / `dauSeries` / `versionMix` 都只接收 DateRange，
-   * 加新的时间维度不需要新接口，只需要传新的区间。
-   */
+  /** 大屏数据（Metrics:read）：区间可参数化；三个比率在服务端算，换维度口径不变。 */
   app.get('/api/admin/metrics/overview', async (req, reply) => {
     const access = await requireAbility(
       req,

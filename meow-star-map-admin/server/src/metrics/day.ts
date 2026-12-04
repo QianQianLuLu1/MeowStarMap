@@ -15,8 +15,7 @@ export interface DateRange {
 }
 
 /**
- * 业务日（UTC+8）：`occurredAt` 可解析时按上报时刻切日，否则用服务器当前时间。
- * 客户端与安装器各自跑在不同时区，日归属以服务端口径为准，避免跨时区统计割裂。
+ * 业务日按 UTC+8 切：客户端和安装器各在自己时区，日归属统一以服务端口径为准。
  */
 export function telemetryDay(occurredAt: string | undefined, nowMs: number): string {
   const parsed = occurredAt ? Date.parse(occurredAt) : Number.NaN

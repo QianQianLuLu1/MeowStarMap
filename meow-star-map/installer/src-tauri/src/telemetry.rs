@@ -1,21 +1,7 @@
-//! 安装器埋点上报：安装成功 / 卸载成功 / 安装异常，三个事件各自计数。
+//! 安装器埋点：安装 / 卸载 / 安装异常各上报一次。
 //!
-//! 后台契约见 `meow-star-map-admin/server/src/contracts/telemetry.ts`（zod schema 是 `.strict()`，
-//! 顶层只认 event / source / deviceId / appVersion / platform / dedupeKey / occurredAt / payload，
-//! 安装器事件必须带 ≥ 8 字符的 dedupeKey，且 `source` 只能是 `installer`）。
-//!
-//! 三条硬约束（改这个文件前先读）：
-//!
-//! 1. **绝不改变安装/卸载结果**：curl 不存在、超时、非 2xx、临时文件写失败，全部只记日志，
-//!    返回值永远是 ()。
-//! 2. **一次动作一次上报**：由调用点保证（`commands::start_install` 的三个出口、
-//!    `commands::uninstall`、`lib::run` 的卸载分支）。托管重启的父进程只拉起临时卸载器、
-//!    自己不删东西，所以不上报——真正删完东西的子进程才上报（见 `platform::run_uninstall`）。
-//! 3. **进程退出前发完**：静默安装成功后会 `app.exit`，所以这里用阻塞调用；
-//!    整体耗时上限由 curl 的 `-m 5` 兜住（端点不通时最多多等 5 秒）。
-//!
-//! 安装器**不是** dev 模式：打包/静默/交互三种都照常上报，
-//! 只有 `MSM_TELEMETRY_DISABLED=1` 或自动化冒烟的 `MSM_SMOKE=1` 才整体 no-op。
+//! 两条不能违反的：上报失败只记日志、绝不影响安装结果；一次动作恰好上报一次（托管卸载只由
+//! 真正删完东西的子进程报，见 `platform::run_uninstall`）。契约见后台 `contracts/telemetry.ts`。
 
 use std::env;
 use std::fs;

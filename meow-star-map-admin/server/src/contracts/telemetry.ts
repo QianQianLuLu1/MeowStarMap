@@ -1,11 +1,6 @@
 import { z } from 'zod'
 
-/**
- * 埋点事件契约（客户端 + 安装器共用口径）。
- *
- * 与 `report` 的区别：report 是逐条明细（崩溃/错误等原文），
- * telemetry 是**日维度计数**事件，看板只按 day 聚合，不做明细展示。
- */
+/** 埋点事件契约：日维度计数（与 report 的逐条明细分开）。 */
 const TELEMETRY_EVENTS = [
   /** 客户端日活：同设备同一天只计一次 */
   'client_dau',

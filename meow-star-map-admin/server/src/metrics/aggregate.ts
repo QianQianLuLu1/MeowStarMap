@@ -8,12 +8,7 @@ import {
   type DateRange
 } from './day.js'
 
-/**
- * 看板聚合查询。全部按 `DateRange` 参数化，换维度只换区间，不改查询：
- * - 近七日 = { from: today-6, to: today }
- * - 今日   = { from: today, to: today }
- * - 未来 30 天 / 自定义区间同样只传区间。
- */
+// 看板聚合：所有查询只认 DateRange，换维度只换区间；「今日」就是单日区间。
 
 interface EventCounts {
   /** 日活事件行数（同设备同日已去重） */

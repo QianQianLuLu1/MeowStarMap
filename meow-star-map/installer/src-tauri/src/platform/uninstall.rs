@@ -30,10 +30,8 @@ pub(crate) fn validate_uninstall_target(install_dir: &Path) -> Result<(), String
     }
 }
 
-/// 执行卸载；返回 `Ok(true)` 表示本进程真正删完了东西，`Ok(false)` 表示已把活儿托管给
-/// 重启的临时卸载器（父进程只是拉起子进程就退出）。
-///
-/// 调用方靠这个返回值决定埋点归属：一次卸载只允许上报一次，父进程不能替子进程上报。
+/// 执行卸载。`Ok(true)` = 本进程删完了；`Ok(false)` = 已托管给重启的临时卸载器。
+/// 埋点据此决定谁来上报（一次卸载只报一次，父进程不替子进程报）。
 pub fn run_uninstall() -> Result<bool, String> {
     let current = env::current_exe().ok();
     // 托管卸载：父进程（安装目录内的 Uninstall.exe）退出前仍映射着待删目录里的 exe，

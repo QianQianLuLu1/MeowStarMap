@@ -23,12 +23,8 @@ export interface TelemetryReporterOptions {
 }
 
 /**
- * 客户端日活上报。
- *
- * - 每个**本地自然日**最多上报一次：成功后把日期写进 `app_settings`，重启也不重发；
- *   失败不写标记，下次启动还会重试（后台按 (day,event,deviceId) 幂等，重试不会重复计数）。
- * - 设备标识是首次生成后落库的随机 UUID，匿名、可随数据库迁移带走，不含任何硬件指纹。
- * - 全流程 best-effort：任何异常只记日志，绝不影响启动。
+ * 客户端日活上报：每个本地自然日一次，成功才记日期（失败下次启动重试），全程 best-effort。
+ * 设备标识是首次生成后落库的随机 UUID，不含硬件指纹。
  */
 export class TelemetryReporter {
   private deviceIdCache: string | null = null
