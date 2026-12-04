@@ -15,6 +15,7 @@ export interface MediaActions {
   lastSkipSystemTrash: boolean
   trash(ids: number[]): Promise<number>
   restore(ids: number[]): Promise<number>
+  setCategory(id: number, categoryId: number | null): Promise<boolean>
   permanentDelete(ids: number[], options?: PermanentDeleteOptions): Promise<void>
   emptyTrash(options?: PermanentDeleteOptions): Promise<void>
   clearResult(): void
@@ -58,6 +59,12 @@ export function useMediaActions(): MediaActions {
     [run]
   )
 
+  const setCategory = useCallback(
+    async (id: number, categoryId: number | null) =>
+      (await run(() => invoke('media:set-category', { id, categoryId }))) !== null,
+    [run]
+  )
+
   const permanentDelete = useCallback(
     async (ids: number[], options?: PermanentDeleteOptions) => {
       const skipSystemTrash = options?.skipSystemTrash ?? false
@@ -95,6 +102,7 @@ export function useMediaActions(): MediaActions {
     lastSkipSystemTrash,
     trash,
     restore,
+    setCategory,
     permanentDelete,
     emptyTrash,
     clearResult,

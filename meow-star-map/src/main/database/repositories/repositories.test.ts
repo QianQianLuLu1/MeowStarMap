@@ -32,6 +32,8 @@ function listInput(overrides: Partial<MediaListInput> = {}): MediaListInput {
     sortOrder: 'desc',
     accountUid: 'all',
     albumKey: 'all',
+    favoriteOnly: false,
+    categoryId: null,
     mediaSource: 'gallery',
     hideDuplicates: true,
     corrupted: 'all',
@@ -107,6 +109,30 @@ describe('MediaRepository.list', () => {
     expect(repo.list(listInput({ albumKey: 'highquality' })).files.map((f) => f.id)).toEqual([
       target
     ])
+  })
+
+  it('收藏与分类筛选只返回命中项', () => {
+    const repo = new MediaRepository(db, writer)
+    const category = Number(
+      db
+        .prepare(
+          "INSERT INTO categories(name, sort_order, is_system, created_at) VALUES ('角色', 1, 0, datetime('now'))"
+        )
+        .run().lastInsertRowid
+    )
+    const favorite = insertMedia({ is_favorite: 1 })
+    const categorized = insertMedia({ category_id: category })
+    const both = insertMedia({ is_favorite: 1, category_id: category })
+    insertMedia()
+
+    const ids = (overrides: Partial<MediaListInput>): number[] =>
+      repo
+        .list(listInput(overrides))
+        .files.map((file) => file.id)
+        .sort((x, y) => x - y)
+
+    expect(ids({ favoriteOnly: true })).toEqual([favorite, both].sort((x, y) => x - y))
+    expect(ids({ categoryId: category })).toEqual([categorized, both].sort((x, y) => x - y))
   })
 
   it('keyset 游标分页不重复不遗漏', () => {
@@ -250,6 +276,30 @@ describe('MediaRepository 写操作', () => {
     expect(repo.get(user)).toBeNull()
     expect(repo.get(root)).toBeNull()
     expect(repo.get(target)).not.toBeNull()
+  })
+
+  it('导入根软删与按前缀恢复：不误伤相邻目录、不复活用户删除', async () => {
+    const repo = new MediaRepository(db, writer)
+    const inside = insertMedia({ file_path: 'C:/Photos/a.jpg' })
+    const nested = insertMedia({ file_path: 'c:\\photos\\sub\\b.jpg' })
+    const sibling = insertMedia({ file_path: 'C:/Photos2/c.jpg' })
+    const userDeleted = insertMedia({
+      file_path: 'C:/Photos/user.jpg',
+      is_deleted: 1,
+      delete_origin: 'user'
+    })
+
+    expect(await repo.softDeleteByRootPath('C:\\Photos')).toBe(2)
+    expect(repo.get(inside)?.deleteOrigin).toBe('root')
+    expect(repo.get(nested)?.isDeleted).toBe(true)
+    expect(repo.get(sibling)?.isDeleted).toBe(false)
+    expect(repo.get(userDeleted)?.deleteOrigin).toBe('user')
+
+    expect(await repo.restoreByRootPath('C:/Photos')).toBe(2)
+    expect(repo.get(inside)?.isDeleted).toBe(false)
+    expect(repo.get(userDeleted)?.isDeleted).toBe(true)
+
+    expect(await repo.softDeleteByRootPath('C:/Photos')).toBe(2)
   })
 })
 

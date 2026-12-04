@@ -1,6 +1,10 @@
+import { useState } from 'react'
 import { ALBUM_KEYS, albumLabel } from '@shared/media/album-types'
+import type { CategoryDto } from '@shared/contracts/domains/categories'
 import { useGalleryViews } from '@shared/plugin-ui/contexts'
-import { IconRefresh, IconScan } from '@shared/plugin-ui/icons'
+import { IconFolder, IconRefresh, IconScan, IconStar } from '@shared/plugin-ui/icons'
+import { ImportRootsDialog } from './ImportRootsDialog'
+import { ScanDialog } from './ScanDialog'
 import type { GalleryQuery } from './use-gallery-media'
 import type { ScannerController } from './use-scanner'
 
@@ -32,6 +36,7 @@ interface GalleryToolbarProps {
   total: number | null
   onRefresh(): void
   scanner: ScannerController
+  categories: CategoryDto[]
 }
 
 export function GalleryToolbar({
@@ -40,9 +45,12 @@ export function GalleryToolbar({
   loadedCount,
   total,
   onRefresh,
-  scanner
+  scanner,
+  categories
 }: GalleryToolbarProps) {
   const { views, activeViewId, setActiveViewId } = useGalleryViews()
+  const [rootsOpen, setRootsOpen] = useState(false)
+  const [scanOpen, setScanOpen] = useState(false)
   const sortValue = `${query.sortBy}:${query.sortOrder}`
   const status = scanner.status
 
@@ -73,6 +81,33 @@ export function GalleryToolbar({
           </option>
         ))}
       </select>
+      <select
+        aria-label="分类"
+        value={query.categoryId == null ? '' : String(query.categoryId)}
+        onChange={(event) =>
+          onChange({ categoryId: event.target.value === '' ? null : Number(event.target.value) })
+        }
+        className={selectClass}
+      >
+        <option value="">全部分类</option>
+        {categories.map((category) => (
+          <option key={category.id} value={category.id}>
+            {category.name}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        title={query.favoriteOnly ? '显示全部' : '只看收藏'}
+        onClick={() => onChange({ favoriteOnly: !query.favoriteOnly })}
+        className={`flex h-8 w-8 items-center justify-center rounded-md border transition-colors ${
+          query.favoriteOnly
+            ? 'border-favorite text-favorite'
+            : 'border-[var(--border-strong)] text-ink-2 hover:bg-hover'
+        }`}
+      >
+        <IconStar size={14} fill={query.favoriteOnly ? 'currentColor' : 'none'} />
+      </button>
       <select
         aria-label="排序"
         value={sortValue}
@@ -109,7 +144,16 @@ export function GalleryToolbar({
         )}
         <button
           type="button"
-          onClick={() => (scanner.running ? scanner.stop() : scanner.start())}
+          title="导入目录"
+          onClick={() => setRootsOpen(true)}
+          className="flex h-8 items-center gap-1 rounded-md border border-[var(--border-strong)] px-2.5 text-xs text-ink-2 hover:bg-hover"
+        >
+          <IconFolder size={14} />
+          导入目录
+        </button>
+        <button
+          type="button"
+          onClick={() => (scanner.running ? scanner.stop() : setScanOpen(true))}
           className="flex h-8 items-center gap-1 rounded-md bg-accent px-3 text-xs text-white transition-opacity hover:opacity-90"
         >
           <IconScan size={14} />
@@ -142,6 +186,8 @@ export function GalleryToolbar({
           </div>
         )}
       </div>
+      {rootsOpen && <ImportRootsDialog scanner={scanner} onClose={() => setRootsOpen(false)} />}
+      {scanOpen && <ScanDialog scanner={scanner} onClose={() => setScanOpen(false)} />}
     </div>
   )
 }

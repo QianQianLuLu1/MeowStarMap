@@ -1,0 +1,217 @@
+import { useState } from 'react'
+import { invoke } from '@shared/plugin-sdk'
+import { IconClose, IconFolder } from '@shared/plugin-ui/icons'
+import { ConfirmDialog } from './ConfirmDialog'
+import { useImportRoots } from './use-import-roots'
+import type { ScannerController } from './use-scanner'
+
+interface ImportRootsDialogProps {
+  scanner: ScannerController
+  onClose(): void
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+export function ImportRootsDialog({ scanner, onClose }: ImportRootsDialogProps) {
+  const { roots, loading, error: loadError, reload } = useImportRoots()
+  const [manualPath, setManualPath] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [pendingRemove, setPendingRemove] = useState<string | null>(null)
+
+  const run = async (action: () => Promise<string | null>): Promise<void> => {
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const message = await action()
+      if (message) setNotice(message)
+      reload()
+    } catch (err: unknown) {
+      setError(messageOf(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const addRoot = (rootPath: string): void => {
+    const value = rootPath.trim()
+    if (!value) return
+    void run(async () => {
+      const result = await invoke('import:add-root', { rootPath: value })
+      setManualPath('')
+      if (!scanner.running) scanner.start({ roots: [value] })
+      const parts = [result.added ? '已添加目录并开始扫描' : '该目录已登记']
+      if (result.restored > 0) parts.push(`恢复 ${result.restored} 项`)
+      return parts.join('，')
+    })
+  }
+
+  const pickDirectory = (): void => {
+    void run(async () => {
+      const picked = await invoke('import:pick-directory', undefined)
+      if (!picked.path) return null
+      setManualPath(picked.path)
+      const result = await invoke('import:add-root', { rootPath: picked.path })
+      if (!scanner.running) scanner.start({ roots: [picked.path] })
+      const parts = [result.added ? '已添加目录并开始扫描' : '该目录已登记']
+      if (result.restored > 0) parts.push(`恢复 ${result.restored} 项`)
+      return parts.join('，')
+    })
+  }
+
+  const toggleRoot = (rootPath: string, enabled: boolean): void => {
+    void run(async () => {
+      await invoke('import:set-root-enabled', { rootPath, enabled })
+      return enabled ? '已启用，下次扫描纳入该目录' : '已停用，该目录不再参与扫描'
+    })
+  }
+
+  const removeRoot = (): void => {
+    if (!pendingRemove) return
+    const rootPath = pendingRemove
+    setPendingRemove(null)
+    void run(async () => {
+      const result = await invoke('import:remove-root', { rootPath, purgeRecords: true })
+      return result.softDeleted > 0
+        ? `已移除目录，${result.softDeleted} 项进入回收站「因移除导入源而隐藏」`
+        : '已移除目录'
+    })
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6"
+      role="dialog"
+      aria-modal="true"
+      onClick={onClose}
+    >
+      <div
+        className="flex max-h-[80vh] w-full max-w-2xl flex-col rounded-lg border border-line bg-surface p-5 shadow-xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-sm font-semibold text-ink">导入目录</h2>
+            <p className="mt-0.5 text-[11px] text-ink-3">
+              登记本地目录并纳入扫描（文件留在原位置，不做复制）。
+            </p>
+          </div>
+          <button
+            type="button"
+            title="关闭"
+            onClick={onClose}
+            className="flex h-8 w-8 items-center justify-center rounded text-ink-2 hover:bg-hover"
+          >
+            <IconClose size={16} />
+          </button>
+        </div>
+
+        <div className="mt-4 flex items-center gap-2">
+          <input
+            type="text"
+            value={manualPath}
+            placeholder="粘贴目录路径，或点右侧按钮选择"
+            onChange={(event) => setManualPath(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') addRoot(manualPath)
+            }}
+            className="h-8 min-w-0 flex-1 rounded-md border border-[var(--border-strong)] bg-surface px-2 text-xs text-ink outline-none focus:shadow-[var(--focus-ring)]"
+          />
+          <button
+            type="button"
+            disabled={busy || manualPath.trim() === ''}
+            onClick={() => addRoot(manualPath)}
+            className="h-8 shrink-0 rounded-md bg-accent px-3 text-xs text-white disabled:opacity-40"
+          >
+            添加
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={pickDirectory}
+            className="flex h-8 shrink-0 items-center gap-1 rounded-md border border-[var(--border-strong)] px-3 text-xs text-ink-2 hover:bg-hover disabled:opacity-40"
+          >
+            <IconFolder size={14} />
+            选择目录
+          </button>
+        </div>
+
+        {(loadError ?? error) && (
+          <div className="mt-3 rounded-md border border-danger/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-danger">
+            {loadError ?? error}
+          </div>
+        )}
+        {notice && <div className="mt-3 rounded-md bg-hover px-3 py-2 text-xs text-ink-2">{notice}</div>}
+
+        <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
+          {loading ? (
+            <p className="text-xs text-ink-3">加载中…</p>
+          ) : roots.length === 0 ? (
+            <p className="text-xs text-ink-3">尚未登记任何导入目录。</p>
+          ) : (
+            <ul className="space-y-1.5">
+              {roots.map((root) => (
+                <li
+                  key={root.rootPath}
+                  className="flex items-center gap-2 rounded-md border border-line px-3 py-2"
+                >
+                  <span className="min-w-0 flex-1 break-all text-xs text-ink-2">
+                    {root.rootPath}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => toggleRoot(root.rootPath, !root.enabled)}
+                    className={`shrink-0 rounded px-2 py-0.5 text-xs ${
+                      root.enabled
+                        ? 'text-accent-deep hover:bg-hover'
+                        : 'text-ink-3 hover:bg-hover'
+                    }`}
+                  >
+                    {root.enabled ? '已启用' : '已停用'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setPendingRemove(root.rootPath)}
+                    className="shrink-0 rounded px-2 py-0.5 text-xs text-ink-2 hover:bg-hover hover:text-danger"
+                  >
+                    移除
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <p className="mt-3 border-t border-line pt-2 text-[11px] leading-relaxed text-ink-3">
+          移除目录不会删除磁盘文件；属于该目录的媒体会进入回收站「因移除导入源而隐藏」分区，
+          清空回收站不会删除它们。重新添加同一目录会自动恢复。
+        </p>
+      </div>
+
+      {pendingRemove && (
+        <ConfirmDialog
+          title="移除导入目录"
+          confirmLabel="移除并隐藏媒体"
+          busy={busy}
+          description={
+            <>
+              <p className="break-all">{pendingRemove}</p>
+              <p className="mt-1.5">
+                该目录下的媒体将整批进入回收站「因移除导入源而隐藏」分区；磁盘文件保持不变，
+                清空回收站不会删除它们，重新添加同一目录会自动恢复。
+              </p>
+            </>
+          }
+          onConfirm={removeRoot}
+          onCancel={() => setPendingRemove(null)}
+        />
+      )}
+    </div>
+  )
+}

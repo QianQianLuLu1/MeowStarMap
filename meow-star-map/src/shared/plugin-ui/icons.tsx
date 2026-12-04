@@ -91,6 +91,23 @@ export function IconZoom(props: IconProps) {
   )
 }
 
+export function IconFolder(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
+    </Icon>
+  )
+}
+
+export function IconTag(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 11V4a1 1 0 0 1 1-1h7l10 10-8 8L3 11Z" />
+      <circle cx="7.5" cy="7.5" r="1.2" />
+    </Icon>
+  )
+}
+
 export function IconList(props: IconProps) {
   return (
     <Icon {...props}>

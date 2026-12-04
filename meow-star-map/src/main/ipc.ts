@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { ipcMain } from 'electron'
 import { z } from 'zod'
 import { channels, isKnownChannel, type ChannelName } from '../shared/contracts/index'
@@ -5,6 +6,7 @@ import type { PluginInstallResult } from '../shared/contracts/domains/plugins'
 import { CONTRACT_CALL } from '../shared/contracts/registry'
 import type { PluginManifest } from '../shared/plugin-kernel/manifest'
 import type { CategoriesRepository } from './database/repositories/categories-repository'
+import type { ImportRootRepository } from './database/repositories/import-root-repository'
 import type { MediaRepository } from './database/repositories/media-repository'
 import type { MediaLifecycleService } from './media/media-lifecycle'
 import type { HealthMonitor } from './plugins/health'
@@ -23,6 +25,7 @@ export interface DataServices {
   categories: CategoriesRepository
   scanner: ScannerManager
   lifecycle: MediaLifecycleService
+  importRoots: ImportRootRepository
 }
 
 export interface IpcDeps {
@@ -34,6 +37,12 @@ export interface IpcDeps {
   log: (message: string) => void
   /** 向所有渲染窗口广播契约事件（图库/回收站据此刷新） */
   notify: (event: string, payload: unknown) => void
+  /** 系统目录选择框；用户取消返回 null */
+  pickDirectory: () => Promise<string | null>
+}
+
+function normalizeRootPath(value: string): string {
+  return path.resolve(value.trim())
 }
 
 type ParsedInput<K extends ChannelName> = z.output<(typeof channels)[K]['input']>
@@ -117,6 +126,37 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
       const result = await deps.data.lifecycle.emptyTrash({ skipSystemTrash })
       deps.notify('media:updated', { reason: 'permanent-delete' })
       return result
+    }
+    case 'import:list-roots':
+      return {
+        roots: deps.data.importRoots.list().map((root) => ({
+          rootPath: root.rootPath,
+          enabled: !root.disabled
+        }))
+      }
+    case 'import:pick-directory':
+      return { path: await deps.pickDirectory() }
+    case 'import:add-root': {
+      const { rootPath } = input as ParsedInput<'import:add-root'>
+      const normalized = normalizeRootPath(rootPath)
+      const added = await deps.data.importRoots.add(normalized)
+      // 同一目录此前被移除过：按前缀把「因移除导入源而隐藏」的记录带回图库
+      const restored = await deps.data.media.restoreByRootPath(normalized)
+      deps.notify('media:updated', { reason: 'import-root' })
+      return { added, restored }
+    }
+    case 'import:remove-root': {
+      const { rootPath, purgeRecords } = input as ParsedInput<'import:remove-root'>
+      const normalized = normalizeRootPath(rootPath)
+      const softDeleted = purgeRecords ? await deps.data.media.softDeleteByRootPath(normalized) : 0
+      const removed = await deps.data.importRoots.remove(normalized)
+      deps.notify('media:updated', { reason: 'import-root' })
+      return { removed, softDeleted }
+    }
+    case 'import:set-root-enabled': {
+      const { rootPath, enabled } = input as ParsedInput<'import:set-root-enabled'>
+      await deps.data.importRoots.setDisabled(normalizeRootPath(rootPath), !enabled)
+      return { updated: true as const }
     }
     case 'categories:list':
       return deps.data.categories.list()

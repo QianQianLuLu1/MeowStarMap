@@ -63,7 +63,9 @@ export class ScannerManager extends EventEmitter<ScannerEvents> {
     private readonly db: SqliteDatabase,
     private readonly writer: DatabaseWorkerBridge,
     private readonly workerPath: string,
-    private readonly log: (message: string) => void = () => {}
+    private readonly log: (message: string) => void = () => {},
+    /** 额外扫描根（启用的导入目录）：每次扫描时读取，登记变更即时生效 */
+    private readonly extraRoots: () => string[] = () => []
   ) {
     super()
   }
@@ -73,7 +75,7 @@ export class ScannerManager extends EventEmitter<ScannerEvents> {
   }
 
   async detectRoots(customRoots: string[] = []): Promise<{ roots: Awaited<ReturnType<typeof detectRootCandidates>>; recommended: string[] }> {
-    const roots = await detectRootCandidates(customRoots)
+    const roots = await detectRootCandidates([...this.extraRoots(), ...customRoots])
     return {
       roots,
       recommended: roots.filter((root) => root.exists).map((root) => root.path)
@@ -83,7 +85,8 @@ export class ScannerManager extends EventEmitter<ScannerEvents> {
   async start(options: { incremental: boolean; roots?: string[] }): Promise<{ started: boolean }> {
     if (this.running) throw new Error('扫描正在进行中')
 
-    const candidates = await detectRootCandidates(options.roots ?? [])
+    // 启用的导入目录始终参与扫描；显式传入的根用于单目录导入/重扫
+    const candidates = await detectRootCandidates([...this.extraRoots(), ...(options.roots ?? [])])
     const roots = candidates.filter((candidate) => candidate.exists).map((candidate) => candidate.path)
     if (roots.length === 0) throw new Error('未找到可扫描的目录，请在设置中指定游戏或照片目录')
 

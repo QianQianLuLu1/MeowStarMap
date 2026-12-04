@@ -87,6 +87,17 @@ function placeholders(count: number): string {
   return new Array(count).fill('?').join(',')
 }
 
+/** LIKE 转义：路径中的 % _ \ 按字面量匹配 */
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`)
+}
+
+/** 导入根前缀模式（小写 + 正斜杠），与 SQL 侧的路径归一表达式配套 */
+function rootPrefixPattern(rootPath: string): string {
+  const normalized = rootPath.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
+  return `${escapeLike(normalized)}/%`
+}
+
 function parseTags(tags: string | null): string[] {
   if (!tags) return []
   try {
@@ -179,6 +190,11 @@ export class MediaRepository {
     if (input.albumKey !== 'all') {
       where.push('album_key = ?')
       params.push(input.albumKey)
+    }
+    if (input.favoriteOnly) where.push('is_favorite = 1')
+    if (input.categoryId !== null) {
+      where.push('category_id = ?')
+      params.push(input.categoryId)
     }
     if (input.hideDuplicates && input.scope !== 'trash') {
       where.push('is_duplicate = 0')
@@ -328,6 +344,27 @@ export class MediaRepository {
       affected += result.changes
     }
     return affected
+  }
+
+  /**
+   * 移除导入源触发的整批软删：只命中未删除行，用户已删的记录保持原状。
+   * 来源标记为 'root'，重扫/重新添加该目录时可复位，且不参与「清空回收站」。
+   */
+  async softDeleteByRootPath(rootPath: string): Promise<number> {
+    const result = await this.writer.execute(
+      `UPDATE media_files SET is_deleted = 1, deleted_at = ?, delete_origin = 'root', updated_at = ? WHERE LOWER(REPLACE(file_path, '\\', '/')) LIKE ? ESCAPE '\\' AND is_deleted = 0`,
+      [nowIso(), nowIso(), rootPrefixPattern(rootPath)]
+    )
+    return result.changes
+  }
+
+  /** 重新添加导入源时按前缀复位 root 来源记录；绝不复活用户主动删除的记录 */
+  async restoreByRootPath(rootPath: string): Promise<number> {
+    const result = await this.writer.execute(
+      `UPDATE media_files SET is_deleted = 0, deleted_at = NULL, delete_origin = NULL, updated_at = ? WHERE LOWER(REPLACE(file_path, '\\', '/')) LIKE ? ESCAPE '\\' AND is_deleted = 1 AND delete_origin = 'root'`,
+      [nowIso(), rootPrefixPattern(rootPath)]
+    )
+    return result.changes
   }
 
   /** 彻底删除前的幂等标记：已在回收站的行原样保留，仅补齐来源与时间 */

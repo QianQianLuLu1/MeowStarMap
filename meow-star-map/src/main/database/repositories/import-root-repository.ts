@@ -44,11 +44,13 @@ export class ImportRootRepository {
       .map((row) => row.root_path)
   }
 
-  async add(rootPath: string): Promise<void> {
-    await this.writer.execute(
+  /** 登记导入根；已存在时返回 false（供界面区分「新增」与「已登记」） */
+  async add(rootPath: string): Promise<boolean> {
+    const result = await this.writer.execute(
       "INSERT OR IGNORE INTO import_roots(root_path, created_at, disabled) VALUES (?, datetime('now'), 0)",
       [rootPath]
     )
+    return result.changes > 0
   }
 
   async setDisabled(rootPath: string, disabled: boolean): Promise<void> {
@@ -59,10 +61,11 @@ export class ImportRootRepository {
     if (result.changes === 0) throw new Error('导入根不存在')
   }
 
-  async remove(rootPath: string): Promise<void> {
+  async remove(rootPath: string): Promise<boolean> {
     const result = await this.writer.execute('DELETE FROM import_roots WHERE root_path = ?', [
       rootPath
     ])
     if (result.changes === 0) throw new Error('导入根不存在')
+    return true
   }
 }

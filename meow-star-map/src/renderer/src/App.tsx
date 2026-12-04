@@ -21,7 +21,9 @@ import {
   IconList,
   IconPalette,
   IconSettings,
-  IconStar
+  IconStar,
+  IconTag,
+  IconTrash
 } from '@shared/plugin-ui/icons'
 import type { PluginInfo } from '@shared/contracts/domains/plugins'
 import { BUILTIN_RENDERER_PLUGINS } from './builtin-registry'
@@ -137,6 +139,8 @@ function readSidebarCollapsed(): boolean {
 
 function entryIcon(pageId: string): ReactNode {
   if (pageId === 'core:gallery') return <IconGallery size={20} />
+  if (pageId === 'core:categories') return <IconTag size={20} />
+  if (pageId === 'core:trash') return <IconTrash size={20} />
   if (pageId === 'core:settings.plugins') return <IconSettings size={20} />
   if (pageId === 'core:settings.appearance') return <IconPalette size={20} />
   if (pageId.startsWith('extension:')) return <IconStar size={20} />

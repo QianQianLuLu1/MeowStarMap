@@ -5,6 +5,7 @@ import { DatabaseManager, resolveDatabasePath } from './database/connection'
 import { CategoriesRepository } from './database/repositories/categories-repository'
 import { MediaRepository } from './database/repositories/media-repository'
 import { DatabaseWorkerBridge } from './database/worker/database-worker-bridge'
+import { ImportRootRepository } from './database/repositories/import-root-repository'
 import { registerContractHandlers, type DataServices, type PluginServices } from './ipc'
 import { MediaLifecycleService } from './media/media-lifecycle'
 import { registerMediaProtocol, registerMediaSchemePrivileges } from './media/protocol'
@@ -96,11 +97,13 @@ app.whenReady().then(async () => {
   const thumbnails = new ThumbnailService(path.join(app.getPath('userData'), 'thumbnails'), log)
   registerMediaProtocol({ db: database.db, thumbnails, log })
 
+  const importRoots = new ImportRootRepository(database.db, writeBridge)
   const scanner = new ScannerManager(
     database.db,
     writeBridge,
     path.join(__dirname, 'scan-worker.js'),
-    log
+    log,
+    () => importRoots.listActivePaths()
   )
   const broadcast = (event: string, payload: unknown): void => {
     for (const win of BrowserWindow.getAllWindows()) {
@@ -124,7 +127,8 @@ app.whenReady().then(async () => {
     media,
     categories: new CategoriesRepository(database.db, writeBridge),
     scanner,
-    lifecycle
+    lifecycle,
+    importRoots
   }
 
   let shuttingDown = false
@@ -209,7 +213,24 @@ app.whenReady().then(async () => {
     }
   })
 
-  registerContractHandlers({ host, monitor, plugins, data, log, notify: broadcast })
+  registerContractHandlers({
+    host,
+    monitor,
+    plugins,
+    data,
+    log,
+    notify: broadcast,
+    pickDirectory: async () => {
+      const options = {
+        title: '选择要纳入图库的目录',
+        properties: ['openDirectory' as const]
+      }
+      const result = mainWindow
+        ? await dialog.showOpenDialog(mainWindow, options)
+        : await dialog.showOpenDialog(options)
+      return result.canceled ? null : (result.filePaths[0] ?? null)
+    }
+  })
 
   mainWindow = createWindow()
 

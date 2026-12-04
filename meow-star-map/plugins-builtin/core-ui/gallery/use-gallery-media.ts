@@ -11,6 +11,10 @@ export interface GalleryQuery {
   scope?: 'all' | 'trash'
   /** 回收站来源分区（仅 scope='trash' 生效） */
   trashOrigin?: 'all' | 'user' | 'root'
+  /** 只看收藏 */
+  favoriteOnly?: boolean
+  /** 只看指定用户分类；null = 不筛选 */
+  categoryId?: number | null
 }
 
 const PAGE_SIZE = 200
@@ -26,6 +30,8 @@ export interface GalleryMediaState {
   loadMore(): void
   reload(): void
   toggleFavorite(file: MediaFileDto): void
+  /** 局部替换单条记录（分类等即时生效场景，避免整页重载丢滚动位置） */
+  patchFile(id: number, patch: Partial<MediaFileDto>): void
 }
 
 function messageOf(error: unknown): string {
@@ -49,7 +55,9 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
   const { mediaSource, albumKey, sortBy, sortOrder } = query
   const scope = query.scope ?? 'all'
   const trashOrigin = query.trashOrigin ?? 'all'
-  const queryKey = `${mediaSource}|${albumKey}|${sortBy}|${sortOrder}|${scope}|${trashOrigin}`
+  const favoriteOnly = query.favoriteOnly ?? false
+  const categoryId = query.categoryId ?? null
+  const queryKey = `${mediaSource}|${albumKey}|${sortBy}|${sortOrder}|${scope}|${trashOrigin}|${favoriteOnly}|${categoryId ?? 'all'}`
 
   useEffect(() => {
     let cancelled = false
@@ -64,7 +72,9 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
       sortBy,
       sortOrder,
       scope,
-      trashOrigin
+      trashOrigin,
+      favoriteOnly,
+      categoryId
     })
       .then((result) => {
         if (cancelled) return
@@ -87,7 +97,7 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
     return () => {
       cancelled = true
     }
-  }, [queryKey, mediaSource, albumKey, sortBy, sortOrder, scope, trashOrigin, reloadToken])
+  }, [queryKey, mediaSource, albumKey, sortBy, sortOrder, scope, trashOrigin, favoriteOnly, categoryId, reloadToken])
 
   // 扫描入库/后台变更后自动刷新首屏（300ms 合并连续事件）
   useEffect(() => {
@@ -119,6 +129,8 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
       sortOrder,
       scope,
       trashOrigin,
+      favoriteOnly,
+      categoryId,
       cursor
     })
       .then((result) => {
@@ -135,9 +147,13 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
         loadingRef.current = false
         setLoadingMore(false)
       })
-  }, [mediaSource, albumKey, sortBy, sortOrder, scope, trashOrigin])
+  }, [mediaSource, albumKey, sortBy, sortOrder, scope, trashOrigin, favoriteOnly, categoryId])
 
   const reload = useCallback(() => setReloadToken((token) => token + 1), [])
+
+  const patchFile = useCallback((id: number, patch: Partial<MediaFileDto>) => {
+    setFiles((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)))
+  }, [])
 
   const toggleFavorite = useCallback(
     (file: MediaFileDto) => {
@@ -167,6 +183,7 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
     error,
     loadMore,
     reload,
-    toggleFavorite
+    toggleFavorite,
+    patchFile
   }
 }

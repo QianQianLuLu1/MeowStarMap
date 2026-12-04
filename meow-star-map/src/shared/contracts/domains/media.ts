@@ -75,6 +75,10 @@ export const mediaListInput = z.object({
   accountUid: z.string().min(1).max(64).default('all'),
   /** 'all' 或稳定相册键 */
   albumKey: z.string().min(1).max(160).default('all'),
+  /** 只看收藏 */
+  favoriteOnly: z.boolean().default(false),
+  /** 只看指定用户分类；null = 不按分类筛选 */
+  categoryId: positiveId.nullable().default(null),
   /** gallery = 旧版主图库口径（排除启动器缓存，即非 launcher）；all = 不筛来源 */
   mediaSource: z.enum(['all', 'gallery', ...MEDIA_SOURCES]).default('gallery'),
   hideDuplicates: z.boolean().default(true),

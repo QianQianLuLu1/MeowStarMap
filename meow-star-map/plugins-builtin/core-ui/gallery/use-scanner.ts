@@ -2,11 +2,18 @@ import { useCallback, useEffect, useState } from 'react'
 import type { ScanComplete, ScannerStatus } from '@shared/contracts/domains/scanner'
 import { invoke } from '@shared/plugin-sdk'
 
+export interface ScannerStartOptions {
+  /** 只扫描这些根；缺省为全部根（游戏根 + 启用的导入目录） */
+  roots?: string[]
+  /** false = 全量重扫（重新比对所有文件，不清库），默认增量 */
+  incremental?: boolean
+}
+
 export interface ScannerController {
   status: ScannerStatus | null
   running: boolean
   lastResult: ScanComplete | null
-  start(): void
+  start(options?: ScannerStartOptions): void
   stop(): void
 }
 
@@ -43,9 +50,13 @@ export function useScanner(): ScannerController {
     }
   }, [])
 
-  const start = useCallback(() => {
+  const start = useCallback((options?: ScannerStartOptions) => {
     setLastResult(null)
-    invoke('scanner:start', { incremental: true }).catch((err: unknown) => {
+    const payload: { incremental: boolean; roots?: string[] } = {
+      incremental: options?.incremental ?? true
+    }
+    if (options?.roots && options.roots.length > 0) payload.roots = options.roots
+    invoke('scanner:start', payload).catch((err: unknown) => {
       setLastResult({
         success: false,
         message: err instanceof Error ? err.message : String(err),

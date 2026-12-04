@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import { categoriesChannels } from './domains/categories'
 import { healthChannels } from './domains/health'
+import { importChannels } from './domains/import'
 import { mediaChannels } from './domains/media'
 import { pluginsChannels } from './domains/plugins'
 import { scannerChannels } from './domains/scanner'
@@ -12,7 +13,8 @@ export const channels = {
   ...healthChannels,
   ...mediaChannels,
   ...categoriesChannels,
-  ...scannerChannels
+  ...scannerChannels,
+  ...importChannels
 } satisfies Record<string, ChannelContract<z.ZodType, z.ZodType>>
 
 export type ChannelName = keyof typeof channels

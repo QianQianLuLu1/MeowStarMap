@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
+import type { CategoryDto } from '@shared/contracts/domains/categories'
 import { albumLabel } from '@shared/media/album-types'
 import { formatDateTime, formatFileSize } from '@shared/media/format'
 import { photoUrl } from '@shared/media/media-url'
@@ -28,6 +29,9 @@ interface DetailOverlayProps {
   onToggleFavorite?(): void
   /** 移到回收站；不传则不显示删除入口 */
   onDelete?(): void
+  /** 分类赋值；不传则不显示分类选择 */
+  categories?: CategoryDto[]
+  onSetCategory?(categoryId: number | null): void
 }
 
 function InfoRow({ label, value }: { label: string; value: string }) {
@@ -47,7 +51,9 @@ export function DetailOverlay({
   onNext,
   onClose,
   onToggleFavorite,
-  onDelete
+  onDelete,
+  categories,
+  onSetCategory
 }: DetailOverlayProps) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -158,6 +164,26 @@ export function DetailOverlay({
               </button>
             )}
           </div>
+        )}
+        {onSetCategory && (
+          <label className="mt-3 flex items-center justify-between gap-3 text-xs">
+            <span className="shrink-0 text-ink-3">分类</span>
+            <select
+              aria-label="分类"
+              value={file.categoryId ?? ''}
+              onChange={(event) =>
+                onSetCategory(event.target.value === '' ? null : Number(event.target.value))
+              }
+              className="h-7 min-w-0 flex-1 rounded-md border border-[var(--border-strong)] bg-surface px-2 text-xs text-ink outline-none"
+            >
+              <option value="">未分类</option>
+              {(categories ?? []).map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         <div className="mt-4 border-t border-line pt-2">
           <InfoRow label="相册" value={albumLabel(file.albumKey)} />
