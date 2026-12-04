@@ -7,7 +7,7 @@ import type { PageId } from '../auth/rbac'
 const props = defineProps<{ page: PageId }>()
 const emit = defineEmits<{ (e: 'update:page', page: PageId): void }>()
 
-const { user, navGroups, logout } = useAuthStore()
+const { user, homeItem, navGroups, logout } = useAuthStore()
 
 const ROLE_LABEL: Record<string, string> = {
   admin: '管理员',
@@ -28,8 +28,7 @@ function onCommand(command: string): void {
 
 const currentTitle = computed(
   () =>
-    navGroups.value
-      .flatMap((group) => group.items)
+    [...(homeItem.value ? [homeItem.value] : []), ...navGroups.value.flatMap((group) => group.items)]
       .find((item) => item.id === props.page)?.label ?? ''
 )
 </script>
@@ -48,6 +47,12 @@ const currentTitle = computed(
         class="layout-menu"
         @select="onSelect"
       >
+        <el-menu-item
+          v-if="homeItem"
+          :index="homeItem.id"
+        >
+          {{ homeItem.label }}
+        </el-menu-item>
         <el-sub-menu
           v-for="group in navGroups"
           :key="group.title"

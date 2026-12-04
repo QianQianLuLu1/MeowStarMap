@@ -2,6 +2,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { api, ApiError, type AdminUser, type MeResponse } from '../api/client'
 import {
   abilityFromRules,
+  visibleHomeItem,
   visibleNavGroups,
   type Actions,
   type AppAbility,
@@ -12,6 +13,7 @@ const status = ref<'loading' | 'anonymous' | 'authenticated'>('loading')
 const user = ref<AdminUser | null>(null)
 // CASL 能力是类实例，深层 ref 解包会破坏其类型，必须用 shallowRef
 const ability = shallowRef<AppAbility | null>(null)
+const homeItem = computed(() => (ability.value ? visibleHomeItem(ability.value) : null))
 const navGroups = computed(() => (ability.value ? visibleNavGroups(ability.value) : []))
 
 function can(action: Actions, subject: Subjects): boolean {
@@ -48,5 +50,5 @@ async function logout(): Promise<void> {
 }
 
 export function useAuthStore() {
-  return { status, user, ability, navGroups, can, refresh, login, logout }
+  return { status, user, ability, homeItem, navGroups, can, refresh, login, logout }
 }

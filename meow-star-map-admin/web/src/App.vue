@@ -3,17 +3,19 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { Loading } from '@element-plus/icons-vue'
 import AppLayout from './components/AppLayout.vue'
 import LoginPage from './pages/LoginPage.vue'
+import MetricsPage from './pages/MetricsPage.vue'
 import RolesPage from './pages/RolesPage.vue'
 import UsersPage from './pages/UsersPage.vue'
 import { useAuthStore } from './auth/store'
-import type { PageId } from './auth/rbac'
+import { HOME_PAGE_ID, type PageId } from './auth/rbac'
 
-const { status, navGroups, refresh } = useAuthStore()
-const page = ref<PageId>('users')
+const { status, homeItem, navGroups, refresh } = useAuthStore()
+const page = ref<PageId>(HOME_PAGE_ID)
 
-const visiblePages = computed(() =>
-  navGroups.value.flatMap((group) => group.items.map((item) => item.id))
-)
+const visiblePages = computed(() => [
+  ...(homeItem.value ? [homeItem.value.id] : []),
+  ...navGroups.value.flatMap((group) => group.items.map((item) => item.id))
+])
 const currentVisible = computed(() => visiblePages.value.includes(page.value))
 const hasMenu = computed(() => visiblePages.value.length > 0)
 
@@ -49,8 +51,9 @@ watch(
   >
     <el-empty
       v-if="!hasMenu"
-      description="当前账号没有系统管理权限"
+      description="当前账号没有后台访问权限"
     />
+    <MetricsPage v-else-if="currentVisible && page === 'metrics'" />
     <UsersPage v-else-if="currentVisible && page === 'users'" />
     <RolesPage v-else-if="currentVisible && page === 'roles'" />
   </AppLayout>
