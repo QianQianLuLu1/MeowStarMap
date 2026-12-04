@@ -30,6 +30,14 @@ export interface DataServices {
   importRoots: ImportRootRepository
 }
 
+export interface WindowControlServices {
+  minimize(): void
+  /** 切换最大化并返回切换后的状态 */
+  toggleMaximize(): boolean
+  close(): void
+  isMaximized(): boolean
+}
+
 export interface IpcDeps {
   host: PluginHost
   monitor: HealthMonitor
@@ -47,6 +55,8 @@ export interface IpcDeps {
   updateSources: UpdateSourceRegistry
   /** 检查/下载/安装更新（元数据拉取与校验都在主进程） */
   updater: Updater
+  /** 自绘标题栏的窗口控制 */
+  windowControl: WindowControlServices
 }
 
 function normalizeRootPath(value: string): string {
@@ -57,6 +67,16 @@ type ParsedInput<K extends ChannelName> = z.output<(typeof channels)[K]['input']
 
 async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise<unknown> {
   switch (channel) {
+    case 'window:get-state':
+      return { maximized: deps.windowControl.isMaximized() }
+    case 'window:minimize':
+      deps.windowControl.minimize()
+      return { ok: true as const }
+    case 'window:toggle-maximize':
+      return { maximized: deps.windowControl.toggleMaximize() }
+    case 'window:close':
+      deps.windowControl.close()
+      return { ok: true as const }
     case 'plugins:list':
       return deps.host.list()
     case 'plugins:set-enabled': {
@@ -176,6 +196,11 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
     case 'update:set-source': {
       const { sourceId } = input as ParsedInput<'update:set-source'>
       await deps.updateSources.setCurrent(sourceId)
+      return { updated: true as const }
+    }
+    case 'update:set-feed-url': {
+      const { sourceId, feedUrl } = input as ParsedInput<'update:set-feed-url'>
+      await deps.updateSources.setFeedUrl(sourceId, feedUrl)
       return { updated: true as const }
     }
     case 'update:check':

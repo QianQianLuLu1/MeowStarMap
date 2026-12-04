@@ -151,4 +151,12 @@ describe('Updater', () => {
     expect(result.status).toBe('available')
     expect(result.sourceId).toBe('github')
   })
+
+  it('可配置源未填写地址时拒绝检查', async () => {
+    const { updater } = makeUpdater(makeFetch({}), {
+      sourceId: () => 'custom',
+      pluginFeedUrl: () => null
+    })
+    await expect(updater.check()).rejects.toThrow(/尚未配置地址/)
+  })
 })

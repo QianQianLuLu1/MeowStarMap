@@ -7,6 +7,7 @@ import { mediaChannels } from './domains/media'
 import { pluginsChannels } from './domains/plugins'
 import { scannerChannels } from './domains/scanner'
 import { updateChannels } from './domains/update'
+import { windowChannels } from './domains/window'
 import type { ChannelContract } from './registry'
 
 /** 契约通道总表（新增域时在此汇总；键即通道名） */
@@ -18,7 +19,8 @@ export const channels = {
   ...scannerChannels,
   ...importChannels,
   ...appChannels,
-  ...updateChannels
+  ...updateChannels,
+  ...windowChannels
 } satisfies Record<string, ChannelContract<z.ZodType, z.ZodType>>
 
 export type ChannelName = keyof typeof channels

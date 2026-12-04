@@ -74,13 +74,19 @@ export class Updater {
     const sourceId = this.deps.sourceId()
     const currentVersion = this.deps.currentVersion
 
-    const feedUrl =
-      sourceId === BUILTIN_UPDATE_SOURCE_ID
-        ? await resolveAtomGitFeedUrl(this.fetchImpl)
-        : this.deps.pluginFeedUrl(sourceId)
-    if (!feedUrl) {
-      this.pending = null
-      return { sourceId, currentVersion, status: 'no-release' }
+    let feedUrl: string | null
+    if (sourceId === BUILTIN_UPDATE_SOURCE_ID) {
+      feedUrl = await resolveAtomGitFeedUrl(this.fetchImpl)
+      if (!feedUrl) {
+        this.pending = null
+        return { sourceId, currentVersion, status: 'no-release' }
+      }
+    } else {
+      feedUrl = this.deps.pluginFeedUrl(sourceId)
+      if (!feedUrl) {
+        this.pending = null
+        throw new Error('该更新源尚未配置地址，请先在「关于」中填写')
+      }
     }
 
     const response = await this.fetchImpl(feedUrl, {

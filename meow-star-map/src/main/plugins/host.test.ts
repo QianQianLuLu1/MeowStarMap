@@ -18,6 +18,7 @@ class MemoryStore {
 
 const CORE = 'meow-star-map.core-ui'
 const EXT = 'meow-star-map.example-extension'
+const CUSTOM_SOURCE = 'meow-star-map.custom-update-source'
 const THIRD = 'com.example.third-party'
 
 function thirdPartyManifest(overrides: Partial<PluginManifest> = {}): PluginManifest {
@@ -49,7 +50,7 @@ describe('PluginHost', () => {
   it('内置插件默认全部启用，core-ui 恒启用', () => {
     const { host } = createHost()
     const list = host.list()
-    expect(list.map((p) => p.name)).toEqual([CORE, EXT])
+    expect(list.map((p) => p.name)).toEqual([CORE, EXT, CUSTOM_SOURCE])
     expect(list.every((p) => p.enabled)).toBe(true)
     expect(list.every((p) => p.builtin)).toBe(true)
   })

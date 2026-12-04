@@ -95,9 +95,16 @@ export class PluginHost {
     plugin: string
     id: string
     label: string
-    feedUrl: string
+    feedUrl?: string
+    configurable: boolean
   }> {
-    const providers: Array<{ plugin: string; id: string; label: string; feedUrl: string }> = []
+    const providers: Array<{
+      plugin: string
+      id: string
+      label: string
+      feedUrl?: string
+      configurable: boolean
+    }> = []
     for (const [name, manifest] of this.manifests) {
       if (!this.buildInfo(manifest).enabled) continue
       for (const provider of manifest.updateProviders ?? []) {

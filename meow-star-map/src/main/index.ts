@@ -31,6 +31,10 @@ const BUILTIN_NAMES = new Set(BUILTIN_PLUGINS.map((manifest) => manifest.name))
 
 registerMediaSchemePrivileges()
 
+// Chromium 平滑滚轮只对 Chrome 品牌构建默认开启，Electron 需要显式打开；
+// 否则滚轮一格就是一次瞬移，滚动观感像低帧率
+app.commandLine.appendSwitch('enable-smooth-scrolling')
+
 // 未打包运行（dev/冒烟）与正式安装版隔离 userData：
 // 已安装旧版的 userData 同名（%APPDATA%/meow-star-map），调试不得写入其目录
 if (!app.isPackaged) {
@@ -51,8 +55,13 @@ function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1200,
     height: 800,
+    minWidth: 960,
+    minHeight: 640,
+    // 顶部完全自绘：去掉系统边框与系统标题栏，窗控走 window:* 契约
+    frame: false,
     show: false,
     autoHideMenuBar: true,
+    backgroundColor: '#f5f5f5',
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -62,11 +71,23 @@ function createWindow(): BrowserWindow {
   })
 
   win.on('ready-to-show', () => win.show())
+  win.on('maximize', () => {
+    win.webContents.send(CONTRACT_EVENT, 'window:state', { maximized: true })
+  })
+  win.on('unmaximize', () => {
+    win.webContents.send(CONTRACT_EVENT, 'window:state', { maximized: false })
+  })
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null
   })
   win.webContents.on('console-message', (event) => {
     if (SMOKE) log(`[renderer] ${String(event.message)}`)
+  })
+  win.webContents.on('did-fail-load', (_event, code, description, url) => {
+    log(`[renderer] load failed ${code} ${description} ${url}`)
+  })
+  win.webContents.on('render-process-gone', (_event, details) => {
+    log(`[renderer] process gone: ${details.reason}`)
   })
   win.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url)
@@ -268,7 +289,18 @@ app.whenReady().then(async () => {
       arch: process.arch
     },
     updateSources,
-    updater
+    updater,
+    windowControl: {
+      minimize: () => mainWindow?.minimize(),
+      toggleMaximize: () => {
+        if (!mainWindow) return false
+        if (mainWindow.isMaximized()) mainWindow.unmaximize()
+        else mainWindow.maximize()
+        return mainWindow.isMaximized()
+      },
+      close: () => mainWindow?.close(),
+      isMaximized: () => mainWindow?.isMaximized() ?? false
+    }
   })
 
   mainWindow = createWindow()

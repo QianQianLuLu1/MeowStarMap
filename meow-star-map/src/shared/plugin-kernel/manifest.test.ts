@@ -73,6 +73,48 @@ describe('validateManifest', () => {
   })
 })
 
+describe('updateProviders', () => {
+  const base = {
+    name: 'meow-star-map.custom-source',
+    version: '0.1.0',
+    kind: 'extension',
+    type: 'renderer',
+    engines: { meowStarMap: '^0.1.0' },
+    slots: []
+  }
+  const withProviders = (updateProviders: unknown) =>
+    validateManifest({ ...base, updateProviders })
+
+  it('接受固定 feedUrl，configurable 默认 false', () => {
+    const manifest = withProviders([
+      { id: 'github', label: 'GitHub', feedUrl: 'https://example.com/latest.yml' }
+    ])
+    expect(manifest.updateProviders?.[0]).toMatchObject({
+      id: 'github',
+      feedUrl: 'https://example.com/latest.yml',
+      configurable: false
+    })
+  })
+
+  it('允许 configurable 源不声明地址', () => {
+    const manifest = withProviders([{ id: 'custom', label: '自定义', configurable: true }])
+    expect(manifest.updateProviders?.[0]).toMatchObject({ id: 'custom', configurable: true })
+  })
+
+  it('既无 feedUrl 又非 configurable 时拒绝', () => {
+    expect(() => withProviders([{ id: 'custom', label: '自定义' }])).toThrow()
+  })
+
+  it('拒绝 http 地址与内置 id', () => {
+    expect(() =>
+      withProviders([{ id: 'github', label: 'GitHub', feedUrl: 'http://example.com/latest.yml' }])
+    ).toThrow()
+    expect(() =>
+      withProviders([{ id: 'atomgit', label: '冒名', configurable: true }])
+    ).toThrow()
+  })
+})
+
 describe('satisfiesEngine', () => {
   it('^ 约束：同主版本且不低于', () => {
     expect(satisfiesEngine('^0.1.0', '0.1.0')).toBe(true)

@@ -33,6 +33,6 @@ describe('扫描契约与事件表', () => {
     expect(isKnownEvent('scanner:complete')).toBe(true)
     expect(isKnownEvent('nope')).toBe(false)
     expect(isKnownEvent('toString')).toBe(false)
-    expect(Object.keys(contractEvents)).toHaveLength(3)
+    expect(Object.keys(contractEvents)).toHaveLength(4)
   })
 })

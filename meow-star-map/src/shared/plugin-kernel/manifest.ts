@@ -22,6 +22,7 @@ export const BUILTIN_UPDATE_SOURCE_ID = 'atomgit'
 /**
  * 插件声明的更新源：只提供 feed 描述符，元数据拉取/版本比较/安装包校验由主进程完成。
  * 插件无法指定任意安装包地址——`feedUrl` 必须是 https 的更新元数据地址。
+ * `configurable=true` 表示地址可留空，由用户在「关于」页填写（持久化覆盖声明值）。
  */
 export const updateProviderSchema = z
   .object({
@@ -33,8 +34,15 @@ export const updateProviderSchema = z
       .string()
       .url()
       .refine((value) => value.startsWith('https://'), '更新源地址必须使用 https')
+      .optional(),
+    /** 允许用户自定义地址（manifest 里的 feedUrl 仅作为初始值） */
+    configurable: z.boolean().default(false)
   })
   .strict()
+  .refine(
+    (provider) => provider.feedUrl !== undefined || provider.configurable,
+    '更新源必须声明 feedUrl，或设置 configurable 允许用户填写地址'
+  )
 
 export type UpdateProviderDeclaration = z.infer<typeof updateProviderSchema>
 

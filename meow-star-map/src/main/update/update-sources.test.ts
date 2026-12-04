@@ -41,11 +41,17 @@ describe('UpdateSourceRegistry', () => {
     expect(registry.currentId()).toBe('atomgit')
   })
 
-  it('插件声明的源追加在内置源之后，并带来源插件名', () => {
+  it('插件声明的源追加在内置源之后，并带来源插件名与地址', () => {
     const registry = new UpdateSourceRegistry(makeSettings(), hostWith([githubProvider]))
     expect(registry.list()).toEqual([
       { id: 'atomgit', label: 'AtomGit', origin: 'builtin' },
-      { id: 'github', label: 'GitHub', origin: 'plugin', plugin: 'acme.github-updates' }
+      {
+        id: 'github',
+        label: 'GitHub',
+        origin: 'plugin',
+        plugin: 'acme.github-updates',
+        feedUrl: githubProvider.feedUrl
+      }
     ])
   })
 
@@ -81,5 +87,51 @@ describe('UpdateSourceRegistry', () => {
     expect(registry.currentId()).toBe('github')
 
     await expect(registry.setCurrent('missing')).rejects.toThrow('未知更新源')
+  })
+
+  it('可配置源允许填写地址并覆盖声明值', async () => {
+    const customProvider: PluginUpdateProvider = {
+      plugin: 'meow-star-map.custom-update-source',
+      id: 'custom',
+      label: '自定义地址',
+      configurable: true
+    }
+    const settings = makeSettings()
+    const registry = new UpdateSourceRegistry(settings, hostWith([customProvider]))
+
+    expect(registry.list()[1]).toMatchObject({ id: 'custom', configurable: true })
+    expect(registry.feedUrlOf('custom')).toBeNull()
+
+    await registry.setFeedUrl('custom', 'https://updates.example.com/latest.yml')
+    expect(registry.feedUrlOf('custom')).toBe('https://updates.example.com/latest.yml')
+    expect(settings.values.get('update.feed.custom')).toBe('https://updates.example.com/latest.yml')
+
+    await registry.setFeedUrl('custom', '')
+    expect(registry.feedUrlOf('custom')).toBeNull()
+  })
+
+  it('自定义地址仅接受 https，非可配置源与内置源不可写', async () => {
+    const customProvider: PluginUpdateProvider = {
+      plugin: 'meow-star-map.custom-update-source',
+      id: 'custom',
+      label: '自定义地址',
+      configurable: true
+    }
+    const registry = new UpdateSourceRegistry(makeSettings(), hostWith([customProvider]))
+
+    await expect(registry.setFeedUrl('custom', 'http://example.com/latest.yml')).rejects.toThrow(
+      /https/
+    )
+    await expect(registry.setFeedUrl('custom', 'https://localhost/latest.yml')).rejects.toThrow(
+      /https/
+    )
+
+    const fixed = new UpdateSourceRegistry(makeSettings(), hostWith([githubProvider]))
+    await expect(fixed.setFeedUrl('github', 'https://example.com/x.yml')).rejects.toThrow(
+      '不支持自定义地址'
+    )
+    await expect(fixed.setFeedUrl('atomgit', 'https://example.com/x.yml')).rejects.toThrow(
+      '不可修改'
+    )
   })
 })

@@ -10,7 +10,8 @@ export const CONTRACT_EVENT = 'contract:event'
 export const CONTRACT_EVENT_NAMES = [
   'scanner:progress',
   'scanner:complete',
-  'media:updated'
+  'media:updated',
+  'window:state'
 ] as const
 
 export type ContractEventName = (typeof CONTRACT_EVENT_NAMES)[number]

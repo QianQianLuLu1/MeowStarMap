@@ -6,12 +6,18 @@ import type { ThumbnailQuality, ThumbnailService } from './thumbnail-service'
 
 export const MEDIA_SCHEME = 'media'
 
-/** 必须在 app ready 之前调用 */
+/** 必须在 app ready 之前调用；corsEnabled 让渲染层能对底图做 canvas 取样（亮度自适应） */
 export function registerMediaSchemePrivileges(): void {
   protocol.registerSchemesAsPrivileged([
     {
       scheme: MEDIA_SCHEME,
-      privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true }
+      privileges: {
+        standard: true,
+        secure: true,
+        supportFetchAPI: true,
+        stream: true,
+        corsEnabled: true
+      }
     }
   ])
 }

@@ -9,7 +9,8 @@ export type { ContractEventName }
 export const contractEvents = {
   'scanner:progress': scannerStatusSchema,
   'scanner:complete': scanCompleteSchema,
-  'media:updated': z.object({ reason: z.string() })
+  'media:updated': z.object({ reason: z.string() }),
+  'window:state': z.object({ maximized: z.boolean() })
 } satisfies Record<ContractEventName, z.ZodType>
 
 export type ContractEventPayload<K extends ContractEventName> = z.output<(typeof contractEvents)[K]>

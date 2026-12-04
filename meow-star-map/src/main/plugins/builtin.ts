@@ -22,5 +22,15 @@ export const BUILTIN_PLUGINS: PluginManifest[] = [
     description: '示例扩展插件：演示运行时启停与热拔插',
     engines: { meowStarMap: '^0.1.0' },
     slots: ['page', 'sidebar.entry']
+  }),
+  validateManifest({
+    name: 'meow-star-map.custom-update-source',
+    version: '0.1.0',
+    kind: 'extension',
+    type: 'renderer',
+    description: '自定义更新源：在「关于」中填写 https 更新元数据地址',
+    engines: { meowStarMap: '^0.1.0' },
+    slots: [],
+    updateProviders: [{ id: 'custom', label: '自定义地址', configurable: true }]
   })
 ]

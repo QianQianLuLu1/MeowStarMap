@@ -7,5 +7,7 @@ import type { RendererPlugin } from '@shared/plugin-sdk'
 export const BUILTIN_RENDERER_PLUGINS: Record<string, () => Promise<RendererPlugin>> = {
   'meow-star-map.core-ui': async () => (await import('@plugins/core-ui/index')).plugin,
   'meow-star-map.example-extension': async () =>
-    (await import('@plugins/example-extension/index')).plugin
+    (await import('@plugins/example-extension/index')).plugin,
+  'meow-star-map.custom-update-source': async () =>
+    (await import('@plugins/custom-update-source/index')).plugin
 }

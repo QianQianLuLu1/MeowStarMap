@@ -6,7 +6,11 @@ export const updateSourceSchema = z.object({
   /** builtin = 核心内置（AtomGit）；plugin = 由插件声明接入 */
   origin: z.enum(['builtin', 'plugin']),
   /** 来源插件名（仅 origin=plugin 时有值） */
-  plugin: z.string().optional()
+  plugin: z.string().optional(),
+  /** 插件源允许用户自定义元数据地址 */
+  configurable: z.boolean().optional(),
+  /** 当前生效的元数据地址（仅插件源） */
+  feedUrl: z.string().optional()
 })
 
 export type UpdateSourceDto = z.infer<typeof updateSourceSchema>
@@ -40,6 +44,14 @@ export const updateChannels = {
   /** 只保存用户选择的源；检查/下载/安装由 update:check / update:install 负责 */
   'update:set-source': {
     input: z.object({ sourceId: z.string().min(1).max(64) }),
+    output: z.object({ updated: z.literal(true) })
+  },
+  /** 设置插件源的元数据地址；空串表示清除，回落到插件声明值 */
+  'update:set-feed-url': {
+    input: z.object({
+      sourceId: z.string().min(1).max(64),
+      feedUrl: z.string().max(2048)
+    }),
     output: z.object({ updated: z.literal(true) })
   },
   'update:check': {
