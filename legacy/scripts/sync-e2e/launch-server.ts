@@ -29,7 +29,7 @@ import type { WsEvent } from '../../src/shared/sync/protocol'
 import { parseArgs } from './launch-args'
 
 /**
- * E2E 联调启动器（阶段 6，NikkiGallery-Gates/docs/sync-integration/06-e2e-plan.md §3.1）。
+ * E2E 联调启动器（阶段 6，MeowStarMap-Gates/docs/sync-integration/06-e2e-plan.md §3.1）。
  *
  * 以 sync-server-setup.ts 同款装配链在进程内启动真实同步服务端：
  * 真实 SQLite（临时目录，schema 列面 = sync 读取面，语义同 connection.ts 迁移）+

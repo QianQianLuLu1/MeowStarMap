@@ -101,7 +101,7 @@ npm run typecheck    # tsc -b（src 层，emit 落在 .cache/tsmain，不写 dis
 npm run typecheck:e2e # tsc --noEmit -p e2e（e2e/ 层）；上面两者都收不到 e2e/，CI 的 lint-typecheck job 也跑它，不得折进 typecheck（TS6310）
 npm run lint         # eslint .（lint:fix 自动修复）
 npm run format       # prettier
-npm run gate:all     # PR 前完整硬性门禁（需检出 NikkiGallery-Gates）
+npm run gate:all     # PR 前完整硬性门禁（需检出 MeowStarMap-Gates）
 npm run audit       # audit-ci --config ./audit-ci.jsonc（依赖漏洞审计，与 CI 同源，需网络）
 
 
@@ -111,7 +111,7 @@ npm run e2e          # 误输入守卫：冒号两侧被打上空格时列出真
 
 ## 门禁仓库（可选，只在提 PR 前用）
 
-**本仓库不内置门禁实现。** 硬性门禁（打包产物 / 发布产物 / 热链合规 / 文档版本与链接 / CHANGELOG 收口 / i18n 白名单 / 核心路径授权 / NikkiSync 装载面 / 环境诊断）全部住在独立项目 **NikkiGallery-Gates**，本仓库只保留一个转发器 `scripts/gate-bridge.mjs`。
+**本仓库不内置门禁实现。** 硬性门禁（打包产物 / 发布产物 / 热链合规 / 文档版本与链接 / CHANGELOG 收口 / i18n 白名单 / 核心路径授权 / NikkiSync 装载面 / 环境诊断）全部住在独立项目 **MeowStarMap-Gates**，本仓库只保留一个转发器 `scripts/gate-bridge.mjs`。
 
 **给所有 Agent 的规则（重要）**：
 
@@ -124,12 +124,12 @@ npm run e2e          # 误输入守卫：冒号两侧被打上空格时列出真
 **提 PR 前的标准动作**：
 
 ```bash
-git clone <门禁仓库地址> ../NikkiGallery-Gates    # 首次；之后 git pull
-cd ../NikkiGallery-Gates && npm install            # 首次
-cd ../NikkiGallery/.. && npm run gate:all          # 在本仓库根执行；完整硬性门禁
+git clone <门禁仓库地址> ../MeowStarMap-Gates    # 首次；之后 git pull
+cd ../MeowStarMap-Gates && npm install            # 首次
+cd ../MeowStarMap/.. && npm run gate:all          # 在本仓库根执行；完整硬性门禁
 ```
 
-- 门禁项目位置：环境变量 `NIKKIGALLERY_GATES`，否则自动找同级的 `../NikkiGallery-Gates`。
+- 门禁项目位置：环境变量 `MEOWSTARMAP_GATES`，否则自动找同级的 `../MeowStarMap-Gates`。
 - 门禁自测（改门禁本身时才需要，在产品仓库根看不到实现）：在门禁仓跑 `npx vitest run --testTimeout=60000 --hookTimeout=60000`；门禁仓没有 vite/vitest 配置文件，参数一律显式给出。
 - 单项门禁：`npm run gate -- <gate 名>`（`npm run gate -- --help` 列出全部）。
 - 打包链路里的 `pre-dist-check` / `verify:dist` / `verify:release` 仍会经转发器调用门禁；门禁不在本机时只提示不阻断。
@@ -181,7 +181,7 @@ npm run gate:all        # 只有提 PR 前才需要（门禁在独立项目里�
 
 ### Agent 工作流
 
-**开发前红线**：任何代码改动前必须先输出完整 Markdown 实施计划，写入**门禁仓库** `NikkiGallery-Gates/docs/plans/`（命名 `YYYY-MM-DD-<主题>-实施计划.md`，本仓不再有 `docs/plans/`），经确认后方可开发。计划六节齐全：`依赖声明`（新增/变更依赖、版本要求、安装方式）、`启动说明`（环境准备、启动命令、功能验证方式）、`错误处理`（异常分支、兜底策略、日志输出规范）、`参数校验`（类型、必填、边界、非法值）、`基础测试用例`（正常/异常/边界三类）、`子任务`（每个子任务写明需修改文件的完整路径、输入→输出定义、可量化可判定的验收标准，例「启动服务后点击共鸣录入口弹窗正常弹出」「点击跳转网页按钮正确打开目标链接」）。格式与写法直接沿用门禁仓 `docs/plans/` 既有计划，不新造模板。
+**开发前红线**：任何代码改动前必须先输出完整 Markdown 实施计划，写入**门禁仓库** `MeowStarMap-Gates/docs/plans/`（命名 `YYYY-MM-DD-<主题>-实施计划.md`，本仓不再有 `docs/plans/`），经确认后方可开发。计划六节齐全：`依赖声明`（新增/变更依赖、版本要求、安装方式）、`启动说明`（环境准备、启动命令、功能验证方式）、`错误处理`（异常分支、兜底策略、日志输出规范）、`参数校验`（类型、必填、边界、非法值）、`基础测试用例`（正常/异常/边界三类）、`子任务`（每个子任务写明需修改文件的完整路径、输入→输出定义、可量化可判定的验收标准，例「启动服务后点击共鸣录入口弹窗正常弹出」「点击跳转网页按钮正确打开目标链接」）。格式与写法直接沿用门禁仓 `docs/plans/` 既有计划，不新造模板。
 
 1. 修改代码文件后，运行 `npm run lint` / `npm run typecheck` / `npm test`（只读，不改你的文件）
 2. 提交时钩子会输出 `[PRE-COMMIT]` 标记行，用它定位失败阶段
@@ -211,13 +211,13 @@ npm run gate:all        # 只有提 PR 前才需要（门禁在独立项目里�
 - 构建产物：`dist/`（入口 `dist/main/main/app/index.js`）与 `release/MeowStarMap-Setup-<version>.exe`，都不入库。
 - 运行日志：`%TEMP%\nikki-dev.log`、`%APPDATA%\meow-star-map\logs\main.log`、`<用户文档>\喵星图\Diagnostics\{diag,startup-errors}.log`。
 - 已知问题 **#12**：`electron.vite.config.ts` 的 shim 插件当前挂在 `main.build.plugins`（dev 构建不执行），临时绕过是先 `npm run build` 一次；彻底修复是把插件移到 `main.plugins`。
-- 远端：`upstream` = `QianQianLuLu1/MeowStarMap`（主仓库，原名 NikkiGallery，旧地址 302 跳转），`origin` = `Utaoki-henji/NikkiGallery`（fork）。2.3.6 与 2.5.x 两条历史线**无共同祖先**，不要直接 merge。
+- 远端：`upstream` = `QianQianLuLu1/MeowStarMap`（主仓库，原名 NikkiGallery，旧地址 302 跳转），`origin` = `Utaoki-henji/MeowStarMap`（fork）。2.3.6 与 2.5.x 两条历史线**无共同祖先**，不要直接 merge。
 - 文档同步：`CHANGELOG.md` 版本节只写 commit 短哈希、**不写计划/报告路径**；版本变更要同步 5 处版本声明位（`package.json`、lock 根、lock `packages[""]`、preview mock、`release/latest.yml`）。
 
 ## 文档边界与缺陷跟踪
 
 - **`docs/` 只放开发相关文档**：契约（IPC / 插件 API）、编码规范、i18n 基线与修复 SOP、同步设计、Storybook 规范、安装与迁移兼容、排障笔记。
-- 非开发类资料（发布说明与配图、用户教程、取证报告、性能记录、历史技术债台账）与**开发计划 / 实施计划 / 验收与代码探查报告**都已归档到门禁仓库 `NikkiGallery-Gates/docs/`（`plans/`、`reports/`、`release/`、`tutorial/`、`archive/`），**不再在本仓维护**。
+- 非开发类资料（发布说明与配图、用户教程、取证报告、性能记录、历史技术债台账）与**开发计划 / 实施计划 / 验收与代码探查报告**都已归档到门禁仓库 `MeowStarMap-Gates/docs/`（`plans/`、`reports/`、`release/`、`tutorial/`、`archive/`），**不再在本仓维护**。
 - **缺陷 / 技术债 / 已知问题一律开 GitHub Issue**（主仓库 `QianQianLuLu1/MeowStarMap`，标签 `bug` / `debt` / `known-issue`），修复 PR 里写 `Closes #<n>`。本仓不再有本地台账，也不再跑技术债检查门禁。
 
 ## 编码约定

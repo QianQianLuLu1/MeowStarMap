@@ -3,7 +3,7 @@
 本项目所有重要变更记录于此；格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与 [语义化版本](https://semver.org/lang/zh-CN/spec/v2.0.0.html)。
 
 > **精简口径（2026-12-03 起）**：本文件只保留**当前版本与上一版本**的要点，更早版本各留一行摘要。
-> 完整历史（逐轮审查记录、重打包流水、产物哈希与取证细节）已归档到门禁仓 `NikkiGallery-Gates/docs/release/CHANGELOG-archive.md`；追溯某轮回记录请按条目里的 commit 短哈希走 `git log`。
+> 完整历史（逐轮审查记录、重打包流水、产物哈希与取证细节）已归档到门禁仓 `MeowStarMap-Gates/docs/release/CHANGELOG-archive.md`；追溯某轮回记录请按条目里的 commit 短哈希走 `git log`。
 
 ## [Unreleased] | 未发布
 
@@ -57,7 +57,7 @@
 
 ## 更早版本（摘要） | Older Releases
 
-> 完整记录见门禁仓 `NikkiGallery-Gates/docs/release/CHANGELOG-archive.md`。
+> 完整记录见门禁仓 `MeowStarMap-Gates/docs/release/CHANGELOG-archive.md`。
 
 - **[2.5.6-beta] - 2026-10-27**：全面审查后的缺陷修复定版，追加完整搭配码面板。
 - **[2.5.5] - 2026-10-23**：自 2.5.5-beta 定档，不引入新功能；追加正式插画图标与 exe PE 资源编辑。
@@ -85,7 +85,7 @@
 
 ## English Version | 英文说明
 
-This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Keep only the current and previous release details inline; older releases get a one-line summary each, with the full history archived in the gate repo (`NikkiGallery-Gates/docs/release/CHANGELOG-archive.md`).
+This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Keep only the current and previous release details inline; older releases get a one-line summary each, with the full history archived in the gate repo (`MeowStarMap-Gates/docs/release/CHANGELOG-archive.md`).
 
 ## 开发者信息 / 作者与社交平台
 

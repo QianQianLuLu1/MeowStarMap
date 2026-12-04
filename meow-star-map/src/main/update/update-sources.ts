@@ -71,4 +71,13 @@ export class UpdateSourceRegistry {
     }
     await this.settings.set(UPDATE_SOURCE_SETTING_KEY, sourceId)
   }
+
+  /** 插件源声明的元数据地址；内置源返回 null（由更新器走 AtomGit API） */
+  feedUrlOf(sourceId: string): string | null {
+    if (sourceId === BUILTIN_UPDATE_SOURCE_ID) return null
+    const provider = this.host
+      .listEnabledUpdateProviders()
+      .find((candidate) => candidate.id === sourceId)
+    return provider?.feedUrl ?? null
+  }
 }

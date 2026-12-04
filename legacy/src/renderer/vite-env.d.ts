@@ -134,7 +134,7 @@ interface GameRootCandidate {
 }
 
 // 搭配码 structured 解析结果（阶段 1）；与主进程 ClothDiyStructuredOutfit 保持一致，
-// 见 src/main/types/decryption.ts（数据契约 NikkiGallery-Gates/docs/plans/cloth-outfit-data-contract.md §4）
+// 见 src/main/types/decryption.ts（数据契约 MeowStarMap-Gates/docs/plans/cloth-outfit-data-contract.md §4）
 interface ClothDiyStructuredCloth {
   /** 服装完整 ID */
   id: number

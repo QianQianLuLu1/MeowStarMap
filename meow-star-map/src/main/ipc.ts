@@ -13,6 +13,7 @@ import type { HealthMonitor } from './plugins/health'
 import type { PluginHost } from './plugins/host'
 import type { ScannerManager } from './scanner/scanner-manager'
 import type { UpdateSourceRegistry } from './update/update-sources'
+import type { Updater } from './update/updater'
 
 export interface PluginServices {
   /** 弹文件选择框并从 zip 安装；用户取消返回 cancelled */
@@ -44,6 +45,8 @@ export interface IpcDeps {
   appInfo: { version: string; platform: string; arch: string }
   /** 更新源注册表：内置 AtomGit + 已启用插件声明 */
   updateSources: UpdateSourceRegistry
+  /** 检查/下载/安装更新（元数据拉取与校验都在主进程） */
+  updater: Updater
 }
 
 function normalizeRootPath(value: string): string {
@@ -175,6 +178,10 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
       await deps.updateSources.setCurrent(sourceId)
       return { updated: true as const }
     }
+    case 'update:check':
+      return deps.updater.check()
+    case 'update:install':
+      return deps.updater.install()
     case 'categories:list':
       return deps.data.categories.list()
     case 'categories:create': {

@@ -149,9 +149,9 @@ npm run e2e:smoke
 npm run dist:win:smoke
 ```
 
-- Tests & config: `e2e/smoke.e2e.ts` / `e2e/playwright.config.ts`; manual checklist in `NikkiGallery-Gates/docs/reports/manual-smoke-checklist.md` (tracked), while the original design doc was archived to `docs/archive/plans/e2e-smoke-playwright.md` (excluded by `.gitignore`, kept locally only, recoverable from git history)
+- Tests & config: `e2e/smoke.e2e.ts` / `e2e/playwright.config.ts`; manual checklist in `MeowStarMap-Gates/docs/reports/manual-smoke-checklist.md` (tracked), while the original design doc was archived to `docs/archive/plans/e2e-smoke-playwright.md` (excluded by `.gitignore`, kept locally only, recoverable from git history)
 - CI runs it automatically after the build job; failures upload screenshots and main-process logs (artifact `e2e-smoke-failure`)
-- Before a release, also walk through the manual checklist in `NikkiGallery-Gates/docs/reports/manual-smoke-checklist.md` (items that need real samples: scanning/decryption/editing etc.)
+- Before a release, also walk through the manual checklist in `MeowStarMap-Gates/docs/reports/manual-smoke-checklist.md` (items that need real samples: scanning/decryption/editing etc.)
 - Script names must have **no spaces around the colon**: `npm run e2e : smoke` is parsed by npm as the script name `e2e`; the mis-input guard `scripts/e2e-usage.ts` intercepts it (listing the real subcommands, exit code 1) instead of npm's "Missing script" error
 
 ---
@@ -579,7 +579,7 @@ Full `npm run lint`, `npm run typecheck`, `npm run typecheck:e2e`, `npm run gate
    > (`audit endpoint returned an error`). Run dependency audits with
    > `npm run audit` (audit-ci against the official registry; allowlist in the
    > root `audit-ci.jsonc`). See
-   > `NikkiGallery-Gates/docs/reference/troubleshooting-npm-audit-mirror.md`.
+   > `MeowStarMap-Gates/docs/reference/troubleshooting-npm-audit-mirror.md`.
 
 2. Clean and reinstall:
 
@@ -878,7 +878,7 @@ Judgements are pinned permanently by `scripts/__tests__/app-icon.test.ts` (four-
 3. On first launch a full-disk scan runs to locate the game directory (first scan is slow; please be patient)
 4. A desktop shortcut is created automatically (skipped if it already exists)
 5. Before release, run the automated smoke test first: `npm run e2e:smoke` (requires `npm run dist:win` beforehand)
-6. Then walk through the manual smoke checklist in `NikkiGallery-Gates/docs/reports/manual-smoke-checklist.md` (scanning / thumbnails / decryption / edit & export etc.)
+6. Then walk through the manual smoke checklist in `MeowStarMap-Gates/docs/reports/manual-smoke-checklist.md` (scanning / thumbnails / decryption / edit & export etc.)
 
 ### 7.8 Version Number Management
 
@@ -1098,13 +1098,13 @@ you no longer need.
 
 - [README.md](README.md): project overview and features
 - [ARCHITECTURE.md](ARCHITECTURE.md): detailed architecture document
-- User guide (Chinese): archived with the gate repo (`NikkiGallery-Gates/docs/tutorial/`): user guide (Chinese)
+- User guide (Chinese): archived with the gate repo (`MeowStarMap-Gates/docs/tutorial/`): user guide (Chinese)
 - [docs/IPC_CONTRACT.md](docs/IPC_CONTRACT.md): IPC contract spec
 - [docs/PLUGIN_API.md](docs/PLUGIN_API.md): plugin API reference
 - [docs/CODING_CONVENTIONS.md](docs/CODING_CONVENTIONS.md): the four hard coding conventions and the verify/commit contract (single source of truth)
 - [docs/技术债清单.md](docs/技术债清单.md): tech debt ledger (Chinese)
 - [docs/Storybook使用指南.md](docs/Storybook使用指南.md): component docs site usage (Chinese)
-- NikkiSync integration stage plans and audit reports: archived with the gate repo (`NikkiGallery-Gates/docs/sync-integration/`) (17 md files: 16 plans/reports + 1 index, design-of-record; paths mix this repo and upstream — see the scope declaration at the top of each file)
+- NikkiSync integration stage plans and audit reports: archived with the gate repo (`MeowStarMap-Gates/docs/sync-integration/`) (17 md files: 16 plans/reports + 1 index, design-of-record; paths mix this repo and upstream — see the scope declaration at the top of each file)
 - [docs/archive/项目架构全景.md](docs/archive/项目架构全景.md): project architecture overview (Chinese) — `docs/archive/` is excluded by `.gitignore`, kept locally only, not in the repo
 
 ---

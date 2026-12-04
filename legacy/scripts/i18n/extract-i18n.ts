@@ -184,7 +184,7 @@ async function main(): Promise<void> {
         let i = 1
         while (usedKeys.has(proposedKey)) proposedKey = `${prefix}.${leaf}${++i}`
         usedKeys.add(proposedKey)
-        note = `建议包裹为 t('${proposedKey}', '${text}')；命名请按 NikkiGallery-Gates/docs/reference/fix-sop.md 复核`
+        note = `建议包裹为 t('${proposedKey}', '${text}')；命名请按 MeowStarMap-Gates/docs/reference/fix-sop.md 复核`
         setNested(patch, proposedKey, text)
       }
 

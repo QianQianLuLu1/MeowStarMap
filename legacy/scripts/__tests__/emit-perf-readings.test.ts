@@ -3,7 +3,7 @@
  *
  * 为什么需要它：本机没有 token，artifact 下载与 step 日志正文都是 401/404，
  * 而 CI 采样读数必须回流多次才能固化 ci 段基线。GitHub 的 check-run annotations
- * 是**免鉴权可读**的（见 NikkiGallery-Gates/docs/plans/2026-10-22-perf-baseline-env-split.md §5），
+ * 是**免鉴权可读**的（见 MeowStarMap-Gates/docs/plans/2026-10-22-perf-baseline-env-split.md §5），
  * 所以把读数打成一行 ::notice:: 注解，就能零 token 取数。
  * 该通道必须在 step 判红时也能出数 ⇒ build.yml 那一步必须 if: always()。
  */

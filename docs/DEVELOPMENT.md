@@ -86,9 +86,12 @@ cd meow-star-map && npm install && npm run rebuild:electron && npm run build && 
 
 ### 更新源
 
-- 核心只内置 **AtomGit** 一个更新源；其他更新源由插件在 manifest 的 `updateProviders` 中声明（`id/label/https feed`）。
+- 核心只内置 **AtomGit** 一个更新源（发布坐标 `gcw_UrA9sdDn/MeowStarMap`）；其他更新源由插件在 manifest 的 `updateProviders` 中声明（`id/label/https feed`）。
 - 主进程 `UpdateSourceRegistry` 合并“内置源 + 已启用插件源”（按 id 去重、内置优先），选择持久化在 `app_settings.update.source`；插件被禁用/卸载时自动回落内置源。
-- 边界：插件只提供元数据地址，元数据拉取、版本比较与安装包校验留在主进程，插件无法指定任意安装包。检查更新/下载/安装（含签名或哈希校验）在更新器接入后启用。
+- 元数据格式为 electron-updater 兼容的 `latest.yml`（也接受等价 JSON）：`version` + `files[0].url/sha512(base64)/size`。内置 AtomGit 源经 GitCode API v5 `releases/latest` 解析资产里的 `latest.yml`；插件源直接拉取声明的 `feedUrl`。
+- 边界：插件只提供元数据地址，元数据拉取、版本比较与安装包校验留在主进程，插件无法指定任意安装包。
+- 检查/安装流程：`update:check` 比较版本；`update:install` 通过 https 下载安装包到临时目录，流式计算 sha512 并与元数据逐字节比较，校验通过才启动安装器并退出应用，失败即丢弃文件。签名证书接入前，sha512 是唯一完整性校验（后续叠加 Authenticode）。
+- 目前 AtomGit 尚无 Release，检查会返回 `no-release`；首次发布时需带上 `latest.yml` 与 `MeowStarMap-Installer-<版本>.exe`。
 
 ## 客户端打包
 

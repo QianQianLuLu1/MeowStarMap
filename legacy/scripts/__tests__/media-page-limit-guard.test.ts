@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 /**
  * 媒体分页上界与全库拉齐的防复发守卫。
  *
- * 背景（NikkiGallery-Gates/docs/plans/2026-11-03-fix-media-recognized-count-500-limit-实施计划.md）：
+ * 背景（MeowStarMap-Gates/docs/plans/2026-11-03-fix-media-recognized-count-500-limit-实施计划.md）：
  * 「图片/视频识别数量被限制为最多 500」这个 bug 已经发作两次——
  *   - 第一次 d654b9b（2026-09-08）只修了四个非网格视图，并**刻意把默认的 grid 排除在外**，
  *     还在 useFilteredMediaFiles.count.test.ts 里把「grid 600 条保持首屏 500」钉成了契约；

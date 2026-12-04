@@ -1,5 +1,5 @@
 /**
- * 子进程 env 闸门单测（缺陷复现见 NikkiGallery-Gates/docs/plans/2026-10-27-fix-e2e-smoke-host-env-run-as-node-and-stale-artifact.md）。
+ * 子进程 env 闸门单测（缺陷复现见 MeowStarMap-Gates/docs/plans/2026-10-27-fix-e2e-smoke-host-env-run-as-node-and-stale-artifact.md）。
  *
  * 要收口的缺陷：宿主 shell 导出 ELECTRON_RUN_AS_NODE=1 时，helpers 用 `{ ...process.env }`
  * 把它原样透传给被启动的应用，打包 exe 因此退化成纯 Node 解释器，把 Chromium 开关

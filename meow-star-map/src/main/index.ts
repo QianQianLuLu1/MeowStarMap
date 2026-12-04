@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { spawn } from 'node:child_process'
 import { app, BrowserWindow, dialog, shell } from 'electron'
 import { CONTRACT_EVENT } from '../shared/contracts/events'
 import { DatabaseManager, resolveDatabasePath } from './database/connection'
@@ -21,6 +22,7 @@ import { installFromZip, readPluginEntry, uninstallPlugin } from './plugins/inst
 import { PluginStateStore } from './plugins/registry-store'
 import { ScannerManager } from './scanner/scanner-manager'
 import { UpdateSourceRegistry } from './update/update-sources'
+import { Updater } from './update/updater'
 
 const SMOKE = process.env.MSM_SMOKE === '1'
 const UI_READY_TIMEOUT_MS = 20_000
@@ -178,6 +180,18 @@ app.whenReady().then(async () => {
     host
   )
 
+  const updater = new Updater({
+    currentVersion: app.getVersion(),
+    sourceId: () => updateSources.currentId(),
+    pluginFeedUrl: (sourceId) => updateSources.feedUrlOf(sourceId),
+    tempDir: app.getPath('temp'),
+    launch: (installerPath) => {
+      spawn(installerPath, [], { detached: true, stdio: 'ignore' }).unref()
+    },
+    quit: () => app.quit(),
+    log
+  })
+
   const plugins: PluginServices = {
     async install() {
       const options = {
@@ -253,7 +267,8 @@ app.whenReady().then(async () => {
       platform: process.platform,
       arch: process.arch
     },
-    updateSources
+    updateSources,
+    updater
   })
 
   mainWindow = createWindow()

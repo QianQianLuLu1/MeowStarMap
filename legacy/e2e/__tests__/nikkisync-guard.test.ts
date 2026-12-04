@@ -10,7 +10,7 @@ import {
 /**
  * nikkisync-guard 纯函数单测。
  *
- * 背景见 NikkiGallery-Gates/docs/plans/2026-10-19-fix-e2e-smoke-nikkisync-links.md：
+ * 背景见 MeowStarMap-Gates/docs/plans/2026-10-19-fix-e2e-smoke-nikkisync-links.md：
  * `npm install` 会剪掉 `node_modules/@nikkisync/*` junction（它们不是声明依赖），于是
  * `hasNikkiSyncLink()` 为 false、`runtime-manager.start()` 直接置 `state='unavailable'`。
  * 这是 src/main/nikkisync/AGENTS.md §6 明确支持的默认态——「不得把环境缺失伪装成逻辑失败」，

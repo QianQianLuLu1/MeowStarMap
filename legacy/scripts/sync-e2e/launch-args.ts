@@ -5,7 +5,7 @@
  * 支持flags：--host / --port / --pair-host / --data-dir / --qr / --serve。
  * 校验策略：--port 必须为 0–65535 的整数；未知参数一律抛错
  * （防止拼写错误如 --prot 静默回落默认端口 0）；--serve 为 no-op
- * （常驻即默认行为，仅为兼容 NikkiGallery-Gates/docs/sync-integration 的文档历史写法）。
+ * （常驻即默认行为，仅为兼容 MeowStarMap-Gates/docs/sync-integration 的文档历史写法）。
  */
 
 export interface LaunchArgs {

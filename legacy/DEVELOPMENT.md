@@ -149,7 +149,7 @@ npm run e2e:smoke
 npm run dist:win:smoke
 ```
 
-- 用例与配置：`e2e/smoke.e2e.ts` / `e2e/playwright.config.ts`；手工核对清单见门禁仓 `NikkiGallery-Gates/docs/reports/manual-smoke-checklist.md`（入仓），原方案文档已归档至 `docs/archive/plans/e2e-smoke-playwright.md`（该目录被 `.gitignore` 排除、不入仓，仅本机留存，git 历史可查）
+- 用例与配置：`e2e/smoke.e2e.ts` / `e2e/playwright.config.ts`；手工核对清单见门禁仓 `MeowStarMap-Gates/docs/reports/manual-smoke-checklist.md`（入仓），原方案文档已归档至 `docs/archive/plans/e2e-smoke-playwright.md`（该目录被 `.gitignore` 排除、不入仓，仅本机留存，git 历史可查）
 - CI 在 build job 打包后自动执行，失败时上传截图与主进程日志（artifact `e2e-smoke-failure`）
 - 发布前还需按门禁仓 `docs/reports/manual-smoke-checklist.md` 人工清单逐项验证（扫描/解密/编辑等依赖真实样本的项）
 - 脚本名冒号两侧**不能有空格**：`npm run e2e : smoke` 会被 npm 切成脚本名 `e2e`，由误输入守卫 `scripts/e2e-usage.ts` 拦下（列出真实子命令、退出码 1），而不是 npm 的 Missing script 报错
@@ -250,7 +250,7 @@ MeowStarMap/
 ├── resources/                 # 应用资源
 │   ├── icons/                 # 应用图标（icon.ico + icon-master.png；后者是唯一真相源，无 .svg）
 │   ├── nikkisync/             # recycle-helper.cs——K8 整理队列的 Windows 回收站链路，由 build:recycle-helper 编译
-│   └── nuan5_decryption.dll   # 游戏内照片参数解密库（对齐上游 RanAxro/nikki_albums main，读数见 NikkiGallery-Gates/docs/plans/2026-11-08-解密库基线对齐上游main-实施计划.md）
+│   └── nuan5_decryption.dll   # 游戏内照片参数解密库（对齐上游 RanAxro/nikki_albums main，读数见 MeowStarMap-Gates/docs/plans/2026-11-08-解密库基线对齐上游main-实施计划.md）
 │
 ├── scripts/                   # 辅助脚本
 │   ├── check-i18n-keys.ts     # i18n 键值完整性检查
@@ -574,7 +574,7 @@ npm run gate:all
    > 注意：npmmirror 等国内镜像未实现 npm 审计接口（`/-/npm/v1/security/*`），切到镜像后
    > `npm audit` 会报 404（`audit endpoint returned an error`）。依赖审计请使用
    > `npm run audit`（走官方 registry 的 audit-ci，豁免清单见根目录 `audit-ci.jsonc`），
-   > 详见门禁仓 `NikkiGallery-Gates/docs/reference/troubleshooting-npm-audit-mirror.md`。
+   > 详见门禁仓 `MeowStarMap-Gates/docs/reference/troubleshooting-npm-audit-mirror.md`。
 
 2. 清理缓存重装：
 
@@ -1077,13 +1077,13 @@ npm run build-storybook
 
 - [README.md](README.md)：项目简介与功能特性
 - [ARCHITECTURE.md](ARCHITECTURE.md)：架构文档（详细版）
-- 用户使用指南：随门禁仓库归档（`NikkiGallery-Gates/docs/tutorial/`）
+- 用户使用指南：随门禁仓库归档（`MeowStarMap-Gates/docs/tutorial/`）
 - [docs/IPC_CONTRACT.md](docs/IPC_CONTRACT.md)：IPC 契约规范
 - [docs/PLUGIN_API.md](docs/PLUGIN_API.md)：插件 API 参考
 - [docs/CODING_CONVENTIONS.md](docs/CODING_CONVENTIONS.md)：四条硬性编码约定与校验/提交口径（唯一真相源）
 - 技术债台账：已停用，改走 GitHub Issue（`debt` 标签）
 - [docs/Storybook使用指南.md](docs/Storybook使用指南.md)：组件文档站使用说明
-- 同步集成的阶段计划与审计报告：已归档到门禁仓 `NikkiGallery-Gates/docs/sync-integration/`（17 份 md：16 份计划/报告 + 1 份索引，属设计真相源；文中路径混指本仓与上游仓，见各文件首部「路径作用域」声明）
+- 同步集成的阶段计划与审计报告：已归档到门禁仓 `MeowStarMap-Gates/docs/sync-integration/`（17 份 md：16 份计划/报告 + 1 份索引，属设计真相源；文中路径混指本仓与上游仓，见各文件首部「路径作用域」声明）
 - [docs/archive/项目架构全景.md](docs/archive/项目架构全景.md)：项目架构全景（零基础导读）——`docs/archive/` 被 `.gitignore` 排除，仅本机留存，不入仓
 
 ---

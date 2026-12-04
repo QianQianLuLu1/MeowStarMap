@@ -1685,7 +1685,7 @@ commit (preload cannot import main-process modules, so the two cannot share a si
 "format / format:check": "prettier (covers src / scripts / .storybook / root)",
 "test / test:watch / test:coverage / test:main / test:renderer / test:db": "vitest (directory variants)",
 "i18n:extract / i18n:extract:gallery / i18n:status / i18n:extract-legacy / i18n:prune-whitelist / i18n:codemod / sync-i18n-keys": "i18n script family (scripts/i18n/)",
-"gate / gate:all": "forward to the optional NikkiGallery-Gates project (pre-PR only)",
+"gate / gate:all": "forward to the optional MeowStarMap-Gates project (pre-PR only)",
 "e2e:smoke": "playwright test --config e2e/playwright.config.ts --grep-invert @perf",
 "e2e:perf": "playwright test --config e2e/playwright.config.ts --grep @perf",
 "dist:win:smoke / dist:win:perf": "package + smoke / perf one-shot",
@@ -2137,7 +2137,7 @@ Theme switching with zero JS re-render.
 
 ### C.3 Test Scale
 
-- **Test file count (statically verifiable, no run needed)**: Vitest 5.0, **535 test files** = src 509 + scripts 16 + e2e 6 + installer 4 (19 gate-related test files moved to the optional NikkiGallery-Gates project; see "Gate repository (optional)" in the root AGENTS.md)
+- **Test file count (statically verifiable, no run needed)**: Vitest 5.0, **535 test files** = src 509 + scripts 16 + e2e 6 + installer 4 (19 gate-related test files moved to the optional MeowStarMap-Gates project; see "Gate repository (optional)" in the root AGENTS.md)
   (per-directory count of tracked and newly added `*.test.ts` / `*.test.tsx` / `*.test.mjs` files; rechecked on 2026-11-28). Versus the 2026-11-05
   snapshot of 471 this is +95, from suites added by the windows-shell alignment, reference-data CDN pipeline, gallery-count fix, sync console and strict release verification rounds.
 - **Passing case count (only quotable from an actual run)**: full `npm test` on 2026-10-30 from this machine —

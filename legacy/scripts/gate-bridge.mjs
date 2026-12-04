@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 /**
- * 门禁桥接器：把 npm script 转发到独立的门禁项目（NikkiGallery-Gates）。
+ * 门禁桥接器：把 npm script 转发到独立的门禁项目（MeowStarMap-Gates）。
  *
  * 门禁是可选项目：仓库本身不内置门禁实现，日常开发也不需要它。
  * 只在向主仓库提交 PR 前，检出 / 更新门禁项目并跑 `npm run gate:all`。
  *
  * 查找顺序：
- *   1. 环境变量 NIKKIGALLERY_GATES（门禁项目根目录）
- *   2. 本仓库同级目录 ../NikkiGallery-Gates
- *   3. 本仓库同级目录 ../nikkigallery-gates
+ *   1. 环境变量 MEOWSTARMAP_GATES（门禁项目根目录）
+ *   2. 本仓库同级目录 ../MeowStarMap-Gates
  *
  * 找不到时：
  *   - 带 --require 的入口（verify / gate:all 等人工门禁）→ 退出码 1，明确提示
@@ -23,9 +22,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(HERE, '..')
 
 const CANDIDATES = [
-  process.env.NIKKIGALLERY_GATES,
-  path.join(REPO_ROOT, '..', 'NikkiGallery-Gates'),
-  path.join(REPO_ROOT, '..', 'nikkigallery-gates')
+  process.env.MEOWSTARMAP_GATES,
+  path.join(REPO_ROOT, '..', 'MeowStarMap-Gates')
 ].filter((v) => typeof v === 'string' && v.trim().length > 0)
 
 function findGateProject() {
@@ -60,13 +58,13 @@ const found = findGateProject()
 
 if (!found) {
   const msg = [
-    '[gate-bridge] 未找到可选门禁项目 NikkiGallery-Gates。',
+    '[gate-bridge] 未找到可选门禁项目 MeowStarMap-Gates。',
     '  门禁只在「向主仓库提交 PR 前」需要，日常开发可以忽略本条提示。',
     '  准备提 PR 时：',
-    '    git clone <门禁仓库地址> ../NikkiGallery-Gates',
-    '    cd ../NikkiGallery-Gates && npm install',
+    '    git clone <门禁仓库地址> ../MeowStarMap-Gates',
+    '    cd ../MeowStarMap-Gates && npm install',
     '    cd - && npm run gate:all',
-    '  或用 NIKKIGALLERY_GATES=<门禁项目路径> 指定位置。'
+    '  或用 MEOWSTARMAP_GATES=<门禁项目路径> 指定位置。'
   ].join('\n')
   if (required) {
     process.stderr.write(msg + '\n')

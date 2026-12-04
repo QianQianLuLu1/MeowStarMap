@@ -78,7 +78,7 @@ hello-plugin.zip
 | `entry` | 否 | 包内相对路径，默认 `index.js`；拒绝绝对路径、盘符、`\`、`.`、`..` |
 | `slots` | 否 | 声明需要的插槽，默认 `[]` |
 | `permissions` | 否 | v0.1 仅记录不强制，默认 `[]` |
-| `updateProviders` | 否 | 更新源声明（最多 5 个）：`{ id, label, feedUrl }`；`id` 为小写字母/数字/`.`/`-`（2–32），不得占用内置 `atomgit`；`feedUrl` 必须为 `https://` |
+| `updateProviders` | 否 | 更新源声明（最多 5 个）：`{ id, label, feedUrl }`；`id` 为小写字母/数字/`.`/`-`（2–32），不得占用内置 `atomgit`；`feedUrl` 必须为 `https://`，返回 electron-updater 兼容的 `latest.yml`（或等价 JSON：`version` + `files[0].url/sha512(base64)/size`） |
 | `signatures.author` | 否 | 作者对插件包的签名；v0.1 仅保留字段、不校验 |
 | `signatures.marketplace` | 否 | 插件市场校验安全性后签发的签名，作用同白名单；v0.1 仅保留字段 |
 
@@ -240,7 +240,7 @@ npx rollup -c rollup.config.mjs
 | 渲染层扩展插件安装/卸载/启停 | 已支持 |
 | `page`、`sidebar.entry` 插槽 | 已支持 |
 | `gallery.view` 插槽（图库布局切换） | 已支持 |
-| 更新源声明（`updateProviders`，核心仅内置 AtomGit） | 已支持（仅注册与选择；检查/下载/安装待更新器接入） |
+| 更新源声明（`updateProviders`，核心仅内置 AtomGit） | 已支持（注册/选择/检查/下载校验/安装） |
 | `settings.section`、`main.handlers` 插槽 | 仅清单可声明，注册不生效 |
 | `permissions` 声明与强制 | 仅记录 |
 | 作者签名 / 市场签名校验（离线公私钥） | 仅保留字段 |
