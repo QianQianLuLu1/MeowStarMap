@@ -92,8 +92,7 @@
 
 如果这个项目对你有帮助，欢迎在爱发电支持作者：
 
-<!-- TODO: 替换为真实爱发电主页地址 -->
-<a href="https://afdian.com/a/你的主页">
+<a href="https://afdian.com/a/utaoki">
   <img src="https://img.shields.io/badge/%E7%88%B1%E5%8F%91%E7%94%B5-%E6%94%AF%E6%8C%81%E4%BD%9C%E8%80%85-946ce6?style=for-the-badge" alt="爱发电">
 </a>
 
