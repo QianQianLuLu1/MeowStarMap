@@ -1,6 +1,6 @@
 {
   "name": "meow-star-map",
-  "version": "0.1.0",
+  "version": "3.0.0",
   "private": true,
   "description": "喵星图客户端（插件化桌面相册框架）",
   "author": "QianLu",

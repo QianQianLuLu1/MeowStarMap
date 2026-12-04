@@ -524,7 +524,7 @@ mod tests {
 
         assert_eq!(body["event"], "installer_install");
         assert_eq!(body["source"], "installer");
-        assert_eq!(body["appVersion"], "0.1.0");
+        assert_eq!(body["appVersion"], "3.0.0");
         assert_eq!(body["platform"], "win32");
         assert_eq!(body["occurredAt"], "2026-12-04T13:30:00Z");
         assert_eq!(body["payload"]["mode"], "upgrade");

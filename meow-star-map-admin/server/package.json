@@ -1,6 +1,6 @@
 {
   "name": "@meow-star-map/admin-server",
-  "version": "0.1.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "description": "喵星图远程管理后台 API（Fastify + Drizzle + CASL RBAC）",
