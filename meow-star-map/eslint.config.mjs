@@ -6,6 +6,8 @@ export default tseslint.config(
       'out/',
       'dist/',
       'node_modules/',
+      'examples/**/dist/',
+      'examples/**/release/',
       'installer/dist/',
       'installer/src-tauri/target/'
     ]

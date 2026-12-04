@@ -4,6 +4,9 @@ import type { MediaFileDto } from '../contracts/domains/media'
 import type { PluginManifest } from '../plugin-kernel/manifest'
 import type { ThemeDefinition } from '../theme/registry'
 
+/** 外部插件经 MSM_HOST.sdk 使用：图库缩略图 / 原图的 media:// 地址 */
+export { photoUrl, thumbnailUrl, type ThumbnailQuality } from '../media/media-url'
+
 export interface PageContribution {
   id: string
   title: string

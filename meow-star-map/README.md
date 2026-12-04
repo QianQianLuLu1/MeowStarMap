@@ -28,7 +28,7 @@ main（主进程）                  preload                  renderer（Shell +
 
 ## 第三方插件（注册制）
 
-完整插件开发指南（包格式、构建、运行时 API、能力现状）见 [`docs/PLUGIN-DEVELOPMENT.md`](../docs/PLUGIN-DEVELOPMENT.md)。
+完整插件开发指南（包格式、构建、运行时 API、能力现状）见 [`docs/PLUGIN-DEVELOPMENT.md`](../docs/PLUGIN-DEVELOPMENT.md)；可直接构建、打包、安装的示例工程见 [`examples/hello-plugin`](examples/hello-plugin/)。
 
 安装入口在「设置 → 插件管理 → 安装插件」，仅接受 zip 包；安装成功的插件落盘到 `userData/plugins/<name>/` 并登记到 `userData/plugins/registry.json`。只有注册表中的插件会被加载，目录里多出的文件一律忽略。
 
@@ -140,6 +140,7 @@ src/preload/       预加载桥：window.msm.call / window.msm.on
 src/shared/        契约层、插件内核、插件 SDK、主题注册表、领域常量（三端共享类型）
 src/renderer/      Shell：插件装配、插槽注册表、错误边界、主题令牌
 plugins-builtin/   内置插件（core-ui 含瀑布流/网格图库、详情、外观设置，example-extension 示例）
+examples/          第三方插件开发示例（hello-plugin：可构建、打包、安装的最小工程）
 ```
 
 ## 当前阶段

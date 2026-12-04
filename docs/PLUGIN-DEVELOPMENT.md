@@ -3,6 +3,8 @@
 客户端采用「微内核 + 插件」架构：核心能力留在内核，界面与扩展功能以插件形式接入。本文面向第三方插件开发者，说明注册制加载模型、插件包格式、构建方式与运行时 API。
 
 > 当前为第一批框架骨架（v0.1），仅支持**渲染层扩展插件**（`type: renderer` + `kind: extension`）。主进程插件、权限强制、`settings.section` / `main.handlers` 插槽尚未实现，见文末「能力现状」。
+>
+> 可直接构建/打包/安装的示例工程：[`meow-star-map/examples/hello-plugin`](../meow-star-map/examples/hello-plugin/) —— 页面 + 侧边栏 + 图库视图 + 契约调用，源码带逐段注释；本文的构建、注册与调试流程都以它为准。
 
 ## 加载模型：走注册，不做目录发现
 
@@ -107,12 +109,17 @@ hello-plugin.zip
 
 ## 构建插件
 
-插件在渲染进程中执行，React 与 jsx-runtime 由宿主注入，不要打进包里。建议使用 rollup 输出 IIFE，全局名固定为 `MSM_PLUGIN`：
+插件在渲染进程中执行，React 与 jsx-runtime 由宿主注入，不要打进包里。产物只需要满足两点：**IIFE 格式**、**全局名 `MSM_PLUGIN`**。rollup 与 esbuild 都可以，示例项目用的是依赖更少的 esbuild。
+
+### rollup
 
 ```js
-// rollup.config.mjs
+// rollup.config.mjs（需要 @rollup/plugin-babel + @babel/preset-react 编译 JSX）
+import { babel } from '@rollup/plugin-babel'
+
 export default {
-  input: 'src/index.js',
+  input: 'src/index.jsx',
+  external: ['react', 'react/jsx-runtime'],
   output: {
     file: 'dist/index.js',
     format: 'iife',
@@ -122,8 +129,49 @@ export default {
       'react/jsx-runtime': 'MSM_HOST.jsxRuntime'
     }
   },
-  external: ['react', 'react/jsx-runtime']
+  plugins: [
+    babel({
+      babelHelpers: 'bundled',
+      extensions: ['.js', '.jsx'],
+      presets: [['@babel/preset-react', { runtime: 'automatic' }]]
+    })
+  ]
 }
+```
+
+### esbuild（示例项目采用）
+
+esbuild 的 IIFE 格式不能把 bare import 映射到任意全局变量，因此用一个虚拟模块把 `react` / `react/jsx-runtime` 指向宿主注入的对象（完整实现见 [`examples/hello-plugin/scripts/build.mjs`](../meow-star-map/examples/hello-plugin/scripts/build.mjs)）：
+
+```js
+import { build } from 'esbuild'
+
+const hostRuntime = {
+  name: 'msm-host-runtime',
+  setup(build) {
+    build.onResolve({ filter: /^react(\/jsx-runtime)?$/ }, (args) => ({
+      path: args.path,
+      namespace: 'msm-host'
+    }))
+    build.onLoad({ filter: /.*/, namespace: 'msm-host' }, (args) => ({
+      contents:
+        args.path === 'react'
+          ? 'module.exports = MSM_HOST.React'
+          : 'module.exports = MSM_HOST.jsxRuntime',
+      loader: 'js'
+    }))
+  }
+}
+
+await build({
+  entryPoints: ['src/index.jsx'],
+  outfile: 'dist/index.js',
+  bundle: true,
+  format: 'iife',
+  globalName: 'MSM_PLUGIN',
+  jsx: 'automatic',
+  plugins: [hostRuntime]
+})
 ```
 
 宿主最终执行等价于：
@@ -140,11 +188,13 @@ new Function('MSM_HOST', source + '\n;return MSM_PLUGIN')(MSM_HOST)
 
 `MSM_HOST` 结构：
 
-| 键 | 内容 |
+| `MSM_HOST` 键 | 内容 |
 | --- | --- |
 | `React` | React 19 命名空间 |
 | `jsxRuntime` | `react/jsx-runtime` |
-| `sdk` | 宿主 plugin-sdk（`invoke`、类型对应的运行时导出） |
+| `sdk` | 宿主 plugin-sdk（`invoke`、`thumbnailUrl` / `photoUrl` 等运行时导出） |
+
+其中 `sdk.thumbnailUrl(filePath, 'low' | 'standard' | 'high')` 与 `sdk.photoUrl(filePath)` 直接生成图库视图需要的 `media://` 地址，避免插件自己拼协议字符串。
 
 ## 运行时 API
 
@@ -172,9 +222,9 @@ export function activate(ctx) {
 | 字段 | 说明 |
 | --- | --- |
 | `manifest` | 已校验的完整清单 |
-| `registerPage(page)` | `{ id, title, component }`；id 不得以保留前缀 `core:` 开头 |
+| `registerPage(page)` | `{ id, title, component, edgeToEdge? }`；id 不得以保留前缀 `core:` 开头。`edgeToEdge: true` 表示页面自行铺满窗口（沉浸首屏类页面），壳层不再注入顶栏/侧边栏内边距 |
 | `registerSidebarEntry(entry)` | 叶子 `{ pageId, label, order? }` 或分组 `{ label, order?, children: [{ pageId, label, order? }] }`；引用的页面必须已注册或同一插件内同时注册 |
-| `registerGalleryView(view)` | `{ id, label, component, order? }`；需在清单 `slots` 中声明 `gallery.view`；id 不得以 `core:` 开头。`component` 接收 `{ files, onOpen, onToggleFavorite, onLoadMore, loadingMore }`，只负责渲染，数据由宿主提供 |
+| `registerGalleryView(view)` | `{ id, label, component, order? }`；需在清单 `slots` 中声明 `gallery.view`；id 不得以 `core:` 开头。`component` 接收 `{ files, onOpen, onToggleFavorite, onLoadMore, loadingMore, density?, selection? }`，只负责渲染，数据与分页由宿主提供：`density` 为卡片密度（`sm`/`md`/`lg`），`selection` 为批量选择模式（不支持可忽略）。示例实现见 [`HelloGalleryView`](../meow-star-map/examples/hello-plugin/src/index.jsx) |
 | `registerTheme(theme)` | `{ id, label, description?, isDark? }` 注册主题（`isDark` 表示夜间主题）。注册只交付元信息，样式由插件在 `activate` 中注入（如 `document.head.append` 一个 `<style>`，渲染层 CSP 允许内联样式）。**主题切换由宿主接管**：宿主统一写 `html[data-theme]`，因此插件**必须提供日间与夜间两套样式**——默认态一套、`html[data-theme='night']`（或 `html[data-theme='<id>']`）一套，只做一套会在用户切主题时失效；令牌写法可参考内置 `night` 主题。用户从未在「外观」里选过主题时，安装插件后默认继承该插件注册的第一套主题，卸载后回落内置「日间 · 暖暖」 |
 | `invoke(channel, input)` | 契约调用，见下节 |
 
@@ -207,19 +257,21 @@ await ctx.invoke('plugins:set-enabled', { name: 'com.example.other', enabled: fa
 
 ## 开发与调试流程
 
+建议直接从示例工程起步，改 `manifest.json` 的 `name` / `version` 与 `src/index.jsx`：
+
 ```bash
-# 1. 在独立插件工程中开发，安装 rollup 与 react
-npm i -D rollup @rollup/plugin-node-resolve
-npm i react@19 react-dom@19
+cd meow-star-map/examples/hello-plugin
+npm install
+npm run watch     # 监听 src/index.jsx，自动重建 dist/index.js
+npm run pack      # 构建并压成 release/<name>-<version>.zip
 
-# 2. 构建
-npx rollup -c rollup.config.mjs
-
-# 3. 打包：把 manifest.json 与 dist/index.js 按上文结构压成 zip
-
-# 4. 安装验证：客户端 → 设置 → 插件管理 → 安装插件 → 选择 zip
-#    安装成功后窗口自动重载，侧边栏/页面出现即接入成功
+# 安装验证：客户端 → 设置 → 插件管理 → 安装插件 → 选择 zip
+# 安装成功后窗口自动重载，侧边栏/页面/图库视图出现即接入成功
 ```
+
+示例的打包脚本按平台调用系统自带能力（Windows 用 .NET ZipFile，macOS/Linux 用 `zip`），条目名统一为正斜杠——反斜杠条目会被安装器按不安全路径整包拒绝。
+
+升级同一个插件时需先卸载再安装（同版本或旧包未卸载会被拒绝）；每次改动先升 `manifest.version`。
 
 调试要点：
 
