@@ -116,8 +116,10 @@ npm run dev   # http://localhost:5173，/api 代理到 127.0.0.1:8787
 
 ## 命令
 
-- `server/`：`dev` `build` `start` `test` `typecheck` `lint` `seed:admin` `export:schema`
+- `server/`：`dev` `build` `start` `test` `test:watch` `typecheck` `lint` `seed:admin` `export:schema`
 - `web/`：`dev` `build` `preview` `test` `typecheck` `lint`
+
+逐条说明（含 Vite 端口/代理）见 [`docs/DEVELOPMENT.md`](../docs/DEVELOPMENT.md) 的「脚本与 Vite 命令」。
 
 ## 测试
 

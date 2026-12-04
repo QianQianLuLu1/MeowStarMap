@@ -120,6 +120,8 @@ npm run typecheck  # tsc --noEmit
 npm run lint       # eslint
 ```
 
+脚本与三套 Vite 配置的逐条说明见 [`docs/DEVELOPMENT.md`](../docs/DEVELOPMENT.md) 的「脚本与 Vite 命令」。
+
 无人值守冒烟（真实启动，收到 ui-ready 心跳后自动退出）：
 
 ```bash

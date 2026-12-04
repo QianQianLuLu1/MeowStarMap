@@ -1,3 +1,8 @@
+/**
+ * 客户端（Electron）的 electron-vite 配置：main / preload / renderer 三端一次构建。
+ * 其它两个 Vite 配置各有归属：安装器 installer/vite.config.ts、
+ * 管理后台 meow-star-map-admin/web/vite.config.ts。
+ */
 import react from '@vitejs/plugin-react'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import { resolve } from 'node:path'

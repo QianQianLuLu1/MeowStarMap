@@ -42,14 +42,67 @@
 # 后台 API（需本地 MySQL 8；连接串写在 server/.env.dev，首次启动自动建库建表）
 cd meow-star-map-admin/server && npm install && npm run seed:admin && npm run dev
 
-# 后台管理前端（Vite dev server，代理 /api 到 8787）
+# 后台管理前端（web/ 的普通 Vite：5173，/api 代理到 8787）
 cd meow-star-map-admin/web && npm install && npm run dev
 
-# 客户端（首次先按 Electron ABI 重建原生模块，再 build 生成 CJS shim）
+# 客户端（electron-vite：main/preload/renderer 三端；首次先重建原生模块再 build 生成 CJS shim）
 cd meow-star-map && npm install && npm run rebuild:electron && npm run build && npm run dev
 ```
 
 客户端未打包运行（dev / 冒烟）的 userData 强制使用 `%APPDATA%/meow-star-map-dev`，与已安装正式版的 `%APPDATA%/meow-star-map` 隔离，调试不会触碰正式版数据。
+
+### 脚本与 Vite 命令
+
+`package.json` 不支持注释，脚本说明集中在这里，各 README 只保留入口。三套 Vite 配置各归其主：客户端 `meow-star-map/electron.vite.config.ts`（electron-vite 三端）、管理前端 `meow-star-map-admin/web/vite.config.ts`（5173）、安装器 `meow-star-map/installer/vite.config.ts`（1420）。
+
+**客户端 `meow-star-map/`（electron-vite：main / preload / renderer）**
+
+```bash
+npm run dev                       # 开发：主进程/预加载改动自动重启，渲染层 HMR
+npm run build                     # 生产构建：out/main、out/preload、out/renderer（不生成安装包）
+npm run preview                   # 用 build 产物启动 Electron 预览（验证资源路径，无热更新）
+npm run rebuild:electron          # better-sqlite3 / sharp 按 Electron ABI 重建
+npm run dist:win                  # 原生模块 → build → electron-builder --dir → Tauri 安装器与更新元数据
+npm run build:installer           # 只构建 Tauri 安装器（复用 release/win-unpacked 与 payload.zip）
+npm run build:installer:payload   # 只重做安装器内嵌载荷
+npm run test                      # vitest
+npm run typecheck                 # tsc --noEmit
+npm run lint                      # eslint
+```
+
+发布打包记得先设端点：`MSM_TELEMETRY_URL=https://… npm run dist:win`。
+
+**管理后台 `meow-star-map-admin/`**
+
+```bash
+# server/（Fastify API，不使用 Vite）
+npm run dev           # tsx watch 启动 API，默认 127.0.0.1:8787
+npm run build         # tsc 编译到 dist/
+npm run start         # 运行编译产物 dist/server.js
+npm run seed:admin    # 初始化管理员账号
+npm run export:schema # 导出上报契约 JSON Schema
+npm run test          # vitest（需 MySQL）
+npm run typecheck     # tsc --noEmit
+npm run lint          # eslint
+
+# web/（Vite 管理前端）
+npm run dev           # vite 开发服务器：5173，/api 代理到 127.0.0.1:8787（HMR）
+npm run build         # vue-tsc 类型检查 + vite 生产构建，产物在 dist/
+npm run preview       # vite preview：本地静态服务预览 dist/（不是开发模式）
+npm run test          # vitest
+npm run typecheck     # vue-tsc --noEmit
+npm run lint          # eslint
+```
+
+**安装器 `meow-star-map/installer/`（Tauri + Vite）**
+
+```bash
+npm run dev           # tauri dev：自动执行 dev:web（Vite 1420），打开安装器窗口
+npm run build         # tauri build --no-bundle：自动执行 build:web，产出独立 exe（不内嵌 payload）
+npm run dev:web       # 只启动安装器前端 Vite（127.0.0.1:1420，strictPort）
+npm run build:web     # 只构建安装器前端到 dist/
+npm run build:payload # 只生成安装器载荷
+```
 
 ### 数据层
 

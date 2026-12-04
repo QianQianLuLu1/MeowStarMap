@@ -68,18 +68,20 @@ installer/
 ## 5. 常用命令
 
 ```bash
-# 仓库根目录：从 win-unpacked 生成 payload，构建并内嵌 Tauri 安装器，生成更新元数据
+# 客户端目录（meow-star-map/）：生成 payload → 构建 Tauri 安装器 → 内嵌 → 生成更新元数据
+cd meow-star-map
 npm run dist:win
 npm run build:installer
-npm run verify:dist
-npm run verify:release
+npm run build:installer:payload
 
-# 仅开发安装器前端/后端
+# 单独开发安装器
 cd installer
 npm install
 npm run dev
-npm run build        # tauri build --no-bundle（产出独立 exe，不自动内嵌 payload）
+npm run build        # tauri build --no-bundle（产出独立 exe，不内嵌 payload）
 ```
+
+`tauri dev` 会自动执行 `dev:web`（Vite 1420），`tauri build` 会先执行 `build:web`；完整脚本说明见 [`docs/DEVELOPMENT.md`](../../docs/DEVELOPMENT.md) 的「脚本与 Vite 命令」。
 
 ## 6. 当前进度与下一步
 
