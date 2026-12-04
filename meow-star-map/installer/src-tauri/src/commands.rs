@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::platform;
+use crate::telemetry;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -96,6 +97,32 @@ fn resolve_install_completion(
     }
 }
 
+/// 安装失败是否值得记为「安装异常」。
+///
+/// 用户主动取消也会以 `Err("安装已取消")` 冒上来，但它既不是成功也不是异常，
+/// 计入失败会把看板的失败率带偏，所以直接跳过、不产生事件。
+fn failure_is_reportable(cancelled: bool, message: &str) -> bool {
+    !(cancelled || message == "安装已取消")
+}
+
+/// 安装结果埋点：成功报 `installer_install`，失败报 `installer_install_failed`。
+///
+/// 三个出口（Exit / LaunchAndExit / Ui）各自只调用一次，所以一次 `start_install` 恰好一次上报。
+/// 上报是阻塞的（静默安装随后就 `app.exit`，异步发不出去），失败只记日志，不影响返回值。
+fn report_install_result(result: &Result<InstallSummary, String>) {
+    match result {
+        Ok(summary) => telemetry::report_install(&summary.mode, &summary.version),
+        Err(message) => {
+            if !failure_is_reportable(platform::is_cancel_requested(), message) {
+                return;
+            }
+            // 失败时把安装日志最后一行带上，看板才能区分是解包、替换还是注册表阶段挂的
+            let last_log = platform::install_log().last().cloned();
+            telemetry::report_install_failed("install", message, last_log.as_deref());
+        }
+    }
+}
+
 #[tauri::command]
 pub async fn start_install(
     app: tauri::AppHandle,
@@ -113,18 +140,25 @@ pub async fn start_install(
     let force_run = platform::is_force_run();
     match resolve_install_completion(silent, force_run, result) {
         InstallCompletion::Exit(code, result) => {
+            // 先发埋点再 exit：静默安装退出后就没有发送机会了
+            report_install_result(&result);
             app.exit(code);
             result
         }
         InstallCompletion::LaunchAndExit(result) => {
+            // 先拉应用（别让埋点的 5 秒超时推迟启动），再上报，最后才 exit
             let launch_result = platform::launch_app(app.clone());
+            report_install_result(&result);
             if silent {
                 app.exit(if launch_result.is_ok() { 0 } else { 1 });
             }
             launch_result?;
             result
         }
-        InstallCompletion::Ui(result) => result,
+        InstallCompletion::Ui(result) => {
+            report_install_result(&result);
+            result
+        }
     }
 }
 
@@ -136,7 +170,14 @@ pub fn cancel_install() -> Result<(), String> {
 
 #[tauri::command]
 pub fn uninstall() -> Result<(), String> {
-    platform::uninstall().map_err(|err| err.to_string())
+    // 卸载会删掉卸载项注册表键：版本必须先读，删完 DisplayVersion 就查不到了
+    let version = platform::installed_version().unwrap_or_default();
+    let performed = platform::uninstall().map_err(|err| err.to_string())?;
+    // 托管重启（本进程只拉起临时卸载器）时 performed = false，由子进程报那一次
+    if performed {
+        telemetry::report_uninstall(&version);
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -270,5 +311,19 @@ mod tests {
             resolve_install_completion(false, false, result),
             InstallCompletion::Ui(Ok(successful_summary()))
         );
+    }
+
+    #[test]
+    fn real_failure_is_reported_as_install_failed() {
+        assert!(failure_is_reportable(false, "磁盘空间不足"));
+        assert!(failure_is_reportable(false, "解包安装文件失败"));
+    }
+
+    #[test]
+    fn user_cancel_is_not_reported() {
+        // 取消标记已置位
+        assert!(!failure_is_reportable(true, "安装已取消"));
+        // 即使标记已被复位，取消文案本身也不计入异常
+        assert!(!failure_is_reportable(false, "安装已取消"));
     }
 }

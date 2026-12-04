@@ -26,6 +26,18 @@ pub(crate) fn query_reg_value(key: &str, value: &str) -> Option<String> {
     None
 }
 
+/// Windows 机器标识（安装/卸载时为埋点生成匿名设备标识用）。
+///
+/// 只做一次 `reg query` 复用上面的解析逻辑，不在 telemetry 里复制一份。
+pub(crate) fn machine_guid() -> Option<String> {
+    query_reg_value(r"HKLM\SOFTWARE\Microsoft\Cryptography", "MachineGuid")
+}
+
+/// 现役卸载项里记录的安装版本（卸载会删掉这把键，所以要在卸载前读）。
+pub(crate) fn installed_version() -> Option<String> {
+    query_reg_value(legacy_id::UNINSTALL_KEY_CURRENT, "DisplayVersion")
+}
+
 pub(crate) fn registry_install_dir(key: &str) -> Option<PathBuf> {
     let value = query_reg_value(&legacy_id::uninstall_key(key), "InstallLocation")?;
     let path = PathBuf::from(value);

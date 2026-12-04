@@ -23,6 +23,9 @@ pub use process::launch_app;
 pub use state::{install_log, progress_snapshot, request_cancel};
 pub use uninstall::{run_uninstall, uninstall};
 
+/// 安装埋点要区分「用户取消」与「真异常」：取消不产生任何事件
+pub(crate) use state::is_cancel_requested;
+
 #[cfg(test)]
 pub(crate) use args::{
     is_force_run_for_args, is_silent_for_args, parse_wait_pid, resolve_launch_install_dir,
@@ -53,12 +56,12 @@ pub(crate) use registry::verify_registry_write;
 #[cfg(test)]
 pub(crate) use shortcuts::{create_shortcut, create_shortcut_script};
 #[cfg(test)]
-pub(crate) use state::{
-    begin_install, is_cancel_requested, is_commit_point, mark_commit_point, reset_cancel,
-};
+pub(crate) use state::{begin_install, is_commit_point, mark_commit_point, reset_cancel};
 #[cfg(test)]
 pub(crate) use uninstall::validate_uninstall_target;
-#[cfg(test)]
+
+// 安装/卸载埋点也要用：注册表读取（机器标识、安装版本）与隐藏窗口起进程。
+pub(crate) use registry::{installed_version, machine_guid};
 pub(crate) use win::hidden_command;
 
 #[cfg(test)]

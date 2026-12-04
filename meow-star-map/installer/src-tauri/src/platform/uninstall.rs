@@ -30,7 +30,11 @@ pub(crate) fn validate_uninstall_target(install_dir: &Path) -> Result<(), String
     }
 }
 
-pub fn run_uninstall() -> Result<(), String> {
+/// 执行卸载；返回 `Ok(true)` 表示本进程真正删完了东西，`Ok(false)` 表示已把活儿托管给
+/// 重启的临时卸载器（父进程只是拉起子进程就退出）。
+///
+/// 调用方靠这个返回值决定埋点归属：一次卸载只允许上报一次，父进程不能替子进程上报。
+pub fn run_uninstall() -> Result<bool, String> {
     let current = env::current_exe().ok();
     // 托管卸载：父进程（安装目录内的 Uninstall.exe）退出前仍映射着待删目录里的 exe，
     // 必须等它消失再动手，否则删除必然撞上占用并让卸载半途而废。
@@ -61,7 +65,8 @@ pub fn run_uninstall() -> Result<(), String> {
                 .args(uninstaller_relaunch_args(std::process::id()))
                 .spawn()
                 .map_err(|err| format!("启动卸载器失败: {err}"))?;
-            return Ok(());
+            // 真正的删除交给子进程：这里既不能报成功，也不能让埋点在此重复上报
+            return Ok(false);
         }
     }
 
@@ -116,9 +121,11 @@ pub fn run_uninstall() -> Result<(), String> {
                 .map_err(|err| format!("安排卸载器自删除失败: {err}"))?;
         }
     }
-    Ok(())
+    // 删目录 + 删三把卸载键 + 安排自删除都做完了：本进程就是「卸载成功」的责任方
+    Ok(true)
 }
 
-pub fn uninstall() -> Result<(), String> {
+/// 命令层入口（UI 卸载）：返回值语义同 [`run_uninstall`]。
+pub fn uninstall() -> Result<bool, String> {
     run_uninstall()
 }
