@@ -17,8 +17,7 @@
 
 <p align="center">
   <a href="docs/DEVELOPMENT.md">开发指南</a> ·
-  <a href="meow-star-map/">客户端</a> ·
-  <a href="meow-star-map-admin/">管理后台</a> ·
+  <a href="meow-star-map/">客户端下载</a> ·
   <a href="#贡献">贡献</a> ·
   <a href="#支持作者">支持作者</a>
 </p>
@@ -84,9 +83,9 @@
 
 ## 贡献者
 
-- [QianQianLuLu1](https://github.com/QianQianLuLu1) — 原作者（旧版 2.x）
-- [Utaoki-henji](https://github.com/Utaoki-henji) — 重构与维护
-- gcw_UrA9sdDn、痕迹 — 历史提交贡献
+- [QianQianLuLu1](https://github.com/QianQianLuLu1) — 开源作者
+- [Utaoki-henji](https://github.com/Utaoki-henji) — 核心贡献者
+- gcw_UrA9sdDn — 历史提交贡献
 
 ## 支持作者
 

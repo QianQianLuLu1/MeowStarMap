@@ -21,8 +21,10 @@ import { PluginHost } from './plugins/host'
 import { installFromZip, readPluginEntry, uninstallPlugin } from './plugins/installer'
 import { PluginStateStore } from './plugins/registry-store'
 import { ScannerManager } from './scanner/scanner-manager'
+import { TelemetryReporter } from './telemetry/reporter'
 import { UpdateSourceRegistry } from './update/update-sources'
 import { Updater } from './update/updater'
+import { TELEMETRY_ENDPOINT_DEFAULT } from '../shared/telemetry/events'
 
 const SMOKE = process.env.MSM_SMOKE === '1'
 const UI_READY_TIMEOUT_MS = 20_000
@@ -196,10 +198,8 @@ app.whenReady().then(async () => {
     externalStore
   )
 
-  const updateSources = new UpdateSourceRegistry(
-    new SettingsRepository(database.db, writeBridge),
-    host
-  )
+  const settings = new SettingsRepository(database.db, writeBridge)
+  const updateSources = new UpdateSourceRegistry(settings, host)
 
   const updater = new Updater({
     currentVersion: app.getVersion(),
@@ -304,6 +304,23 @@ app.whenReady().then(async () => {
   })
 
   mainWindow = createWindow()
+
+  // 日活埋点：打包态默认开启（dev/冒烟/显式关闭时不上报，避免污染统计）；
+  // 每个本地自然日最多一次，失败只记日志，绝不阻塞启动
+  const telemetryEnabled =
+    process.env.MSM_TELEMETRY_DISABLED !== '1' &&
+    ((app.isPackaged && !SMOKE) || process.env.MSM_TELEMETRY_FORCE === '1')
+  if (telemetryEnabled) {
+    const reporter = new TelemetryReporter({
+      endpoint: process.env.MSM_TELEMETRY_URL ?? TELEMETRY_ENDPOINT_DEFAULT,
+      appVersion: app.getVersion(),
+      platform: process.platform,
+      settings,
+      token: process.env.MSM_TELEMETRY_TOKEN,
+      log
+    })
+    void reporter.reportDailyActive().then((result) => log(`[telemetry] dau=${result}`))
+  }
 
   // 渲染层加载完成后，为每个已启用的 renderer 插件布置心跳 watchdog
   mainWindow.webContents.on('did-finish-load', () => {
