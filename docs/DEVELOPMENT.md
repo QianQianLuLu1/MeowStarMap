@@ -124,10 +124,10 @@ npm run build:payload # 只生成安装器载荷
 ### 扫描与媒体读取
 
 - 扫描在独立 `utilityProcess`（`out/main/scan-worker.js`）执行：根发现（注册表 + 自定义根）→ 通道解析（官方相册 `GamePlayPhotos` 豁免过滤，`ScreenShot`/`Video` 次级通道保留缓存目录与小图过滤）→ 递归遍历 → 路径分类（UID、稳定相册键、来源、场景）。
-- worker 只读不写库：每 500 条经 `scan:batch` 回主进程，由单一写 worker 事务 upsert，避免旧版多写连接并发。增量扫描按路径 + mtime（1 秒容差）跳过未修改文件；扫描结束后对覆盖根做完整性校验，文件连续两次缺失才置 `is_missing`。
+- worker 只读不写库：每 500 条经 `scan:batch` 回主进程，由单一写 worker 事务 upsert，写链串行，避免旧版多写连接并发。增量扫描按路径 + mtime（1 秒容差）跳过未修改文件；扫描结束后对覆盖根做完整性校验（每页 2000 条、并发 8），文件连续两次缺失才置 `is_missing`。
 - 重扫只复位非用户主动删除的软删记录（命中游戏目录树且 `delete_origin <> 'user'`），用户删除不会被扫描复活。
 - 扫描根 = 自动发现的游戏根 ∪ **启用的导入目录**（`import_roots`）。导入目录由“导入目录”弹窗登记，文件留在原位置（引用式，不做复制）；添加后立即增量扫描该目录。扫描入口弹层提供自动发现候选（推荐项预选）、增量扫描与全量重扫（重新比对所有文件、不清库）。
-- 缩略图按内容 hash 缓存在 `{userData}/thumbnails`，经 `media://thumb/?path=...&q=low|standard|high` 按需生成（64/320/512，sharp）；原图走 `media://photo/?path=...`。协议只服务数据库中已入库的路径。
+- 缩略图按内容 hash 缓存在 `{userData}/thumbnails`，经 `media://thumb/?path=...&q=low|standard|high` 按需生成（64/320/512，sharp）；同文件同档位并发去重，全局生成并发上限 4（避免整屏同时解码）。原图走 `media://photo/?path=...`。协议只服务数据库中已入库的路径。
 - 渲染层订阅主进程事件统一走 `contract:event`（preload 暴露 `window.msm.on`，事件名白名单见 `src/shared/contracts/events.ts`）。
 - 视频时长/分辨率需要 ffprobe，目前扫描先留空（不影响入库与浏览），后续媒体分析阶段补齐。
 
@@ -147,10 +147,23 @@ npm run build:payload # 只生成安装器载荷
 
 ### 删除与回收站
 
+**软删除（回收站）**
+
 - 时间列统一写 ISO-Z；读取时把旧版无时区标记串按 UTC 归一，避免回收站“删除时间”偏 8 小时。
-- 软删除写 `is_deleted=1` + `deleted_at` + `delete_origin`：`user` = 用户主动删除；`root` = 移除导入源整批触发。回收站按来源分区，“清空回收站”只处理用户删除的条目。
-- 彻底删除由 `MediaLifecycleService` 批量处理：文件先移入系统回收站（可移动盘失败时保留记录待重试，连续 10 次失败熔断，**绝不降级为永久删除**）；同图衍生副本（原生 LQ、`X6Game\ScreenShot` 同名截图）随原图一并处理，但副本若已在回收站（用户删除）则保留不动。
-- 移除导入目录时整批软删为 `root` 来源；重新添加同一目录按前缀恢复，绝不复活用户主动删除的记录。缓存缩略图在文件移除前按内容 hash 清理。
+- `media:trash` 只更新未删除行：写 `is_deleted=1` + `deleted_at` + `delete_origin='user'`；重复提交按实际受影响行数返回，不虚报数量。
+- `media:restore` 清空删除状态；回收站两个分区（用户删除 / 移除导入源）都支持单条恢复。
+- 移除导入目录走 `softDeleteByRootPath`：只命中未删除行，来源写 `root`；用户此前主动删除的记录保持 `user` 来源不动。重新添加同一目录走 `restoreByRootPath`，**只恢复 `root` 来源**，绝不复活用户主动删除的记录；路径按前缀匹配、大小写与斜杠归一，并防误伤相邻目录。
+- 回收站前端按来源分区；`media:empty-trash`（“清空回收站”）只处理 `COALESCE(delete_origin, 'user') <> 'root'` 的记录。`root` 分区不参与清空，只支持逐个确认后彻底删除。
+
+**彻底删除（`media:permanent-delete`）**
+
+- 先 `markSoftDeletedForPermanentDelete` 做幂等标记，再动文件：中途失败时记录仍在回收站、用户可见可重试，不会出现“文件没了、库里也没了”的无痕删除。
+- 文件默认经 `shell.trashItem` 移入系统回收站；失败按 50/150ms 退避重试，**连续 10 次失败熔断本轮**，绝不静默降级为永久删除。
+- `skipSystemTrash` 只能由用户在界面显式选择（确认框文案说明文件去向），用于可移动磁盘 / 网络盘这类系统回收站必然失败的场景；此时才直接 `unlink`。
+- 文件不存在计入 `filesMissing` 并删除记录；未入库的衍生路径缺失只跳过，不计入统计。
+- 同图衍生副本（原生 LQ、`X6Game\ScreenShot` 同名截图）随原图一起处理；副本若已是用户删除（`delete_origin='user'`）则文件与记录都保留；副本移入失败时记录进回收站待重试。
+- 每个文件移除前按内容 hash 清理三档缩略图缓存；失败明细最多回传 200 条，其余只给总数。
+- 返回结果固定包含：`recordsDeleted`、`filesRemoved`、`filesMissing`、`variantsRemoved`、`variantsKept`、`recordsKeptInTrash`、`failedCount`、`aborted`，界面据此解释“哪些已删、哪些留在回收站待重试”。
 
 ### 更新源
 
