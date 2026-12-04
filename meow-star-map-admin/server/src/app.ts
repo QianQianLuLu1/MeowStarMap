@@ -5,6 +5,7 @@ import type { Db } from './db/index.js'
 import type { LoginRateLimiter } from './auth/rate-limit.js'
 import { registerAuthRoutes } from './routes/auth.js'
 import { registerReportsRoutes } from './routes/reports.js'
+import { registerTelemetryRoutes } from './routes/telemetry.js'
 import { registerRolesRoutes } from './routes/roles.js'
 import { registerUsersRoutes } from './routes/users.js'
 import { sendError } from './routes/guard.js'
@@ -64,6 +65,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
 
   registerAuthRoutes(app, deps)
   registerReportsRoutes(app, deps)
+  registerTelemetryRoutes(app, deps)
   registerUsersRoutes(app, deps)
   registerRolesRoutes(app, deps)
 

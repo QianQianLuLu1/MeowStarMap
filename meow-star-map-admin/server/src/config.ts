@@ -5,6 +5,8 @@ export interface AppConfig {
   sessionTtlMs: number
   loginRateWindowMs: number
   loginRateMaxFailures: number
+  /** 埋点上报共享令牌：配置后上报必须带 x-ingest-token，未配置时不鉴权（仅限内网/开发） */
+  telemetryIngestToken?: string
   isProduction: boolean
 }
 
@@ -22,6 +24,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     sessionTtlMs: positiveNumber(env.SESSION_TTL_HOURS, 24) * 3_600_000,
     loginRateWindowMs: positiveNumber(env.LOGIN_RATE_WINDOW_SECONDS, 300) * 1000,
     loginRateMaxFailures: positiveNumber(env.LOGIN_RATE_MAX_FAILURES, 5),
+    telemetryIngestToken: env.TELEMETRY_INGEST_TOKEN || undefined,
     isProduction: env.NODE_ENV === 'production'
   }
 }

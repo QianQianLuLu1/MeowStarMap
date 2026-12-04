@@ -44,8 +44,19 @@ describe('CASL ability（规则驱动）', () => {
     expect(isGrantable('write', 'User')).toBe(false)
   })
 
-  it('权限目录覆盖三类主体', () => {
-    expect(PERMISSION_CATALOG.map((group) => group.subject)).toEqual(['Report', 'User', 'Role'])
+  it('权限目录覆盖全部可授予主体', () => {
+    expect(PERMISSION_CATALOG.map((group) => group.subject)).toEqual([
+      'Report',
+      'Metrics',
+      'User',
+      'Role'
+    ])
+  })
+
+  it('数据看板是只读权限点', () => {
+    expect(isGrantable('read', 'Metrics')).toBe(true)
+    expect(isGrantable('delete', 'Metrics')).toBe(false)
+    expect(buildAbility([{ action: 'read', subject: 'Metrics' }]).can('read', 'Metrics')).toBe(true)
   })
 
   it('rules 可序列化（供前端 createMongoAbility 消费）', () => {

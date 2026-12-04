@@ -3,11 +3,11 @@ import { AbilityBuilder, createMongoAbility, type MongoAbility } from '@casl/abi
 export const ACTIONS = ['manage', 'read', 'create', 'update', 'delete'] as const
 export type Action = (typeof ACTIONS)[number]
 
-export const SUBJECTS = ['Report', 'User', 'Role', 'all'] as const
+export const SUBJECTS = ['Report', 'Metrics', 'User', 'Role', 'all'] as const
 export type Subject = (typeof SUBJECTS)[number]
 
 /** 可通过角色编辑授予的权限范围（manage/all 仅内置 admin 拥有，接口不可授予） */
-export const GRANTABLE_SUBJECTS = ['Report', 'User', 'Role'] as const
+export const GRANTABLE_SUBJECTS = ['Report', 'Metrics', 'User', 'Role'] as const
 export type GrantableSubject = (typeof GRANTABLE_SUBJECTS)[number]
 export const GRANTABLE_ACTIONS = ['read', 'create', 'update', 'delete'] as const
 export type GrantableAction = (typeof GRANTABLE_ACTIONS)[number]
@@ -34,6 +34,11 @@ export const PERMISSION_CATALOG: PermissionCatalogGroup[] = [
       { action: 'read', label: '查看' },
       { action: 'delete', label: '删除' }
     ]
+  },
+  {
+    subject: 'Metrics',
+    label: '数据看板',
+    actions: [{ action: 'read', label: '查看' }]
   },
   {
     subject: 'User',

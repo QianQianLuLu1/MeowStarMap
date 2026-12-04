@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "seed:admin": "tsx src/db/seed.ts",
+    "seed:telemetry": "node scripts/seed-telemetry.mjs",
     "export:schema": "tsx scripts/export-schema.ts"
   },
   "dependencies": {

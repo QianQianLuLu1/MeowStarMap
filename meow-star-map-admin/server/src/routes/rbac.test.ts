@@ -53,7 +53,13 @@ describe('角色与权限管理', () => {
     expect(adminRole.builtin).toBe(true)
     expect(adminRole.permissions).toEqual([{ action: 'manage', subject: 'all' }])
     const operatorRole = items.find((r) => r.name === 'operator')!
-    expect(operatorRole.permissions).toEqual([{ action: 'read', subject: 'Report' }])
+    // 权限行来自数据库，顺序不稳定：按 subject 排序后比对
+    expect([...operatorRole.permissions].sort((a, b) => a.subject.localeCompare(b.subject))).toEqual(
+      [
+        { action: 'read', subject: 'Metrics' },
+        { action: 'read', subject: 'Report' }
+      ]
+    )
 
     const catalog = await h.app.inject({
       method: 'GET',
@@ -61,7 +67,7 @@ describe('角色与权限管理', () => {
       headers: { cookie: adminCookie }
     })
     expect(catalog.statusCode).toBe(200)
-    expect((catalog.json().items as unknown[]).length).toBe(3)
+    expect((catalog.json().items as unknown[]).length).toBe(4)
   })
 
   it('operator 无角色管理权限', async () => {

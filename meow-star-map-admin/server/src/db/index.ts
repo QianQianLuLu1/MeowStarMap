@@ -54,6 +54,20 @@ const DDL: string[] = [
     received_at BIGINT NOT NULL,
     KEY idx_reports_received_at (received_at),
     KEY idx_reports_device_id (device_id)
+  ) ${TABLE_OPTIONS}`,
+  `CREATE TABLE IF NOT EXISTS telemetry_events (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    day DATE NOT NULL,
+    event VARCHAR(40) NOT NULL,
+    source VARCHAR(16) NOT NULL,
+    device_id VARCHAR(64) NOT NULL,
+    app_version VARCHAR(32) NOT NULL,
+    platform VARCHAR(16) NOT NULL,
+    dedupe_key VARCHAR(64) NOT NULL,
+    payload JSON NULL,
+    received_at BIGINT NOT NULL,
+    UNIQUE KEY uq_telemetry_events_event (day, event, device_id, dedupe_key),
+    KEY idx_telemetry_events_day (day)
   ) ${TABLE_OPTIONS}`
 ]
 
@@ -73,8 +87,11 @@ const BUILTIN_ROLES: Array<{
   {
     id: 'role-operator',
     name: 'operator',
-    description: '运营：只读上报数据',
-    permissions: [['read', 'Report']]
+    description: '运营：只读上报数据与数据看板',
+    permissions: [
+      ['read', 'Report'],
+      ['read', 'Metrics']
+    ]
   }
 ]
 

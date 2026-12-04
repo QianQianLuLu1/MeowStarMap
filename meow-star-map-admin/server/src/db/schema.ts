@@ -1,9 +1,12 @@
 import {
   bigint,
   boolean,
+  date,
+  index,
   json,
   mysqlTable,
   primaryKey,
+  uniqueIndex,
   varchar
 } from 'drizzle-orm/mysql-core'
 
@@ -69,9 +72,37 @@ export const reports = mysqlTable('reports', {
   receivedAt: bigint('received_at', { mode: 'number' }).notNull()
 })
 
+/**
+ * 埋点事件（日维度计数）：客户端日活 + 安装器安装/卸载/安装异常。
+ *
+ * - `day` 为 UTC+8 切分出的业务日，看板一律按日聚合
+ * - `dedupeKey` 决定幂等：日活留空（同设备同日只计一次），
+ *   安装/卸载/失败各带唯一值（每次动作独立计数，同日多次也不合并）
+ */
+export const telemetryEvents = mysqlTable(
+  'telemetry_events',
+  {
+    id: bigint('id', { mode: 'number', unsigned: true }).autoincrement().primaryKey(),
+    day: date('day', { mode: 'string' }).notNull(),
+    event: varchar('event', { length: 40 }).notNull(),
+    source: varchar('source', { length: 16 }).notNull(),
+    deviceId: varchar('device_id', { length: 64 }).notNull(),
+    appVersion: varchar('app_version', { length: 32 }).notNull(),
+    platform: varchar('platform', { length: 16 }).notNull(),
+    dedupeKey: varchar('dedupe_key', { length: 64 }).notNull(),
+    payload: json('payload'),
+    receivedAt: bigint('received_at', { mode: 'number' }).notNull()
+  },
+  (t) => [
+    uniqueIndex('uq_telemetry_events_event').on(t.day, t.event, t.deviceId, t.dedupeKey),
+    index('idx_telemetry_events_day').on(t.day)
+  ]
+)
+
 export type UserRow = typeof users.$inferSelect
 export type RoleRow = typeof roles.$inferSelect
 export type ReportRow = typeof reports.$inferSelect
+export type TelemetryEventRow = typeof telemetryEvents.$inferSelect
 
 /** 内置角色 ID 固定，便于迁移与保护逻辑 */
 export const BUILTIN_ROLE_IDS = {

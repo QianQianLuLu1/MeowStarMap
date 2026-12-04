@@ -38,6 +38,7 @@ async function clearTables(db: Db): Promise<void> {
   await db.execute(sql`DELETE FROM roles WHERE builtin = 0`)
   await db.execute(sql`DELETE FROM sessions`)
   await db.execute(sql`DELETE FROM reports`)
+  await db.execute(sql`DELETE FROM telemetry_events`)
   await db.execute(sql`DELETE FROM users`)
 }
 
