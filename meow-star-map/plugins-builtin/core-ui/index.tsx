@@ -4,6 +4,7 @@ import { AppearancePage } from './AppearancePage'
 import { GalleryPage } from './GalleryPage'
 import { GridGalleryView } from './gallery/GridGalleryView'
 import { PluginsPage } from './PluginsPage'
+import { RecycleBinPage } from './RecycleBinPage'
 
 export const plugin: RendererPlugin = {
   manifest: validateManifest({
@@ -17,10 +18,12 @@ export const plugin: RendererPlugin = {
   }),
   activate(ctx) {
     ctx.registerPage({ id: 'core:gallery', title: '图库', component: GalleryPage })
+    ctx.registerPage({ id: 'core:trash', title: '回收站', component: RecycleBinPage })
     ctx.registerPage({ id: 'core:settings.appearance', title: '外观', component: AppearancePage })
     ctx.registerPage({ id: 'core:settings.plugins', title: '插件管理', component: PluginsPage })
     ctx.registerGalleryView({ id: 'grid', label: '网格', component: GridGalleryView, order: 10 })
     ctx.registerSidebarEntry({ pageId: 'core:gallery', label: '图库', order: 10 })
+    ctx.registerSidebarEntry({ pageId: 'core:trash', label: '回收站', order: 20 })
     ctx.registerSidebarEntry({
       label: '设置',
       order: 90,

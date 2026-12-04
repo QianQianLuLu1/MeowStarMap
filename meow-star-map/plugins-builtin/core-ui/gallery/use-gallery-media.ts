@@ -5,8 +5,12 @@ import { invoke } from '@shared/plugin-sdk'
 export interface GalleryQuery {
   mediaSource: 'gallery' | 'all' | 'game' | 'launcher' | 'cloud' | 'local_screenshot'
   albumKey: string
-  sortBy: 'createdAt' | 'modifiedAt' | 'fileName' | 'fileSize' | 'rating'
+  sortBy: 'createdAt' | 'modifiedAt' | 'fileName' | 'fileSize' | 'rating' | 'deletedAt'
   sortOrder: 'asc' | 'desc'
+  /** all = 图库，trash = 回收站 */
+  scope?: 'all' | 'trash'
+  /** 回收站来源分区（仅 scope='trash' 生效） */
+  trashOrigin?: 'all' | 'user' | 'root'
 }
 
 const PAGE_SIZE = 200
@@ -43,7 +47,9 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
   const loadingRef = useRef(false)
 
   const { mediaSource, albumKey, sortBy, sortOrder } = query
-  const queryKey = `${mediaSource}|${albumKey}|${sortBy}|${sortOrder}`
+  const scope = query.scope ?? 'all'
+  const trashOrigin = query.trashOrigin ?? 'all'
+  const queryKey = `${mediaSource}|${albumKey}|${sortBy}|${sortOrder}|${scope}|${trashOrigin}`
 
   useEffect(() => {
     let cancelled = false
@@ -56,7 +62,9 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
       mediaSource,
       albumKey,
       sortBy,
-      sortOrder
+      sortOrder,
+      scope,
+      trashOrigin
     })
       .then((result) => {
         if (cancelled) return
@@ -79,7 +87,7 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
     return () => {
       cancelled = true
     }
-  }, [queryKey, mediaSource, albumKey, sortBy, sortOrder, reloadToken])
+  }, [queryKey, mediaSource, albumKey, sortBy, sortOrder, scope, trashOrigin, reloadToken])
 
   // 扫描入库/后台变更后自动刷新首屏（300ms 合并连续事件）
   useEffect(() => {
@@ -109,6 +117,8 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
       albumKey,
       sortBy,
       sortOrder,
+      scope,
+      trashOrigin,
       cursor
     })
       .then((result) => {
@@ -125,7 +135,7 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
         loadingRef.current = false
         setLoadingMore(false)
       })
-  }, [mediaSource, albumKey, sortBy, sortOrder])
+  }, [mediaSource, albumKey, sortBy, sortOrder, scope, trashOrigin])
 
   const reload = useCallback(() => setReloadToken((token) => token + 1), [])
 

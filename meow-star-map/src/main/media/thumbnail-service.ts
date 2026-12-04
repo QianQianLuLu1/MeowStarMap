@@ -43,6 +43,25 @@ export class ThumbnailService {
     return task
   }
 
+  /**
+   * 源文件删除前清理其三档缓存缩略图。缓存按内容 hash 命名、不落库路径，
+   * 因此必须在文件还在时算 hash；文件已不可读则静默返回（缓存留待后续 GC）。
+   */
+  async purge(filePath: string): Promise<void> {
+    let hash: string
+    try {
+      hash = await this.contentHash(filePath)
+    } catch {
+      return
+    }
+    this.hashCache.delete(filePath)
+    for (const spec of Object.values(QUALITY_SPECS)) {
+      await fsp
+        .rm(path.join(this.cacheDir, `${hash}${spec.suffix}.jpg`), { force: true })
+        .catch(() => {})
+    }
+  }
+
   private async generate(filePath: string, quality: ThumbnailQuality): Promise<string> {
     const hash = await this.contentHash(filePath)
     const spec = QUALITY_SPECS[quality]

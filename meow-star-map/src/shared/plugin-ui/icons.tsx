@@ -56,6 +56,41 @@ export function IconTrash(props: IconProps) {
   )
 }
 
+export function IconUndo(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 7v6h6" />
+      <path d="M3.5 13a9 9 0 1 0 2.6-6.4L3 9" />
+    </Icon>
+  )
+}
+
+export function IconAlert(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 4.5 2.8 20h18.4L12 4.5Z" />
+      <path d="M12 10v4M12 17.2h.01" />
+    </Icon>
+  )
+}
+
+export function IconCheck(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m4 12.5 5 5L20 6.5" />
+    </Icon>
+  )
+}
+
+export function IconZoom(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.6-3.6M11 8.5v5M8.5 11h5" />
+    </Icon>
+  )
+}
+
 export function IconList(props: IconProps) {
   return (
     <Icon {...props}>

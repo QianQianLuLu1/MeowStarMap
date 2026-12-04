@@ -111,6 +111,51 @@ export function resolveNativeThumbnailPath(hqPath: string): string | null {
   return `${before}${leadingSep}NikkiPhotos_LowQuality${trailingSep}${after}`
 }
 
+/** 官方相册 HQ 子树锚点与 HQ 目录段（用于衍生副本路径推导） */
+const GPP_TREE_ANCHOR = '\\x6game\\saved\\gameplayphotos\\'
+const HQ_DIR_SEGMENT = '\\nikkiphotos_highquality\\'
+const X6GAME_SEGMENT = '\\x6game'
+
+/**
+ * 由 HQ 原图路径推导同图衍生副本路径：兄弟目录原生 LQ、`X6Game\ScreenShot` 与
+ * 兼容变体 `X6Game\Saved\ScreenShot` 下的同名截图。
+ *
+ * 仅在标准布局（`GamePlayPhotos\{纯数字 UID}\NikkiPhotos_HighQuality\文件名`）下返回结果，
+ * 避免把用户自定义目录里的相似命名误判为副本；返回路径保留原路径的大小写与分隔符形态。
+ * 彻底删除原图时须一并处理这些副本，否则残留指向已删除文件的悬空记录。
+ */
+export function resolveGamePhotoVariantPaths(filePath: string): string[] {
+  if (!filePath) return []
+  const normalized = toWinLower(filePath)
+  const anchorIndex = normalized.indexOf(GPP_TREE_ANCHOR)
+  if (anchorIndex === -1) return []
+  const hqIndex = normalized.indexOf(HQ_DIR_SEGMENT, anchorIndex)
+  if (hqIndex === -1) return []
+  const uidSegment = normalized.slice(anchorIndex + GPP_TREE_ANCHOR.length, hqIndex)
+  if (!/^\d+$/.test(uidSegment)) return []
+  const fileName = filePath.slice(hqIndex + HQ_DIR_SEGMENT.length)
+  if (!fileName || /[\\/]/.test(fileName)) return []
+
+  const separator = filePath.charAt(anchorIndex)
+  const gameRoot = filePath.slice(0, anchorIndex + X6GAME_SEGMENT.length)
+  const candidates = [
+    resolveNativeThumbnailPath(filePath),
+    `${gameRoot}${separator}ScreenShot${separator}${fileName}`,
+    `${gameRoot}${separator}Saved${separator}ScreenShot${separator}${fileName}`
+  ]
+
+  const unique: string[] = []
+  const seen = new Set<string>()
+  for (const candidate of candidates) {
+    if (!candidate) continue
+    const key = candidate.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    unique.push(candidate)
+  }
+  return unique
+}
+
 /** 虚拟 UID 闸门：允许集为空时保留旧行为；不在允许集内的数字段归 default */
 export function gateAccountUid(rawUid: string, validUids?: Set<string> | null): string {
   if (!validUids || validUids.size === 0) return rawUid

@@ -5,7 +5,8 @@ import { DatabaseManager, resolveDatabasePath } from './database/connection'
 import { CategoriesRepository } from './database/repositories/categories-repository'
 import { MediaRepository } from './database/repositories/media-repository'
 import { DatabaseWorkerBridge } from './database/worker/database-worker-bridge'
-import { registerContractHandlers, type PluginServices } from './ipc'
+import { registerContractHandlers, type DataServices, type PluginServices } from './ipc'
+import { MediaLifecycleService } from './media/media-lifecycle'
 import { registerMediaProtocol, registerMediaSchemePrivileges } from './media/protocol'
 import { ThumbnailService } from './media/thumbnail-service'
 import { BUILTIN_PLUGINS } from './plugins/builtin'
@@ -112,10 +113,18 @@ app.whenReady().then(async () => {
     broadcast('media:updated', { reason: 'scan' })
   })
 
-  const data = {
-    media: new MediaRepository(database.db, writeBridge),
+  const media = new MediaRepository(database.db, writeBridge)
+  const lifecycle = new MediaLifecycleService({
+    media,
+    trashToSystem: (filePath) => shell.trashItem(filePath),
+    purgeThumbnail: (filePath) => thumbnails.purge(filePath),
+    log
+  })
+  const data: DataServices = {
+    media,
     categories: new CategoriesRepository(database.db, writeBridge),
-    scanner
+    scanner,
+    lifecycle
   }
 
   let shuttingDown = false
@@ -200,7 +209,7 @@ app.whenReady().then(async () => {
     }
   })
 
-  registerContractHandlers({ host, monitor, plugins, data, log })
+  registerContractHandlers({ host, monitor, plugins, data, log, notify: broadcast })
 
   mainWindow = createWindow()
 

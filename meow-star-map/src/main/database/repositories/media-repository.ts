@@ -5,6 +5,7 @@ import type {
   MediaListResult
 } from '../../../shared/contracts/domains/media'
 import { albumKeyFromLegacyLabel } from '../../../shared/media/album-types'
+import { nowIso, toIso } from '../../../shared/media/timestamp'
 import type { SqliteDatabase } from '../sqlite'
 import type { WriteExecutor } from '../write-executor'
 
@@ -30,6 +31,7 @@ interface MediaRow {
   is_corrupted: number
   is_deleted: number
   deleted_at: string | null
+  delete_origin: string | null
   thumbnail: string | null
   tags: string | null
   notes: string | null
@@ -40,12 +42,34 @@ interface MediaRow {
   is_duplicate: number
 }
 
+/** 删除流程关心的最小字段集（避免把整行元数据带进文件系统操作层） */
+export interface MediaDeletionRow {
+  id: number
+  filePath: string
+  thumbnail: string | null
+  isDeleted: boolean
+  deleteOrigin: 'user' | 'root' | null
+}
+
+/**
+ * 软删除来源归类：`delete_origin` 列上线前的存量记录为 NULL，
+ * 其来源无从判断，按「用户主动删除」归类（旧行为即用户删除）。
+ */
+export function deleteOriginOf(row: {
+  is_deleted: number
+  delete_origin: string | null
+}): 'user' | 'root' | null {
+  if (row.is_deleted !== 1) return null
+  return row.delete_origin === 'root' ? 'root' : 'user'
+}
+
 const SORT_COLUMNS: Record<MediaListInput['sortBy'], string> = {
   createdAt: 'created_at',
   modifiedAt: 'modified_at',
   fileName: 'file_name',
   fileSize: 'file_size',
-  rating: 'rating'
+  rating: 'rating',
+  deletedAt: 'deleted_at'
 }
 
 const DEFAULT_PAGE_SIZE = 200
@@ -84,8 +108,8 @@ function toDto(row: MediaRow): MediaFileDto {
     width: row.width,
     height: row.height,
     duration: row.duration,
-    createdAt: row.created_at,
-    modifiedAt: row.modified_at,
+    createdAt: toIso(row.created_at),
+    modifiedAt: toIso(row.modified_at),
     accountUid: row.account_uid,
     albumKey: row.album_key || albumKeyFromLegacyLabel(row.album_type),
     mediaSource:
@@ -99,7 +123,8 @@ function toDto(row: MediaRow): MediaFileDto {
     isMissing: row.is_missing === 1,
     isCorrupted: row.is_corrupted === 1,
     isDeleted: row.is_deleted === 1,
-    deletedAt: row.deleted_at,
+    deleteOrigin: deleteOriginOf(row),
+    deletedAt: toIso(row.deleted_at),
     thumbnailPath: row.thumbnail,
     tags: parseTags(row.tags),
     notes: row.notes ?? '',
@@ -110,18 +135,21 @@ function toDto(row: MediaRow): MediaFileDto {
   }
 }
 
-function cursorValue(file: MediaFileDto, sortBy: MediaListInput['sortBy']): string | number {
+/** 游标取数据库列原值：归一化后的 DTO 值与列值不满足同一字典序，翻页会漏行或重复 */
+function cursorValue(row: MediaRow, sortBy: MediaListInput['sortBy']): string | number | null {
   switch (sortBy) {
     case 'createdAt':
-      return file.createdAt
+      return row.created_at
     case 'modifiedAt':
-      return file.modifiedAt
+      return row.modified_at
     case 'fileName':
-      return file.fileName
+      return row.file_name
     case 'fileSize':
-      return file.fileSize
+      return row.file_size
     case 'rating':
-      return file.rating
+      return row.rating
+    case 'deletedAt':
+      return row.deleted_at
   }
 }
 
@@ -136,6 +164,14 @@ export class MediaRepository {
     const where: string[] = []
 
     where.push(input.scope === 'trash' ? 'is_deleted = 1' : 'is_deleted = 0')
+    if (input.scope === 'trash' && input.trashOrigin !== 'all') {
+      // 存量旧记录（delete_origin IS NULL）归入「我删除的」
+      where.push(
+        input.trashOrigin === 'root'
+          ? "delete_origin = 'root'"
+          : "COALESCE(delete_origin, 'user') <> 'root'"
+      )
+    }
     if (input.accountUid !== 'all') {
       where.push('account_uid = ?')
       params.push(input.accountUid)
@@ -189,14 +225,14 @@ export class MediaRepository {
     const hasMore = paged && rows.length > pageSize
     const visibleRows = hasMore ? rows.slice(0, pageSize) : rows
     const files = visibleRows.map(toDto)
-    const lastFile = files.at(-1)
+    const lastRow = visibleRows.at(-1)
 
     const result: MediaListResult = {
       files,
       hasMore,
       nextCursor:
-        hasMore && lastFile
-          ? { sortValue: cursorValue(lastFile, input.sortBy), id: lastFile.id }
+        hasMore && lastRow
+          ? { sortValue: cursorValue(lastRow, input.sortBy), id: lastRow.id }
           : null
     }
 
@@ -234,16 +270,16 @@ export class MediaRepository {
 
   async setFavorite(id: number, favorite: boolean): Promise<void> {
     const result = await this.writer.execute(
-      "UPDATE media_files SET is_favorite = ?, updated_at = datetime('now') WHERE id = ?",
-      [favorite ? 1 : 0, id]
+      'UPDATE media_files SET is_favorite = ?, updated_at = ? WHERE id = ?',
+      [favorite ? 1 : 0, nowIso(), id]
     )
     if (result.changes === 0) throw new Error('媒体不存在')
   }
 
   async setRating(id: number, rating: number): Promise<void> {
     const result = await this.writer.execute(
-      "UPDATE media_files SET rating = ?, updated_at = datetime('now') WHERE id = ?",
-      [rating, id]
+      'UPDATE media_files SET rating = ?, updated_at = ? WHERE id = ?',
+      [rating, nowIso(), id]
     )
     if (result.changes === 0) throw new Error('媒体不存在')
   }
@@ -256,18 +292,26 @@ export class MediaRepository {
       if (!category) throw new Error('分类不存在')
     }
     const result = await this.writer.execute(
-      "UPDATE media_files SET category_id = ?, updated_at = datetime('now') WHERE id = ?",
-      [categoryId, id]
+      'UPDATE media_files SET category_id = ?, updated_at = ? WHERE id = ?',
+      [categoryId, nowIso(), id]
     )
     if (result.changes === 0) throw new Error('媒体不存在')
   }
 
   async trash(ids: number[]): Promise<number> {
+    return this.markDeleted(ids, 'user')
+  }
+
+  /**
+   * 软删除标记。`changes` 才是真实受影响行数——重复提交或已在回收站的行不会更新，
+   * 用入参长度计会让界面报出「已移入 N 项」的虚数。
+   */
+  private async markDeleted(ids: number[], origin: 'user' | 'root'): Promise<number> {
     let affected = 0
     for (const group of chunk(ids, CHUNK_SIZE)) {
       const result = await this.writer.execute(
-        `UPDATE media_files SET is_deleted = 1, deleted_at = datetime('now'), delete_origin = 'user', updated_at = datetime('now') WHERE id IN (${placeholders(group.length)}) AND is_deleted = 0`,
-        group
+        `UPDATE media_files SET is_deleted = 1, deleted_at = ?, delete_origin = ?, updated_at = ? WHERE id IN (${placeholders(group.length)}) AND is_deleted = 0`,
+        [nowIso(), origin, nowIso(), ...group]
       )
       affected += result.changes
     }
@@ -278,12 +322,74 @@ export class MediaRepository {
     let affected = 0
     for (const group of chunk(ids, CHUNK_SIZE)) {
       const result = await this.writer.execute(
-        `UPDATE media_files SET is_deleted = 0, deleted_at = NULL, delete_origin = NULL, updated_at = datetime('now') WHERE id IN (${placeholders(group.length)}) AND is_deleted = 1`,
-        group
+        `UPDATE media_files SET is_deleted = 0, deleted_at = NULL, delete_origin = NULL, updated_at = ? WHERE id IN (${placeholders(group.length)}) AND is_deleted = 1`,
+        [nowIso(), ...group]
       )
       affected += result.changes
     }
     return affected
+  }
+
+  /** 彻底删除前的幂等标记：已在回收站的行原样保留，仅补齐来源与时间 */
+  async markSoftDeletedForPermanentDelete(ids: number[]): Promise<void> {
+    for (const group of chunk(ids, CHUNK_SIZE)) {
+      await this.writer.execute(
+        `UPDATE media_files SET is_deleted = 1, deleted_at = COALESCE(deleted_at, ?), delete_origin = COALESCE(delete_origin, 'user'), updated_at = ? WHERE id IN (${placeholders(group.length)})`,
+        [nowIso(), nowIso(), ...group]
+      )
+    }
+  }
+
+  async hardDelete(ids: number[]): Promise<void> {
+    for (const group of chunk(ids, CHUNK_SIZE)) {
+      await this.writer.execute(
+        `DELETE FROM media_files WHERE id IN (${placeholders(group.length)})`,
+        group
+      )
+    }
+  }
+
+  /** 按 id 取删除流程所需字段 */
+  listByIds(ids: number[]): MediaDeletionRow[] {
+    const rows: MediaDeletionRow[] = []
+    for (const group of chunk(ids, CHUNK_SIZE)) {
+      rows.push(...this.queryDeletionRows(`id IN (${placeholders(group.length)})`, group))
+    }
+    return rows
+  }
+
+  /** 按路径取删除流程所需字段（同图衍生副本归属判定） */
+  listByPaths(filePaths: string[]): MediaDeletionRow[] {
+    const rows: MediaDeletionRow[] = []
+    for (const group of chunk(filePaths, CHUNK_SIZE)) {
+      rows.push(...this.queryDeletionRows(`file_path IN (${placeholders(group.length)})`, group))
+    }
+    return rows
+  }
+
+  /** 回收站待清空集合：`delete_origin='root'`（移除导入源触发）不参与「清空回收站」 */
+  listTrashIds(): number[] {
+    return this.db
+      .prepare<{ id: number }>(
+        "SELECT id FROM media_files WHERE is_deleted = 1 AND COALESCE(delete_origin, 'user') <> 'root'"
+      )
+      .all()
+      .map((row) => row.id)
+  }
+
+  private queryDeletionRows(where: string, params: unknown[]): MediaDeletionRow[] {
+    return this.db
+      .prepare<MediaRow>(
+        `SELECT id, file_path, thumbnail, is_deleted, delete_origin FROM media_files WHERE ${where}`
+      )
+      .all(...params)
+      .map((row) => ({
+        id: row.id,
+        filePath: row.file_path,
+        thumbnail: row.thumbnail,
+        isDeleted: row.is_deleted === 1,
+        deleteOrigin: deleteOriginOf(row)
+      }))
   }
 
   private applyCursor(

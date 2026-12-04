@@ -8,8 +8,12 @@ export const MEDIA_SORT_FIELDS = [
   'modifiedAt',
   'fileName',
   'fileSize',
-  'rating'
+  'rating',
+  'deletedAt'
 ] as const
+
+/** 软删除来源：user = 用户主动删除；root = 移除导入源整批触发 */
+export const DELETE_ORIGINS = ['user', 'root'] as const
 
 export const mediaTypeSchema = z.enum(MEDIA_TYPES)
 export const mediaSourceSchema = z.enum(MEDIA_SOURCES)
@@ -45,6 +49,7 @@ export const mediaFileSchema = z.object({
   isMissing: z.boolean(),
   isCorrupted: z.boolean(),
   isDeleted: z.boolean(),
+  deleteOrigin: z.enum(DELETE_ORIGINS).nullable(),
   deletedAt: z.string().nullable(),
   thumbnailPath: z.string().nullable(),
   tags: z.array(z.string()),
@@ -62,6 +67,8 @@ export const mediaListInput = z.object({
   pageSize: z.number().int().min(1).max(500).optional(),
   /** all = 正常库；trash = 回收站 */
   scope: z.enum(['all', 'trash']).default('all'),
+  /** 回收站来源分区（仅 scope='trash' 生效）：all = 不区分来源 */
+  trashOrigin: z.enum(['all', ...DELETE_ORIGINS]).default('all'),
   sortBy: mediaSortFieldSchema.default('createdAt'),
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
   /** 'all' 或具体账号 uid */
@@ -98,6 +105,38 @@ const idListInput = z.object({
   ids: z.array(positiveId).min(1).max(5000)
 })
 
+/**
+ * 彻底删除的进度口径。
+ * 文件一律先移入系统回收站再删记录；移入失败的文件对应记录保留在应用回收站，
+ * 用户可重试——绝不因为回收站API失败就退化成永久删除。
+ */
+const permanentDeleteResultSchema = z.object({
+  /** 删除的数据库记录数（含被连带清理的衍生副本记录） */
+  recordsDeleted: z.number().int().nonnegative(),
+  /** 从磁盘移除的文件数（进系统回收站或直接删除） */
+  filesRemoved: z.number().int().nonnegative(),
+  /** 本就不存在的文件数（记录仍会删除） */
+  filesMissing: z.number().int().nonnegative(),
+  /** 随原图一并清理的同图衍生副本文件数 */
+  variantsRemoved: z.number().int().nonnegative(),
+  /** 因副本自身在回收站（用户主动删）而保留未动的副本数 */
+  variantsKept: z.number().int().nonnegative(),
+  /** 移入系统回收站失败、记录保留在应用回收站的媒体数 */
+  recordsKeptInTrash: z.number().int().nonnegative(),
+  /** 失败总数（明细见 failed，明细最多 200 条） */
+  failedCount: z.number().int().nonnegative(),
+  failed: z.array(z.object({ path: z.string(), message: z.string() })).max(200),
+  /** 连续失败熔断：本轮中止，剩余项保持原状待用户处理 */
+  aborted: z.boolean()
+})
+
+const skipSystemTrashField = {
+  /** 跳过系统回收站直接删除文件：可移动磁盘/网络盘 trashItem 必然失败时的显式出路 */
+  skipSystemTrash: z.boolean().default(false)
+}
+
+export type PermanentDeleteResult = z.infer<typeof permanentDeleteResultSchema>
+
 export const mediaChannels = {
   'media:list': {
     input: mediaListInput,
@@ -126,6 +165,15 @@ export const mediaChannels = {
   'media:restore': {
     input: idListInput,
     output: z.object({ affected: z.number().int().nonnegative() })
+  },
+  'media:permanent-delete': {
+    input: z.object({ ids: idListInput.shape.ids, ...skipSystemTrashField }),
+    output: permanentDeleteResultSchema
+  },
+  /** 清空回收站：仅处理用户主动删除（delete_origin<>'root'）的条目 */
+  'media:empty-trash': {
+    input: z.object({ ...skipSystemTrashField }),
+    output: permanentDeleteResultSchema
   }
 }
 

@@ -27,6 +27,7 @@ afterEach(() => {
 function listInput(overrides: Partial<MediaListInput> = {}): MediaListInput {
   return {
     scope: 'all',
+    trashOrigin: 'all',
     sortBy: 'createdAt',
     sortOrder: 'desc',
     accountUid: 'all',
@@ -172,6 +173,83 @@ describe('MediaRepository 写操作', () => {
     expect(await repo.trash([a])).toBe(0)
     expect(await repo.restore([a])).toBe(1)
     expect(repo.list(listInput()).files.map((f) => f.id)).toEqual([a])
+  })
+
+  it('软删写入带时区标记的 ISO 时间，重复删除不虚增计数', async () => {
+    const repo = new MediaRepository(db, writer)
+    const id = insertMedia()
+
+    expect(await repo.trash([id])).toBe(1)
+    const row = db
+      .prepare<{ deleted_at: string; delete_origin: string }>(
+        'SELECT deleted_at, delete_origin FROM media_files WHERE id = ?'
+      )
+      .get(id)
+    expect(row?.deleted_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+    expect(row?.delete_origin).toBe('user')
+    expect(repo.get(id)?.deletedAt).toBe(row?.deleted_at)
+    expect(await repo.trash([id])).toBe(0)
+  })
+
+  it('存量无时区标记的时间按 UTC 归一，空来源归入用户删除', () => {
+    const repo = new MediaRepository(db, writer)
+    const id = insertMedia({
+      created_at: '2026-01-01 00:00:00',
+      is_deleted: 1,
+      deleted_at: '2026-02-01 08:30:00'
+    })
+
+    const file = repo.get(id)
+    expect(file?.createdAt).toBe('2026-01-01T00:00:00Z')
+    expect(file?.deletedAt).toBe('2026-02-01T08:30:00Z')
+    expect(file?.deleteOrigin).toBe('user')
+  })
+
+  it('回收站按来源分区：root 来源与用户删除互不混淆', () => {
+    const repo = new MediaRepository(db, writer)
+    const user = insertMedia({ is_deleted: 1, delete_origin: 'user' })
+    const root = insertMedia({ is_deleted: 1, delete_origin: 'root' })
+    const legacy = insertMedia({ is_deleted: 1 })
+
+    const ids = (origin: 'all' | 'user' | 'root'): number[] =>
+      repo
+        .list(listInput({ scope: 'trash', trashOrigin: origin }))
+        .files.map((file) => file.id)
+        .sort((x, y) => x - y)
+
+    expect(ids('user')).toEqual([user, legacy].sort((x, y) => x - y))
+    expect(ids('root')).toEqual([root])
+    expect(ids('all')).toEqual([user, root, legacy].sort((x, y) => x - y))
+  })
+
+  it('rating 为 NULL 时游标翻页不漏行（游标取列原值）', () => {
+    const repo = new MediaRepository(db, writer)
+    const ids = [insertMedia(), insertMedia({ rating: 3 }), insertMedia({ rating: 5 })]
+
+    const collected: number[] = []
+    let cursor: MediaListInput['cursor'] = null
+    for (let page = 0; page < 5; page += 1) {
+      const result = repo.list(listInput({ sortBy: 'rating', pageSize: 1, cursor }))
+      collected.push(...result.files.map((file) => file.id))
+      if (!result.hasMore) break
+      cursor = result.nextCursor
+    }
+    expect(collected.sort((x, y) => x - y)).toEqual(ids.sort((x, y) => x - y))
+  })
+
+  it('清空集合排除 root 来源；hardDelete 与 listByPaths 按预期工作', async () => {
+    const repo = new MediaRepository(db, writer)
+    const user = insertMedia({ is_deleted: 1, delete_origin: 'user' })
+    const root = insertMedia({ is_deleted: 1, delete_origin: 'root' })
+    const target = insertMedia({ file_path: '/photos/variant.jpg' })
+
+    expect(repo.listTrashIds()).toEqual([user])
+    expect(repo.listByPaths(['/photos/variant.jpg']).map((row) => row.id)).toEqual([target])
+
+    await repo.hardDelete([user, root])
+    expect(repo.get(user)).toBeNull()
+    expect(repo.get(root)).toBeNull()
+    expect(repo.get(target)).not.toBeNull()
   })
 })
 

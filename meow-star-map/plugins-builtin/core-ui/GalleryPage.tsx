@@ -4,6 +4,7 @@ import type { MediaFileDto } from '@shared/contracts/domains/media'
 import { DetailOverlay } from './gallery/DetailOverlay'
 import { GalleryToolbar } from './gallery/GalleryToolbar'
 import { useGalleryMedia, type GalleryQuery } from './gallery/use-gallery-media'
+import { useMediaActions } from './gallery/use-media-actions'
 import { useScanner } from './gallery/use-scanner'
 
 const INITIAL_QUERY: GalleryQuery = {
@@ -31,6 +32,7 @@ export function GalleryPage() {
   const [detailId, setDetailId] = useState<number | null>(null)
   const media = useGalleryMedia(query)
   const scanner = useScanner()
+  const actions = useMediaActions()
   const { views, activeViewId } = useGalleryViews()
 
   const activeView = views.find((view) => view.id === activeViewId) ?? views[0]
@@ -72,6 +74,11 @@ export function GalleryPage() {
 
   const handleToggleFavorite = (file: MediaFileDto): void => media.toggleFavorite(file)
   const handleOpen = (file: MediaFileDto): void => setDetailId(file.id)
+  /** 移到回收站只标记软删，不碰磁盘文件；先关详情再执行，避免停留在已消失的条目上 */
+  const handleTrash = (file: MediaFileDto): void => {
+    setDetailId(null)
+    void actions.trash([file.id])
+  }
 
   return (
     <section className="flex h-full flex-col">
@@ -83,9 +90,9 @@ export function GalleryPage() {
         onRefresh={media.reload}
         scanner={scanner}
       />
-      {media.error && (
+      {(media.error ?? actions.error) && (
         <div className="mb-2 rounded-md border border-danger/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-danger">
-          {media.error}
+          {media.error ?? actions.error}
         </div>
       )}
       <div className="min-h-0 flex-1">
@@ -120,6 +127,7 @@ export function GalleryPage() {
           }}
           onClose={() => setDetailId(null)}
           onToggleFavorite={() => handleToggleFavorite(detailFile)}
+          onDelete={() => handleTrash(detailFile)}
         />
       )}
     </section>

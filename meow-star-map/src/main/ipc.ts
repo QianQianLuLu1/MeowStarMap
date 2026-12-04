@@ -6,6 +6,7 @@ import { CONTRACT_CALL } from '../shared/contracts/registry'
 import type { PluginManifest } from '../shared/plugin-kernel/manifest'
 import type { CategoriesRepository } from './database/repositories/categories-repository'
 import type { MediaRepository } from './database/repositories/media-repository'
+import type { MediaLifecycleService } from './media/media-lifecycle'
 import type { HealthMonitor } from './plugins/health'
 import type { PluginHost } from './plugins/host'
 import type { ScannerManager } from './scanner/scanner-manager'
@@ -21,6 +22,7 @@ export interface DataServices {
   media: MediaRepository
   categories: CategoriesRepository
   scanner: ScannerManager
+  lifecycle: MediaLifecycleService
 }
 
 export interface IpcDeps {
@@ -30,6 +32,8 @@ export interface IpcDeps {
   data: DataServices
   /** 主进程日志（冒烟模式据此观察 ui-ready） */
   log: (message: string) => void
+  /** 向所有渲染窗口广播契约事件（图库/回收站据此刷新） */
+  notify: (event: string, payload: unknown) => void
 }
 
 type ParsedInput<K extends ChannelName> = z.output<(typeof channels)[K]['input']>
@@ -92,11 +96,27 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
     }
     case 'media:trash': {
       const { ids } = input as ParsedInput<'media:trash'>
-      return { affected: await deps.data.media.trash(ids) }
+      const affected = await deps.data.media.trash(ids)
+      deps.notify('media:updated', { reason: 'trash' })
+      return { affected }
     }
     case 'media:restore': {
       const { ids } = input as ParsedInput<'media:restore'>
-      return { affected: await deps.data.media.restore(ids) }
+      const affected = await deps.data.media.restore(ids)
+      deps.notify('media:updated', { reason: 'restore' })
+      return { affected }
+    }
+    case 'media:permanent-delete': {
+      const { ids, skipSystemTrash } = input as ParsedInput<'media:permanent-delete'>
+      const result = await deps.data.lifecycle.permanentDelete(ids, { skipSystemTrash })
+      deps.notify('media:updated', { reason: 'permanent-delete' })
+      return result
+    }
+    case 'media:empty-trash': {
+      const { skipSystemTrash } = input as ParsedInput<'media:empty-trash'>
+      const result = await deps.data.lifecycle.emptyTrash({ skipSystemTrash })
+      deps.notify('media:updated', { reason: 'permanent-delete' })
+      return result
     }
     case 'categories:list':
       return deps.data.categories.list()

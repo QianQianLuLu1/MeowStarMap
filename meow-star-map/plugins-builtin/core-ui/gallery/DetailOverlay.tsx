@@ -3,7 +3,13 @@ import type { MediaFileDto } from '@shared/contracts/domains/media'
 import { albumLabel } from '@shared/media/album-types'
 import { formatDateTime, formatFileSize } from '@shared/media/format'
 import { photoUrl } from '@shared/media/media-url'
-import { IconChevronLeft, IconChevronRight, IconClose, IconStar } from '@shared/plugin-ui/icons'
+import {
+  IconChevronLeft,
+  IconChevronRight,
+  IconClose,
+  IconStar,
+  IconTrash
+} from '@shared/plugin-ui/icons'
 
 const SOURCE_LABELS: Record<MediaFileDto['mediaSource'], string> = {
   game: '游戏目录',
@@ -19,7 +25,9 @@ interface DetailOverlayProps {
   onPrev(): void
   onNext(): void
   onClose(): void
-  onToggleFavorite(): void
+  onToggleFavorite?(): void
+  /** 移到回收站；不传则不显示删除入口 */
+  onDelete?(): void
 }
 
 function InfoRow({ label, value }: { label: string; value: string }) {
@@ -38,7 +46,8 @@ export function DetailOverlay({
   onPrev,
   onNext,
   onClose,
-  onToggleFavorite
+  onToggleFavorite,
+  onDelete
 }: DetailOverlayProps) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -122,24 +131,46 @@ export function DetailOverlay({
             <IconClose size={16} />
           </button>
         </div>
-        <button
-          type="button"
-          onClick={onToggleFavorite}
-          className={`mt-3 flex items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-xs transition-colors ${
-            file.isFavorite
-              ? 'border-favorite text-favorite'
-              : 'border-[var(--border-strong)] text-ink-2 hover:bg-hover'
-          }`}
-        >
-          <IconStar size={14} fill={file.isFavorite ? 'currentColor' : 'none'} />
-          {file.isFavorite ? '已收藏' : '收藏'}
-        </button>
+        {(onToggleFavorite || onDelete) && (
+          <div className="mt-3 flex gap-2">
+            {onToggleFavorite && (
+              <button
+                type="button"
+                onClick={onToggleFavorite}
+                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-xs transition-colors ${
+                  file.isFavorite
+                    ? 'border-favorite text-favorite'
+                    : 'border-[var(--border-strong)] text-ink-2 hover:bg-hover'
+                }`}
+              >
+                <IconStar size={14} fill={file.isFavorite ? 'currentColor' : 'none'} />
+                {file.isFavorite ? '已收藏' : '收藏'}
+              </button>
+            )}
+            {onDelete && (
+              <button
+                type="button"
+                onClick={onDelete}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-[var(--border-strong)] px-3 py-1.5 text-xs text-ink-2 hover:bg-hover hover:text-danger"
+              >
+                <IconTrash size={14} />
+                移到回收站
+              </button>
+            )}
+          </div>
+        )}
         <div className="mt-4 border-t border-line pt-2">
           <InfoRow label="相册" value={albumLabel(file.albumKey)} />
           <InfoRow label="来源" value={SOURCE_LABELS[file.mediaSource]} />
           <InfoRow label="分辨率" value={resolution} />
           <InfoRow label="大小" value={formatFileSize(file.fileSize)} />
           <InfoRow label="时间" value={formatDateTime(file.createdAt)} />
+          {file.deletedAt && (
+            <InfoRow
+              label={file.deleteOrigin === 'root' ? '隐藏时间' : '删除时间'}
+              value={formatDateTime(file.deletedAt)}
+            />
+          )}
           <InfoRow label="格式" value={file.fileExt.toUpperCase()} />
         </div>
         <p className="mt-4 break-all text-[11px] leading-relaxed text-ink-3">{file.filePath}</p>

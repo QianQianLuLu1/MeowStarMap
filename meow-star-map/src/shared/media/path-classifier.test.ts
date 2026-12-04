@@ -5,6 +5,7 @@ import {
   gateAccountUid,
   isGamePlayPhotosTree,
   mediaSourceFromPath,
+  resolveGamePhotoVariantPaths,
   resolveNativeThumbnailPath,
   sceneCategoryFromPath
 } from './path-classifier'
@@ -81,5 +82,40 @@ describe('扫描路径分类', () => {
       'travel_journal'
     )
     expect(sceneCategoryFromPath('D:\\Pictures\\a.jpg')).toBe('other')
+  })
+})
+
+describe('同图衍生副本路径推导', () => {
+  it('标准布局下返回 LQ、ScreenShot、Saved\\ScreenShot 三个副本', () => {
+    const hq = 'D:\\X6Game\\Saved\\GamePlayPhotos\\100234567\\NikkiPhotos_HighQuality\\a.jpg'
+    expect(resolveGamePhotoVariantPaths(hq)).toEqual([
+      'D:\\X6Game\\Saved\\GamePlayPhotos\\100234567\\NikkiPhotos_LowQuality\\a.jpg',
+      'D:\\X6Game\\ScreenShot\\a.jpg',
+      'D:\\X6Game\\Saved\\ScreenShot\\a.jpg'
+    ])
+  })
+
+  it('保留原路径的分隔符形态（正斜杠路径不回退成反斜杠）', () => {
+    const hq = 'D:/X6Game/Saved/GamePlayPhotos/42/NikkiPhotos_HighQuality/b.png'
+    expect(resolveGamePhotoVariantPaths(hq)).toEqual([
+      'D:/X6Game/Saved/GamePlayPhotos/42/NikkiPhotos_LowQuality/b.png',
+      'D:/X6Game/ScreenShot/b.png',
+      'D:/X6Game/Saved/ScreenShot/b.png'
+    ])
+  })
+
+  it('非标准布局一律不推导，避免误伤同名用户文件', () => {
+    expect(
+      resolveGamePhotoVariantPaths(
+        'D:\\X6Game\\Saved\\GamePlayPhotos\\alice\\NikkiPhotos_HighQuality\\a.jpg'
+      )
+    ).toEqual([])
+    expect(
+      resolveGamePhotoVariantPaths('D:\\Pictures\\NikkiPhotos_HighQuality\\a.jpg')
+    ).toEqual([])
+    expect(
+      resolveGamePhotoVariantPaths('D:\\X6Game\\Saved\\GamePlayPhotos\\1\\NikkiPhotos_LowQuality\\a.jpg')
+    ).toEqual([])
+    expect(resolveGamePhotoVariantPaths('D:\\X6Game\\Saved\\GamePlayPhotos\\1\\a.jpg')).toEqual([])
   })
 })
