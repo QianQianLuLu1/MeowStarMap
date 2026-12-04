@@ -21,6 +21,9 @@ const QUALITY_SPECS: Record<ThumbnailQuality, QualitySpec> = {
 const SELF_THUMBNAIL_MAX_EDGE = 512
 const HASH_READ_SIZE = 1024 * 1024
 
+/** 全局生成并发上限：图库一次可能请求上百张，sharp 解码不能无限并发 */
+const MAX_CONCURRENT_GENERATIONS = 4
+
 /**
  * 按内容 hash 命名的缩略图缓存：文件移动后缓存仍有效。
  * 生成走 sharp，多档位（64/320/512）按需产生。
@@ -28,6 +31,8 @@ const HASH_READ_SIZE = 1024 * 1024
 export class ThumbnailService {
   private locks = new Map<string, Promise<string>>()
   private hashCache = new Map<string, { hash: string; mtime: number; size: number }>()
+  private activeGenerations = 0
+  private waiters: Array<() => void> = []
 
   constructor(
     private readonly cacheDir: string,
@@ -38,9 +43,24 @@ export class ThumbnailService {
     const key = `${quality}:${filePath}`
     const existing = this.locks.get(key)
     if (existing) return existing
-    const task = this.generate(filePath, quality).finally(() => this.locks.delete(key))
+    const task = this.withGenerationSlot(() => this.generate(filePath, quality)).finally(() =>
+      this.locks.delete(key)
+    )
     this.locks.set(key, task)
     return task
+  }
+
+  private async withGenerationSlot<T>(task: () => Promise<T>): Promise<T> {
+    if (this.activeGenerations >= MAX_CONCURRENT_GENERATIONS) {
+      await new Promise<void>((resolve) => this.waiters.push(resolve))
+    }
+    this.activeGenerations += 1
+    try {
+      return await task()
+    } finally {
+      this.activeGenerations -= 1
+      this.waiters.shift()?.()
+    }
   }
 
   /**
