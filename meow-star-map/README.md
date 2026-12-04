@@ -1,6 +1,6 @@
 # 喵星图客户端（meow-star-map）
 
-《无限暖暖》图库桌面应用（Electron + React 19）。微内核 + 默认 UI 插件 + 扩展插件；扫描、浏览、导入（指定目录）、删除/回收站、收藏、分类、关于与更新源管理已接入。
+喵星图 **3.0** 客户端（Electron + React 19）：全新架构、全新 UI 交互、能力更强。微内核 + 默认 UI 插件 + 扩展插件；扫描、浏览、导入（指定目录）、删除/回收站、收藏、分类、关于与更新源管理已接入。**2.x 维护已结束**。
 
 ## 架构
 
@@ -51,7 +51,7 @@ assets/...          # 可选静态文件
   "type": "renderer",
   "description": "可选",
   "author": "可选",
-  "engines": { "meowStarMap": "^0.1.0" },
+  "engines": { "meowStarMap": "^3.0.0" },
   "repository": "https://github.com/example/plugin",
   "entry": "index.js",
   "slots": ["page", "sidebar.entry"],
@@ -147,9 +147,9 @@ plugins-builtin/   内置插件（core-ui 含瀑布流/网格图库、详情、�
 examples/          第三方插件开发示例（hello-plugin：可构建、打包、安装的最小工程）
 ```
 
-## 当前阶段
+## 当前阶段（3.0）
 
-- 框架骨架：契约层 + 插件宿主 + Shell + 默认 UI 插件 + 示例扩展；`gallery.view` 已开放，`settings.section`/`main.handlers` 仅清单可声明。
+- 3.0 架构：契约层 + 插件宿主 + Shell + 默认 UI 插件 + 示例扩展；`gallery.view` 已开放，`settings.section`/`main.handlers` 仅清单可声明。
 - 数据底座：`{userData}/database/meow_star_map.db` 加法式原地升级、媒体/分类/导入根仓储、写 worker；启动时自动合并旧版 wxnn 数据（源库快照 → 目标库备份 → ATTACH 合并 → 幂等标记，失败不阻塞启动）。
 - 扫描链路：游戏根发现 + 启用的导入目录、官方相册/次级通道、增量扫描与全量重扫、完整性校验、缩略图按需生成与 `media://` 读取。
 - 图库 UI：沉浸玻璃外壳（标题栏/可折叠侧边栏/状态栏）、首页与画廊同一滚动面两段、两个内置视图（瀑布流 `waterfall` 默认、网格 `grid` 行虚拟化）、游标分页、详情与分类赋值、收藏与分类筛选、日间/夜间主题切换。
@@ -157,4 +157,4 @@ examples/          第三方插件开发示例（hello-plugin：可构建、打�
 - 导入：引用式导入目录（登记/启停/移除整批软删、重加按前缀恢复）；复制式导入经决策不做。
 - 关于页与更新源：一级入口；核心内置 AtomGit，插件可声明其他源；更新器（检查/下载/安装）已接入。
 - 埋点：仅上报**日活**一种事件（安装 / 卸载 / 安装异常由安装器负责）；打包态每个本地自然日一次，只含匿名设备标识、版本与平台，不含账号与图库内容；安装异常额外带安装目录、错误摘要与日志末行。端点构建期注入（`MSM_TELEMETRY_URL`），运行时 env 仅本机调试覆盖；dev 默认关闭，`MSM_TELEMETRY_FORCE=1` 强制开启，`MSM_TELEMETRY_DISABLED=1` 关闭。主进程日志为 JSON Lines，埋点由观察者从白名单事件抽取，经有界队列后台上报。
-- 待办：UI 与旧版布局逐页对齐（宿主完成后）。
+- 待办：UI 与 2.x 布局逐页对齐（宿主完成后）。

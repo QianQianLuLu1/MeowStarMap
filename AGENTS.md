@@ -17,7 +17,7 @@
 - 只在被明确要求时提交，绝不主动 push / 合并 / 发布：
   - 「提交」= 在 `dev` 分支 commit，不推送；
   - 「提交推送」= dev commit + 快进 `main` + push 两端。
-- `legacy/` 是旧 2.x 冻结参考，**只读**，最终会整体删除；不要修改。
+- `legacy/` 是 2.x 冻结参考（**2.x 已结束维护**），**只读**，3.0 稳定后整体删除；不要修改。
 - **宿主架构只读**：除架构开发者本人（@Utaoki-henji）外，其他人 / AI 禁止直接修改客户端宿主架构代码（`meow-star-map/src/main`、`src/preload`、`src/renderer` Shell、`src/shared` 的契约 / 插件内核 / 插件 SDK / 主题注册表，以及 `plugins-builtin/core-ui` 内置 UI）。新功能一律按 `docs/PLUGIN-DEVELOPMENT.md` 以插件形式实现（参考 `examples/hello-plugin`）；确需宿主改动（新增插槽、契约、内核能力等）时，先向@Utaoki-henji提 issue 说明动机与方案，由@Utaoki-henji本人进行实现。
 - `docs/plans/` 是本机进度文件（已被 `.git/info/exclude` 排除），不要纳入 git，如涉及多人接力，请先要求用户与其他贡献者进行沟通交接后再纳入git，并在任务完成后及时提醒用户从git中删除，仅保留历史提交记录作为快照。
 - 验证、测试等非开发产生的脚本与文件禁止纳入 git。
@@ -83,7 +83,7 @@ cd src-tauri && cargo test && cargo fmt --check
 - 样式只用语义令牌（`text-ink` / `bg-surface` / `border-line` 等），必须同时兼容日间与夜间主题；日间玻璃保持亮色，深色玻璃只属于夜间主题。硬编码颜色会直接破坏主题。
 - 日志：主进程统一 `LogEntry`（time/level/scope/event/message/data）写入 `{userData}/logs/main.log`（JSON Lines）。埋点只由观察者从白名单日志事件（当前 `app.launch`）抽取，经有界队列后台发送；失败只记日志，不阻塞启动。
 - 埋点边界：上报入口不鉴权；服务端有界队列（202 / 429 / 413、`INSERT IGNORE` 幂等、关停前排空队列）。端点必须构建期注入 `MSM_TELEMETRY_URL`（客户端 `electron.vite.config.ts`，安装器 `option_env!` + `build.rs`）。安装异常 payload 必带 `installDir`、错误摘要与日志末行，不做路径脱敏。
-- 项目定位：《无限暖暖》本地图库的正常大升级，不是续作；上游作者 QianLu，改 About/文档时不要突出核心贡献者 henji。
+- 项目定位：**喵星图 3.0** —— 全新架构、全新 UI 交互、能力更强；2.x 维护已结束，3.0 是正常的大版本升级而非续作。上游作者 QianLu，改 About/文档时不要突出核心贡献者 henji。
 
 ## 6. 管理后台约定
 

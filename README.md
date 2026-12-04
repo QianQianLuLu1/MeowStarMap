@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/status-重构中-orange?style=flat-square" alt="status">
+  <img src="https://img.shields.io/badge/version-3.0.0-blue?style=flat-square" alt="version">
   <img src="https://img.shields.io/badge/platform-Windows%20x64-success?style=flat-square" alt="platform">
   <img src="https://img.shields.io/badge/Electron-41-blueviolet?style=flat-square" alt="electron">
   <img src="https://img.shields.io/badge/React-19-61dafb?style=flat-square" alt="react">
@@ -28,11 +28,13 @@
 
 喵星图是一款面向《无限暖暖》玩家的 **Windows 桌面相册管理软件**：自动扫描游戏截图与录屏，提供浏览、整理、检索与分享能力。**照片与图库数据始终只保存在本机**；唯一离机的是**匿名的日志**，用于分析改进（安装异常会带安装目录、错误摘要与日志末行；不含账号或图片内容，可用 `MSM_TELEMETRY_DISABLED=1` 关闭，详见 [开发指南](docs/DEVELOPMENT.md)）。
 
-当前仓库处于 **框架级重构**（2026-12-03 起）：
+当前仓库为 **喵星图 3.0**：全新架构、全新 UI 交互、能力更强的桌面客户端。**2.x 维护已结束**，旧代码冻结在 [`legacy/`](legacy/) 仅作迁移参考。
 
-- 新架构以 **插件平台** 为核心，客户端内核提供插槽，界面与功能由插件接管；
+3.0 的定位：
+
+- 以 **插件平台** 为核心，客户端内核提供插槽，界面与功能由插件接管；
 - 配套一个 **远程管理后台**，用于接收客户端上报数据（埋点 / 明细上报）与账号权限管理，并提供日维度数据看板；
-- 旧版 2.x 全部代码冻结在 [`legacy/`](legacy/) 只作参考，重构收尾时整体删除。
+- 2.x 不再接收功能与修复，3.0 稳定后 `legacy/` 会整体删除。
 
 ## 仓库结构
 
@@ -40,7 +42,7 @@
 | --- | --- |
 | [`meow-star-map/`](meow-star-map/) | 客户端：Electron + React + TypeScript，插件化桌面框架 |
 | [`meow-star-map-admin/`](meow-star-map-admin/) | 管理后台：Fastify + MySQL + CASL 服务端，Vue 3 + Element Plus 管理前端 |
-| [`legacy/`](legacy/) | 旧版 2.x 冻结参考，**只读**，重构完成后删除 |
+| [`legacy/`](legacy/) | 2.x 冻结参考（已结束维护），**只读**，3.0 稳定后删除 |
 
 三个子项目依赖独立，不使用 npm workspaces。详细的目录、架构与启动方式见 [开发指南](docs/DEVELOPMENT.md)。
 
@@ -52,7 +54,7 @@
 - [x] 管理后台：数据库驱动 RBAC（用户 / 角色 / 权限）、登录鉴权与系统管理界面
 - [x] 图库核心能力：扫描 / 浏览 / 导入 / 删除 / 收藏 / 回收站 / 分类
 - [x] 数据层与旧版数据迁移：加法式原地迁移；启动时自动合并旧版 wxnn 数据（打包态，或 dev 下 `MSM_LEGACY_IMPORT=1`）
-- [x] 安装包与自动更新链路：单文件安装器已出 0.1.0；更新器接入 AtomGit（sha512 校验，Authenticode 待证书；AtomGit 首发 Release 后即可端到端验证）
+- [x] 安装包与自动更新链路：单文件安装器已出 3.0.0；更新器接入 AtomGit（sha512 校验，Authenticode 待证书；AtomGit 首发 Release 后即可端到端验证）
 - [x] 埋点与数据看板：客户端日活 + 安装器安装/卸载/安装异常上报，后台按 UTC+8 日维度聚合，管理端大屏看板（RBAC `Metrics`）
 
 ## 技术栈

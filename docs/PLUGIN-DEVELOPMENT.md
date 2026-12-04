@@ -2,7 +2,7 @@
 
 客户端采用「微内核 + 插件」架构：核心能力留在内核，界面与扩展功能以插件形式接入。本文面向第三方插件开发者，说明注册制加载模型、插件包格式、构建方式与运行时 API。
 
-> 当前为第一批框架骨架（v0.1），仅支持**渲染层扩展插件**（`type: renderer` + `kind: extension`）。主进程插件、权限强制、`settings.section` / `main.handlers` 插槽尚未实现，见文末「能力现状」。
+> 当前为 3.0 首个版本，仅支持**渲染层扩展插件**（`type: renderer` + `kind: extension`）。主进程插件、权限强制、`settings.section` / `main.handlers` 插槽尚未实现，见文末「能力现状」。
 >
 > 可直接构建/打包/安装的示例工程：[`meow-star-map/examples/hello-plugin`](../meow-star-map/examples/hello-plugin/) —— 页面 + 侧边栏 + 图库视图 + 契约调用，源码带逐段注释；本文的构建、注册与调试流程都以它为准。
 
@@ -49,7 +49,7 @@ hello-plugin.zip
   "author": "作者（可选）",
   "homepage": "https://example.com（可选）",
   "repository": "https://github.com/example/plugin（可选）",
-  "engines": { "meowStarMap": "^0.1.0" },
+  "engines": { "meowStarMap": "^3.0.0" },
   "entry": "dist/index.js",
   "slots": ["page", "sidebar.entry"],
   "updateProviders": [
@@ -79,10 +79,10 @@ hello-plugin.zip
 | `engines.meowStarMap` | 是 | `^x.y.z`（caret；`0.x` 锁次版本）或 `x.y.z`（完全相等） |
 | `entry` | 否 | 包内相对路径，默认 `index.js`；拒绝绝对路径、盘符、`\`、`.`、`..` |
 | `slots` | 否 | 声明需要的插槽，默认 `[]` |
-| `permissions` | 否 | v0.1 仅记录不强制，默认 `[]` |
+| `permissions` | 否 | 3.0 仅记录不强制，默认 `[]` |
 | `updateProviders` | 否 | 更新源声明（最多 5 个）：`{ id, label, feedUrl?, configurable? }`；`id` 为小写字母/数字/`.`/`-`（2–32），不得占用内置 `atomgit`；`feedUrl` 必须为 `https://`，返回 electron-updater 兼容的 `latest.yml`（或等价 JSON：`version` + `files[0].url/sha512(base64)/size`）。`configurable: true` 允许不声明地址，由用户在「关于」页填写（https，持久化覆盖初始值） |
-| `signatures.author` | 否 | 作者对插件包的签名；v0.1 仅保留字段、不校验 |
-| `signatures.marketplace` | 否 | 插件市场校验安全性后签发的签名，作用同白名单；v0.1 仅保留字段 |
+| `signatures.author` | 否 | 作者对插件包的签名；3.0 仅保留字段、不校验 |
+| `signatures.marketplace` | 否 | 插件市场校验安全性后签发的签名，作用同白名单；3.0 仅保留字段 |
 
 引擎不匹配的插件不会在加载时直接删除，而是被禁用并在管理页标注「与当前应用版本不兼容」；升级应用后自动重新评估。
 
@@ -95,7 +95,7 @@ hello-plugin.zip
 | `signatures.author` | 插件作者 | 证明包内容完整、来源可追溯 |
 | `signatures.marketplace` | 插件市场 | 市场完成安全审核后签发，等价白名单准入 |
 
-客户端计划内置市场公钥，安装时用公私钥验证市场签名（离线可用）；作者签名用于内容校验与作者身份确认。v0.1 尚未实现校验，字段仅随清单保存到注册表。
+客户端计划内置市场公钥，安装时用公私钥验证市场签名（离线可用）；作者签名用于内容校验与作者身份确认。3.0 尚未实现校验，字段仅随清单保存到注册表。
 
 `homepage`、`repository` 等展示/溯源字段不参与签名内容，地址缺失或与实际仓库不一致都不会导致签名驳回。第三方重新分发他人插件时建议保留原 `repository`。
 
@@ -284,8 +284,8 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 
 - 注册制阻断了「往目录里丢文件即执行」的注入路径，但插件代码在渲染进程内运行，**拥有与主界面同等的应用权限**（可调用全部已注册契约通道）。只安装可信来源的插件包
 - 为执行插件 IIFE，渲染层 CSP 放开了 `'unsafe-eval'`；这是当前动态加载方案的必要代价，后续若改为受限沙箱会同步收紧
-- `permissions` 字段已进入清单但 v0.1 不做校验与隔离
-- `signatures` 字段已预留但 v0.1 不校验；落地后：市场签名作白名单准入（内置公钥离线验证），作者签名作内容完整性校验
+- `permissions` 字段已进入清单但 3.0 不做校验与隔离
+- `signatures` 字段已预留但 3.0 不校验；落地后：市场签名作白名单准入（内置公钥离线验证），作者签名作内容完整性校验
 - 主进程插件（需要 Node 能力）尚不支持，以免第三方代码直接获得主进程权限
 
 ## 能力现状

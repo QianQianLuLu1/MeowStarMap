@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | [`meow-star-map/`](../meow-star-map/) | 客户端（桌面相册应用，插件化框架） | Electron 41 + React 19 + TypeScript + zod |
 | [`meow-star-map-admin/`](../meow-star-map-admin/) | 远程管理控制台（`server/` API + `web/` 管理前端） | Fastify + Drizzle + MySQL 8 + CASL（RBAC）+ Vue 3 / Vite / Element Plus |
-| [`legacy/`](../legacy/) | 旧项目冻结参考（原单仓库全部代码），**只读**，重构完成后删除 | Electron + React |
+| [`legacy/`](../legacy/) | 2.x 已结束维护的冻结参考，**只读**，3.0 稳定后删除 | Electron + React |
 
 ## 架构方向
 
@@ -235,6 +235,6 @@ npm test            # Vitest
 
 ## legacy/ 说明
 
-- 旧项目（版本线 2.x）全部代码、配置、文档与脚本原样冻结在 `legacy/`，**不再修改**。
+- 2.x（版本线 2.x）已结束维护，全部代码、配置、文档与脚本原样冻结在 `legacy/`，**不再修改**；3.0 稳定后整体删除。
 - 仅作重构期参考：接口契约、业务逻辑、测试用例可从其中移植。
 - 重构收尾时整目录删除，仓库首页与两个新项目不受影响。
