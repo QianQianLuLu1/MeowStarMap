@@ -92,7 +92,6 @@ npm run dev                # http://127.0.0.1:8787
 - **看板接口**：`GET /api/admin/metrics/overview` 一次返回「DAU 趋势 + 今日实时块 + 区间汇总 + 三个比率」。区间参数化：`?days=7`（默认，上限 180）或 `?from=YYYY-MM-DD&to=YYYY-MM-DD`；聚合逻辑按区间复用同一组查询（`src/metrics/aggregate.ts`），加新维度只传区间，不新增接口。首页每 10 秒轮询（页面不可见时暂停）。
 - **首页实现**：展示层全部用 Element Plus（`el-card` / `el-statistic` / `el-row`·`el-col` / `el-divider` / `el-text` / `el-button`），颜色一律引用 `--el-*` 主题变量，不写死十六进制；Element Plus 没有图表组件，DAU 趋势图是**无依赖手写 SVG**（同样只引用主题变量），不额外引入图表库。
 - **比率口径**：最新版更新率 = 使用最新版本的去重设备 ÷ 区间去重设备；卸载率 = 卸载数 ÷ 安装数；安装失败率 = 安装异常数 ÷（安装数 + 安装异常数）。
-- **演示数据**：`npm run seed:telemetry` 生成演示数据（默认近 30 天，`--days 7` 可改窗；设备 id 以 `demo-` 开头，约七成在 0.1.0，`--clear` 只清演示数据）。看板固定展示近七日。
 
 ## web 快速开始
 
@@ -116,7 +115,7 @@ npm run dev   # http://localhost:5173，/api 代理到 127.0.0.1:8787
 
 ## 命令
 
-- `server/`：`dev` `build` `start` `test` `typecheck` `lint` `seed:admin` `seed:telemetry` `export:schema`
+- `server/`：`dev` `build` `start` `test` `typecheck` `lint` `seed:admin` `export:schema`
 - `web/`：`dev` `build` `preview` `test` `typecheck` `lint`
 
 ## 测试

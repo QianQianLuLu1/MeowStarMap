@@ -117,7 +117,7 @@ cd meow-star-map && npm install && npm run rebuild:electron && npm run build && 
 - 客户端 `src/main/telemetry/reporter.ts`：打包态启动后上报一次日活，按**本地自然日**去重（`app_settings.telemetry.last_dau_day`），失败不写标记、下次启动重试；设备标识是首次生成的随机 UUID（`app_settings.telemetry.device_id`），不含硬件指纹、路径或账号信息。
   - dev / 冒烟默认不上报（避免污染统计）：`MSM_TELEMETRY_FORCE=1` 才强制开启；`MSM_TELEMETRY_DISABLED=1` 关闭；`MSM_TELEMETRY_URL` 覆盖端点、`MSM_TELEMETRY_TOKEN` 提供共享令牌，默认端点 `http://127.0.0.1:8787/api/v1/telemetry/events`。
 - 安装器 `installer/src-tauri/src/telemetry.rs`：安装成功 / 卸载成功 / 安装异常各上报一次；设备标识由注册表 `MachineGuid` 哈希得到；经系统 `curl.exe` 发送，最坏 5s 超时，任何失败只记日志、绝不影响安装结果。同样支持 `MSM_TELEMETRY_URL` / `MSM_TELEMETRY_TOKEN` / `MSM_TELEMETRY_DISABLED=1`。
-- 看板：`GET /api/admin/metrics/overview`（RBAC `Metrics:read`，内置 operator 默认只读）返回「DAU 趋势 + 今日实时块 + 区间汇总 + 最新版更新率/卸载率/安装失败率」。区间参数化（`?days=` 默认 7、上限 180，或 `?from&to` 自定义），聚合查询按区间复用（`server/src/metrics/aggregate.ts`），以后加维度只传区间。管理前端**首页**即该看板（菜单为「首页」+ 原「系统管理」二级分组），今日数字每 10 秒轮询、页面不可见时暂停。本地演示数据用 `npm run seed:telemetry` 生成（设备 id 以 `demo-` 开头，`--clear` 只清演示数据）。
+- 看板：`GET /api/admin/metrics/overview`（RBAC `Metrics:read`，内置 operator 默认只读）返回「DAU 趋势 + 今日实时块 + 区间汇总 + 最新版更新率/卸载率/安装失败率」。区间参数化（`?days=` 默认 7、上限 180，或 `?from&to` 自定义），聚合查询按区间复用（`server/src/metrics/aggregate.ts`），以后加维度只传区间。管理前端**首页**即该看板（菜单为「首页」+ 原「系统管理」二级分组），今日数字每 10 秒轮询、页面不可见时暂停。
 
 ## 客户端打包
 
