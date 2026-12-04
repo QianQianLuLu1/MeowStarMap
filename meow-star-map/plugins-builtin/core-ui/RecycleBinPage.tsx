@@ -96,7 +96,7 @@ export function RecycleBinPage() {
     : null
 
   return (
-    <section className="flex h-full flex-col">
+    <section className="flex h-full flex-col p-5">
       <div className="flex flex-wrap items-center gap-2 pb-3">
         <div className="flex rounded-md border border-line p-0.5">
           {SECTIONS.map((item) => (

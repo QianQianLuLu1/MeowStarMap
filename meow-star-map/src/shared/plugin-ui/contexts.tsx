@@ -82,3 +82,41 @@ export function useShellStatus(status: ShellStatusUpdate): void {
     return () => publish(null)
   }, [left, right, publish])
 }
+
+interface ShellChromeValue {
+  /** 菜单/顶栏/状态栏是否已展开（启动后由页面首次触发，本会话常驻） */
+  revealed: boolean
+  revealChrome(): void
+  /** 切换活动页面（侧边栏高亮随之更新） */
+  openPage(pageId: string): void
+  /** 当前活动页面 id：首页/画廊共用同一滚动面时，据此同步滚动位置 */
+  activePageId: string | null
+}
+
+const ShellChromeContext = createContext<ShellChromeValue | null>(null)
+
+export function ShellChromeProvider({
+  revealed,
+  onReveal,
+  onOpenPage,
+  activePageId,
+  children
+}: {
+  revealed: boolean
+  onReveal(): void
+  onOpenPage(pageId: string): void
+  activePageId: string | null
+  children: ReactNode
+}) {
+  const value = useMemo<ShellChromeValue>(
+    () => ({ revealed, revealChrome: onReveal, openPage: onOpenPage, activePageId }),
+    [revealed, onReveal, onOpenPage, activePageId]
+  )
+  return <ShellChromeContext.Provider value={value}>{children}</ShellChromeContext.Provider>
+}
+
+export function useShellChrome(): ShellChromeValue {
+  const value = useContext(ShellChromeContext)
+  if (!value) throw new Error('useShellChrome 必须在 ShellChromeProvider 内使用')
+  return value
+}

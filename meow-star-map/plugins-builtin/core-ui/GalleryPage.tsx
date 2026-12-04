@@ -1,20 +1,28 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useGalleryViews, useShellStatus } from '@shared/plugin-ui/contexts'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useGalleryViews, useShellChrome, useShellStatus } from '@shared/plugin-ui/contexts'
+import type { GalleryDensity } from '@shared/plugin-sdk'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
 import { DetailOverlay } from './gallery/DetailOverlay'
 import { GalleryToolbar } from './gallery/GalleryToolbar'
+import { HeroCarousel } from './gallery/HeroCarousel'
 import { useCategories } from './gallery/use-categories'
-import { useGalleryMedia, type GalleryQuery } from './gallery/use-gallery-media'
+import {
+  DEFAULT_GALLERY_QUERY,
+  useGalleryMedia,
+  type GalleryQuery
+} from './gallery/use-gallery-media'
 import { useMediaActions } from './gallery/use-media-actions'
 import { useScanner } from './gallery/use-scanner'
 
-const INITIAL_QUERY: GalleryQuery = {
-  mediaSource: 'gallery',
-  albumKey: 'all',
-  sortBy: 'createdAt',
-  sortOrder: 'desc',
-  favoriteOnly: false,
-  categoryId: null
+const DENSITY_KEY = 'msm.ui.gallery-density'
+
+function readDensity(): GalleryDensity {
+  try {
+    const value = window.localStorage.getItem(DENSITY_KEY)
+    return value === 'sm' || value === 'lg' ? value : 'md'
+  } catch {
+    return 'md'
+  }
 }
 
 function GridSkeleton() {
@@ -23,7 +31,7 @@ function GridSkeleton() {
       {Array.from({ length: 12 }, (_, index) => (
         <div
           key={index}
-          className="aspect-square animate-pulse rounded-md bg-hover-strong"
+          className="aspect-square animate-pulse rounded-2xl bg-hover-strong"
         />
       ))}
     </div>
@@ -31,15 +39,80 @@ function GridSkeleton() {
 }
 
 export function GalleryPage() {
-  const [query, setQuery] = useState<GalleryQuery>(INITIAL_QUERY)
+  const [query, setQuery] = useState<GalleryQuery>(DEFAULT_GALLERY_QUERY)
   const [detailId, setDetailId] = useState<number | null>(null)
   const [selectionMode, setSelectionMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
+  const [density, setDensity] = useState<GalleryDensity>(readDensity)
   const media = useGalleryMedia(query)
   const scanner = useScanner()
   const actions = useMediaActions()
   const categories = useCategories()
   const { views, activeViewId } = useGalleryViews()
+  const { revealChrome, openPage, activePageId } = useShellChrome()
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const heroRef = useRef<HTMLDivElement | null>(null)
+  const programmaticRef = useRef<number | null>(null)
+  /** 页面切换由滚动触发时置位：此时不能再补一次程序化滚动，否则会和用户滚动打架 */
+  const scrollDrivenRef = useRef(false)
+
+  useLayoutEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 })
+  }, [])
+
+  // 点菜单切页（首页/画廊共用同一个滚动面）：平滑滚到对应段落，动画期间不反写高亮
+  useEffect(() => {
+    if (scrollDrivenRef.current) {
+      scrollDrivenRef.current = false
+      return
+    }
+    const scroller = scrollRef.current
+    if (!scroller) return
+    const heroHeight = heroRef.current?.offsetHeight ?? scroller.clientHeight
+    const target = activePageId === 'core:gallery' ? heroHeight : 0
+    if (Math.abs(scroller.scrollTop - target) <= 2) return
+    programmaticRef.current = target
+    window.setTimeout(() => {
+      if (programmaticRef.current !== null) programmaticRef.current = null
+    }, 900)
+    scroller.scrollTo({ top: target, behavior: 'smooth' })
+  }, [activePageId])
+
+  // 滚动：首次下滑展开菜单；首页整屏滑出窗口后才把高亮切到画廊（中间态仍算首页）
+  useEffect(() => {
+    const scroller = scrollRef.current
+    if (!scroller) return
+    let raf = 0
+    const update = (): void => {
+      raf = 0
+      const top = scroller.scrollTop
+      if (top > 8) revealChrome()
+      const target = programmaticRef.current
+      if (target !== null) {
+        if (Math.abs(top - target) <= 2) programmaticRef.current = null
+        return
+      }
+      const heroHeight = heroRef.current?.offsetHeight ?? scroller.clientHeight
+      if (top >= heroHeight - 1) {
+        if (activePageId !== 'core:gallery') {
+          scrollDrivenRef.current = true
+          openPage('core:gallery')
+        }
+      } else if (activePageId !== 'core:home') {
+        scrollDrivenRef.current = true
+        openPage('core:home')
+      }
+    }
+    const onScroll = (): void => {
+      if (!raf) raf = requestAnimationFrame(update)
+    }
+    update()
+    scroller.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      scroller.removeEventListener('scroll', onScroll)
+      if (raf) cancelAnimationFrame(raf)
+    }
+  }, [revealChrome, openPage, activePageId])
 
   const activeView = views.find((view) => view.id === activeViewId) ?? views[0]
   const ViewComponent = activeView?.component
@@ -63,6 +136,15 @@ export function GalleryPage() {
   const exitSelection = (): void => {
     setSelectionMode(false)
     setSelectedIds(new Set())
+  }
+
+  const changeDensity = (next: GalleryDensity): void => {
+    setDensity(next)
+    try {
+      window.localStorage.setItem(DENSITY_KEY, next)
+    } catch {
+      // 存储不可用时仅当前会话生效
+    }
   }
 
   const selectedList = [...selectedIds]
@@ -150,7 +232,15 @@ export function GalleryPage() {
   }
 
   return (
-    <section className="flex h-full flex-col">
+    <section className="relative h-full">
+      <div ref={scrollRef} className="h-full overflow-y-auto">
+        <div ref={heroRef} className="h-full">
+          <HeroCarousel files={media.files} scrollRef={scrollRef} />
+        </div>
+        <div
+          style={{ marginLeft: 'calc(var(--shell-inset-left, 0px) + 12px)' }}
+          className="msm-surface-glass relative mr-3 mb-10 mt-14 rounded-[22px] p-5"
+        >
       <GalleryToolbar
         query={query}
         onChange={(patch) => setQuery((prev) => ({ ...prev, ...patch }))}
@@ -159,17 +249,19 @@ export function GalleryPage() {
         onRefresh={media.reload}
         scanner={scanner}
         categories={categories.categories}
+        density={density}
+        onDensityChange={changeDensity}
       />
       {(media.error ?? actions.error) && (
         <div className="mb-2 rounded-md border border-danger/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-danger">
           {media.error ?? actions.error}
         </div>
       )}
-      <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
         <button
           type="button"
           onClick={() => (selectionMode ? exitSelection() : setSelectionMode(true))}
-          className={`h-7 rounded-md border px-2.5 ${
+          className={`h-8 rounded-full border px-3 ${
             selectionMode
               ? 'border-accent bg-accent-soft text-accent-deep'
               : 'border-[var(--border-strong)] text-ink-2 hover:bg-hover'
@@ -213,7 +305,7 @@ export function GalleryPage() {
                 if (value === '') return
                 handleBatchCategory(value === '0' ? null : Number(value))
               }}
-              className="h-7 rounded-md border border-[var(--border-strong)] bg-surface px-2 text-xs text-ink-2 outline-none disabled:opacity-40"
+              className="h-8 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] px-3 text-xs text-ink-2 shadow-xs outline-none disabled:opacity-40"
             >
               <option value="">设置分类…</option>
               <option value="0">未分类</option>
@@ -226,21 +318,21 @@ export function GalleryPage() {
             <button
               type="button"
               onClick={() => setSelectedIds(new Set(media.files.map((file) => file.id)))}
-              className="h-7 rounded-md px-2 text-ink-3 hover:bg-hover"
+              className="h-8 rounded-full px-3 text-ink-3 hover:bg-hover"
             >
               全选本页
             </button>
             <button
               type="button"
               onClick={() => setSelectedIds(new Set())}
-              className="h-7 rounded-md px-2 text-ink-3 hover:bg-hover"
+              className="h-8 rounded-full px-3 text-ink-3 hover:bg-hover"
             >
               清空选择
             </button>
           </>
         )}
       </div>
-      <div className="min-h-0 flex-1">
+      <div>
         {media.loading ? (
           <GridSkeleton />
         ) : ViewComponent ? (
@@ -250,6 +342,7 @@ export function GalleryPage() {
             onToggleFavorite={handleToggleFavorite}
             onLoadMore={media.loadMore}
             loadingMore={media.loadingMore}
+            density={density}
             selection={selection}
           />
         ) : (
@@ -257,6 +350,8 @@ export function GalleryPage() {
             未注册任何图库视图
           </div>
         )}
+      </div>
+        </div>
       </div>
       {detailFile && (
         <DetailOverlay

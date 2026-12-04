@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode
+} from 'react'
 import {
   isSidebarGroup,
   invoke,
@@ -10,6 +18,7 @@ import {
 } from '@shared/plugin-sdk'
 import {
   GalleryViewsProvider,
+  ShellChromeProvider,
   ShellStatusProvider,
   useShellStatusOverride,
   type RegisteredGalleryView
@@ -17,19 +26,28 @@ import {
 import {
   IconChevronLeft,
   IconChevronRight,
+  IconClose,
   IconGallery,
+  IconHome,
   IconInfo,
   IconList,
+  IconMaximize,
+  IconMinimize,
   IconPalette,
+  IconRestore,
   IconSettings,
   IconStar,
   IconTag,
   IconTrash
 } from '@shared/plugin-ui/icons'
 import type { PluginInfo } from '@shared/contracts/domains/plugins'
+import { registerTheme, type ThemeDefinition } from '@shared/theme/registry'
+import { adoptPluginTheme } from '@shared/theme/theme-controller'
 import { BUILTIN_RENDERER_PLUGINS } from './builtin-registry'
 import { evaluatePluginBundle } from './plugin-loader'
 import { PluginErrorBoundary } from './shell/PluginErrorBoundary'
+import { ScrollIndicator } from './shell/ScrollIndicator'
+import { useLiquidGlass } from './theme/LiquidGlass'
 import {
   SlotRegistry,
   type RegisteredPage,
@@ -91,15 +109,18 @@ async function activatePlugins(): Promise<ActivatedShell> {
       const stagedPages: PageContribution[] = []
       const stagedEntries: SidebarEntryContribution[] = []
       const stagedViews: GalleryViewContribution[] = []
+      const stagedThemes: ThemeDefinition[] = []
       const ctx: RendererPluginContext = {
         manifest: plugin.manifest,
         registerPage: (page) => stagedPages.push(page),
         registerSidebarEntry: (entry) => stagedEntries.push(entry),
         registerGalleryView: (view) => stagedViews.push(view),
+        registerTheme: (theme) => stagedThemes.push(theme),
         invoke
       }
       await plugin.activate(ctx)
       registry.commit(info, stagedPages, stagedEntries, stagedViews)
+      for (const theme of stagedThemes) registerTheme(theme)
       await invoke('health:ui-ready', { plugin: info.name })
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
@@ -139,31 +160,88 @@ function readSidebarCollapsed(): boolean {
 }
 
 function entryIcon(pageId: string): ReactNode {
-  if (pageId === 'core:gallery') return <IconGallery size={20} />
-  if (pageId === 'core:categories') return <IconTag size={20} />
-  if (pageId === 'core:trash') return <IconTrash size={20} />
-  if (pageId === 'core:about') return <IconInfo size={20} />
-  if (pageId === 'core:settings.plugins') return <IconSettings size={20} />
-  if (pageId === 'core:settings.appearance') return <IconPalette size={20} />
-  if (pageId.startsWith('extension:')) return <IconStar size={20} />
-  return <IconList size={20} />
+  if (pageId === 'core:home') return <IconHome size={18} />
+  if (pageId === 'core:gallery') return <IconGallery size={18} />
+  if (pageId === 'core:categories') return <IconTag size={18} />
+  if (pageId === 'core:trash') return <IconTrash size={18} />
+  if (pageId === 'core:about') return <IconInfo size={18} />
+  if (pageId === 'core:settings.plugins') return <IconList size={18} />
+  if (pageId === 'core:settings.appearance') return <IconPalette size={18} />
+  if (pageId.startsWith('extension:')) return <IconStar size={18} />
+  return <IconList size={18} />
 }
 
-function TitleBar() {
+function TitleBar({
+  maximized,
+  onMinimize,
+  onToggleMaximize,
+  onClose
+}: {
+  maximized: boolean
+  onMinimize(): void
+  onToggleMaximize(): void
+  onClose(): void
+}) {
+  const { glassRef, glassFilter } = useLiquidGlass('msm-glass-titlebar', 14, 10)
   return (
-    <header className="app-drag msm-titlebar flex h-10 shrink-0 items-center justify-between px-4">
-      <div className="flex items-center gap-2 text-sm font-medium text-ink">
-        <IconGallery size={18} />
-        喵星图
+    <header
+      ref={glassRef}
+      className="app-drag msm-titlebar absolute inset-x-0 top-0 z-40 flex h-12 items-center justify-between pl-5 pr-2"
+    >
+      {glassFilter}
+      <div className="flex items-center gap-2.5">
+        <span className="msm-brand-chip flex h-6 w-6 items-center justify-center rounded-lg">
+          <IconGallery size={13} />
+        </span>
+        <span className="text-[13px] font-medium tracking-wide text-ink">喵星图</span>
       </div>
-      <div className="text-xs text-ink-3">框架骨架 v0.1</div>
+      <div className="app-no-drag flex h-full items-center">
+        <button
+          type="button"
+          title="最小化"
+          onClick={onMinimize}
+          className="flex h-full w-[46px] items-center justify-center text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+        >
+          <IconMinimize size={14} />
+        </button>
+        <button
+          type="button"
+          title={maximized ? '还原' : '最大化'}
+          onClick={onToggleMaximize}
+          className="flex h-full w-[46px] items-center justify-center text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+        >
+          {maximized ? <IconRestore size={13} /> : <IconMaximize size={12} />}
+        </button>
+        <button
+          type="button"
+          title="关闭"
+          onClick={onClose}
+          className="flex h-full w-[46px] items-center justify-center text-ink-2 transition-colors hover:bg-[var(--hover-bg-strong)] hover:text-ink"
+        >
+          <IconClose size={14} />
+        </button>
+      </div>
     </header>
+  )
+}
+
+/** 沉浸态（菜单未展开）只保留关闭：颜色随底图亮度自适应，压在浅/深图片上都能看清 */
+function FloatingClose({ onClose }: { onClose(): void }) {
+  return (
+    <button
+      type="button"
+      title="关闭"
+      onClick={onClose}
+      className="msm-immersive-close app-no-drag fixed right-0 top-0 z-50 flex h-12 w-[46px] items-center justify-center transition-colors"
+    >
+      <IconClose size={14} />
+    </button>
   )
 }
 
 function StatusBar({ left, right }: { left: string; right: string }) {
   return (
-    <footer className="msm-statusbar flex h-8 shrink-0 items-center justify-between px-4 text-xs text-ink-2">
+    <footer className="msm-statusbar absolute inset-x-0 bottom-0 z-30 flex h-8 items-center justify-between pl-[calc(var(--shell-inset-left,0px)+1.5rem)] pr-6 text-[11px] text-ink-2 drop-shadow-[0_1px_2px_rgba(255,255,255,0.7)]">
       <span className="truncate">{left}</span>
       <span className="truncate">{right}</span>
     </footer>
@@ -192,19 +270,77 @@ function Sidebar({
     )
   }
 
-  const leafClass = (active: boolean, nested = false): string =>
-    'flex items-center rounded transition-colors duration-fast ' +
-    (collapsed ? 'h-10 w-10 justify-center ' : nested ? 'ml-3 gap-2 px-3 py-2 ' : 'gap-2 px-3 py-2 ') +
-    (active ? 'bg-accent-soft text-accent-deep' : 'text-ink-2 hover:bg-hover hover:text-ink')
+  const leafClass = (active: boolean): string =>
+    'relative z-10 flex items-center rounded-xl text-[13px] transition-colors duration-normal ' +
+    (collapsed ? 'h-9 w-9 justify-center ' : 'gap-2.5 px-3 py-2.5 ') +
+    (active ? 'text-ink' : 'text-ink-2 hover:bg-hover hover:text-ink')
+
+  // 选中指示器是菜单项之间滑动的一块共享底色（鸿蒙规范里的“共享元素”思路），
+  // 240ms + 强调减速曲线，避免原地淡入淡出的生硬感
+  const navRef = useRef<HTMLElement | null>(null)
+  const [pill, setPill] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
+  const measurePill = useCallback((): void => {
+    const nav = navRef.current
+    const target = nav?.querySelector<HTMLElement>('[data-nav-active="true"]')
+    if (!nav || !target) {
+      setPill(null)
+      return
+    }
+    const navRect = nav.getBoundingClientRect()
+    const rect = target.getBoundingClientRect()
+    const next = {
+      x: rect.left - navRect.left + nav.scrollLeft,
+      y: rect.top - navRect.top + nav.scrollTop,
+      w: rect.width,
+      h: rect.height
+    }
+    setPill((prev) =>
+      prev &&
+      prev.x === next.x &&
+      prev.y === next.y &&
+      prev.w === next.w &&
+      prev.h === next.h
+        ? prev
+        : next
+    )
+  }, [])
+
+  useLayoutEffect(() => {
+    measurePill()
+    const nav = navRef.current
+    if (!nav) return
+    // aside 宽度有过渡、分组可展开：尺寸一变就重新量，否则选中块会停在旧位置
+    const observer = new ResizeObserver(measurePill)
+    observer.observe(nav)
+    return () => observer.disconnect()
+  }, [measurePill, activePageId, collapsed, sidebar, collapsedGroups])
+
+  const activeAttr = (pageId: string): string | undefined =>
+    pageId === activePageId ? 'true' : undefined
+
+  const { glassRef, glassFilter } = useLiquidGlass('msm-glass-sidebar', 22, 16)
 
   return (
     <aside
-      className={`msm-sidebar flex shrink-0 flex-col overflow-hidden transition-[width] duration-normal ${
-        collapsed ? 'w-16' : 'w-[220px]'
+      ref={glassRef}
+      className={`msm-sidebar absolute bottom-11 left-3 top-[52px] z-30 flex flex-col overflow-hidden rounded-[22px] transition-[width] duration-normal ${
+        collapsed ? 'w-[68px]' : 'w-[224px]'
       }`}
     >
+      {glassFilter}
       {collapsed ? (
-        <nav className="flex flex-1 flex-col items-center gap-1 py-3">
+        <nav ref={navRef} className="relative flex flex-1 flex-col items-center gap-1 py-3">
+          {pill && (
+            <span
+              aria-hidden
+              className="msm-nav-indicator"
+              style={{
+                transform: `translate(${pill.x}px, ${pill.y}px)`,
+                width: pill.w,
+                height: pill.h
+              }}
+            />
+          )}
           {sidebar.flatMap((entry) =>
             isSidebarGroup(entry)
               ? entry.children.map((child) => (
@@ -212,6 +348,7 @@ function Sidebar({
                     key={`${entry.label}:${child.pageId}`}
                     type="button"
                     title={child.label}
+                    data-nav-active={activeAttr(child.pageId)}
                     onClick={() => onOpenPage(child.pageId)}
                     className={leafClass(child.pageId === activePageId)}
                   >
@@ -223,6 +360,7 @@ function Sidebar({
                     key={entry.pageId}
                     type="button"
                     title={entry.label}
+                    data-nav-active={activeAttr(entry.pageId)}
                     onClick={() => onOpenPage(entry.pageId)}
                     className={leafClass(entry.pageId === activePageId)}
                   >
@@ -233,8 +371,21 @@ function Sidebar({
         </nav>
       ) : (
         <>
-          <div className="px-4 pb-2 pt-4 text-lg font-semibold tracking-wide text-ink">喵星图</div>
-          <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-2 pb-2">
+          <nav
+            ref={navRef}
+            className="relative flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2 pt-2"
+          >
+            {pill && (
+              <span
+                aria-hidden
+                className="msm-nav-indicator"
+                style={{
+                  transform: `translate(${pill.x}px, ${pill.y}px)`,
+                  width: pill.w,
+                  height: pill.h
+                }}
+              />
+            )}
             {sidebar.map((entry) => {
               if (isSidebarGroup(entry)) {
                 const key = `${entry.plugin}:group:${entry.label}`
@@ -247,11 +398,14 @@ function Sidebar({
                       aria-expanded={!isCollapsed}
                       onClick={() => toggleGroup(key)}
                       className={
-                        'flex items-center justify-between rounded px-3 py-2 text-left text-sm transition-colors duration-fast hover:bg-hover ' +
+                        'flex items-center justify-between rounded-xl px-3 py-2.5 text-left text-[13px] transition-colors duration-fast hover:bg-hover hover:text-ink ' +
                         (hasActive ? 'text-ink' : 'text-ink-2')
                       }
                     >
-                      <span>{entry.label}</span>
+                      <span className="flex items-center gap-2.5">
+                        {entry.label === '设置' ? <IconSettings size={18} /> : <IconList size={18} />}
+                        <span>{entry.label}</span>
+                      </span>
                       <IconChevronRight
                         size={14}
                         className={isCollapsed ? '' : 'rotate-90 transition-transform'}
@@ -262,11 +416,12 @@ function Sidebar({
                         <button
                           key={`${key}:${child.pageId}`}
                           type="button"
+                          data-nav-active={activeAttr(child.pageId)}
                           onClick={() => onOpenPage(child.pageId)}
-                          className={leafClass(child.pageId === activePageId, true)}
+                          className={leafClass(child.pageId === activePageId)}
                         >
                           {entryIcon(child.pageId)}
-                          <span className="text-sm">{child.label}</span>
+                          <span>{child.label}</span>
                         </button>
                       ))}
                   </div>
@@ -276,11 +431,12 @@ function Sidebar({
                 <button
                   key={`${entry.plugin}:${entry.pageId}`}
                   type="button"
+                  data-nav-active={activeAttr(entry.pageId)}
                   onClick={() => onOpenPage(entry.pageId)}
                   className={leafClass(entry.pageId === activePageId)}
                 >
                   {entryIcon(entry.pageId)}
-                  <span className="text-sm">{entry.label}</span>
+                  <span>{entry.label}</span>
                 </button>
               )
             })}
@@ -291,9 +447,7 @@ function Sidebar({
         type="button"
         onClick={onToggleCollapsed}
         title={collapsed ? '展开侧边栏' : '收起侧边栏'}
-        className={`m-2 flex h-8 items-center justify-center rounded text-ink-3 transition-colors hover:bg-hover hover:text-ink ${
-          collapsed ? 'w-10 self-center' : 'gap-1'
-        }`}
+        className="mx-auto mb-3 mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-hover hover:text-ink"
       >
         {collapsed ? <IconChevronRight size={16} /> : <IconChevronLeft size={16} />}
       </button>
@@ -304,13 +458,39 @@ function Sidebar({
 export default function App() {
   const [state, setState] = useState<ShellState>(INITIAL_STATE)
   const [collapsed, setCollapsed] = useState(readSidebarCollapsed)
+  const [chromeRevealed, setChromeRevealed] = useState(false)
+  const [maximized, setMaximized] = useState(false)
   const booted = useRef(false)
 
+  // 窗口最大化状态：挂载时读一次，之后跟随主进程事件（拖拽区双击最大化也能同步图标）
+  useEffect(() => {
+    let cancelled = false
+    invoke('window:get-state', undefined)
+      .then((result) => {
+        if (!cancelled) setMaximized(result.maximized)
+      })
+      .catch(() => {})
+    const off = window.msm?.on('window:state', (payload) => {
+      if (payload && typeof payload === 'object' && 'maximized' in payload) {
+        setMaximized(Boolean((payload as { maximized: unknown }).maximized))
+      }
+    })
+    return () => {
+      cancelled = true
+      off?.()
+    }
+  }, [])
+
+  const revealChrome = useCallback(() => setChromeRevealed(true), [])
   useEffect(() => {
     if (booted.current) return
     booted.current = true
     activatePlugins()
-      .then((result) => setState({ status: 'ready', error: null, ...result }))
+      .then((result) => {
+        setState({ status: 'ready', error: null, ...result })
+        // 插件注册完主题后：用户没显式选过主题时默认继承插件主题
+        adoptPluginTheme()
+      })
       .catch((err: unknown) => {
         console.error('[shell] 启动失败:', err)
         setState({
@@ -358,20 +538,36 @@ export default function App() {
     setState((prev) => ({ ...prev, activePageId: pageId }))
   }
 
+  const minimizeWindow = (): void => {
+    void invoke('window:minimize', undefined)
+  }
+  const toggleMaximizeWindow = (): void => {
+    void invoke('window:toggle-maximize', undefined)
+      .then((result) => setMaximized(result.maximized))
+      .catch(() => {})
+  }
+  const closeWindow = (): void => {
+    void invoke('window:close', undefined)
+  }
+
   return (
-    <ShellStatusProvider>
-      <div className="flex h-full flex-col overflow-hidden bg-canvas text-ink">
-        <TitleBar />
-        <div className="flex min-h-0 flex-1">
-          <Sidebar
-            sidebar={state.sidebar}
-            activePageId={state.activePageId}
-            collapsed={collapsed}
-            onToggleCollapsed={toggleCollapsed}
-            onOpenPage={openPage}
-          />
-          <main className="flex min-w-0 flex-1 flex-col">
-            <div className="min-h-0 flex-1 overflow-hidden p-5">
+    <ShellChromeProvider
+      revealed={chromeRevealed}
+      onReveal={revealChrome}
+      onOpenPage={openPage}
+      activePageId={state.activePageId}
+    >
+      <ShellStatusProvider>
+        <div
+          className="msm-canvas-texture relative h-full overflow-hidden bg-canvas text-ink"
+          style={
+            {
+              '--shell-inset-left': chromeRevealed ? (collapsed ? '92px' : '244px') : '0px'
+            } as CSSProperties
+          }
+        >
+          <main className="absolute inset-0 flex min-h-0 flex-col">
+            <div className="min-h-0 flex-1 overflow-hidden">
               <GalleryViewsProvider views={state.views}>
                 {ActiveComponent && activePage ? (
                   <PluginErrorBoundary
@@ -379,7 +575,15 @@ export default function App() {
                     plugin={activePage.plugin}
                     onError={handlePluginError}
                   >
-                    <ActiveComponent />
+                    {activePage.edgeToEdge ? (
+                      <ActiveComponent />
+                    ) : (
+                      <div className="h-full pb-11 pl-[calc(var(--shell-inset-left,0px)+12px)] pr-3 pt-[60px]">
+                        <div className="msm-surface-glass h-full overflow-hidden rounded-[22px]">
+                          <ActiveComponent />
+                        </div>
+                      </div>
+                    )}
                   </PluginErrorBoundary>
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center gap-4 text-ink-2">
@@ -395,11 +599,32 @@ export default function App() {
                 )}
               </GalleryViewsProvider>
             </div>
-            <StatusBarContent fallbackTitle={activePage?.title ?? '喵星图'} />
           </main>
+          {chromeRevealed && (
+            <TitleBar
+              maximized={maximized}
+              onMinimize={minimizeWindow}
+              onToggleMaximize={toggleMaximizeWindow}
+              onClose={closeWindow}
+            />
+          )}
+          {chromeRevealed && (
+            <Sidebar
+              sidebar={state.sidebar}
+              activePageId={state.activePageId}
+              collapsed={collapsed}
+              onToggleCollapsed={toggleCollapsed}
+              onOpenPage={openPage}
+            />
+          )}
+          {chromeRevealed && <StatusBarContent fallbackTitle={activePage?.title ?? '喵星图'} />}
+          {/* 菜单未展开时没有标题栏，补一条与标题栏同高的拖拽带，窗口仍可拖动/双击最大化 */}
+          {!chromeRevealed && <div className="app-drag fixed inset-x-0 top-0 z-40 h-12" />}
+          {!chromeRevealed && <FloatingClose onClose={closeWindow} />}
+          <ScrollIndicator />
         </div>
-      </div>
-    </ShellStatusProvider>
+      </ShellStatusProvider>
+    </ShellChromeProvider>
   )
 }
 

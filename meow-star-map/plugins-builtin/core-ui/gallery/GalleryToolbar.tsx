@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ALBUM_KEYS, albumLabel } from '@shared/media/album-types'
 import type { CategoryDto } from '@shared/contracts/domains/categories'
 import { useGalleryViews } from '@shared/plugin-ui/contexts'
+import type { GalleryDensity } from '@shared/plugin-sdk'
 import { IconFolder, IconRefresh, IconScan, IconStar } from '@shared/plugin-ui/icons'
 import { ImportRootsDialog } from './ImportRootsDialog'
 import { ScanDialog } from './ScanDialog'
@@ -27,7 +28,7 @@ const SORT_OPTIONS: { value: string; label: string; sortBy: GalleryQuery['sortBy
 ]
 
 const selectClass =
-  'h-8 rounded-md border border-[var(--border-strong)] bg-surface px-2 text-xs text-ink outline-none transition-shadow focus:shadow-[var(--focus-ring)]'
+  'h-8 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] px-3 text-xs text-ink shadow-xs outline-none transition-shadow focus:shadow-[var(--focus-ring)]'
 
 interface GalleryToolbarProps {
   query: GalleryQuery
@@ -37,7 +38,15 @@ interface GalleryToolbarProps {
   onRefresh(): void
   scanner: ScannerController
   categories: CategoryDto[]
+  density: GalleryDensity
+  onDensityChange(density: GalleryDensity): void
 }
+
+const DENSITY_OPTIONS: { value: GalleryDensity; label: string }[] = [
+  { value: 'sm', label: '小' },
+  { value: 'md', label: '中' },
+  { value: 'lg', label: '大' }
+]
 
 export function GalleryToolbar({
   query,
@@ -46,7 +55,9 @@ export function GalleryToolbar({
   total,
   onRefresh,
   scanner,
-  categories
+  categories,
+  density,
+  onDensityChange
 }: GalleryToolbarProps) {
   const { views, activeViewId, setActiveViewId } = useGalleryViews()
   const [rootsOpen, setRootsOpen] = useState(false)
@@ -55,7 +66,7 @@ export function GalleryToolbar({
   const status = scanner.status
 
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-2">
+    <div className="mb-4 flex flex-wrap items-center gap-2">
       <select
         aria-label="来源"
         value={query.mediaSource}
@@ -100,10 +111,10 @@ export function GalleryToolbar({
         type="button"
         title={query.favoriteOnly ? '显示全部' : '只看收藏'}
         onClick={() => onChange({ favoriteOnly: !query.favoriteOnly })}
-        className={`flex h-8 w-8 items-center justify-center rounded-md border transition-colors ${
+        className={`flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
           query.favoriteOnly
-            ? 'border-favorite text-favorite'
-            : 'border-[var(--border-strong)] text-ink-2 hover:bg-hover'
+            ? 'border-favorite bg-[var(--bg-tertiary)] text-favorite'
+            : 'border-[var(--border-subtle)] bg-[var(--bg-tertiary)] text-ink-3 shadow-xs hover:text-ink'
         }`}
       >
         <IconStar size={14} fill={query.favoriteOnly ? 'currentColor' : 'none'} />
@@ -124,7 +135,7 @@ export function GalleryToolbar({
         ))}
       </select>
 
-      <span className="text-xs text-ink-3">
+      <span className="text-[11px] text-ink-3">
         {total !== null ? `共 ${total} 项` : ''}
         {loadedCount > 0 ? ` · 已加载 ${loadedCount}` : ''}
       </span>
@@ -146,7 +157,7 @@ export function GalleryToolbar({
           type="button"
           title="导入目录"
           onClick={() => setRootsOpen(true)}
-          className="flex h-8 items-center gap-1 rounded-md border border-[var(--border-strong)] px-2.5 text-xs text-ink-2 hover:bg-hover"
+          className="flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] px-3 text-xs text-ink-2 shadow-xs hover:text-ink"
         >
           <IconFolder size={14} />
           导入目录
@@ -154,7 +165,7 @@ export function GalleryToolbar({
         <button
           type="button"
           onClick={() => (scanner.running ? scanner.stop() : setScanOpen(true))}
-          className="flex h-8 items-center gap-1 rounded-md bg-accent px-3 text-xs text-white transition-opacity hover:opacity-90"
+          className="flex h-8 items-center gap-1.5 rounded-full bg-ink px-4 text-xs font-medium text-white shadow-sm transition-transform hover:-translate-y-px hover:shadow-md"
         >
           <IconScan size={14} />
           {scanner.running ? '停止扫描' : '扫描'}
@@ -163,24 +174,45 @@ export function GalleryToolbar({
           type="button"
           title="刷新列表"
           onClick={onRefresh}
-          className="flex h-8 w-8 items-center justify-center rounded-md border border-[var(--border-strong)] text-ink-2 hover:bg-hover"
+          className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] text-ink-3 shadow-xs hover:text-ink"
         >
           <IconRefresh size={14} />
         </button>
         {views.length > 1 && (
-          <div className="flex overflow-hidden rounded-md border border-[var(--border-strong)]">
+          <div className="flex h-8 items-center rounded-full bg-[rgba(20,20,23,0.05)] p-0.5">
             {views.map((view) => (
               <button
                 key={view.id}
                 type="button"
                 onClick={() => setActiveViewId(view.id)}
-                className={`h-8 px-3 text-xs transition-colors ${
+                className={`h-7 rounded-full px-3 text-xs transition-all ${
                   view.id === activeViewId
-                    ? 'bg-accent-soft text-accent-deep'
-                    : 'text-ink-2 hover:bg-hover'
+                    ? 'bg-[var(--bg-tertiary)] text-ink shadow-xs'
+                    : 'text-ink-3 hover:text-ink-2'
                 }`}
               >
                 {view.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {activeViewId === 'waterfall' && (
+          <div
+            title="卡片大小"
+            className="flex h-8 items-center rounded-full bg-[rgba(20,20,23,0.05)] p-0.5"
+          >
+            {DENSITY_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => onDensityChange(option.value)}
+                className={`h-7 rounded-full px-2.5 text-xs transition-all ${
+                  density === option.value
+                    ? 'bg-[var(--bg-tertiary)] text-ink shadow-xs'
+                    : 'text-ink-3 hover:text-ink-2'
+                }`}
+              >
+                {option.label}
               </button>
             ))}
           </div>

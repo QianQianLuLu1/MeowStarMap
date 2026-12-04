@@ -31,6 +31,16 @@ export function IconGallery(props: IconProps) {
   )
 }
 
+export function IconHome(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m3 10.5 9-7.5 9 7.5" />
+      <path d="M5.5 9v10.5a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9" />
+      <path d="M9.5 20.5v-6h5v6" />
+    </Icon>
+  )
+}
+
 export function IconCamera(props: IconProps) {
   return (
     <Icon {...props}>
@@ -179,6 +189,31 @@ export function IconClose(props: IconProps) {
   return (
     <Icon {...props}>
       <path d="M18 6 6 18M6 6l12 12" />
+    </Icon>
+  )
+}
+
+export function IconMinimize(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5 12h14" />
+    </Icon>
+  )
+}
+
+export function IconMaximize(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="5" y="5" width="14" height="14" rx="1.5" />
+    </Icon>
+  )
+}
+
+export function IconRestore(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="8" y="4.5" width="11.5" height="11.5" rx="1.5" />
+      <path d="M16 16v2.5A1.5 1.5 0 0 1 14.5 20H6a1.5 1.5 0 0 1-1.5-1.5V10A1.5 1.5 0 0 1 6 8.5h2.5" />
     </Icon>
   )
 }

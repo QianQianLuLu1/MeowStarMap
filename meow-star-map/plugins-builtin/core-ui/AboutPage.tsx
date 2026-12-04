@@ -2,7 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { UpdateCheckResult, UpdateSourceDto } from '@shared/contracts/domains/update'
 import { invoke } from '@shared/plugin-sdk'
 
-const REPOSITORY_URL = 'https://github.com/Utaoki-henji/MeowStarMap'
+const UPSTREAM_URL = 'https://github.com/QianQianLuLu1/MeowStarMap'
+const ISSUES_URL = `${UPSTREAM_URL}/issues`
 
 const THIRD_PARTY: Array<[string, string]> = [
   ['Electron', 'MIT'],
@@ -22,6 +23,28 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
+function LinkPill({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="rounded-full border border-[var(--border-strong)] px-2.5 py-1 text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+    >
+      {children}
+    </a>
+  )
+}
+
+function InfoRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      <span className="shrink-0 text-ink-3">{label}</span>
+      <span className="min-w-0 text-right">{children}</span>
+    </div>
+  )
+}
+
 export function AboutPage() {
   const [info, setInfo] = useState<{ version: string; platform: string; arch: string } | null>(null)
   const [sources, setSources] = useState<UpdateSourceDto[]>([])
@@ -32,6 +55,8 @@ export function AboutPage() {
   const [installing, setInstalling] = useState(false)
   const [checkResult, setCheckResult] = useState<UpdateCheckResult | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [feedDraft, setFeedDraft] = useState('')
+  const [savingFeed, setSavingFeed] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -64,6 +89,25 @@ export function AboutPage() {
   }
 
   const currentSource = sources.find((source) => source.id === currentId)
+
+  useEffect(() => {
+    setFeedDraft(currentSource?.configurable ? (currentSource.feedUrl ?? '') : '')
+  }, [currentSource?.configurable, currentSource?.feedUrl])
+
+  const handleSaveFeed = (): void => {
+    setSavingFeed(true)
+    setError(null)
+    setNotice(null)
+    invoke('update:set-feed-url', { sourceId: currentId, feedUrl: feedDraft.trim() })
+      .then(() => invoke('update:get-config', undefined))
+      .then((config) => {
+        setSources(config.sources)
+        setCurrentId(config.currentId)
+        setNotice('更新源地址已保存')
+      })
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setSavingFeed(false))
+  }
 
   const handleCheck = (): void => {
     setChecking(true)
@@ -99,33 +143,44 @@ export function AboutPage() {
   }
 
   return (
-    <section className="flex h-full flex-col">
+    <section className="flex h-full flex-col p-5">
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
-        <div className="max-w-2xl">
-          <h1 className="text-lg font-semibold text-ink">关于</h1>
-
+        <div>
           {error && (
-            <div className="mt-3 rounded-md border border-danger/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-danger">
+            <div className="rounded-md border border-danger/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-danger">
               {error}
             </div>
           )}
 
-          <div className="mt-4 space-y-3">
+          <header className="flex items-start gap-4">
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-xl font-semibold text-accent-deep">
+              喵
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-lg font-semibold text-ink">喵星图 MeowStarMap</h1>
+              <p className="mt-1 text-xs text-ink-2">无限暖暖本地图库 · 开源 · 素材只留在本机</p>
+            </div>
+          </header>
+
+          <div className="mt-5 columns-1 gap-3 md:columns-2">
+            <div className="mb-3 break-inside-avoid">
             <Section title="应用信息">
-              <div className="flex items-center gap-3">
-                <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-accent-soft text-lg font-semibold text-accent-deep">
-                  喵
-                </span>
-                <div>
-                  <p className="text-sm font-medium text-ink">喵星图 MeowStarMap</p>
-                  <p className="mt-0.5 text-ink-3">
-                    版本 {info?.version ?? '读取中…'}
-                    {info ? ` · ${info.platform} ${info.arch}` : ''}
-                  </p>
-                </div>
+              <div className="space-y-1.5">
+                <InfoRow label="版本">
+                  {info ? `v${info.version} · ${info.platform} ${info.arch}` : '读取中…'}
+                </InfoRow>
+                <InfoRow label="开发者">QianLu</InfoRow>
+                <InfoRow label="核心贡献者">henji</InfoRow>
+                <InfoRow label="其它贡献">gcw_UrA9sdDn</InfoRow>
+                <InfoRow label="技术栈">Electron + React + TypeScript</InfoRow>
+                <InfoRow label="问题反馈">
+                  <LinkPill href={ISSUES_URL}>GitHub Issues</LinkPill>
+                </InfoRow>
               </div>
             </Section>
+            </div>
 
+            <div className="mb-3 break-inside-avoid">
             <Section title="更新源">
               <p className="text-ink-3">
                 核心内置 AtomGit；其他更新源由插件提供。插件只声明更新元数据地址，
@@ -155,6 +210,31 @@ export function AboutPage() {
                   {checking ? '检查中…' : '检查更新'}
                 </button>
               </div>
+              {currentSource?.configurable && (
+                <div className="mt-2">
+                  <div className="flex items-center gap-2">
+                    <input
+                      aria-label="自定义更新源地址"
+                      value={feedDraft}
+                      onChange={(event) => setFeedDraft(event.target.value)}
+                      placeholder="https://…/latest.yml"
+                      spellCheck={false}
+                      className="h-8 min-w-0 flex-1 rounded-md border border-[var(--border-strong)] bg-surface px-2 text-xs text-ink outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingFeed}
+                      onClick={handleSaveFeed}
+                      className="h-8 shrink-0 rounded-md border border-[var(--border-strong)] px-3 text-xs text-ink disabled:opacity-60"
+                    >
+                      {savingFeed ? '保存中…' : '保存地址'}
+                    </button>
+                  </div>
+                  <p className="mt-1 text-[11px] text-ink-3">
+                    由插件「{currentSource.plugin ?? ''}」声明，可自定义；留空回落到插件初始地址，仅支持 https。
+                  </p>
+                </div>
+              )}
               {updateHint() && (
                 <div className="mt-2 flex items-center gap-2 text-xs">
                   <span className="text-ink-2">{updateHint()}</span>
@@ -177,22 +257,21 @@ export function AboutPage() {
                 ；安装包需通过 https 下载并匹配元数据 sha512 后才会执行。
               </p>
             </Section>
+            </div>
 
-            <Section title="反馈与联系">
+            <div className="mb-3 break-inside-avoid">
+            <Section title="开源许可">
               <p>
-                问题反馈与版本发布：
-                <a
-                  href={REPOSITORY_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="ml-1 text-accent hover:underline"
-                >
-                  {REPOSITORY_URL}
-                </a>
+                <span className="text-ink">MIT License</span> · © 2026 QianLu. All rights reserved.
+              </p>
+              <p className="mt-1 text-[11px] text-ink-3">
+                可自由使用、修改与分发，需保留版权声明与许可声明。
               </p>
             </Section>
+            </div>
 
-            <Section title="致谢与开源许可">
+            <div className="mb-3 break-inside-avoid">
+            <Section title="致谢">
               <p>本应用基于以下开源项目构建，感谢作者与社区：</p>
               <ul className="mt-1.5 space-y-0.5">
                 {THIRD_PARTY.map(([name, license]) => (
@@ -202,7 +281,11 @@ export function AboutPage() {
                   </li>
                 ))}
               </ul>
+              <p className="mt-2 text-[11px] text-ink-3">
+                《无限暖暖》游戏素材版权归叠纸游戏（Papergames）所有，本项目仅提供本地管理工具。
+              </p>
             </Section>
+            </div>
           </div>
         </div>
       </div>

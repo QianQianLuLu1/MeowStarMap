@@ -74,7 +74,7 @@ export function CategoriesPage() {
   }
 
   return (
-    <section className="flex h-full flex-col">
+    <section className="flex h-full flex-col p-5">
       <h1 className="text-lg font-semibold text-ink">分类管理</h1>
       <p className="mt-1 text-xs text-ink-3">
         分类只用于组织和筛选，不改动磁盘文件；删除分类会清除媒体上的分类标记。

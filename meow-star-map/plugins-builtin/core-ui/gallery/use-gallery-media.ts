@@ -19,6 +19,16 @@ export interface GalleryQuery {
 
 const PAGE_SIZE = 200
 
+/** 图库默认查询：全部来源、按时间倒序（首页与画廊页共用） */
+export const DEFAULT_GALLERY_QUERY: GalleryQuery = {
+  mediaSource: 'gallery',
+  albumKey: 'all',
+  sortBy: 'createdAt',
+  sortOrder: 'desc',
+  favoriteOnly: false,
+  categoryId: null
+}
+
 export interface GalleryMediaState {
   files: MediaFileDto[]
   total: number | null
