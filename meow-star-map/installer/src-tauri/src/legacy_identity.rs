@@ -40,15 +40,16 @@ pub struct InstallGeneration {
     pub dir_name: &'static str,
 }
 
-/// 历史 NSIS 安装代（目录名在 `%LOCALAPPDATA%\Programs` 下）。
+/// 历史 NSIS 安装代（目录名在 `%LOCALAPPDATA%\Programs` 下）。**新代在前**：
+/// 目录兜底探测与卸载键探测同一条规则，先命中 B 代再退到 A 代。
 pub const INSTALL_GENERATIONS: [InstallGeneration; 2] = [
-    InstallGeneration {
-        generation: GENERATION_WXNN,
-        dir_name: "wxnn-photo-manager",
-    },
     InstallGeneration {
         generation: GENERATION_NSIS,
         dir_name: "meow-star-map",
+    },
+    InstallGeneration {
+        generation: GENERATION_WXNN,
+        dir_name: "wxnn-photo-manager",
     },
 ];
 
@@ -59,8 +60,9 @@ pub const UNINSTALL_KEYS: [&str; 3] = [
     "d1fcb0a3-3ff3-5aab-8c19-654d0efa225a", // UUID v5(com.qianlu.meow-star-map)
 ];
 
-/// 历史 NSIS 卸载项键（不含现役字面量键）。
-pub const LEGACY_UNINSTALL_KEYS: [&str; 2] = [UNINSTALL_KEYS[1], UNINSTALL_KEYS[2]];
+/// 历史 NSIS 卸载项键（不含现役字面量键）。**新代在前**：探测取首个命中，
+/// B 代（2.5.0–2.5.6）必须先于 A 代，否则两把键同时残留时升级目标会落到 A 代目录。
+pub const LEGACY_UNINSTALL_KEYS: [&str; 2] = [UNINSTALL_KEYS[2], UNINSTALL_KEYS[1]];
 
 /// 各代应用可执行文件名（顺序 = 识别优先级）。
 pub const EXE_NAMES: [&str; 5] = [
@@ -86,7 +88,7 @@ pub fn default_install_dir(local_appdata: &Path) -> PathBuf {
         .join(CURRENT_INSTALL_DIR_NAME)
 }
 
-/// 历史 NSIS 默认安装目录（A 代在前，B 代在后）。
+/// 历史 NSIS 默认安装目录（新代在前：B 代，A 代）。
 pub fn candidate_install_dirs(local_appdata: &Path) -> Vec<PathBuf> {
     INSTALL_GENERATIONS
         .iter()
@@ -116,13 +118,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn candidate_dirs_probe_newest_generation_first() {
+        // 与卸载键同一条规则：目录兜底探测也取首个命中，B 代目录必须先于 A 代。
+        let dirs = candidate_install_dirs(Path::new(r"C:\Users\u\AppData\Local"));
+        assert_eq!(
+            dirs.first()
+                .map(|dir| dir.file_name().unwrap().to_string_lossy().to_string()),
+            Some("meow-star-map".to_string())
+        );
+    }
+
+    #[test]
     fn candidate_dirs_cover_both_legacy_generations_in_order() {
         let dirs = candidate_install_dirs(Path::new(r"C:\Users\u\AppData\Local"));
         assert_eq!(
             dirs,
             vec![
-                PathBuf::from(r"C:\Users\u\AppData\Local\Programs\wxnn-photo-manager"),
                 PathBuf::from(r"C:\Users\u\AppData\Local\Programs\meow-star-map"),
+                PathBuf::from(r"C:\Users\u\AppData\Local\Programs\wxnn-photo-manager"),
             ]
         );
     }
@@ -172,7 +185,22 @@ mod tests {
         assert_eq!(UNINSTALL_KEYS[0], CURRENT_APP_ID);
         assert_eq!(LEGACY_UNINSTALL_KEYS.len(), 2);
         assert!(uninstall_key(CURRENT_APP_ID).ends_with(r"Uninstall\com.qianlu.meow-star-map"));
-        assert!(uninstall_key(LEGACY_UNINSTALL_KEYS[0]).contains("5f8a9edf"));
+        // 两代 NSIS GUID 都在表内（顺序由 legacy_uninstall_keys_probe_newest_generation_first 钉住）
+        assert!(LEGACY_UNINSTALL_KEYS
+            .iter()
+            .any(|key| uninstall_key(key).contains("5f8a9edf")));
+        assert!(LEGACY_UNINSTALL_KEYS
+            .iter()
+            .any(|key| uninstall_key(key).contains("d1fcb0a3")));
+    }
+
+    #[test]
+    fn legacy_uninstall_keys_probe_newest_generation_first() {
+        // 同时残留 A/B 两把键的机器（A 代装过、未卸载就直接装 B 代）必须先命中 B 代：
+        // 探测按数组顺序取首个命中，A 代在前会把升级目标落到 A 代目录，
+        // 随后 cleanup 又把现役 B 代目录当旧代删掉。
+        assert_eq!(LEGACY_UNINSTALL_KEYS[0], UNINSTALL_KEYS[2]);
+        assert_eq!(LEGACY_UNINSTALL_KEYS[1], UNINSTALL_KEYS[1]);
     }
 
     #[test]
