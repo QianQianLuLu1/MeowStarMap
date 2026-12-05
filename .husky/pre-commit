@@ -1,14 +1,48 @@
 #!/bin/sh
 # ============================================================
-# 过渡期 pre-commit 钩子（2026-12-03 仓库重组）
+# pre-commit：调用同级门禁仓（MeowStarMap-Gates）
 #
-# 根目录已不再携带统一工具链：package.json / lint-staged / gate-bridge / tsconfig
-# 均已移入 legacy/（冻结参考）。门禁暂缓接入（总实施计划 v3 决策）。
-# 各子项目自带独立工具链，提交前请在各项目内手动验证：
-#   cd meow-star-map          && npm run lint && npm run typecheck && npm test
-#   cd meow-star-map-admin    && npm run lint && npm run typecheck && npm test
-#
-# 阶段 P（客户端插件平台接入门禁时）本钩子将改为按暂存路径分发到对应子项目。
+# 规则：
+#   - 架构开发者（本机 git user.email 命中 OWNER 列表）自动直通
+#   - 其他贡献者必须检出同级门禁仓；缺失直接阻断，不允许以缺仓为由跳过
+#   - 默认 runs docs:links + verify:staged（按暂存路径校验子项目 + 核心路径授权）
+#   - 门禁仓目录可用 MSM_GATES_DIR 覆盖，默认 <仓库根>/../MeowStarMap-Gates
 # ============================================================
-echo "[PRE-COMMIT] ⊘ 过渡期直通：门禁暂未接入子项目（计划 v3），请在对应项目内手动验证"
+
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+GATES="${MSM_GATES_DIR:-$(cd "$ROOT/.." && pwd)/MeowStarMap-Gates}"
+
+# 只有架构开发者本人可以本地直通；其他邮箱一律走门禁
+OWNER_EMAILS='julys08@163.com utaoki-henji@users.noreply.github.com 61659526+utaoki-henji@users.noreply.github.com'
+CURRENT_EMAIL=$(git config user.email 2>/dev/null | tr '[:upper:]' '[:lower:]')
+for owner in $OWNER_EMAILS; do
+  if [ "$CURRENT_EMAIL" = "$owner" ]; then
+    echo "[PRE-COMMIT] ⊘ 架构开发者本地直通（$CURRENT_EMAIL）"
+    exit 0
+  fi
+done
+
+if [ ! -f "$GATES/src/cli.mjs" ]; then
+  echo "[PRE-COMMIT] ✗ 未找到同级门禁仓：$GATES"
+  echo "[PRE-COMMIT]   请检出 MeowStarMap-Gates（或设置 MSM_GATES_DIR）后重试；门禁不允许因缺仓跳过"
+  exit 1
+fi
+
+echo "[PRE-COMMIT] ▶ 门禁仓：$GATES"
+
+node "$GATES/src/cli.mjs" docs:links --repo "$ROOT"
+STATUS=$?
+if [ "$STATUS" -ne 0 ]; then
+  echo "[PRE-COMMIT] ✗ 文档链接门禁未通过"
+  exit "$STATUS"
+fi
+
+node "$GATES/src/cli.mjs" verify:staged --repo "$ROOT"
+STATUS=$?
+if [ "$STATUS" -ne 0 ]; then
+  echo "[PRE-COMMIT] ✗ 暂存区门禁未通过（typecheck / lint / test / 核心路径）"
+  exit "$STATUS"
+fi
+
+echo "[PRE-COMMIT] ✓ 门禁通过"
 exit 0

@@ -244,7 +244,9 @@ npm run typecheck   # tsc
 npm test            # Vitest
 ```
 
-提交信息遵循 Conventional Commits（commit-msg 钩子零依赖校验）；pre-commit 在过渡期为直通。
+提交信息遵循 Conventional Commits（commit-msg 钩子零依赖校验）。
+
+`pre-commit` 默认调用同级 `MeowStarMap-Gates`（`docs:links` + `verify:staged`，按暂存路径校验对应子项目与核心路径授权）。只有架构开发者邮箱自动直通；其他贡献者必须检出同级门禁仓，缺仓或缺依赖直接阻断。
 
 ## 配置与密钥
 
