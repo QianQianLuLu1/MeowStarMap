@@ -9,12 +9,12 @@ import {
   IconStar
 } from '@shared/plugin-ui/icons'
 
-function aspectOf(file: MediaFileDto): string {
-  if (file.width && file.height) {
-    const ratio = Math.min(1.7, Math.max(0.6, file.width / file.height))
-    return `${ratio}`
-  }
-  return '0.75'
+function boundedRatio(width: number, height: number): number {
+  return Math.min(1.7, Math.max(0.6, width / height))
+}
+
+function fileRatio(file: MediaFileDto): number | null {
+  return file.width && file.height ? boundedRatio(file.width, file.height) : null
 }
 
 function MasonryCard({
@@ -33,6 +33,8 @@ function MasonryCard({
   onToggleSelect(): void
 }) {
   const [failed, setFailed] = useState(false)
+  // 元数据缺失时先用占位比例，图片加载后换成真实比例，避免整页看起来像等高网格
+  const [ratio, setRatio] = useState<number>(() => fileRatio(file) ?? 1)
 
   return (
     <button
@@ -42,7 +44,7 @@ function MasonryCard({
       className={`group relative mb-3 block w-full break-inside-avoid overflow-hidden rounded-2xl bg-surface-strong text-left shadow-xs ring-1 ring-black/[0.04] transition-shadow duration-normal hover:shadow-lg ${
         selected ? 'ring-2 ring-accent' : ''
       }`}
-      style={{ aspectRatio: aspectOf(file) }}
+      style={{ aspectRatio: ratio }}
     >
       {failed ? (
         <span className="flex h-full w-full items-center justify-center text-ink-3">
@@ -55,6 +57,13 @@ function MasonryCard({
           loading="lazy"
           decoding="async"
           draggable={false}
+          onLoad={(event) => {
+            if (fileRatio(file) !== null) return
+            const { naturalWidth, naturalHeight } = event.currentTarget
+            if (naturalWidth > 0 && naturalHeight > 0) {
+              setRatio(boundedRatio(naturalWidth, naturalHeight))
+            }
+          }}
           onError={() => setFailed(true)}
           className="h-full w-full object-cover transition-transform duration-slow ease-out group-hover:scale-[1.03]"
         />
