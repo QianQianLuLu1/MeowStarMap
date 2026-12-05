@@ -315,11 +315,11 @@ html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
 }
 
 .msm-hero-up-in {
-  animation: msm-hero-up-in 800ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation: msm-hero-up-in 3000ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 .msm-hero-up-out {
-  animation: msm-hero-up-out 800ms cubic-bezier(0.2, 0, 0, 1) both;
+  animation: msm-hero-up-out 3000ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 @keyframes msm-hero-up-in {
