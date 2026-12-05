@@ -230,15 +230,15 @@ export function HeroCarousel({ files, scrollRef }: {
         {slides.map((slide, position) => {
           if (position !== index && position !== prevIndex) return null
           const active = position === index
-          // 旧图始终不透明垫底，新图解码后在其上淡入；首帧、无垫底图与数据集切换不淡入，避免白屏
+          // 向上推进：新图从底部推入，旧图上移退出；首帧/数据集切换直接落位
           const entering =
             active && prevIndex !== index && slides[prevIndex] !== undefined
           return (
             <div
               key={slide.key}
-              className={`absolute inset-0 ${entering ? 'msm-hero-in' : ''} ${
-                active ? 'z-[1] opacity-100' : 'z-0 opacity-100'
-              }`}
+              className={`msm-hero-layer absolute inset-0 ${active ? 'z-[1]' : 'z-0'} ${
+                entering ? 'msm-hero-up-in' : ''
+              } ${active ? 'translate-y-0' : '-translate-y-full'}`}
             >
               {slide.kind === 'video' && !reduced ? (
                 <video
