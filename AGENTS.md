@@ -24,6 +24,7 @@
 - 不提交密钥与本地文件：`.env*`（`.env.example` 除外）、`release/`、`out/`、`*.zip`、SQLite 数据库。
 - 先修根因，不用 `--no-verify`、不绕过门禁；类型/测试/格式坏了就修。
 - 提交信息用 Conventional Commits：`feat(client|admin|admin-web|installer|telemetry)`、`fix`、`refactor`、`docs`、`chore`。
+- `pre-commit` 默认调用同级 `MeowStarMap-Gates`（`docs:links` + `verify:staged`）；门禁仓不存在时降级直通。本地直通：`git config msm.gateSkip true`（或 `MSM_GATE_SKIP=1`），撤销：`git config --unset msm.gateSkip`。
 - 命名：只修正项目名引用（喵星图 / MeowStarMap）；契约字段、通道名、第三方名称与历史文档保持原样，避免全仓改名。
 
 ## 2. 仓库地图

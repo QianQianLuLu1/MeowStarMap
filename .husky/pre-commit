@@ -1,14 +1,44 @@
 #!/bin/sh
 # ============================================================
-# 过渡期 pre-commit 钩子（2026-12-03 仓库重组）
+# pre-commit：调用同级门禁仓（MeowStarMap-Gates）
 #
-# 根目录已不再携带统一工具链：package.json / lint-staged / gate-bridge / tsconfig
-# 均已移入 legacy/（冻结参考）。门禁暂缓接入（总实施计划 v3 决策）。
-# 各子项目自带独立工具链，提交前请在各项目内手动验证：
-#   cd meow-star-map          && npm run lint && npm run typecheck && npm test
-#   cd meow-star-map-admin    && npm run lint && npm run typecheck && npm test
+# 规则：
+#   - 默认跑 docs:links + verify:staged（按暂存路径校验对应子项目 + 核心路径授权）
+#   - 门禁仓不存在时降级为提示并直通（不阻塞没有检出同级门禁仓的人）
+#   - 本地可用 `git config msm.gateSkip true`（或 MSM_GATE_SKIP=1）显式直通
 #
-# 阶段 P（客户端插件平台接入门禁时）本钩子将改为按暂存路径分发到对应子项目。
+# 门禁仓目录可用 MSM_GATES_DIR 覆盖，默认 <仓库根>/../MeowStarMap-Gates
 # ============================================================
-echo "[PRE-COMMIT] ⊘ 过渡期直通：门禁暂未接入子项目（计划 v3），请在对应项目内手动验证"
+
+ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
+GATES="${MSM_GATES_DIR:-$(cd "$ROOT/.." && pwd)/MeowStarMap-Gates}"
+
+if [ "${MSM_GATE_SKIP:-}" = "1" ] || [ "$(git config --get msm.gateSkip 2>/dev/null)" = "true" ]; then
+  echo "[PRE-COMMIT] ⊘ 本地已配置直通（msm.gateSkip / MSM_GATE_SKIP），跳过门禁"
+  exit 0
+fi
+
+if [ ! -f "$GATES/src/cli.mjs" ]; then
+  echo "[PRE-COMMIT] ⊘ 未找到同级门禁仓：$GATES"
+  echo "[PRE-COMMIT]   直接提交；需要门禁时检出 MeowStarMap-Gates 或设置 MSM_GATES_DIR"
+  exit 0
+fi
+
+echo "[PRE-COMMIT] ▶ 门禁仓：$GATES"
+
+node "$GATES/src/cli.mjs" docs:links --repo "$ROOT"
+STATUS=$?
+if [ "$STATUS" -ne 0 ]; then
+  echo "[PRE-COMMIT] ✗ 文档链接门禁未通过"
+  exit "$STATUS"
+fi
+
+node "$GATES/src/cli.mjs" verify:staged --repo "$ROOT"
+STATUS=$?
+if [ "$STATUS" -ne 0 ]; then
+  echo "[PRE-COMMIT] ✗ 暂存区门禁未通过（typecheck / lint / test / 核心路径）"
+  exit "$STATUS"
+fi
+
+echo "[PRE-COMMIT] ✓ 门禁通过"
 exit 0

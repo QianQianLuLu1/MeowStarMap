@@ -244,7 +244,9 @@ npm run typecheck   # tsc
 npm test            # Vitest
 ```
 
-提交信息遵循 Conventional Commits（commit-msg 钩子零依赖校验）；pre-commit 在过渡期为直通。
+提交信息遵循 Conventional Commits（commit-msg 钩子零依赖校验）。
+
+`pre-commit` 默认调用同级 `MeowStarMap-Gates`（`docs:links` + `verify:staged`，按暂存路径校验对应子项目与核心路径授权）；门禁仓不存在时降级直通。本地需要直通可用 `git config msm.gateSkip true`（或 `MSM_GATE_SKIP=1`），撤销用 `git config --unset msm.gateSkip`。
 
 ## 配置与密钥
 
