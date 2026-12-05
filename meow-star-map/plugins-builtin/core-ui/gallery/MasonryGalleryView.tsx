@@ -189,8 +189,16 @@ export function MasonryGalleryView({
   const [animate, setAnimate] = useState(false)
   const [staggering, setStaggering] = useState(false)
   const [visible, setVisible] = useState<PlacedItem[]>([])
+  const [renderedIds, setRenderedIds] = useState<number[]>([])
+  const renderedIdsRef = useRef<number[]>([])
+  const queueRef = useRef<{ adds: number[]; removes: number[] }>({ adds: [], removes: [] })
+  const queueFrame = useRef<number | null>(null)
   const scrollerRef = useRef<HTMLElement | null>(null)
-  const layoutRef = useRef<{ columns: PlacedItem[][]; height: number }>({ columns: [], height: 0 })
+  const layoutRef = useRef<{ columns: PlacedItem[][]; byId: Map<number, PlacedItem>; height: number }>({
+    columns: [],
+    byId: new Map(),
+    height: 0
+  })
   const visibleFrame = useRef<number | null>(null)
   const measuredWidth = useRef(0)
   const reflowTimer = useRef<number | null>(null)
@@ -313,6 +321,7 @@ export function MasonryGalleryView({
     const cardWidth = layoutWidth > 0 ? (layoutWidth - gap * (columns - 1)) / columns : 0
     const columnHeights = new Array<number>(columns).fill(0)
     const placed: PlacedItem[][] = Array.from({ length: columns }, () => [])
+    const byId = new Map<number, PlacedItem>()
     files.forEach((file, index) => {
       const ratio =
         fileRatio(file) ?? ratios[file.id] ?? (file.fileType === 'video' ? 16 / 9 : 1)
@@ -322,18 +331,21 @@ export function MasonryGalleryView({
         if ((columnHeights[i] ?? 0) < (columnHeights[column] ?? 0)) column = i
       }
       const top = columnHeights[column] ?? 0
-      placed[column]?.push({
+      const item: PlacedItem = {
         file,
         index,
         left: column * (cardWidth + gap),
         top,
         width: cardWidth,
         height: cardHeight
-      })
+      }
+      placed[column]?.push(item)
+      byId.set(file.id, item)
       columnHeights[column] = top + cardHeight + gap
     })
     return {
       columns: placed,
+      byId,
       height: Math.max(0, Math.max(...columnHeights) - gap)
     }
   }, [files, ratios, layoutDensity, layoutWidth])
@@ -410,6 +422,53 @@ export function MasonryGalleryView({
     updateVisible()
   }, [layout, updateVisible])
 
+  const drainQueue = useCallback((): void => {
+    queueFrame.current = null
+    const queue = queueRef.current
+    const adds = queue.adds.splice(0, 8)
+    const removes = queue.removes.splice(0, 8)
+    if (adds.length > 0 || removes.length > 0) {
+      setRenderedIds((prev) => {
+        const removeSet = new Set(removes)
+        const next = prev.filter((id) => !removeSet.has(id))
+        for (const id of adds) if (!next.includes(id)) next.push(id)
+        renderedIdsRef.current = next
+        return next
+      })
+    }
+    if (queue.adds.length > 0 || queue.removes.length > 0) {
+      queueFrame.current = requestAnimationFrame(drainQueue)
+    }
+  }, [])
+
+  // 屏幕当作队列：只对进出视口的照片做分批挂载/卸载，避免一次性整屏挂载
+  useEffect(() => {
+    const target = new Set(visible.map((item) => item.file.id))
+    const current = renderedIdsRef.current
+    const currentSet = new Set(current)
+    queueRef.current = {
+      adds: visible.filter((item) => !currentSet.has(item.file.id)).map((item) => item.file.id),
+      removes: current.filter((id) => !target.has(id))
+    }
+    if (queueFrame.current === null) queueFrame.current = requestAnimationFrame(drainQueue)
+  }, [visible, drainQueue])
+
+  useEffect(() => {
+    return () => {
+      if (queueFrame.current !== null) {
+        cancelAnimationFrame(queueFrame.current)
+        queueFrame.current = null
+      }
+    }
+  }, [])
+
+  const renderedItems = useMemo(() => {
+    return renderedIds
+      .map((id) => layout.byId.get(id))
+      .filter((item): item is PlacedItem => item !== undefined)
+      .sort((a, b) => a.index - b.index)
+  }, [renderedIds, layout])
+
   const selectable = selection?.enabled === true
 
   return (
@@ -430,7 +489,7 @@ export function MasonryGalleryView({
         }`}
         style={{ height: layout.height }}
       >
-        {visible.map((item, position) => (
+        {renderedItems.map((item, position) => (
           <div
             key={item.file.id}
             className={`absolute left-0 top-0 ${animate ? TRANSITION : ''}`}

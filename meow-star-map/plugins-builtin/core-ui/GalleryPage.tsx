@@ -6,7 +6,6 @@ import { DetailOverlay } from './gallery/DetailOverlay'
 import { GalleryToolbar } from './gallery/GalleryToolbar'
 import { HeroCarousel } from './gallery/HeroCarousel'
 import { useCategories } from './gallery/use-categories'
-import { useInertialScroll } from './gallery/use-inertial-scroll'
 import {
   DEFAULT_GALLERY_QUERY,
   useGalleryMedia,
@@ -59,7 +58,6 @@ export function GalleryPage() {
   const { views, activeViewId } = useGalleryViews()
   const { revealChrome, openPage, activePageId } = useShellChrome()
   const scrollRef = useRef<HTMLDivElement | null>(null)
-  useInertialScroll(scrollRef)
   const heroRef = useRef<HTMLDivElement | null>(null)
   const programmaticRef = useRef<number | null>(null)
   /** 页面切换由滚动触发时置位：此时不能再补一次程序化滚动，否则会和用户滚动打架 */
