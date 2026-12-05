@@ -309,13 +309,17 @@ html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
   will-change: opacity;
 }
 
-.msm-hero-layer {
-  transition: transform 800ms cubic-bezier(0.2, 0, 0, 1);
+.msm-hero-up-in,
+.msm-hero-up-out {
   will-change: transform;
 }
 
 .msm-hero-up-in {
   animation: msm-hero-up-in 800ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.msm-hero-up-out {
+  animation: msm-hero-up-out 800ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 @keyframes msm-hero-up-in {
@@ -324,6 +328,15 @@ html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
   }
   to {
     transform: translateY(0);
+  }
+}
+
+@keyframes msm-hero-up-out {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-100%);
   }
 }
 
@@ -348,11 +361,9 @@ html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
   .msm-hero-slide {
     transition-duration: 1ms !important;
   }
-  .msm-hero-up-in {
+  .msm-hero-up-in,
+  .msm-hero-up-out {
     animation: none;
-  }
-  .msm-hero-layer {
-    transition-duration: 1ms !important;
   }
   .msm-nav-indicator {
     transition: none;

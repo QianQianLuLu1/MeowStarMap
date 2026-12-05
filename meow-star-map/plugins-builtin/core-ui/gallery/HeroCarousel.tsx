@@ -229,12 +229,14 @@ export function HeroCarousel({ files, scrollRef }: {
           // 向上推进：新图从底部推入，旧图上移退出；首帧/数据集切换直接落位
           const entering =
             active && prevIndex !== index && slides[prevIndex] !== undefined
+          const leaving =
+            !active && prevIndex !== index && slides[prevIndex] !== undefined
           return (
             <div
               key={slide.key}
-              className={`msm-hero-layer absolute inset-0 ${active ? 'z-[1]' : 'z-0'} ${
+              className={`absolute inset-0 ${active ? 'z-[1]' : 'z-0'} ${
                 entering ? 'msm-hero-up-in' : ''
-              } ${active ? 'translate-y-0' : '-translate-y-full'}`}
+              } ${leaving ? 'msm-hero-up-out' : ''}`}
             >
               {slide.kind === 'video' && !reduced ? (
                 <video
