@@ -153,7 +153,7 @@ npm run build:payload # 只生成安装器载荷
 - 动效与透明度跟随系统设置（`prefers-reduced-motion`、`prefers-reduced-transparency` 自动降级），首屏素材为用户自有游戏截图，随包内置（`plugins-builtin/core-ui/assets/hero/`）。
 - 主题令牌：`src/renderer/src/theme/tokens.css` 定义全部设计变量（颜色/圆角/阴影/间距/语义色），`tailwind.config.js` 将常用项映射到令牌；主题覆盖文件放 `src/renderer/src/theme/themes/*.css`，以 `html[data-theme="<id>"]` 选择器生效。内置两套：「日间 · 暖暖」（默认，画布为无限暖暖柔紫 `#f3eef8`）与「夜间 · 暖暖」（深紫夜色，壳层玻璃同步转深）。画布底纹是一幅自绘手写签名水印（`--canvas-signature`，日/夜各一版），铺在左下角、被浮起的玻璃菜单压住，用来凸显菜单材质。
 - 主题注册表与控制器在 `src/shared/theme`（`registry.ts` / `theme-controller.ts`）：`initTheme` 在渲染前应用 `data-theme`，切换写入 localStorage（`msm.ui.theme`）。主题插件通过 `ctx.registerTheme` 注册，注册后自动出现在「外观」的切换列表里；**用户从未显式选过主题时，启动后默认继承插件注册的第一套主题**（`adoptPluginTheme`，卸载插件后回落内置日间）。UI 插件必须同时适配日间与夜间（见 `docs/PLUGIN-DEVELOPMENT.md` 的主题适配约定）。
-- 内置页面（`meow-star-map.core-ui` 插件贡献）：图库（首屏轮播 + 搜索 + 来源/相册/分类/收藏/账号/场景/套装/最低评分筛选 + 详情浮层）、分类管理（树形父子）、游戏档案（一级入口）、同步（一级入口：按提供方分卡展示协议、监听地址/端口、证书指纹与重新授权；插件经 `page.widget` 在卡内嵌入配对/设备面板）、回收站、关于、通用设置/导入/操作历史/诊断、外观与插件管理。
+- 内置页面（`meow-star-map.core-ui` 插件贡献；设置入口位于标题栏右上角最小化左侧，进入后顶部标签切换二级设置页，侧边栏不再显示设置分组）：图库（首屏轮播 + 搜索 + 来源/相册/分类/收藏/账号/场景/套装/最低评分筛选 + 详情浮层）、分类管理（树形父子）、游戏档案（一级入口）、同步（一级入口：按提供方分卡展示协议、监听地址/端口、证书指纹与重新授权；插件经 `page.widget` 在卡内嵌入配对/设备面板）、回收站、通用设置/导入/操作历史/诊断、外观与插件管理/关于。
 - 图库视图：瀑布流 `waterfall`（默认）、网格 `grid`、列表 `list`、时间线 `timeline`（按自然日分组）；插件仍可注册更多 `gallery.view`。
 - 详情浮层：评分、标签、备注、分类、收藏/删除、EXIF/尺寸、在文件夹中显示、重命名、导出、幻灯片（空格开关，3 秒切换）。
 
