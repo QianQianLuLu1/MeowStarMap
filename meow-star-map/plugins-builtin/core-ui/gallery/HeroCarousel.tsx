@@ -262,10 +262,11 @@ export function HeroCarousel({ files, scrollRef }: {
             </div>
           )
         })}
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-canvas" />
       </div>
+      {/* 渐变固定在窗体底部，不参与图片的位移/推进 */}
+      <div className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-b from-transparent via-transparent to-canvas" />
 
-      <div className="relative flex h-full flex-col justify-end pb-10 pl-[calc(var(--shell-inset-left,0px)+3rem)] pr-12 lg:pl-[calc(var(--shell-inset-left,0px)+4rem)] lg:pr-16">
+      <div className="relative z-[2] flex h-full flex-col justify-end pb-10 pl-[calc(var(--shell-inset-left,0px)+3rem)] pr-12 lg:pl-[calc(var(--shell-inset-left,0px)+4rem)] lg:pr-16">
         <div className="flex items-end justify-end">
           <div className="flex shrink-0 items-center gap-1 pb-2">
             {slides.map((slide, position) => (
