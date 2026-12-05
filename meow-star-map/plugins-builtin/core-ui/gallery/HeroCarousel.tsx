@@ -83,34 +83,6 @@ function useReducedMotion(): boolean {
   return reduced
 }
 
-/** 先铺缩略图，再在 4K 原图解码完成后淡入，避免首帧空白与卡顿 */
-function HeroImage({ src, preview, kenBurns }: {
-  src: string
-  preview: string
-  kenBurns: boolean
-}) {
-  const [loaded, setLoaded] = useState(false)
-  return (
-    <>
-      <img
-        src={preview}
-        alt=""
-        aria-hidden="true"
-        className="msm-hero-slide absolute inset-0 h-full w-full object-cover"
-      />
-      <img
-        src={src}
-        alt=""
-        decoding="async"
-        onLoad={() => setLoaded(true)}
-        className={`msm-hero-slide absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${
-          loaded ? 'opacity-100' : 'opacity-0'
-        } ${kenBurns ? 'msm-kenburns' : ''}`}
-      />
-    </>
-  )
-}
-
 export function HeroCarousel({ files, scrollRef }: {
   files: MediaFileDto[]
   scrollRef: RefObject<HTMLDivElement | null>
@@ -275,10 +247,13 @@ export function HeroCarousel({ files, scrollRef }: {
                   className="msm-hero-slide h-full w-full object-cover"
                 />
               ) : (
-                <HeroImage
+                <img
                   src={slide.kind === 'video' ? slide.poster : slide.src}
-                  preview={slide.poster}
-                  kenBurns={slide.kind === 'image'}
+                  alt=""
+                  decoding="async"
+                  className={`msm-hero-slide h-full w-full object-cover ${
+                    slide.kind === 'image' ? 'msm-kenburns' : ''
+                  }`}
                 />
               )}
             </div>
