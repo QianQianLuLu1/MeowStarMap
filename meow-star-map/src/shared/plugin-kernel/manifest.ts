@@ -17,6 +17,22 @@ export type PluginKind = (typeof PLUGIN_KINDS)[number]
 export const PLUGIN_TYPES = ['renderer', 'main-process', 'hybrid'] as const
 export type PluginType = (typeof PLUGIN_TYPES)[number]
 
+export const PLUGIN_BACKGROUND_MODES = ['job', 'scheduled', 'service'] as const
+export type PluginBackgroundMode = (typeof PLUGIN_BACKGROUND_MODES)[number]
+
+const pluginBackgroundSchema = z
+  .object({
+    /** 后台入口（相对包根），与 renderer 的 entry 分开 */
+    entry: z
+      .string()
+      .max(200)
+      .refine(isSafeRelativePath, '后台入口必须是包内相对路径')
+      .default('background.js'),
+    /** job=一次性任务；scheduled=短周期；service=常驻 */
+    mode: z.enum(PLUGIN_BACKGROUND_MODES).default('service')
+  })
+  .strict()
+
 /** 插件网络请求允许的方法（WebDAV 需要 PROPFIND/MKCOL） */
 export const NETWORK_METHODS = [
   'GET',
@@ -143,6 +159,8 @@ export const pluginManifestSchema = z
     permissions: z.array(z.string()).default([]),
     /** 网络能力声明；实际请求由宿主经 permissions: ["net.request"] 校验 */
     network: pluginNetworkSchema.optional(),
+    /** hybrid 插件的后台入口与进程类别 */
+    background: pluginBackgroundSchema.optional(),
     /** 更新源插件声明（可选）：核心只内置 AtomGit，其余源由插件接入 */
     updateProviders: z
       .array(updateProviderSchema)
@@ -171,6 +189,20 @@ export const pluginManifestSchema = z
         code: 'custom',
         path: ['network'],
         message: '声明 net.request 权限时必须提供 network 配置'
+      })
+    }
+    if (manifest.type === 'hybrid' && !manifest.background) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['background'],
+        message: 'hybrid 插件必须声明 background 后台入口'
+      })
+    }
+    if (manifest.type !== 'hybrid' && manifest.background) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['background'],
+        message: '只有 hybrid 插件可以声明 background'
       })
     }
   })

@@ -21,6 +21,7 @@ import type { MediaLifecycleService } from './media/media-lifecycle'
 import type { MediaMetadataService } from './media/metadata-service'
 import type { MediaFileService } from './media/file-operations'
 import type { HealthMonitor } from './plugins/health'
+import type { PluginBackgroundManager } from './plugins/background/manager'
 import type { PluginHost } from './plugins/host'
 import type { PluginNetworkService } from './plugins/network'
 import type { PluginStorageStore } from './plugins/plugin-storage'
@@ -83,6 +84,7 @@ export interface IpcDeps {
   plugins: PluginServices
   network: PluginNetworkService
   pluginStorage: PluginStorageStore
+  background: PluginBackgroundManager
   data: DataServices
   /** 主进程日志（冒烟模式据此观察 ui-ready） */
   log: (message: string) => void
@@ -122,7 +124,9 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
       return deps.host.list()
     case 'plugins:set-enabled': {
       const { name, enabled } = input as ParsedInput<'plugins:set-enabled'>
-      return deps.host.setEnabled(name, enabled)
+      const info = deps.host.setEnabled(name, enabled)
+      deps.background.setEnabled(name, info.enabled)
+      return info
     }
     case 'plugins:install':
       return deps.plugins.install()

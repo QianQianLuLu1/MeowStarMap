@@ -22,6 +22,7 @@ import { BUILTIN_PLUGINS } from './plugins/builtin'
 import { createDialogTimeoutResolver } from './plugins/dialogs'
 import { ExternalPluginStore } from './plugins/external-store'
 import { HealthMonitor, type HealthDecision, type HealthTarget } from './plugins/health'
+import { PluginBackgroundManager } from './plugins/background/manager'
 import { PluginHost } from './plugins/host'
 import { installFromZip, readPluginEntry, uninstallPlugin } from './plugins/installer'
 import { PluginNetworkService } from './plugins/network'
@@ -244,6 +245,7 @@ app.whenReady().then(async () => {
     void (async () => {
       // 退出前给上报队列一个排空窗口（best-effort，失败也继续退出）
       await telemetryReporter?.whenIdle().catch(() => {})
+      background.dispose()
       await scanner.dispose().catch(() => {})
       await writeBridge.dispose().catch(() => {})
       database.close()
@@ -270,6 +272,14 @@ app.whenReady().then(async () => {
   const pluginStorage = new PluginStorageStore(
     path.join(app.getPath('userData'), 'plugins', 'storage.json')
   )
+  const background = new PluginBackgroundManager({
+    workerPath: path.join(__dirname, 'plugin-runtime-host.js'),
+    storage: pluginStorage,
+    getManifest: (name) => externalStore.get(name),
+    resolveEntry: (name, entry) =>
+      path.join(externalStore.pluginDir(name), ...entry.split('/')),
+    log: (message) => logger.info('plugins', message)
+  })
 
   const network = new PluginNetworkService({
     approvals: new NetworkApprovalStore(
@@ -283,6 +293,12 @@ app.whenReady().then(async () => {
     },
     log: (message, data) => logger.info('plugins', message, data)
   })
+
+  for (const info of host.list()) {
+    if (!info.enabled || info.type !== 'hybrid') continue
+    const manifest = externalStore.get(info.name)
+    if (manifest) background.start(manifest)
+  }
 
   const updateSources = new UpdateSourceRegistry(settings, host)
 
@@ -318,6 +334,7 @@ app.whenReady().then(async () => {
       host.refreshExternal()
       const info = host.get(manifest.name)
       if (!info) throw new Error(`安装后未找到插件：${manifest.name}`)
+      if (info.enabled && info.type === 'hybrid') background.start(manifest)
       const pending = network.pendingHosts(manifest)
       if (pending.length > 0 && mainWindow && !SMOKE) {
         const { response } = await dialog.showMessageBox(mainWindow, {
@@ -335,6 +352,7 @@ app.whenReady().then(async () => {
       return { status: 'installed', plugin: info }
     },
     uninstall(name) {
+      background.stop(name)
       uninstallPlugin(externalStore, name)
       network.forget(name)
       pluginStorage.forget(name)
@@ -372,6 +390,7 @@ app.whenReady().then(async () => {
     plugins,
     network,
     pluginStorage,
+    background,
     data,
     log,
     notify: broadcast,

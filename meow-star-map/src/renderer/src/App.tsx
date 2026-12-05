@@ -103,7 +103,7 @@ async function activatePlugins(): Promise<ActivatedShell> {
   const plugins = await invoke('plugins:list', undefined)
 
   for (const info of plugins) {
-    if (!info.enabled || info.type !== 'renderer') continue
+    if (!info.enabled || (info.type !== 'renderer' && info.type !== 'hybrid')) continue
     try {
       const plugin = await loadRendererPlugin(info)
       const stagedPages: PageContribution[] = []

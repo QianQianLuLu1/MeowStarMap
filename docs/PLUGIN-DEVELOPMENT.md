@@ -2,7 +2,7 @@
 
 客户端采用「微内核 + 插件」架构：核心能力留在内核，界面与扩展功能以插件形式接入。本文面向第三方插件开发者，说明注册制加载模型、插件包格式、构建方式与运行时 API。
 
-> 当前为 3.0 首个版本，仅支持**渲染层扩展插件**（`type: renderer` + `kind: extension`）。主进程/hybrid 插件与 `main.handlers` 插槽尚未实现；`settings.section`、`media.actions` 已可用，见文末「能力现状」。
+> 当前为 3.0 首个版本，支持**渲染层扩展插件**（`type: renderer`）与**hybrid 插件**（渲染层 UI + 后台入口）；纯主进程插件、`main.handlers` 插槽尚未实现。`settings.section`、`media.actions`、`storage`、宿主浮层已可用，见文末「能力现状」。
 >
 > 可直接构建/打包/安装的示例工程：[`meow-star-map/examples/hello-plugin`](../meow-star-map/examples/hello-plugin/) —— 页面 + 侧边栏 + 图库视图 + 契约调用，源码带逐段注释；本文的构建、注册与调试流程都以它为准。
 
@@ -71,7 +71,7 @@ hello-plugin.zip
 | `name` | 是 | 小写字母/数字/`.`/`-`，3–64 字符；不得与内置插件重名 |
 | `version` | 是 | `x.y.z` |
 | `kind` | 是 | 仅允许 `extension`（第三方不得声明 `core-ui`） |
-| `type` | 是 | 仅允许 `renderer` |
+| `type` | 是 | `renderer` 或 `hybrid`；纯 `main-process` 暂不支持 |
 | `description` | 否 | ≤ 200 字符，显示在插件管理页 |
 | `author` | 否 | ≤ 100 字符 |
 | `homepage` | 否 | 合法 URL |
@@ -81,6 +81,7 @@ hello-plugin.zip
 | `slots` | 否 | 声明需要的插槽，默认 `[]` |
 | `permissions` | 否 | 权限声明，默认 `[]`；声明 `net.request` 时必须同时提供 `network`，网络请求会校验该权限 |
 | `network` | 否 | 网络能力声明：`hosts`（固定域名）、`methods`、`userEndpoint`（用户配置端点）、`probe`（只读探测路径）；详见「网络权限」 |
+| `background` | hybrid 必填 | `{ entry, mode }`；`entry` 为包内后台入口（默认 `background.js`），`mode` 为 `job` / `scheduled` / `service` |
 | `updateProviders` | 否 | 更新源声明（最多 5 个）：`{ id, label, feedUrl?, configurable? }`；`id` 为小写字母/数字/`.`/`-`（2–32），不得占用内置 `atomgit`；`feedUrl` 必须为 `https://`，返回 electron-updater 兼容的 `latest.yml`（或等价 JSON：`version` + `files[0].url/sha512(base64)/size`）。`configurable: true` 允许不声明地址，由用户在「关于」页填写（https，持久化覆盖初始值） |
 | `signatures.author` | 否 | 作者对插件包的签名；3.0 仅保留字段、不校验 |
 | `signatures.marketplace` | 否 | 插件市场校验安全性后签发的签名，作用同白名单；3.0 仅保留字段 |
@@ -285,6 +286,34 @@ export function activate(ctx) {
 
 注册采用**暂存后提交**：激活期间贡献先进入暂存区，`activate` 成功返回后才整体落地。提交失败或激活抛错，本插件无任何贡献生效，并上报健康异常。
 
+### hybrid 后台插件
+
+```json
+{
+  "type": "hybrid",
+  "entry": "index.js",
+  "background": { "entry": "background.js", "mode": "service" }
+}
+```
+
+后台入口导出 `activate(ctx)`（可选 `deactivate()`）：
+
+```js
+export async function activate(ctx) {
+  ctx.log('info', 'sync service starting')
+  const options = await ctx.storage.get('options')
+  await ctx.storage.set('lastStart', Date.now())
+}
+
+export async function deactivate() {}
+```
+
+- 宿主按 `mode` 把插件加载进 **job / scheduled / service** 三类共享后台进程；同一进程可承载多个插件，卸载/停用会调用 `deactivate`。
+- 当前启用即启动：`job` / `scheduled` 的任务调度 API 尚未开放，先按常驻使用；后续补按需拉起与空闲回收。
+- 后台能力当前提供 `ctx.storage` 与 `ctx.log`；`net.listen`、TLS 身份、媒体流等局域网能力在后续版本提供。
+- hybrid 的渲染层入口仍按普通插件加载；后台代码在 utilityProcess 中运行，拥有 Node 能力，**只安装可信插件**。
+- 插件不得自行 spawn 常驻进程或监听端口；进程生命周期由宿主管理。
+
 ### 菜单树
 
 菜单由**宿主**维护骨架并解析，不由默认 UI 插件写死：
@@ -382,6 +411,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 - 注册制阻断了「往目录里丢文件即执行」的注入路径，但插件代码在渲染进程内运行，**拥有与主界面同等的应用权限**（可调用全部已注册契约通道）。只安装可信来源的插件包
 - 为执行插件 IIFE，渲染层 CSP 放开了 `'unsafe-eval'`；这是当前动态加载方案的必要代价，后续若改为受限沙箱会同步收紧
 - `permissions` 中的 `net.request` 已在主进程强制校验；其余权限仍只记录，插件代码仍在渲染进程内，不能视为安全沙箱
+- hybrid 后台代码运行在宿主管理的 utilityProcess 中，拥有 Node 能力；目前按“可信插件”处理，不是强隔离沙箱
 - `signatures` 字段已预留但 3.0 不校验；落地后：市场签名作白名单准入（内置公钥离线验证），作者签名作内容完整性校验
 - 主进程插件（需要 Node 能力）尚不支持，以免第三方代码直接获得主进程权限
 
@@ -405,12 +435,13 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | 宿主托管密钥（`ctx.secrets`） | 已支持：safeStorage 加密、只写不读、请求时注入 |
 | 插件卸载 | 已支持：删除插件文件、网络授权与密钥（整窗重载生效） |
 | 作者签名 / 市场签名校验（离线公私钥） | 仅保留字段 |
-| 主进程 / hybrid 插件 | 不支持（安装时拒绝） |
+| hybrid 插件（渲染层 + 后台入口） | 已支持（按 job/scheduled/service 三类宿主进程加载；任务调度 API 待补） |
+| 纯主进程插件 | 不支持（安装时拒绝） |
 | 运行时热卸载 | 不支持（整窗重载） |
 | 插件市场 / 自动更新 | 未规划 |
 
 ### 插件化规划
 
 - 分享、备份/同步、共鸣计划以扩展插件提供，不并入宿主核心。
-- 网络、权限校验与宿主托管密钥已经提供；仍需补齐目录选择/受控文件读写、插件存储、长任务进度/取消、`settings.section` 与后台/hybrid 插件。
+- 网络、权限校验、宿主托管密钥、插件存储、设置分区、媒体动作、宿主浮层与 hybrid 后台进程已经提供；仍需补齐目录选择/受控文件读写、长任务进度/取消、入站监听/TLS/媒体流、LAN/防火墙/托盘与每插件 worker 隔离。
 - 在剩余能力面就绪前，核心不内置这些功能，避免把文件权限直接塞进宿主。

@@ -27,7 +27,11 @@ export default defineConfig({
         input: {
           index: resolve(__dirname, 'src/main/index.ts'),
           'database-worker': resolve(__dirname, 'src/main/database/worker/database-worker.ts'),
-          'scan-worker': resolve(__dirname, 'src/main/scanner/scan-worker.ts')
+          'scan-worker': resolve(__dirname, 'src/main/scanner/scan-worker.ts'),
+          'plugin-runtime-host': resolve(
+            __dirname,
+            'src/main/plugins/background/runtime-host.ts'
+          )
         }
       }
     }
