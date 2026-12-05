@@ -1,0 +1,5144 @@
+{
+  "appShell": {
+    "categoriesSummary": "",
+    "detailPosition": "",
+    "duplicatesHint": "",
+    "editorMode": "",
+    "favoritesSummary": "",
+    "feedbackButton": "",
+    "gallerySummary": "",
+    "imagesVideosSummary": "",
+    "ready": "",
+    "recycleBinHint": "",
+    "recycleBinSummary": "",
+    "selectedCount": "",
+    "settingsHint": "",
+    "storageUsage": "",
+    "viewStatus": {
+      "categories": "",
+      "detail": "",
+      "duplicates": "",
+      "editor": "",
+      "favorites": "",
+      "resonanceRecords": "共鳴錄",
+      "syncGallery": "同步圖庫",
+      "gallery": "",
+      "launcherCache": "",
+      "recycleBin": "",
+      "settings": "",
+      "syncService": "同步服務",
+      "syncInspiration": "靈感庫"
+    }
+  },
+  "categories": {
+    "iconLabel": {
+      "calendar": "日期",
+      "camera": "相機",
+      "folder": "資料夾",
+      "heart": "喜歡",
+      "image": "圖片",
+      "location": "地點",
+      "palette": "調色",
+      "sparkles": "精選",
+      "star": "收藏",
+      "tag": "標籤",
+      "user": "人物",
+      "video": "影片"
+    },
+    "page": {
+      "title": "",
+      "assign": {
+        "emptyMedia": "",
+        "failedToast": "",
+        "nextPage": "",
+        "noMatch": "",
+        "pageRange": "",
+        "prevPage": "",
+        "searchPlaceholder": "",
+        "subtitle": "",
+        "successToast": "",
+        "title": ""
+      },
+      "create": {
+        "colorTitle": "",
+        "failedToast": "",
+        "namePlaceholder": "",
+        "noParent": "",
+        "submit": "",
+        "successToast": "",
+        "title": ""
+      },
+      "delete": {
+        "confirmMessage": "",
+        "confirmTitle": "",
+        "failedToast": "",
+        "successToast": ""
+      },
+      "list": {
+        "assignMedia": "",
+        "collapse": "",
+        "dragHint": "",
+        "edit": "",
+        "expand": "",
+        "hierarchyFailedToast": "",
+        "hierarchySuccessToast": "",
+        "iconTitle": "",
+        "invalidDragToast": "",
+        "itemCount": "",
+        "moveDown": "",
+        "moveUp": "",
+        "reorderFailedToast": "",
+        "subCategoryCount": "",
+        "systemDragDisabled": "",
+        "systemTag": "",
+        "title": ""
+      },
+      "scene": {
+        "clearFilter": "",
+        "multiSelectHint": "",
+        "selectAll": "",
+        "tip": "",
+        "title": "",
+        "unselectAll": ""
+      },
+      "sceneTime": {
+        "analyzeButton": "",
+        "analyzedToast": "",
+        "analyzingButton": "",
+        "analyzeFailedToast": "",
+        "clearFilter": "",
+        "multiSelectHint": "",
+        "selectAll": "",
+        "subtitle": "",
+        "tip": "",
+        "title": "",
+        "unselectAll": ""
+      },
+      "update": {
+        "failedToast": "",
+        "successToast": ""
+      }
+    },
+    "system": {
+      "people": "",
+      "location": "",
+      "scene": "",
+      "screenshot": "",
+      "recording": "",
+      "recent": "",
+      "favorite": ""
+    }
+  },
+  "common": {
+    "all": "全部",
+    "apply": "套用",
+    "back": "返回",
+    "cancel": "取消",
+    "clear": "清除",
+    "close": "關閉",
+    "contextMenu": {
+      "ariaLabel": "情境選單",
+      "submenuAriaLabel": "{{label}} 子選單"
+    },
+    "copy": "複製",
+    "default": "預設",
+    "delete": "刪除",
+    "error": "錯誤",
+    "export": "匯出",
+    "failed": "失敗",
+    "feedbackDialog": {
+      "attachLogsLabel": "附帶最近日誌（推薦，便於定位問題）",
+      "attachSystemInfoLabel": "附帶系統資訊（版本、作業系統、硬體）",
+      "attachmentsLabel": "附加資訊",
+      "closeAriaLabel": "關閉",
+      "contactLabel": "聯絡方式",
+      "copyFailed": "複製失敗，請手動選擇文字",
+      "copySuccess": "{{label}} 已複製到剪貼簿",
+      "descriptionLabel": "問題描述",
+      "descriptionPlaceholder": "請簡要描述您遇到的問題（可選）...",
+      "exportButton": "匯出診斷包",
+      "exportFailed": "匯出失敗",
+      "exportHint": "診斷包包含日誌、崩潰檔案、系統資訊，匯出後可透過下方聯絡方式回饋給開發者。",
+      "exportSuccess": "診斷包已匯出：{{path}}，請透過下方聯絡方式回饋給開發者",
+      "exporting": "正在匯出...",
+      "githubCopyHint": "點擊複製連結",
+      "githubLabel": "GitHub Issues",
+      "githubName": "GitHub Issues 連結",
+      "githubValue": "https://github.com/QianQianLuLu1/MeowStarMap/issues",
+      "qqGroupCopyHint": "點擊複製群號",
+      "qqGroupLabel": "QQ 群",
+      "qqGroupName": "QQ 群號",
+      "qqGroupValue": "QQ群: 635492596",
+      "title": "問題回饋"
+    },
+    "import": "匯入",
+    "invertSelection": "反轉選取",
+    "loading": "載入中...",
+    "move": "移動",
+    "no": "否",
+    "ok": "確定",
+    "processing": "處理中...",
+    "propertiesDialog": {
+      "basic": {
+        "createdAt": "建立時間",
+        "modifiedAt": "修改時間",
+        "name": "名稱",
+        "path": "路徑",
+        "resolution": "解析度",
+        "size": "大小",
+        "type": "類型",
+        "typeImage": "圖片",
+        "typeVideo": "影片"
+      },
+      "copied": "已複製",
+      "copyAll": "複製全部",
+      "copyAllTitle": "複製完整屬性資訊",
+      "copySection": {
+        "aperture": "光圈",
+        "cameraModel": "相機型號",
+        "dateTaken": "拍攝時間",
+        "fileInfo": "=== 檔案資訊 ===",
+        "focalLength": "焦距",
+        "lens": "鏡頭",
+        "originalSize": "原始尺寸",
+        "shootingParams": "=== 拍攝參數 ===",
+        "shutter": "快門速度"
+      },
+      "openLocation": "所在位置",
+      "openLocationTitle": "在檔案總管中顯示",
+      "title": "檔案屬性"
+    },
+    "refresh": "重新整理",
+    "rename": "重新命名",
+    "reset": "重設",
+    "restore": "還原",
+    "retry": "重試",
+    "save": "儲存",
+    "search": "搜尋",
+    "select": "選擇",
+    "selectAll": "全選",
+    "shareCodeDecoder": {
+      "apiUnavailable": "API 不可用",
+      "closeAriaLabel": "關閉",
+      "decodeButton": "解碼",
+      "decodeSuccess": "解碼成功",
+      "decoding": "正在解碼...",
+      "descriptions": {
+        "clothDiy": "染色分享碼可從遊戲內染色功能取得。網路解碼需要連接遊戲伺服器，離線狀態下僅可提取時間戳和 UID。",
+        "homeBuild": "家園建造分享碼可從遊戲內家園建造功能取得。網路解碼需要連接遊戲伺服器。",
+        "mediaEncrypt": "將相機參數 JSON 加密為密文（Base64 格式）。可用於測試解密流程或建立自訂參數。"
+      },
+      "encryptButton": "加密",
+      "encryptSuccess": "加密成功",
+      "operationFailed": "操作失敗",
+      "placeholders": {
+        "clothDiy": "貼上遊戲內染色分享碼...",
+        "homeBuild": "貼上遊戲內家園建造分享碼...",
+        "mediaEncrypt": "貼上相機參數 JSON..."
+      },
+      "result": {
+        "encryptedResult": "加密結果 (Base64)",
+        "networkData": "網路資料",
+        "networkUnavailable": "網路解碼不可用（可能需要聯網）",
+        "serverId": "伺服器 ID",
+        "timestamp": "時間戳",
+        "clothesEmpty": "該分享碼未包含服飾資料",
+        "featureRaw": "款型 {{value}}",
+        "outfitTitle": "身著服飾",
+        "parseFailed": "結構化資料解析失敗，可展開查看原始網路資料",
+        "poseId": "動作 ID",
+        "rawDataSummary": "原始網路資料",
+        "speciesRaw": "系列 {{value}}",
+        "stateRaw": "狀態 {{value}}",
+        "uidHex": "UID (十六進位)"
+      },
+      "tabs": {
+        "clothDiy": "染色分享碼",
+        "homeBuild": "家園建造碼",
+        "mediaEncrypt": "相機參數加密"
+      },
+      "title": "分享碼工具",
+      "unknownError": "未知錯誤"
+    },
+    "success": "成功",
+    "warning": "警告",
+    "yes": "是",
+    "confirm": "",
+    "copied": "",
+    "corruptedBadge": {
+      "label": "",
+      "labelSm": "",
+      "title": "",
+      "titleWithReason": ""
+    },
+    "loadFailed": "",
+    "missingBadge": {
+      "label": "",
+      "labelSm": ""
+    }
+  },
+  "detail": {
+    "actions": {
+      "backToGallery": "",
+      "deleteConfirmMessage": "",
+      "deleteFailed": "",
+      "deleteTitle": "",
+      "edit": "",
+      "operationFailed": "",
+      "ratingAria": "",
+      "ratingFailed": "",
+      "saveAs": "",
+      "saveAsFailed": "",
+      "saveAsSuccess": "",
+      "tags": ""
+    },
+    "editorMetadata": {
+      "exportedAt": "",
+      "filter": "",
+      "intensity": "",
+      "loading": "",
+      "lut": "",
+      "restore": "",
+      "restoreTooltip": "",
+      "title": "",
+      "watermark": "",
+      "yes": ""
+    },
+    "emptyTitle": "",
+    "exif": {
+      "gps": "",
+      "title": "",
+      "viewOnMap": "",
+      "aperture": "",
+      "cameraModel": "",
+      "copied": "",
+      "copyAriaLabel": "",
+      "copyFullTitle": "",
+      "copyLabel": "",
+      "emptyText": "",
+      "errorPrefix": "",
+      "focalLength": "",
+      "lens": "",
+      "dateTaken": "",
+      "loadingText": "",
+      "originalSize": "",
+      "panelTitle": "",
+      "shutter": "",
+      "gamePhotoEmpty": ""
+    },
+    "fields": {
+      "favorite": "",
+      "favorited": "",
+      "notFavorited": "",
+      "sceneTime": "",
+      "type": ""
+    },
+    "missing": {
+      "removeFailed": "",
+      "removeFromLibrary": "",
+      "removeSuccess": "",
+      "warningText": ""
+    },
+    "outfit": {
+      "add": "",
+      "clearFailed": "",
+      "edit": "",
+      "emptyValue": "",
+      "inputPlaceholder": "",
+      "maxLengthError": "",
+      "saveFailed": "",
+      "selectPresetPlaceholder": "",
+      "title": ""
+    },
+    "video": {
+      "codec": "",
+      "duration": "",
+      "frameRate": "",
+      "title": ""
+    },
+    "zoomable": {
+      "ariaLabel": "",
+      "resetButton": "",
+      "resetZoom": ""
+    },
+    "dressing": {
+      "copyHeader": "",
+      "emptyText": "",
+      "eureka": {
+        "label": ""
+      },
+      "loadingText": "",
+      "title": ""
+    },
+    "interaction": {
+      "carrier": {
+        "label": ""
+      },
+      "copyHeader": "",
+      "emptyText": "",
+      "format": {
+        "location": "",
+        "rotation": "",
+        "scale": ""
+      },
+      "loadingText": "",
+      "mount": {
+        "label": ""
+      },
+      "none": "",
+      "object": {
+        "label": ""
+      },
+      "title": ""
+    },
+    "nikki": {
+      "copyHeader": "",
+      "emptyText": "",
+      "giantState": {
+        "label": "",
+        "off": "",
+        "on": ""
+      },
+      "hidden": {
+        "label": "",
+        "off": "",
+        "on": ""
+      },
+      "loadingText": "",
+      "location": {
+        "label": ""
+      },
+      "rotation": {
+        "label": ""
+      },
+      "scale": {
+        "label": ""
+      },
+      "title": ""
+    },
+    "photography": {
+      "copyHeader": "",
+      "date": {
+        "dayValue": "",
+        "label": ""
+      },
+      "edit": {
+        "edited": "",
+        "editedWithDetails": "",
+        "label": "",
+        "notEdited": "",
+        "sticker": "",
+        "text": ""
+      },
+      "emptyText": "",
+      "loadingText": "",
+      "location": {
+        "label": ""
+      },
+      "photoWall": {
+        "joinedValue": "",
+        "label": "",
+        "notJoined": ""
+      },
+      "task": {
+        "interactiveFallback": "",
+        "label": "",
+        "none": "",
+        "puzzleFallback": "",
+        "risk": ""
+      },
+      "time": {
+        "label": ""
+      },
+      "title": "",
+      "weather": {
+        "label": "",
+        "typeValue": ""
+      },
+      "photoMode": {
+        "label": "相機模式",
+        "typeValue": "類型 {{type}}"
+      },
+      "windIntensity": {
+        "label": "風力",
+        "typeValue": "類型 {{type}}"
+      },
+      "windDirection": {
+        "label": "風向",
+        "typeValue": "類型 {{type}}"
+      }
+    },
+    "multiPlayer": {
+      "title": "聯機資訊",
+      "anotherPose": "另一位玩家的動作",
+      "poseTime": "進度",
+      "copyHeader": "=== 聯機資訊 ==="
+    }
+  },
+  "dialog": {
+    "exportFormat": "格式轉換",
+    "exportLivePhoto": "匯出 Live Photo",
+    "exportSpeed": "匯出調速影片",
+    "exportTrim": "匯出裁剪影片",
+    "sameFormat": "目標格式與原格式相同",
+    "selectDirUnsupported": "目前環境不支援選擇目錄",
+    "trimTooShort": "裁剪區間過短，請調整起止時間"
+  },
+  "duplicates": {
+    "strategy": {
+      "bestQuality": "",
+      "favorited": "",
+      "largest": "",
+      "newest": "",
+      "smallest": ""
+    },
+    "threshold": {
+      "default": "",
+      "defaultHint": "",
+      "loose": "",
+      "looseHint": "",
+      "veryLoose": "",
+      "veryLooseHint": "",
+      "veryStrict": "",
+      "veryStrictHint": ""
+    },
+    "task": {
+      "calculateEta": "",
+      "cancel": "",
+      "cancelAria": "",
+      "cancelFailed": "",
+      "cancelRequested": "",
+      "cancelUnsupported": "",
+      "cancelled": "",
+      "cancelling": "",
+      "exactCancelled": "",
+      "remainingTime": "",
+      "similarCancelled": ""
+    },
+    "ariaCollapse": "",
+    "ariaCollapseBtn": "",
+    "ariaExpand": "",
+    "ariaExpandBtn": "",
+    "ariaGroupToggle": "",
+    "backToGallery": "",
+    "confirmMessage": "",
+    "confirmTitle": "",
+    "emptyExact": "",
+    "emptySimilarCompared": "",
+    "emptySimilarNoPhash": "",
+    "exactDesc": "",
+    "favoriteTooltip": "",
+    "foundGroups": "",
+    "groupExact": "",
+    "groupImageTag": "",
+    "groupReleasable": "",
+    "groupSelected": "",
+    "groupSimilar": "",
+    "groupSingleSize": "",
+    "groupVideoTag": "",
+    "loadingExact": "",
+    "loadingHintExact": "",
+    "loadingHintSimilar": "",
+    "loadingSimilar": "",
+    "markButton": "",
+    "markCompleted": "",
+    "markFailed": "",
+    "markNoGroups": "",
+    "markingButton": "",
+    "modeExact": "",
+    "modeLabel": "",
+    "modeSimilar": "",
+    "moveToTrash": "",
+    "noDuplicates": "",
+    "noFilesSelected": "",
+    "noSimilar": "",
+    "phashAllDone": "",
+    "phashButton": "",
+    "phashCalculating": "",
+    "phashCompleted": "",
+    "phashFailed": "",
+    "phashRecalcNow": "",
+    "pleaseSelect": "",
+    "ratingTooltip": "",
+    "recommendKeep": "",
+    "recommendTooltip": "",
+    "rescan": "",
+    "scanFailed": "",
+    "selectedToDelete": "",
+    "similarDesc": "",
+    "strategyAll": "",
+    "strategyApplied": "",
+    "strategyTooltipBest": "",
+    "strategyTooltipFavorited": "",
+    "strategyTooltipGroupBest": "",
+    "strategyTooltipGroupFavorited": "",
+    "strategyTooltipGroupLargest": "",
+    "strategyTooltipGroupNewest": "",
+    "strategyTooltipLargest": "",
+    "strategyTooltipNewest": "",
+    "subtitleExact": "",
+    "subtitleFailed": "",
+    "subtitleMeta": "",
+    "subtitleScanningExact": "",
+    "subtitleScanningSimilar": "",
+    "subtitleSimilar": "",
+    "subtitleSimilarMeta": "",
+    "thresholdGroupLabel": "",
+    "thresholdLabel": "",
+    "titleExact": "",
+    "titleSimilar": "",
+    "toolbarLabel": "",
+    "typeExact": "",
+    "typeSimilar": "",
+    "unsupported": "",
+    "unsupportedDelete": "",
+    "unsupportedExact": "",
+    "unsupportedMark": "",
+    "unsupportedPhash": "",
+    "unsupportedSimilar": "",
+    "videoBadge": ""
+  },
+  "editor": {
+    "basic": {
+      "blacks": "黑色色階",
+      "brightness": "亮度",
+      "clarity": "清晰度",
+      "contrast": "對比度",
+      "dehaze": "除霧",
+      "denoise": "降噪",
+      "highlights": "亮部",
+      "saturation": "飽和度",
+      "shadows": "陰影",
+      "sharpen": "銳利化",
+      "temperature": "色溫",
+      "tint": "色調",
+      "vibrance": "自然飽和度",
+      "whites": "白色色階"
+    },
+    "batchApply": {
+      "calculating": "",
+      "cancelAria": "",
+      "cancelRequested": "",
+      "cancelledMessage": "",
+      "cancelledToast": "",
+      "completedAll": "",
+      "completedToast": "",
+      "completedWithFailures": "",
+      "confirmMessage": "",
+      "confirmStart": "",
+      "confirmTitle": "",
+      "failedCount": "",
+      "invalidPathError": "",
+      "loadFailedError": "",
+      "noSelectionError": "",
+      "preparing": "",
+      "processingHint": "",
+      "processingLabel": "",
+      "remainingLabel": "",
+      "throughputSuffix": "",
+      "title": ""
+    },
+    "compare": {
+      "edited": "編輯後",
+      "loading": "載入中...",
+      "original": "原圖"
+    },
+    "hsl": {
+      "balance": "平衡",
+      "blue": "藍色",
+      "bluePurple": "藍紫",
+      "cyan": "青色",
+      "green": "綠色",
+      "highlights": "亮部",
+      "hue": "色相",
+      "lightness": "明度",
+      "magenta": "洋紅",
+      "orange": "橘色",
+      "purple": "紫色",
+      "red": "紅色",
+      "saturation": "飽和度",
+      "shadows": "陰影",
+      "skin": "膚色",
+      "warm": "暖色",
+      "yellow": "黃色",
+      "yellowGreen": "黃綠"
+    },
+    "metadata": {
+      "batchExported": "",
+      "batchExportedWithFailures": "",
+      "exportFailed": "",
+      "exported": "",
+      "restoreFailed": "",
+      "restored": "",
+      "unavailable": ""
+    },
+    "page": {
+      "clipboardEmpty": "",
+      "customPresetDefault": "",
+      "editedFileSuffix": "",
+      "exportFailed": "",
+      "imageLoadFailed": "",
+      "importedPresetDefault": "",
+      "paramsCopied": "",
+      "paramsPasted": "",
+      "pasteFailed": "",
+      "presetExportFailed": "",
+      "presetExportSuccess": "",
+      "presetExportUnsupported": "",
+      "presetImportFailed": "",
+      "presetImportSuccess": "",
+      "presetImportUnsupported": "",
+      "presetSaveFailed": "",
+      "presetSaveSuccess": "",
+      "presetSaveUnsupported": ""
+    },
+    "recover": {
+      "discard": "捨棄",
+      "discarded": "已捨棄暫存的編輯結果",
+      "download": "下載到本機",
+      "downloadSuffix": "",
+      "downloaded": "編輯結果已下載",
+      "message": "上次儲存失敗，編輯結果已暫存（{{fileName}}，{{time}}）。是否下載到本機？",
+      "storeFailed": "儲存失敗，且編輯結果過大無法暫存，請重新編輯後儲存",
+      "stored": "儲存失敗，編輯結果已暫存，下次進入編輯器時可下載復原",
+      "title": "復原未儲存的編輯結果"
+    },
+    "shortcuts": {
+      "desc": {
+        "compareOriginal": "",
+        "copyParams": "",
+        "fullscreenToggle": "",
+        "pasteParams": "",
+        "redo": "",
+        "save": "",
+        "saveAs": "",
+        "togglePanel": "",
+        "undo": ""
+      },
+      "title": ""
+    },
+    "tabs": {
+      "basic": "基礎",
+      "collapsePanel": "摺疊面板",
+      "curves": "曲線",
+      "expandPanel": "展開面板",
+      "filters": "濾鏡",
+      "hsl": "HSL",
+      "lut": "LUT",
+      "split": "分離",
+      "watermark": "浮水印"
+    },
+    "toolbar": {
+      "applyToSelected": "套用至選中({{count}})",
+      "applyToSelectedAria": "套用至選中的 {{count}} 張圖片",
+      "applyToSelectedTooltip": "將目前調整/濾鏡/浮水印套用至選中的 {{count}} 張圖片",
+      "applying": "套用中...",
+      "back": "返回",
+      "compare": "對比",
+      "compareHold": "按住對比原圖",
+      "copyParams": "複製參數",
+      "exportWithMetadata": "",
+      "exportWithMetadataTooltip": "",
+      "exportingWithMetadata": "",
+      "fullscreenEnter": "全螢幕編輯 (F11)",
+      "fullscreenEnterAria": "全螢幕編輯",
+      "fullscreenExit": "結束全螢幕 (F11)",
+      "fullscreenExitAria": "結束全螢幕",
+      "pasteParams": "貼上參數",
+      "redo": "重做",
+      "reset": "重設",
+      "save": "儲存",
+      "saveAs": "另存新檔",
+      "saving": "儲存中...",
+      "shortcuts": "快捷鍵說明 (?)",
+      "splitCompare": "分屏對比",
+      "splitCompareAria": "分屏對比",
+      "splitCompareTooltip": "切換左右分屏對比模式（左原圖右編輯效果）",
+      "undo": "復原"
+    },
+    "colorWheel": {
+      "ariaLabel": ""
+    },
+    "histogram": {
+      "ariaLabel": "",
+      "error": ""
+    },
+    "lut": {
+      "clear": "",
+      "deleteAria": "",
+      "deleteTitle": "",
+      "import": ""
+    },
+    "toneCurve": {
+      "ariaLabel": "",
+      "channelB": "",
+      "channelG": "",
+      "channelR": "",
+      "channelRgb": "",
+      "curveLabel": "",
+      "inputOutput": "",
+      "reset": ""
+    }
+  },
+  "gallery": {
+    "fullscreen": {
+      "ariaLabel": "",
+      "closeTitle": "",
+      "deleteConfirmMessage": "",
+      "favoriteTitle": "",
+      "hideInfoTitle": "",
+      "infoPanelCloseAria": "",
+      "infoPanelTitle": "",
+      "intervalOption": "",
+      "intervalTitle": "",
+      "nextAriaLabel": "",
+      "prevAriaLabel": "",
+      "saveAsFailed": "",
+      "saveAsTitle": "",
+      "showInfoTitle": "",
+      "slideshowMinImages": "",
+      "slideshowPauseAria": "",
+      "slideshowPauseTitle": "",
+      "slideshowPlayAria": "",
+      "slideshowPlayTitle": "",
+      "title": "",
+      "unfavoriteTitle": ""
+    },
+    "import": {
+      "browse": "",
+      "categorize": {
+        "byDate": {
+          "desc": "",
+          "label": ""
+        },
+        "byMonth": {
+          "desc": "",
+          "label": ""
+        },
+        "flat": {
+          "desc": "",
+          "label": ""
+        }
+      },
+      "categorizeLabel": "",
+      "conflict": {
+        "overwrite": {
+          "desc": "",
+          "label": ""
+        },
+        "rename": {
+          "desc": "",
+          "label": ""
+        },
+        "skip": {
+          "desc": "",
+          "label": ""
+        }
+      },
+      "conflictLabel": "",
+      "deselectAll": "",
+      "errors": {
+        "importFailed": "",
+        "loadFailed": "",
+        "readSourceFailed": ""
+      },
+      "finish": "",
+      "imagesCount": "",
+      "importing": "",
+      "naming": {
+        "date": {
+          "desc": "",
+          "label": ""
+        },
+        "keep": {
+          "desc": "",
+          "label": ""
+        },
+        "seq": {
+          "desc": "",
+          "label": ""
+        }
+      },
+      "namingRuleLabel": "",
+      "nextStep": "",
+      "prevStep": "",
+      "progressLabel": "",
+      "resultImported": "",
+      "resultSkipped": "",
+      "scanHint": "",
+      "scanResult": "",
+      "scanSummary": "",
+      "scanning": "",
+      "selectionSummary": "",
+      "sourceDirLabel": "",
+      "sourceDirPlaceholder": "",
+      "startImport": "",
+      "step1": "",
+      "step2": "",
+      "step3": "",
+      "summaryDiskSpace": "",
+      "summaryFiles": "",
+      "summaryFilesValue": "",
+      "targetDirLabel": "",
+      "targetDirPlaceholder": "",
+      "title": "",
+      "videosCount": "",
+      "indexingHint": ""
+    },
+    "slideshow": {
+      "ariaLabel": "",
+      "exitAriaLabel": "",
+      "exitTitle": "",
+      "intervalLabel": "",
+      "intervalPreset": {
+        "10s": "",
+        "1s": "",
+        "3s": "",
+        "5s": ""
+      },
+      "loopLabel": "",
+      "nextTitle": "",
+      "orderLabel": "",
+      "orderPreset": {
+        "sequence": "",
+        "shuffle": ""
+      },
+      "pauseAriaLabel": "",
+      "pauseTitle": "",
+      "playAriaLabel": "",
+      "playTitle": "",
+      "prevTitle": "",
+      "progress": "",
+      "settingsAriaLabel": "",
+      "settingsCloseAriaLabel": "",
+      "settingsPanelTitle": "",
+      "settingsTitle": "",
+      "shortcutsHint": "",
+      "shuffleBadge": "",
+      "skipVideoLabel": "",
+      "title": "",
+      "transitionLabel": "",
+      "transitionPreset": {
+        "fade": "",
+        "none": "",
+        "slide": ""
+      }
+    },
+    "smartGroup": {
+      "dimensionDesc": {
+        "albumType": "",
+        "fileType": "",
+        "outfit": "",
+        "sceneCategory": "",
+        "sceneTime": ""
+      },
+      "emptyHint": "",
+      "fileType": {
+        "image": "",
+        "video": ""
+      }
+    },
+    "toolbar": {
+      "cleanupCorrupted": "",
+      "cleanupCorruptedTitle": "",
+      "corruptedOnly": "",
+      "corruptedOnlyTitle": "",
+      "dateLabel": "",
+      "dateRange": {
+        "clear": "",
+        "endLabel": "",
+        "startLabel": ""
+      },
+      "filterType": {
+        "all": "",
+        "image": "",
+        "video": ""
+      },
+      "importTitle": "",
+      "missingOnly": "",
+      "missingOnlyTitle": "",
+      "rating": {
+        "all": "",
+        "label": "",
+        "star1Plus": "",
+        "star2Plus": "",
+        "star3Plus": "",
+        "star4Plus": "",
+        "star5": "",
+        "starNPlus": ""
+      },
+      "searchPlaceholder": "",
+      "shareTitle": "",
+      "sortBy": {
+        "date": "",
+        "name": "",
+        "rating": "",
+        "resolution": "",
+        "size": ""
+      },
+      "viewMode": {
+        "eventTimeline": "",
+        "grid": "",
+        "list": "",
+        "masonry": "",
+        "timeline": ""
+      },
+      "exitMultiSelect": "",
+      "multiSelect": ""
+    },
+    "contextMenu": {
+      "copyTo": "",
+      "delete": "",
+      "deletePermanent": "",
+      "edit": "",
+      "export": "匯出",
+      "favorite": "",
+      "moveTo": "",
+      "open": "",
+      "openLocation": "",
+      "properties": "",
+      "rename": "",
+      "saveAs": "",
+      "selectAllInCategory": "",
+      "share": "",
+      "shareToQQ": "",
+      "shareToVivo": "",
+      "shareToWechat": "",
+      "unfavorite": ""
+    },
+    "eventTimeline": {
+      "ariaLabel": "",
+      "emptyHint": "",
+      "itemCount": "",
+      "unknownPeriodDesc": "",
+      "unknownPeriodName": "",
+      "versionBadge": ""
+    },
+    "masonry": {
+      "ariaLabel": ""
+    },
+    "renameDialog": {
+      "cancel": "",
+      "confirm": "",
+      "emptyError": "",
+      "invalidCharsError": "",
+      "title": ""
+    },
+    "tagManager": {
+      "addButton": "",
+      "commonTags": "",
+      "duplicateToast": "",
+      "emptyHint": "",
+      "inputPlaceholder": "",
+      "presetTags": {
+        "battle": "",
+        "drama": "",
+        "equipment": "",
+        "explore": "",
+        "landscape": "",
+        "people": "",
+        "screenshot": ""
+      },
+      "title": ""
+    },
+    "timeline": {
+      "ariaLabel": "",
+      "itemCount": ""
+    },
+    "virtualGrid": {
+      "ariaLabel": "",
+      "deleteAria": "",
+      "deleteTitle": "",
+      "editAria": "",
+      "editTitle": "",
+      "favoriteAria": "",
+      "favoriteTitle": "",
+      "loadingMore": "載入中…",
+      "noMore": "沒有更多了",
+      "unfavoriteAria": "",
+      "unfavoriteTitle": ""
+    },
+    "watermarkDialog": {
+      "cancel": "",
+      "cancelTask": "",
+      "closeAria": "",
+      "computing": "",
+      "processing": "",
+      "processingHint": "",
+      "remaining": "",
+      "startAdd": "",
+      "title": ""
+    },
+    "search": {
+      "log": {
+        "indexNotReadyFallback": ""
+      }
+    },
+    "media": {
+      "log": {
+        "refreshNullFailed": ""
+      }
+    }
+  },
+  "group": {
+    "albumType": "相簿類型",
+    "all": "全部",
+    "fileType": "類型",
+    "none": "不分組",
+    "other": "其他",
+    "outfit": "套裝",
+    "sceneCategory": "場景",
+    "sceneTime": "時段",
+    "title": "智慧群組",
+    "log": {
+      "loadCountsFailed": ""
+    }
+  },
+  "logAction": {
+    "backupDeleted": "備份已刪除",
+    "backupFailed": "備份失敗",
+    "backupSuccess": "備份建立成功",
+    "backupSuccessWithProfile": "備份建立成功（檔案 {{name}}）",
+    "cleanFailed": "清理失敗",
+    "cleanMissingError": "清理丟失記錄失敗",
+    "cleanMissingFailed": "清理失敗",
+    "cleanMissingSuccess": "已清理 {{count}} 條丟失記錄",
+    "cleanSuccess": "已清理 {{count}} 個檔案，釋放 {{size}}",
+    "clearData": "本地資料已清除",
+    "clearDataFailed": "清除資料失敗",
+    "clearFailed": "清空失敗",
+    "clearSuccess": "日誌已清空",
+    "compactModeOff": "已關閉緊湊模式",
+    "compactModeOn": "已開啟緊湊模式",
+    "copyFailed": "複製失敗，請手動選擇文字複製",
+    "copySuccess": "已複製到剪貼簿",
+    "deleteFailed": "刪除失敗",
+    "enforceEvicted": "LRU 淘汰 {{count}} 個最久未存取的縮圖",
+    "enforceFailed": "檢查失敗",
+    "enforceNoop": "快取未超限，無需淘汰",
+    "exportFailed": "匯出失敗",
+    "exportSuccess": "日誌已匯出：{{path}}",
+    "fontSizeSet": "字型已設為{{label}}",
+    "incrementalOff": "已關閉增量掃描",
+    "incrementalOn": "已開啟增量掃描",
+    "limitSet": "上限已調整為 {{gb}}GB",
+    "limitSetEvicted": "上限已調整為 {{gb}}GB，LRU 淘汰 {{count}} 個檔案",
+    "limitSetFailed": "設定失敗",
+    "loadStatsFailed": "載入快取統計失敗",
+    "openDirFailed": "開啟目錄失敗",
+    "qqCopied": "QQ 群號已複製到剪貼簿",
+    "qqCopyFailed": "複製失敗，請手動選擇群號複製",
+    "reduceMotionOff": "已關閉動效減弱",
+    "reduceMotionOn": "已開啟動效減弱",
+    "restoreFailed": "還原失敗",
+    "restoreSuccess": "還原成功，請重新啟動應用",
+    "sceneAnalyzeFailed": "分析失敗",
+    "sceneAnalyzed": "已分析 {{count}} 張圖片的場景時段",
+    "settingFailed": "設定失敗",
+    "themeChanged": "主題已切換",
+    "glassEffectSet": "玻璃效果已切換為 {{label}}"
+  },
+  "nav": {
+    "allProfiles": "全部檔案",
+    "alreadyAtTop": "已在最頂層",
+    "backToTop": "返回上一層",
+    "categories": "分類",
+    "collapse": "摺疊",
+    "duplicates": "重複檔案",
+    "expand": "展開",
+    "favorites": "收藏",
+    "gallery": "圖庫",
+    "images": "圖片",
+    "launcherCache": "啟動器快取",
+    "menu": "選單",
+    "recycleBin": "資源回收筒",
+    "resonanceRecords": "共鳴錄",
+    "syncGallery": "同步圖庫",
+    "syncService": "同步服務",
+    "settings": "設定",
+    "smartGroup": "智慧群組",
+    "storage": "佔用",
+    "switchProfile": "切換角色檔案",
+    "videos": "影片",
+    "screenshots": "截圖"
+  },
+  "outfit": {
+    "collectedHint": "資料庫中有照片的套裝",
+    "collectedLabel": "已收集套裝",
+    "collectedSection": "已收集套裝（{{count}}）",
+    "count": "{{count}} 張",
+    "customSection": "自訂套裝（{{count}}）",
+    "emptyHint": "暫無套裝資料，請在詳情頁為照片標註套裝",
+    "filtered": "已篩選「{{outfit}}」的照片",
+    "latestShot": "最新拍攝",
+    "loadFailed": "載入失敗",
+    "loadStatsFailed": "載入套裝統計失敗",
+    "loading": "正在載入套裝統計…",
+    "locked": "未解鎖",
+    "noData": "暫無資料",
+    "photosCount": "{{count}} 張照片",
+    "presetTotalHint": "內建套裝預設庫",
+    "presetTotalLabel": "預設套裝總數",
+    "progressLabel": "收集進度",
+    "progressValue": "{{collected}} / {{total}}",
+    "refresh": "重新整理",
+    "refreshStats": "重新統計",
+    "summary": "已收集 {{collected}} 套 · 預設 {{presets}} 套 · 收集進度 {{progress}}%",
+    "title": "套裝圖鑑",
+    "topOutfitLabel": "最完整套裝",
+    "uncollectedHint": "尚未收集到「{{outfit}}」的照片",
+    "uncollectedSection": "未收集套裝（{{count}}）",
+    "unsupported": "目前環境不支援套裝圖鑑",
+    "viewOutfitPhotos": "檢視「{{outfit}}」的所有照片",
+    "presets": {
+      "amberCharm": "",
+      "ancientElegance": "",
+      "auroraPhantom": "",
+      "brilliantGalaxy": "",
+      "butterflyEffect": "",
+      "campusDays": "",
+      "cherryBlossomLover": "",
+      "cloudSinger": "",
+      "cloudWalk": "",
+      "crystalOath": "",
+      "desertRose": "",
+      "emeraldOath": "",
+      "fairyTale": "",
+      "firstKiss": "",
+      "floralGirl": "",
+      "futureTech": "",
+      "glazeDream": "",
+      "islandHoliday": "",
+      "moonlightSonata": "",
+      "morningLight": "",
+      "newYearSplendor": "",
+      "nightPoem": "",
+      "oceanMystery": "",
+      "roseGarden": "",
+      "roseKnight": "",
+      "seaOfStars": "",
+      "snowElf": "",
+      "snowlandTrain": "",
+      "springWaltz": "",
+      "stardustMagic": "",
+      "summerBreeze": "",
+      "urbanBeauty": "",
+      "wisteriaWhisper": "",
+      "winterSnow": "",
+      "autumnLeaves": ""
+    }
+  },
+  "profile": {
+    "defaultProfile": "預設檔案",
+    "transferToProfile": "轉移到檔案"
+  },
+  "profileAction": {
+    "createFailed": "建立失敗",
+    "created": "檔案已建立",
+    "defaultCannotDelete": "預設檔案不可刪除",
+    "deleteConfirm": "確認刪除檔案 {{uid}}？該檔案下的檔案將遷移到預設檔案。",
+    "deleteFailed": "刪除失敗",
+    "deleted": "檔案已刪除",
+    "nicknameRequired": "暱稱不能為空",
+    "nicknameUpdated": "暱稱已更新",
+    "switchFailed": "切換失敗",
+    "switched": "已切換檔案",
+    "uidExists": "該 UID 已存在",
+    "uidInvalid": "UID 僅允許字母和數字",
+    "uidRequired": "請輸入 UID",
+    "unsupported": "目前環境不支援檔案管理",
+    "updateFailed": "更新失敗"
+  },
+  "recycleBin": {
+    "assetEmptyConfirm": "將永久刪除資源回收筒中的全部 {{count}} 項檔案。\n檔案會直接從磁碟刪除，不經過系統資源回收筒，本應用程式和 Windows 都無法復原。\n確定要清空嗎？",
+    "assetPermanentConfirm": "將徹底刪除選取的 {{count}} 項檔案。\n檔案會直接從磁碟刪除，不經過系統資源回收筒，本應用程式和 Windows 都無法復原。\n確定要刪除嗎？",
+    "backToGallery": "返回圖庫",
+    "clearSelection": "清除選擇",
+    "confirmEmpty": "清空",
+    "deleteFailed": "刪除失敗",
+    "empty": "清空回收站",
+    "emptyConfirm": "將永久刪除回收站中的全部 {{count}} 項檔案。\n檔案會先移至系統回收站，之後無法從本應用復原。\n確定要清空嗎？",
+    "emptyConfirmTitle": "清空回收站",
+    "emptyFailed": "清空失敗",
+    "emptySuccess": "回收站已清空",
+    "emptyTitle": "回收站為空",
+    "itemLabel": "回收站項 {{name}}",
+    "permanentConfirm": "將徹底刪除選中的 {{count}} 項檔案。\n檔案會先移至系統回收站，之後無法從本應用復原。\n確定要刪除嗎？",
+    "permanentConfirmTitle": "徹底刪除",
+    "permanentDelete": "徹底刪除",
+    "permanentDeleteSuccess": "已徹底刪除 {{count}} 項",
+    "permanentDeleteSelected": "徹底刪除選中項",
+    "permanentHint": "徹底刪除後檔案將移至系統回收站",
+    "restore": "復原",
+    "restoreFailed": "復原失敗",
+    "restoreSelected": "復原選中項",
+    "retryDelete": "重試刪除",
+    "retryEmpty": "重試清空",
+    "retryRestore": "重試復原",
+    "selectToDelete": "請選擇要刪除的項目",
+    "selectToRestore": "請選擇要復原的項目",
+    "selectedCount": "已選擇 {{count}} 項",
+    "summary": "{{count}} 項 · 共 {{size}}",
+    "summaryWithHint": "{{count}} 項 · 共 {{size}} · 徹底刪除後檔案將移至系統回收站",
+    "title": "回收站",
+    "toolbarLabel": "回收站操作",
+    "videoBadge": "影片",
+    "emptyForce": "",
+    "emptyForceConfirm": "",
+    "emptyForceConfirmTitle": ""
+  },
+  "sceneLabel": {
+    "location": "地點",
+    "other": "其他",
+    "portrait": "人物",
+    "recording": "錄屏",
+    "scene": "場景",
+    "screenshot": "截圖",
+    "unknown": "未知"
+  },
+  "settings": {
+    "about": {
+      "alias": "（全網同名）",
+      "appName": "應用名稱",
+      "appValue": "喵星圖",
+      "authorLabel": "作者：QianLu",
+      "bilibili": "嗶哩嗶哩",
+      "buildTools": "建置工具鏈",
+      "checkUpdate": "檢查更新",
+      "checkUpdateHint": "自動檢查更新，發現新版本後可在應用程式內下載並安裝",
+      "contactDesc": "GitHub 倉庫、QQ 群與社群媒體",
+      "contactTitle": "聯絡方式",
+      "copyGroup": "複製群號",
+      "copyright": "© 2026 QianLu. All rights reserved.",
+      "devCredit": "開發者：纖璐不會玩攝影",
+      "developer": "開發者",
+      "douyin": "抖音",
+      "githubRepo": "GitHub 倉庫",
+      "licenseApache": "• Apache-2.0：允許自由使用，需保留版權與專利授權",
+      "licenseDesc": "依賴列表與 License 資訊",
+      "licenseGpl": "• GPL-3.0：使用或修改後的程式碼必須同樣開源",
+      "licenseMit": "• MIT：允許自由使用、修改、分發，需保留版權聲明",
+      "licenseNote": "授權說明",
+      "upstreamCopyright": "Copyright (c) 2025 Ran",
+      "upstreamCopyrightNote": "上游 nikki_albums 的 MIT 版權聲明與授權全文隨散佈物保留於 THIRD_PARTY_NOTICES 檔案。",
+      "licenseTitle": "致謝與開源授權",
+      "open": "開啟",
+      "projectIntro": "本軟體基於上述開源專案構建，感謝所有開源社群的貢獻者。軟體本身遵循 MIT 授權開源，歡迎自由使用、修改和分發。",
+      "qqGroup": "QQ 群",
+      "repo": "倉庫地址",
+      "repoLabel": "倉庫：",
+      "runtimeDeps": "執行時依賴",
+      "socialMedia": "開發者社群媒體",
+      "techStack": "技術棧",
+      "version": "版本號",
+      "versionLabel": "版本：v{{version}}",
+      "xiaohongshu": "小紅書",
+      "depDesc": {
+        "autoAnimate": "",
+        "betterSqlite3": "",
+        "electron": "",
+        "exifr": "",
+        "ffmpegStatic": "",
+        "ffprobeStatic": "",
+        "fluentFfmpeg": "",
+        "motion": "",
+        "react": "",
+        "reactDom": "",
+        "sharp": "",
+        "zustand": "",
+        "gongeouNikkiTracker": "The local features of the \"Resonance\" section — resonance (wish) records, wardrobe, data import, and personal statistics — partially reuse and adapt the offline-capable source code from the open-source project gongeo.us-nikki-tracker（https://github.com/dastrokes/gongeo.us-nikki-tracker）by dastrokes, licensed under the MIT License, with the original author’s permission. Special thanks.",
+        "nikkiAlbums": "拍攝參數解析與動作縮圖：熱更新參考資料管線（nuan5_database）與 CDN 圖片資源复用自開源專案 nikki_albums（https://github.com/RanAxro/nikki_albums）（作者：RanAxro，MIT License），已獲原作者授權（nikki_albums#20）。圖片按需載入並在本機快取約 7 天，請求攜帶版本化來源標識，不做二次分發。解密思路與資料結構亦源自該專案。特此致謝。",
+        "leaflet": "世界地圖定位的瓦片地圖渲染庫（https://leafletjs.com），BSD-2-Clause 許可。版權聲明 (c) 2010-2023 Vladimir Agafonkin, (c) 2010-2011 CloudMade，隨原始碼 @preserve 頭注與本聲明保留。特此致謝。",
+        "protobufjs": "參考資料 v1.db 的 Nuan5Config protobuf 解碼庫（https://github.com/protobufjs/protobuf.js），Apache-2.0 許可，Copyright (c) 2016 Daniel Wirtz。特此致謝。"
+      },
+      "toolDesc": {
+        "electronBuilder": "",
+        "eslint": "",
+        "tailwindCss": "",
+        "typeScript": "",
+        "vite": "",
+        "vitest": ""
+      },
+      "updateTitle": "更新",
+      "updateNetworkBusy": "當前網路繁忙，點擊確定跳轉官網",
+      "updateSourceUnavailable": "未獲取到可用的更新資訊，點擊確定跳轉官網",
+      "updateInstallerLaunchFailed": "安裝器啟動失敗，請重試或手動執行安裝包",
+      "updateNoNewVersion": "當前已是最新版本",
+      "depDescTodo": {
+        "gongeous": "(This acknowledgment entry is a placeholder in English, pending translation)"
+      }
+    },
+    "backup": {
+      "archiveTag": "檔案：{{name}}",
+      "create": "立即備份",
+      "creating": "備份中…",
+      "delete": "刪除",
+      "empty": "暫無備份記錄",
+      "emptyHint": "點擊「立即備份」建立第一份備份",
+      "hint": "應用啟動後會自動檢查備份（距上次備份超過 7 天才執行），保留最近 5 份，超出自動清理最舊備份。還原操作會覆蓋當前資料庫，需重新啟動應用生效。按檔案備份僅檔名加入 UID 後綴以便識別，實際內容仍為整庫（還原不會丟失其他檔案資料）。",
+      "loading": "載入中…",
+      "modifyDir": "修改目錄",
+      "openDir": "開啟目錄",
+      "records": "備份記錄（按時間倒序）",
+      "refresh": "重新整理",
+      "restartLater": "稍後手動重新啟動",
+      "restartNow": "立即重新啟動",
+      "restartTitle": "重新啟動應用",
+      "restore": "還原",
+      "restoreConfirm": "確定要從此備份還原嗎？還原操作會覆蓋當前資料庫的所有資料，還原後需要重新啟動應用才能生效。",
+      "restoreTitle": "還原資料庫",
+      "storageLocation": "備份儲存位置",
+      "total": "共 {{count}} 份",
+      "wholeDb": "整庫備份",
+      "log": {
+        "loadBackupsFailed": ""
+      }
+    },
+    "cache": {
+      "cacheLimit": "快取上限",
+      "cacheLocation": "縮圖快取位置",
+      "cleanAll": "清理全部",
+      "cleanConfirm": "確定要清理全部 {{count}} 個縮圖快取嗎？\n（佔用 {{size}}，清理後存取圖片會重新生成）",
+      "cleanTitle": "清理全部縮圖",
+      "confirmClean": "確認清理",
+      "currentUsage": "目前佔用",
+      "enforceLru": "立即 LRU 檢查",
+      "fileCount": "{{count}} 個檔案",
+      "hint": "提示：清理後再次存取被清理的圖片會自動重新生成縮圖。LRU 淘汰不會影響原圖，僅清理快取。",
+      "limit": "上限",
+      "lruHint": "超限自動 LRU 淘汰",
+      "modifyDir": "修改目錄",
+      "noData": "暫無資料",
+      "openDir": "開啟目錄",
+      "refreshStats": "重新整理統計",
+      "usage": "使用率",
+      "strategyTitle": "",
+      "strategyDesc": "",
+      "invalidLimit": "",
+      "customLimitHint": ""
+    },
+    "clear": {
+      "cleanMissing": "清理丟失記錄",
+      "cleaning": "清理中...",
+      "clearConfirm": "確定要清除所有本地資料嗎？此操作將刪除資料庫記錄、掃描歷史、標籤和設定，但不會影響原始媒體檔案。",
+      "clearLocal": "清除本地資料",
+      "clearTitle": "清除本地資料",
+      "missingConfirm": "確定要清除所有標記為\"已丟失\"的記錄嗎？此操作僅刪除資料庫索引，不會影響其他正常檔案，且不可撤銷。",
+      "missingConfirmTitle": "清理丟失記錄",
+      "missingDesc": "掃描時若發現檔案已被外部刪除（連續兩次未找到），會標記為\"已丟失\"。點擊下方按鈕可一次性清除所有丟失記錄，僅刪除資料庫索引，不影響其他正常檔案。",
+      "missingTitle": "清理丟失記錄"
+    },
+    "crash": {
+      "clear": "清空記錄",
+      "clearConfirm": "確定要清空所有崩潰 dump 檔案嗎？此操作將永久刪除所有崩潰記錄，無法恢復。",
+      "clearDisabled": "暫無崩潰記錄可清空",
+      "clearTitle": "清空崩潰記錄",
+      "clearing": "清空中…",
+      "crashFiles": "崩潰檔案",
+      "crashReason": "崩潰原因",
+      "desc": "自動收集程序崩潰 dump 檔案，便於問題反饋與排查",
+      "empty": "暫無崩潰記錄",
+      "emptyLoading": "暫無崩潰記錄，載入中…",
+      "emptyStable": "暫無崩潰記錄，軟體執行穩定",
+      "hint": "崩潰 dump 檔案由 Electron crashpad 自動生成，保留最近 10 份且超過 30 天自動清理。僅記錄程序崩潰資訊，不含使用者隱私資料。",
+      "listCount": "共 {{count}} 個",
+      "listTitle": "崩潰記錄（按時間倒序）",
+      "oldest": "最早記錄",
+      "openDir": "開啟目錄",
+      "processMain": "主程序",
+      "processOther": "其他",
+      "processRenderer": "渲染程序",
+      "refresh": "重新整理",
+      "size": "大小",
+      "storageLocation": "崩潰檔案儲存位置",
+      "storageUsage": "佔用空間",
+      "title": "崩潰報告",
+      "topFrame": "頂層堆疊幀",
+      "userDataPath": "userData/crashes/"
+    },
+    "display": {
+      "compactMode": "緊湊模式",
+      "compactModeDesc": "減小卡片內邊距和元素間距，單屏顯示更多內容",
+      "fontSize": "字型大小",
+      "fontSizeHint": "調整介面文字大小，影響所有頁面與對話框",
+      "fontSizeLarge": "大",
+      "fontSizeNormal": "標準",
+      "fontSizeSmall": "小",
+      "fontSizeXLarge": "特大",
+      "reduceMotion": "動效減弱",
+      "reduceMotionDesc": "關閉過渡動畫和懸停效果，提升低效能裝置回應速度",
+      "glassEffect": "玻璃效果",
+      "ambientGrain": "顆粒紋理",
+      "ambientGrainDesc": "背景細膩雜點紋理，增強畫面質感（「輕度增強」檔下不生效）",
+      "ambientShapes": "漂浮幾何體",
+      "ambientShapesDesc": "背景緩慢漂浮的幾何形狀，增強空間縱深（「輕度增強」檔下不生效）",
+      "glassEffectHint": "「明顯流動感」為玻璃卡片附加環境光斑與更高透色飽和度；「輕度增強」隱藏光斑並降低飽和度，效能開銷更低",
+      "glassEffectLite": "輕度增強",
+      "glassEffectRich": "明顯流動感"
+    },
+    "export": {
+      "clearDir": "清除",
+      "defaultDir": "預設匯出路徑",
+      "defaultDirHint": "設定後,批次匯出可一鍵匯出到此路徑,無需每次選擇目錄",
+      "defaultDirPlaceholder": "未設定(匯出時將詢問目標目錄)",
+      "description": "預設匯出路徑與智慧命名規則",
+      "namingPattern": "匯出命名規則",
+      "namingPatternEmpty": "留空則使用原檔名;命名衝突時自動追加序號",
+      "namingPatternHint": "支援變數: {date} 當前日期 · {album_type} 相簿類型 · {uid} 角色UID · {original_name} 原檔名 · {sequence} 序號",
+      "namingPatternPlaceholder": "如: {date}_{album_type}_{original_name}",
+      "preview": "預覽",
+      "previewEmpty": "原檔名.副檔名",
+      "selectDir": "選擇",
+      "title": "匯出工作流程",
+      "previewAlbumType": "",
+      "previewExtension": ""
+    },
+    "fileops": {
+      "batchThreshold": "批次操作閾值",
+      "batchThresholdDesc": "選中檔案超過此數量時彈出二次確認",
+      "deleteConfirm": "刪除前確認",
+      "deleteConfirmDesc": "刪除檔案時彈出確認對話框,避免誤刪",
+      "description": "刪除確認、批次操作閾值等檔案操作偏好",
+      "permanentDoubleConfirm": "永久刪除二次確認",
+      "permanentDoubleConfirmDesc": "使用 Shift+Delete 永久刪除時再次彈出確認",
+      "preferSoftDelete": "優先使用軟刪除",
+      "preferSoftDeleteDesc": "刪除時預設移至資源回收筒,可在資源回收筒還原",
+      "thresholdCount": "閾值數量",
+      "title": "檔案操作"
+    },
+    "groups": {
+      "about": "關於",
+      "appearance": "外觀",
+      "data": "資料管理",
+      "diagnostics": "日誌與診斷",
+      "general": "一般",
+      "plugins": "插件",
+      "profile": "角色檔案",
+      "scan": "掃描",
+      "tools": "工具",
+      "toolsPlugins": "工具與插件"
+    },
+    "language": {
+      "auto": "跟隨系統",
+      "description": "切換介面顯示語言",
+      "restartHint": "部分文字可能需要重新啟動應用才能完全重新整理",
+      "title": "語言",
+      "loading": ""
+    },
+    "logs": {
+      "aggregateTooltip": "切換到聚合視圖（相同錯誤合併顯示）",
+      "clear": "清空日誌",
+      "clearConfirm": "確定要清空所有歷史日誌嗎？此操作將永久刪除所有故障記錄和日誌檔案，無法恢復。",
+      "clearDisabled": "暫無日誌可清空",
+      "clearTitle": "清空日誌",
+      "clearing": "清空中…",
+      "copy": "複製",
+      "copySample": "複製樣本",
+      "dayTooltip": "{{date}}：{{count}} 條故障",
+      "desc": "自動記錄軟體執行異常，便於問題反饋與排查",
+      "empty": "暫無故障記錄",
+      "emptyHint": "軟體執行過程中的異常會自動記錄到此",
+      "expandFault": "展開故障詳情: {{summary}}",
+      "expandSample": "展開聚合詳情: {{summary}}",
+      "export": "匯出日誌",
+      "exportDisabled": "暫無日誌可匯出",
+      "exporting": "匯出中…",
+      "faultId": "故障 ID: {{id}}",
+      "faultTotal": "故障總數",
+      "firstSeen": "首次: {{time}}",
+      "fullLog": "完整日誌內容",
+      "hint": "日誌按日期自動滾動儲存，總佔用上限 2GB 且超過 90 天自動清理。僅記錄軟體執行資訊，不含使用者隱私資料。",
+      "lastSeen": "最近: {{time}}",
+      "listAggregate": "故障聚合（按次數降序）",
+      "listCount": "共 {{count}} 條",
+      "listCountWithGroup": "共 {{count}} 條 · {{groups}} 組",
+      "listTimeline": "故障記錄（按時間倒序）",
+      "logFiles": "日誌檔案",
+      "notInit": "未初始化",
+      "occurrenceCount": "出現次數: {{count}}",
+      "openDir": "開啟目錄",
+      "refresh": "重新整理",
+      "sampleDetail": "樣本詳情（最近一條）",
+      "sourceFile": "來源檔案: {{file}}",
+      "storageLocation": "日誌儲存位置",
+      "storageUsage": "佔用空間",
+      "switchAggregate": "聚合",
+      "switchTimeline": "時間序",
+      "timelineTooltip": "切換到時間序視圖",
+      "title": "日誌管理",
+      "totalLabel": "總計: {{count}}",
+      "trendTitle": "錯誤趨勢（最近 14 天）",
+      "trendTotal": "共 {{count}} 條"
+    },
+    "plugin": {
+      "checkUpdate": "",
+      "description": "",
+      "detail": "",
+      "detailTitle": "",
+      "disable": "",
+      "disabled": "",
+      "empty": "",
+      "enable": "",
+      "enabled": "",
+      "fieldActivationPoints": "",
+      "fieldActive": "",
+      "fieldAuthor": "",
+      "fieldDescription": "",
+      "fieldError": "",
+      "fieldExtensionPoints": "",
+      "fieldLicense": "",
+      "fieldMain": "",
+      "fieldPermissions": "",
+      "fieldVersion": "",
+      "install": "",
+      "installHint": "",
+      "installPlaceholder": "",
+      "installTitle": "",
+      "installed": "",
+      "noUpdate": "",
+      "notAvailable": "",
+      "statusDisabled": "",
+      "statusEnabled": "",
+      "statusError": "",
+      "storagePath": "",
+      "storagePathDesc": "",
+      "uninstall": "",
+      "uninstallConfirm": "",
+      "uninstallTitle": "",
+      "uninstalled": "",
+      "update": "",
+      "updateConfirm": "",
+      "updateTitle": "",
+      "updated": ""
+    },
+    "profile": {
+      "add": "新增",
+      "addProfile": "新增檔案",
+      "cancel": "取消",
+      "deleteProfile": "刪除檔案",
+      "editNickname": "編輯暱稱",
+      "empty": "暫無檔案",
+      "images": "圖片",
+      "list": "檔案列表",
+      "loading": "載入中…",
+      "nicknamePlaceholder": "暱稱（可選）",
+      "noData": "暫無資料",
+      "outfitTop": "套裝偏好 Top 5",
+      "photos": "{{count}} 張",
+      "photosWithPercent": "{{count}} 張（{{percent}}%）",
+      "save": "儲存",
+      "sceneTop": "場景偏好 Top 5",
+      "shotRange": "拍攝時間範圍：",
+      "stats": "拍攝統計（{{name}}）",
+      "storageUsage": "儲存佔用",
+      "switchTo": "切換到此檔案",
+      "timeTop": "時段偏好",
+      "totalFiles": "總檔案數",
+      "uidPlaceholder": "UID（8-12 位數字）",
+      "videos": "影片",
+      "virtualBadge": "無媒體（虛擬）",
+      "cleanupVirtual": "清理虛擬檔案",
+      "cleanupVirtualConfirm": "確定清理 {{count}} 個無媒體的虛擬檔案嗎？這些檔案是掃描時自動註冊但實際不存在對應媒體檔案。",
+      "noVirtual": "沒有需要清理的虛擬檔案",
+      "cleanupDone": "已清理 {{count}} 個虛擬檔案",
+      "cleanupPartial": "清理完成，但 {{failed}} 個虛擬檔案刪除失敗"
+    },
+    "scan": {
+      "analyzeNow": "立即分析",
+      "analyzing": "分析中…",
+      "incremental": "增量掃描",
+      "sceneTimeDesc": "基於影像亮度直方圖自動識別日景/夜景/黎明/黃昏",
+      "sceneTimeTitle": "場景時段分析",
+      "addPath": "新增遊戲目錄",
+      "adding": "新增中…",
+      "emptyPaths": "未設定自訂遊戲目錄，掃描器將自動搜尋遊戲特徵檔案",
+      "pathAdded": "已新增遊戲目錄",
+      "pathExists": "該目錄已存在",
+      "pathLimit": "最多 {{max}} 個遊戲目錄",
+      "pathRemove": "移除",
+      "pathRemoved": "已移除遊戲目錄",
+      "pathsDescription": "手動指定遊戲安裝目錄（或相簿 GamePlayPhotos 資料夾），掃描時優先搜尋這些路徑。當自動掃描失效時，可在此手動指定目錄作為後備。",
+      "importRootsTitle": "指定目錄",
+      "importRootsDescription": "透過「指定目錄掃描」登記的目錄，可在此移除其管理權限",
+      "importRootsEmpty": "尚未登記任何指定目錄",
+      "importRootsLoading": "載入中…",
+      "importRootsRemove": "移除該指定目錄",
+      "importRootsManageHint": "已透過「指定目錄掃描」登記的目錄，請在「指定目錄」中管理",
+      "importRootsConfirmTitle": "移除指定目錄",
+      "importRootsConfirmBody": "將移除目錄「{{path}}」的登記。是否同時清除其媒體索引記錄？",
+      "importRootsConfirmClearRecords": "同時清除該目錄的媒體索引記錄（移入資源回收筒，可復原）",
+      "importRootsClearRecordsHint": "提示：勾選則媒體移入資源回收筒（可復原）；不勾選則保留記錄，但其在「圖庫」與「快取」板塊均不再顯示（關閉目錄的資料仍在庫中，可經重新掃描復原）。",
+      "importRootsConfirmCancel": "取消",
+      "importRootsConfirmRemove": "確認移除",
+      "importRootsRemoving": "移除中…",
+      "importRootsRemovedOnly": "已移出管理",
+      "importRootsRemovedWithCleared": "已移出管理並清除 {{count}} 筆媒體記錄",
+      "importRootsClearFailed": "已移出管理，但清除該目錄的媒體索引記錄失敗，媒體記錄仍保留在庫中",
+      "importRootsRemoveFailed": "移除指定目錄失敗",
+      "importRootsLoadFailed": "載入指定目錄失敗",
+      "importRootsAdd": "新增指定目錄",
+      "importRootsAddScanning": "正在掃描指定目錄…",
+      "importRootsAddSuccess": "已新增指定目錄：{{path}}",
+      "importRootsAddFailed": "指定目錄掃描失敗：{{reason}}",
+      "gameRootsDescription": "列出本機偵測到的全部遊戲安裝目錄，勾選要參與掃描的目錄；存在多個目錄時預設選中修改時間最新且含官方相簿的那個。",
+      "gameRootsLoading": "正在偵測遊戲目錄…",
+      "gameRootsEmpty": "未偵測到任何遊戲安裝目錄，請在「遊戲目錄」中手動新增，或使用下方的手動後備掃描。",
+      "gameRootsLoadFailed": "偵測遊戲目錄失敗：{{reason}}",
+      "gameRootsRetry": "重試",
+      "gameRootsSaved": "已儲存掃描目錄選擇",
+      "hasGamePlayPhotos": "含官方相簿",
+      "noGamePlayPhotos": "未偵測出官方相簿",
+      "sourceCustom": "手動新增",
+      "sourceOfficial": "官方啟動器",
+      "sourceSteam": "Steam",
+      "sourceEpic": "Epic",
+      "fallbackDescription": "自動定位失敗時，可手動選擇目錄並立即掃描；所選目錄會自動儲存，下次啟動優先掃描（支援多個）。",
+      "fallbackPickGameRoot": "選擇遊戲安裝根目錄",
+      "fallbackPickAlbumDir": "直接選擇 GamePlayPhotos 資料夾",
+      "fallbackRootNoAlbum": "該目錄下未偵測出官方相簿（GamePlayPhotos），請確認選擇的是包含 X6Game 的遊戲安裝根目錄",
+      "fallbackScanSuccess": "掃描完成，發現 {{count}} 個媒體檔案",
+      "fallbackScanFailed": "掃描失敗：{{reason}}",
+      "fallbackScanHint": "可改用「直接選擇 GamePlayPhotos 資料夾」，或在「掃描鏈路診斷」中匯出日誌後回報。",
+      "fallbackHint": "一級後備選擇包含 X6Game 的遊戲安裝根目錄（程式自動拼接 GamePlayPhotos）；二級後備直接選擇 GamePlayPhotos 資料夾。若提示權限不足（E003），可點擊「以系統管理員身分重新啟動」。",
+      "relaunchAsAdmin": "以系統管理員身分重新啟動",
+      "elevating": "正在以系統管理員身分重新啟動…",
+      "elevateFailed": "提權重新啟動失敗：{{reason}}"
+    },
+    "referenceData": {
+      "description": "照片的燈光、濾鏡與動作縮圖來自外部參考資料（上游 nikki_albums，MIT 授權）。圖片按需載入並在本機快取約 7 天；下方兩個入口僅供你自行填寫加速／鏡像位址，應用不內建、不代建任何加速節點。",
+      "imageMirrorHint": "留空則走原始位址。僅取代已授權圖片資源的存取入口，不改變授權範圍。",
+      "imageMirrorLabel": "圖片加速入口",
+      "manifestMirrorHint": "留空則使用上游官方站台。",
+      "manifestMirrorLabel": "參考資料鏡像站台",
+      "save": "儲存",
+      "saved": "已儲存",
+      "imageSourceLabel": "圖片來源",
+      "imageSourceNotice": "實體圖片來自 gongeo.us，按需熱鏈展示；下方為來源回鏈。",
+      "trademarkNotice": "「無限暖暖」遊戲資產、名稱與商標歸 Infold 等相應權利方所有。",
+      "usageNotice": "上述第三方遊戲圖片資產僅在本應用程式內按需展示，不用於 AI 訓練或任何商業用途；該限制不適用於本專案自身以 MIT 授權釋出的原始碼。",
+      "remoteImagesEnabledLabel": "啟用外部參考圖片",
+      "remoteImagesEnabledHint": "關閉後不再載入任何外部參考圖片（含縮圖與地圖瓦片），可隨時恢復。",
+      "autoUpdateLabel": "啟動時自動檢查參考資料更新",
+      "autoUpdateHint": "關閉後僅在手動重新整理時檢查更新。",
+      "refreshLabel": "檢查更新",
+      "refreshSuccess": "參考資料已更新",
+      "refreshFailed": "參考資料更新失敗，可稍後重試"
+    },
+    "sections": {
+      "referenceData": "外部參考資料",
+      "aboutContact": "聯絡方式",
+      "aboutInfo": "應用資訊",
+      "aboutLicense": "致謝與開源授權",
+      "dataBackup": "資料庫備份",
+      "dataCache": "快取管理",
+      "dataClear": "清除資料",
+      "diagnosticsCrash": "崩潰報告",
+      "diagnosticsLogs": "日誌管理",
+      "display": "字型與顯示",
+      "exportWorkflow": "匯出工作流程",
+      "fileops": "檔案操作",
+      "language": "語言",
+      "pluginManage": "插件管理",
+      "profileManage": "檔案管理",
+      "scanOptions": "掃描選項",
+      "shareCode": "分享碼工具",
+      "startup": "啟動行為",
+      "theme": "主題",
+      "scanPaths": "遊戲目錄",
+      "importRoots": "指定目錄",
+      "scanDiagnostic": "扫描链路诊断",
+      "gameRoots": "偵測到的遊戲目錄",
+      "scanFallback": "手動備用掃描",
+      "themeDisplay": "主題與顯示",
+      "scanDirectories": "掃描目錄",
+      "cacheCleanup": "快取與清理",
+      "aboutOverview": "應用資訊與聯絡方式",
+      "diagnosticsGpu": "GPU 狀態"
+    },
+    "startup": {
+      "autoScan": "啟動時自動掃描",
+      "autoScanDesc": "開啟後,應用啟動時將自動掃描遊戲路徑中的新增媒體檔案。",
+      "hardwareAcceleration": "GPU 硬體加速",
+      "hardwareAccelerationDesc": "關閉後改用軟體渲染，可規避部分顯示卡導致的啟動崩潰。修改後需重新啟動應用程式生效。",
+      "hardwareAccelerationRestartHint": "GPU 硬體加速設定已儲存，需要重新啟動應用程式才能生效。是否立即重新啟動？",
+      "restartNow": "立即重新啟動",
+      "restartLater": "稍後重新啟動",
+      "description": "應用啟動時的自動行為設定",
+      "title": "啟動行為",
+      "discreteGpu": "優先使用獨立顯卡",
+      "discreteGpuDesc": "多顯卡裝置上讓高效能獨立顯卡承擔介面與影像渲染（下次啟動生效）",
+      "discreteGpuRestartHint": "獨立顯卡偏好已儲存，將在應用程式重新啟動後生效。是否立即重新啟動？",
+      "launchAtLogin": "開機自啟動",
+      "launchAtLoginDesc": "開啟後，登入 Windows 時自動啟動本應用程式。"
+    },
+    "theme": {
+      "desc": "切換後即時生效，主題偏好會自動儲存到本地設定。",
+      "label": "介面主題"
+    },
+    "title": "設定",
+    "tools": {
+      "shareCode": {
+        "decoder": "分享碼解碼器",
+        "decoderDesc": "解碼遊戲內染色分享碼、家園建造分享碼，或加密相機參數。支援提取時間戳、UID、伺服器 ID 等元資料。",
+        "openTool": "開啟工具"
+      }
+    },
+    "navigation": {
+      "ariaLabel": ""
+    },
+    "plugins": {
+      "error": {
+        "unavailable": ""
+      }
+    },
+    "gpu": {
+      "title": "GPU 狀態",
+      "desc": "硬體加速、使用中顯示卡與獨立顯卡偏好的即時快照（唯讀診斷，不變更任何設定）",
+      "refresh": "重新整理",
+      "hwAccel": "硬體加速",
+      "hwOn": "已開啟",
+      "hwOff": "已關閉",
+      "reason": {
+        "default": "預設開啟",
+        "userDisabled": "使用者已關閉",
+        "crashFallback": "因當機自動回退",
+        "retryAfterUpdate": "升級後自動重試中"
+      },
+      "activeGpu": "目前使用顯示卡",
+      "gpuCount": "偵測到顯示卡",
+      "featureStatus": "關鍵特性狀態",
+      "fallback": "當機回退狀態",
+      "fallbackActive": "已啟用",
+      "fallbackInactive": "未啟用",
+      "discrete": "獨立顯卡偏好",
+      "discreteOn": "高效能獨立顯卡",
+      "discreteOff": "跟隨系統",
+      "registry": {
+        "set": "已寫入登錄檔",
+        "removed": "已從登錄檔清理",
+        "kept-foreign": "保留外部設定",
+        "skipped-dev": "開發模式跳過",
+        "skipped-platform": "非 Windows 跳過",
+        "noop": "無操作"
+      },
+      "unavailable": "不可用",
+      "loadFailed": "GPU 狀態讀取失敗",
+      "hint": "獨立顯卡偏好經 Windows 圖形設定（登錄檔 GpuPreference）套用，重新啟動後生效；當機回退會在應用程式升級後自動重試一次硬體加速。"
+    }
+  },
+  "share": {
+    "guide": {
+      "channels": {
+        "qq": "QQ",
+        "vivo": "vivo辦公套件",
+        "wechat": "微信"
+      },
+      "failed": "分享失敗",
+      "guides": {
+        "qq": {
+          "notInstalled": "未偵測到 QQ 安裝\n檔案已複製到剪貼簿，可手動開啟軟體後貼上傳送",
+          "notRunning": "✅ 檔案已複製到剪貼簿\n偵測到 QQ 未執行，點擊下方按鈕啟動後貼上傳送",
+          "running": "✅ 檔案已複製到剪貼簿\n請開啟 QQ 聊天視窗，按 Ctrl+V 貼上傳送"
+        },
+        "vivo": {
+          "notInstalled": "未偵測到 vivo 辦公套件安裝\n檔案已複製到剪貼簿，可手動開啟軟體後貼上同步",
+          "notRunning": "✅ 檔案已複製到剪貼簿\n偵測到 vivo 辦公套件未執行，點擊下方按鈕啟動後貼上同步",
+          "running": "✅ 檔案已複製到剪貼簿\n請開啟 vivo 辦公套件，按 Ctrl+V 貼上同步到手機"
+        },
+        "wechat": {
+          "notInstalled": "未偵測到微信安裝\n檔案已複製到剪貼簿，可手動開啟軟體後貼上傳送",
+          "notRunning": "✅ 檔案已複製到剪貼簿\n偵測到微信未執行，點擊下方按鈕啟動後貼上傳送",
+          "running": "✅ 檔案已複製到剪貼簿\n請開啟微信聊天視窗，按 Ctrl+V 貼上傳送"
+        }
+      },
+      "known": "知道了",
+      "launchFailed": "啟動失敗",
+      "launchSuccess": "已啟動，請等待視窗載入完成後貼上",
+      "launching": "正在啟動...",
+      "open": "開啟{{name}}",
+      "shareTo": "分享到{{name}}",
+      "skipped": "（已跳過 {{count}} 個不可存取的檔案）"
+    },
+    "menu": {
+      "label": "分享",
+      "toQQ": "分享到QQ",
+      "toVivo": "分享到vivo辦公套件",
+      "toWechat": "分享到微信"
+    },
+    "wifi": {
+      "accessUrl": "手機瀏覽器存取以下位址",
+      "copyPin": "複製 PIN",
+      "copyPinFailed": "複製失敗，請手動記錄",
+      "copyUrl": "複製位址",
+      "copyUrlFailed": "複製失敗，請手動選擇位址複製",
+      "fileCount": "檔案數",
+      "noFiles": "請先選擇要分享的檔案",
+      "pin": "存取 PIN 碼",
+      "pinCopied": "PIN 碼已複製",
+      "port": "連接埠",
+      "remainTime": "剩餘時間",
+      "restart": "重新啟動服務",
+      "restartButton": "重新啟動",
+      "restartTitle": "重新啟動服務（更換連接埠）",
+      "startFailed": "啟動失敗",
+      "started": "分享服務已啟動，連接埠 {{port}}",
+      "starting": "正在啟動分享服務…",
+      "stop": "停止分享",
+      "stopFailed": "停止失敗",
+      "stopped": "分享服務已停止",
+      "timeoutClosed": "分享服務已超時自動關閉",
+      "tips": {
+        "firewall": "· 首次啟動若被防火牆攔截，請允許 Node 透過",
+        "lanOnly": "· 服務僅本區域網可存取，不會暴露公網",
+        "pinAuth": "· 手機端首次存取需輸入 PIN 碼認證",
+        "sameWifi": "· 確保手機與電腦連接同一 WiFi",
+        "timeout": "· 超時自動關閉，也可手動停止"
+      },
+      "title": "WiFi 區域網分享",
+      "unsupported": "目前環境不支援 WiFi 分享",
+      "urlCopied": "位址已複製到剪貼簿"
+    },
+    "message": {
+      "allInaccessible": "",
+      "copiedToClipboard": "",
+      "copiedWithSkipped": "",
+      "copyFailed": "",
+      "exeNotExist": "",
+      "launched": "",
+      "launchFailed": "",
+      "noFilesSelected": "",
+      "notInstalled": "",
+      "unsupportedPlatform": ""
+    },
+    "log": {
+      "copiedToClipboard": "",
+      "copyFailed": "",
+      "detectInstallPathFailed": "",
+      "launchFailed": "",
+      "launched": ""
+    }
+  },
+  "timeLabel": {
+    "dawn": "黎明",
+    "day": "日間",
+    "dusk": "黃昏",
+    "night": "夜間",
+    "unknown": "未知"
+  },
+  "titleBar": {
+    "appTitle": "喵星圖"
+  },
+  "toast": {
+    "autoScanOff": "已關閉啟動時自動掃描",
+    "autoScanOn": "已開啟啟動時自動掃描",
+    "gpuOn": "已開啟 GPU 硬體加速（重新啟動後生效）",
+    "gpuOff": "已關閉 GPU 硬體加速（重新啟動後生效）",
+    "batchThresholdOff": "已關閉批次操作閾值",
+    "batchThresholdOn": "已開啟批次操作閾值",
+    "batchThresholdSet": "批次操作閾值已設為 {{count}}",
+    "defaultDirCleared": "已清除預設匯出路徑",
+    "defaultDirSet": "預設匯出路徑已設為 {{dir}}",
+    "deleteConfirmOff": "已關閉刪除前確認",
+    "deleteConfirmOn": "已開啟刪除前確認",
+    "invalidIds": "選中檔案 id 無效",
+    "languageChanged": "語言已切換為 {{lang}}",
+    "noSelectionTransfer": "未選擇要轉移的檔案",
+    "permanentDoubleConfirmOff": "已關閉永久刪除二次確認",
+    "permanentDoubleConfirmOn": "已開啟永久刪除二次確認",
+    "preferSoftDeleteOff": "已關閉優先軟刪除",
+    "preferSoftDeleteOn": "已開啟優先軟刪除",
+    "transferError": "跨檔案轉移失敗",
+    "transferFailed": "轉移失敗",
+    "transferSuccess": "轉移成功",
+    "transferUnsupported": "目前環境不支援跨檔案轉移",
+    "batchExportFailed": "批次匯出失敗",
+    "batchMoveFailed": "",
+    "batchRenameFailed": "",
+    "batchRenameUnsupported": "",
+    "cancelFailed": "",
+    "cancelRequested": "",
+    "cancelUnsupported": "",
+    "copyFailed": "",
+    "copyUnsupported": "",
+    "decodeFailed": "",
+    "deleteFailed": "",
+    "deleteFileTitle": "",
+    "deleteUnsupported": "",
+    "exportFailed": "匯出失敗",
+    "exportUnsupported": "目前環境不支援匯出",
+    "favorite": "",
+    "favoriteFailed": "",
+    "fileProperties": {
+      "resolutionDash": "",
+      "template": "",
+      "typeImage": "",
+      "typeVideo": ""
+    },
+    "imageLoadFailed": "",
+    "ipcCallFailed": "",
+    "mediaLoadFailed": "",
+    "moveFailed": "",
+    "moveToRecycleConfirm": "",
+    "moveUnsupported": "",
+    "noCancellableTask": "",
+    "noDefaultExportDir": "未設定預設匯出路徑，請先在設定中配置",
+    "noWatermarkSelection": "",
+    "permanentDeleteConfirm": "",
+    "permanentDeleteTitle": "",
+    "previewRenderFailed": "",
+    "renameFailed": "",
+    "renameUnsupported": "",
+    "saveAsFailed": "",
+    "saveAsUnsupported": "",
+    "undo": {
+      "failed": "",
+      "favorite": "",
+      "move": "",
+      "moveToRecycle": "",
+      "none": "",
+      "permanentDelete": "",
+      "rename": "",
+      "undone": "",
+      "unfavorite": "",
+      "conflictPrompt": ""
+    },
+    "undoUnsupported": "",
+    "unfavorite": "",
+    "unknownError": "",
+    "watermarkCancelled": "",
+    "watermarkFailed": "",
+    "watermarkNotConfigured": "",
+    "watermarkUnsupported": "",
+    "scanFailed": "",
+    "scanNoGameDir": "",
+    "manualPathHint": "",
+    "manualPathHintMessage": "",
+    "scanCompletedNoGameShots": "掃描完成：未發現遊戲內截圖。遊戲截圖目錄未自動識別時，可在掃描選單中選擇「指定目錄掃描」",
+    "scanFoundButGalleryEmpty": "掃描完成：發現 {{count}} 個檔案，但均非遊戲內截圖（啟動器圖片已收入「快取」分區）。遊戲截圖目錄未自動識別時，可在掃描選單中選擇「指定目錄掃描」",
+    "batchDelete": {
+      "allSucceeded": "",
+      "missingFile": "",
+      "partial": ""
+    },
+    "backup": {
+      "restored": ""
+    },
+    "scanInterrupted": "",
+    "imageProcessorCanvasFailed": "",
+    "imageProcessorLoadFailed": "載入圖片失敗: {{src}}",
+    "syncEnabled": "同步服務已啟用",
+    "syncDisabled": "同步服務已關閉",
+    "gpuDiscreteOn": "已優先使用獨立顯卡（重新啟動後生效）",
+    "gpuDiscreteOff": "已切換為跟隨系統 GPU 選擇（重新啟動後生效）",
+    "launchAtLoginOn": "已開啟開機自啟動",
+    "launchAtLoginOff": "已關閉開機自啟動",
+    "launchAtLoginDevSkipped": "開發模式不會修改系統啟動項，設定已儲存",
+    "launchAtLoginSaveFailed": "開機自啟動設定儲存失敗，請重試"
+  },
+  "video": {
+    "applyEdit": "",
+    "backToDetail": "返回詳情",
+    "color": "",
+    "colorDesc": "",
+    "colorNoPreview": "",
+    "confirmExport": "將影片轉換為 {{format}} 格式？轉換需重編碼，耗時較長。",
+    "confirmLivePhoto": "將影片匯出為 Apple Live Photo（JPG + MOV 配對檔案）？轉碼耗時較長，生成的檔案可在 iPhone 上識別為 Live Photo。",
+    "confirmSpeed": "將以 {{speed}}x 速度匯出新影片檔案？預計時長 {{duration}}",
+    "confirmTrim": "將裁剪區間 {{start}} - {{end}}（時長 {{duration}}）匯出為新影片檔案？",
+    "customSpeed": "自訂速度",
+    "editFailed": "",
+    "editSuccess": "",
+    "editorUnsupported": "",
+    "endLabel": "終點",
+    "endLtStart": "終點不能小於或等於起點",
+    "estimatedDuration": "預計時長",
+    "exportDesc": "將目前影片轉換為其他格式。轉換需重編碼，處理時間取決於影片時長。GIF 會丟失音訊。",
+    "exportFormats": {
+      "avi": "無損但體積大",
+      "gif": "動圖，無聲",
+      "mov": "Apple QuickTime",
+      "mp4": "通用相容性最佳",
+      "webm": "Web 友好，體積小"
+    },
+    "exportMode": "匯出",
+    "exportVideo": "匯出影片",
+    "fastMotionLabel": "4.0x 快放",
+    "formatConvert": "格式轉換",
+    "gifWarning": "GIF 格式僅保留影片畫面，音訊將被丟棄；同時為控制體積，解析度和幀率會自動降低。",
+    "jumpToEnd": "跳到終點",
+    "jumpToStart": "跳到起點",
+    "livePhoto": {
+      "button": "匯出 Live Photo",
+      "desc": "生成 JPG（封面）+ MOV（動態）配對檔案，可在 iPhone 上識別為 Live Photo。",
+      "limitation": "已知限制：JPG 未寫入 Apple MakerNote ContentIdentifier，iCloud 同步可能丟失配對，本地匯入正常。",
+      "title": "匯出為 Live Photo"
+    },
+    "notes": {
+      "noModifyOriginal": "匯出生成新檔案，不修改原影片",
+      "reencode": "調速需重編碼，耗時較長",
+      "streamCopy": "裁剪使用串流複製（同編碼），速度快",
+      "supportedFormats": "支援 mp4/mov/avi/mkv/webm/wmv"
+    },
+    "notesTitle": "說明",
+    "originalFormat": "原始格式",
+    "originalSpeedLabel": "1.0x 原速",
+    "outputDuration": "輸出時長",
+    "playPause": "播放/暫停",
+    "previewSpeed": "預覽速度",
+    "processing": "處理中...",
+    "readMetadataFailed": "讀取影片元資料失敗",
+    "resetColor": "",
+    "selectDirAndExport": "選擇目錄並匯出",
+    "selectedRange": "選中區間",
+    "setToCurrent": "設為目前位置",
+    "slowMotionLabel": "0.25x 慢放",
+    "speed": "調速",
+    "speedChange": "速度變化",
+    "speedDesc": "選擇目標速度（0.25x - 4.0x）。調速需要重編碼，處理時間較長。預覽時可即時檢視效果。",
+    "speedFast": "快 {{n}}倍",
+    "speedOriginal": "原速",
+    "speedSlow": "慢 {{n}}倍",
+    "startGtEnd": "起點不能大於或等於終點",
+    "startLabel": "起點",
+    "targetFormat": "目標格式",
+    "trim": "裁剪",
+    "trimDesc": "拖動滑桿或在播放過程中點擊按鈕設定起止時間。裁剪會輸出新檔案，不修改原影片。",
+    "trimmedDuration": "裁剪後時長",
+    "unknown": "未知",
+    "unknownCodec": "未知編碼",
+    "watermark": "",
+    "watermarkDesc": ""
+  },
+  "enums": {
+    "aperture": {
+      "1": "",
+      "2": "",
+      "3": "",
+      "4": "",
+      "5": "",
+      "6": "",
+      "7": "",
+      "8": "",
+      "9": "",
+      "10": "",
+      "11": "",
+      "12": "",
+      "13": "",
+      "14": "",
+      "15": "",
+      "neg1": ""
+    },
+    "clothState": {
+      "0": "",
+      "1": "",
+      "2": "",
+      "3": "",
+      "4": "",
+      "5": "",
+      "9": ""
+    },
+    "clothType": {
+      "0": "",
+      "10": "",
+      "20": "",
+      "30": "",
+      "41": "",
+      "50": "",
+      "60": "",
+      "71": "",
+      "72": "",
+      "73": "",
+      "74": "",
+      "75": "",
+      "76": "",
+      "77": "",
+      "78": "",
+      "79": "",
+      "80": "",
+      "81": "",
+      "82": "",
+      "83": "",
+      "84": "",
+      "85": "",
+      "86": "",
+      "90": "",
+      "92": "",
+      "93": "",
+      "94": "",
+      "95": "",
+      "96": "",
+      "97": "",
+      "unknown": ""
+    },
+    "colorPalette": {
+      "0": "",
+      "1": "",
+      "2": "",
+      "3": "",
+      "4": "",
+      "5": "",
+      "6": "",
+      "7": "",
+      "8": "",
+      "9": "",
+      "10": "",
+      "11": "",
+      "12": "",
+      "13": "",
+      "14": "",
+      "15": "",
+      "16": "",
+      "17": "",
+      "18": ""
+    },
+    "colorSwatch": {
+      "0": "",
+      "1": "",
+      "2": "",
+      "3": "",
+      "4": "",
+      "5": "",
+      "6": "",
+      "7": "",
+      "8": ""
+    },
+    "eurekaAttachment": {
+      "0": "",
+      "1": "",
+      "2": "",
+      "3": ""
+    },
+    "eurekaColor": {
+      "0": "",
+      "1": "",
+      "2": "",
+      "3": "",
+      "4": "",
+      "5": "",
+      "6": "",
+      "7": "",
+      "8": "",
+      "9": ""
+    },
+    "expedition": {
+      "101020301": "",
+      "101020302": "",
+      "101020303": "",
+      "101020304": "",
+      "101020305": "",
+      "101020306": "",
+      "101020307": "",
+      "101020308": ""
+    },
+    "filter": {
+      "Fresh_001": "",
+      "Fresh_002": "",
+      "Fresh_003": "",
+      "Fresh_004": "",
+      "Fresh_005": "",
+      "None": "",
+      "Vibe_001": "",
+      "Vibe_002": "",
+      "Vibe_003": "",
+      "Vibe_004": "",
+      "Vibe_005": "",
+      "Vibe_009": "",
+      "Weather_001": "",
+      "Weather_002": "",
+      "Weather_003": "",
+      "Weather_004": ""
+    },
+    "framedMoment": {
+      "0": ""
+    },
+    "interactive": {
+      "206001": "",
+      "261003": "",
+      "42031201": "",
+      "42031202": "",
+      "42031203": ""
+    },
+    "light": {
+      "DirectionLight_B": "",
+      "DirectionLight_L": "",
+      "DirectionLight_R": "",
+      "DirectionLight_T": "",
+      "HueEdgeLight_001_L": "",
+      "HueEdgeLight_001_R": "",
+      "HueEdgeLight_002_L": "",
+      "HueEdgeLight_002_R": "",
+      "HueEdgeLight_003_L": "",
+      "HueEdgeLight_003_R": "",
+      "HueEdgeLight_004_L": "",
+      "HueEdgeLight_004_R": "",
+      "None": "",
+      "VibeLight_001": "",
+      "VibeLight_002": "",
+      "VibeLight_003": "",
+      "VibeLight_004": ""
+    },
+    "poseId": {
+      "0": ""
+    },
+    "puzzle": {
+      "30": "",
+      "31": "",
+      "neg1": ""
+    },
+    "weather": {
+      "0": "",
+      "2": "",
+      "4": "",
+      "7": "",
+      "neg1": ""
+    },
+    "photoMode": {
+      "0": "普通拍照",
+      "1": "定格瞬間",
+      "2": "雙人合拍",
+      "3": "遊戲截圖"
+    },
+    "windIntensity": {
+      "0": "無風",
+      "1": "小風",
+      "2": "中風",
+      "3": "大風",
+      "4": "特大風",
+      "neg1": "未知"
+    },
+    "windDirection": {
+      "0": "東",
+      "1": "南",
+      "2": "西",
+      "3": "北",
+      "4": "東南",
+      "5": "西南",
+      "6": "東北",
+      "7": "西北",
+      "8": "無",
+      "neg1": "未知"
+    }
+  },
+  "filter": {
+    "applyPresetAria": "",
+    "category": {
+      "all": "",
+      "artistic": "",
+      "cinematic": "",
+      "custom": "",
+      "natural": "",
+      "vintage": ""
+    },
+    "preset": {
+      "natural-1": "",
+      "natural-2": "",
+      "natural-3": "",
+      "natural-4": "",
+      "natural-5": "",
+      "vintage-1": "",
+      "vintage-2": "",
+      "vintage-3": "",
+      "vintage-4": "",
+      "vintage-5": "",
+      "artistic-1": "",
+      "artistic-2": "",
+      "artistic-3": "",
+      "artistic-4": "",
+      "artistic-5": "",
+      "cinematic-1": "",
+      "cinematic-2": "",
+      "cinematic-3": "",
+      "cinematic-4": "",
+      "cinematic-5": ""
+    },
+    "deleteCustomAria": "",
+    "exportAria": "",
+    "exportJson": "",
+    "generatingPreview": "",
+    "importAria": "",
+    "importJson": "",
+    "intensity": "",
+    "namePlaceholder": "",
+    "save": "",
+    "saveCurrentAria": "",
+    "saving": ""
+  },
+  "locations": {
+    "Miraland": "",
+    "HeartcraftKingdom": "",
+    "Wishfield": "",
+    "MemorialMountains": "",
+    "OldFlorawishMemorial": "",
+    "StylistGuildMemorial": "",
+    "Florawish": "",
+    "DreamwovenRuins": "",
+    "FortuneFalls": "",
+    "GreatWishtreeSquare": "",
+    "LakesideDistrict": "",
+    "OutskirtsForest": "",
+    "BreezyMeadow": "",
+    "AbandonedFanaticWisherCamp": "",
+    "BreezyMeadowActivityArea": "",
+    "BugSongHills": "",
+    "CiciaHighlands": "",
+    "HeartcraftKingdomOutpost": "",
+    "LakesideHill": "",
+    "MeadowWharf": "",
+    "QueenPalaceRuins": "",
+    "RelicHill": "",
+    "SleepyFishHills": "",
+    "SwanGazebo": "",
+    "Stoneville": "",
+    "DyeWorkshop": "",
+    "FlowerFieldsResidence": "",
+    "RockfallValley": "",
+    "StonevilleMarket": "",
+    "AbandonedDistrict": "",
+    "ChooChooStation": "",
+    "GoldenFields": "",
+    "MarketOfMirth": "",
+    "Prosperville": "",
+    "RippleEstate": "",
+    "StellarFishingGround": "",
+    "Stonecrown": "",
+    "WindriderMill": "",
+    "WishingWoods": "",
+    "BrookwoodForest": "",
+    "CavernOfWishes": "",
+    "FallenWishHighlands": "",
+    "GrandTreeValley": "",
+    "SacredMountains": "",
+    "ValleyOfBlossoms": "",
+    "FireworkIsles": "",
+    "ClearheartLake": "",
+    "CrescentMoonRuins": "",
+    "FlamingForest": "",
+    "RelicIsles": "",
+    "SongbreezeHighland": "",
+    "SparkheartIsland": "",
+    "SerenityIsland": "",
+    "OldRuins": "",
+    "Soakville": "",
+    "SoakvilleOutskirts": "",
+    "Steamville": "",
+    "DanqingIsland": "",
+    "BackMountain": "",
+    "BambooGrove": "",
+    "Inkville": "",
+    "InkwashStream": "",
+    "LoongPagoda": "",
+    "LoongPeak": "",
+    "ReedblossomShore": "",
+    "DanqingRealm": "",
+    "GreenBambooGrove": "",
+    "InkPool": "",
+    "InkshorePlain": "",
+    "WildfieldWaterside": "",
+    "TerraAlliance": "",
+    "Itzaland": "",
+    "ItzalandCanyon": "",
+    "ElderwoodForest": "",
+    "BehemothObservationSite": "",
+    "Coliseum": "",
+    "ElderwoodShade": "",
+    "ElderwoodWharf": "",
+    "ForestOfSlumber": "",
+    "ForgottenStreet": "",
+    "GiantVineForest": "",
+    "LeafRiver": "",
+    "MothershroomWoods": "",
+    "ParkyaCraterLake": "",
+    "Pottsville": "",
+    "RockvilleRuins": "",
+    "ShellIsland": "",
+    "Shroomville": "",
+    "SnailRanch": "",
+    "SpiraWaterfall": "",
+    "TitanGraveyard": "",
+    "TitansOutpostRuins": "",
+    "Spira": "",
+    "Spira1F": "",
+    "Spira2F": "",
+    "Spira3F": "",
+    "SpiraShelldome": "",
+    "Boneyard": "",
+    "BluePools": "",
+    "Cultivarium": "",
+    "DragonRuins": "",
+    "DragonrestFlowerfield": "",
+    "GlimmeringLake": "",
+    "GreatLumieville": "",
+    "HealingGround": "",
+    "HollowbreathPassage": "",
+    "LonestoneShore": "",
+    "SoulSpring": "",
+    "WanxiangRealm": "",
+    "CaiYeMarket": "",
+    "CaiYeOutskirts": "",
+    "DazzlebloomMeadow": "",
+    "DeepValleySpring": "",
+    "JiuhuaPavilion": "",
+    "JiuhuaPenitentiary": "",
+    "ValleyPath": "",
+    "WhereWoodEchoes": "",
+    "EmpireOfLight": "",
+    "StarhailFederation": "",
+    "LinlangEmpire": "",
+    "TwinmoonKingdom": "",
+    "WhalePort": "",
+    "Umbraso": "",
+    "SeaOfStars": "",
+    "Crystalvale": "",
+    "DreamStarIsles": "",
+    "Starshore": "",
+    "UnboundWharf": "",
+    "Home": "",
+    "DockArea": ""
+  },
+  "sceneCategory": {
+    "collage": "",
+    "other": "",
+    "screenshot": "",
+    "thumbnail": "",
+    "travelJournal": "",
+    "worldTour": ""
+  },
+  "sceneTime": {
+    "dawn": "",
+    "dawnDesc": "",
+    "day": "",
+    "dayDesc": "",
+    "dusk": "",
+    "duskDesc": "",
+    "night": "",
+    "nightDesc": "",
+    "unknown": "",
+    "unknownDesc": ""
+  },
+  "faultTypes": {
+    "uncaughtException": "",
+    "unhandledRejection": "",
+    "rendererCrash": "",
+    "rendererError": "",
+    "ipcError": "",
+    "manual": "",
+    "rendererComponent": "",
+    "rendererPromise": "",
+    "rendererResource": "",
+    "exitDiagnosis": "",
+    "workerCrash": "",
+    "workerRestart": "",
+    "databaseCorruption": "",
+    "databaseRestore": "",
+    "indexingTimeout": "",
+    "renderer-not-ready": "",
+    "schedulerStuckPaused": "",
+    "navigation-blocked": ""
+  },
+  "lut": {
+    "builtin": {
+      "identity": "",
+      "tealOrange": "",
+      "warmVintage": "",
+      "coolDrama": "",
+      "highContrast": ""
+    },
+    "log": {
+      "persistFailed": ""
+    }
+  },
+  "watermark": {
+    "blendMode": {
+      "multiply": "",
+      "normal": "",
+      "overlay": "",
+      "screen": "",
+      "softLight": ""
+    },
+    "bold": "",
+    "boldOff": "",
+    "color": "",
+    "deleteTemplateAria": "",
+    "deleteText": "",
+    "font": "",
+    "fontMicrosoftYaHei": "",
+    "fontMonospace": "",
+    "fontSansSerif": "",
+    "fontSerif": "",
+    "height": "",
+    "horizontalSpacing": "",
+    "imageMode": "",
+    "imagePreviewAlt": "",
+    "imageSelectButton": "",
+    "imageSelectPlaceholder": "",
+    "imageWatermark": "",
+    "italic": "",
+    "italicOff": "",
+    "margin": "",
+    "opacity": "",
+    "pluginTemplateImage": "",
+    "pluginTemplateText": "",
+    "pluginTemplates": "",
+    "position": "",
+    "positionBottomCenter": "",
+    "positionBottomLeft": "",
+    "positionBottomRight": "",
+    "positionCenter": "",
+    "positionCenterLeft": "",
+    "positionCenterRight": "",
+    "positionTopCenter": "",
+    "positionTopLeft": "",
+    "positionTopRight": "",
+    "presetAria": "",
+    "presets": "",
+    "rotation": "",
+    "saveTemplateAria": "",
+    "size": "",
+    "stylePresetCopyright": "",
+    "stylePresetCopyrightDesc": "",
+    "stylePresetDateLabel": "",
+    "stylePresetDateLabelDesc": "",
+    "stylePresetPolaroid": "",
+    "stylePresetPolaroidDesc": "",
+    "stylePresetSignature": "",
+    "stylePresetSignatureDesc": "",
+    "templateNamePlaceholder": "",
+    "templates": "",
+    "text": "",
+    "textMode": "",
+    "textPlaceholder": "",
+    "tileMode": "",
+    "underline": "",
+    "underlineOff": "",
+    "verticalSpacing": "",
+    "width": "",
+    "log": {
+      "saveTemplateFailed": "",
+      "deleteTemplateFailed": ""
+    }
+  },
+  "camera": {
+    "aperture": "",
+    "bloomIntensity": "",
+    "bloomThreshold": "",
+    "brightness": "",
+    "cameraInfo": "",
+    "cameraLoc": "",
+    "cameraPitch": "",
+    "cameraYaw": "",
+    "comparison": "",
+    "contrast": "",
+    "copyCode": "",
+    "empty": "",
+    "errorPrefix": "",
+    "exposure": "",
+    "filter": "",
+    "framedMoment": "",
+    "highlights": "",
+    "hidden": "",
+    "light": "",
+    "loading": "",
+    "momoHidden": "",
+    "nikkiPoseAction": "暖暖動作",
+    "playingPercent": "動作進度",
+    "momoPose": "大喵動作",
+    "momoPoseTime": "大喵動作進度",
+    "momoAdjust": "大喵位置調整（左/前/高）",
+    "momoRotate": "旋轉大喵",
+    "autoGroundSnap": "自動貼地",
+    "floatingEffect": "漂浮特效",
+    "poseWithNikki": "暖暖合拍",
+    "notHidden": "",
+    "optic": "",
+    "pose": "",
+    "rawParams": "",
+    "scene": "",
+    "sectionAdjust": "",
+    "shadows": "",
+    "softIntensity": "",
+    "unknown": "",
+    "vibrance": "",
+    "yes": "",
+    "no": "",
+    "saturation": "",
+    "zoom": "",
+    "focalLength": "",
+    "lensRotation": "",
+    "portraitMode": "",
+    "copyHeader": "",
+    "copyEnvHeader": "",
+    "copyErrorHeader": "",
+    "copyFaultId": "",
+    "copyTime": "",
+    "copyType": "",
+    "copySummary": "",
+    "copyAppVersion": "",
+    "copyElectron": "",
+    "copyNode": "",
+    "copyPlatform": "",
+    "copyPidUptime": ""
+  },
+  "batch": {
+    "actions": {
+      "ariaLabel": "",
+      "categorize": "",
+      "clearSelection": "",
+      "delete": "",
+      "export": "匯出",
+      "exportSelectDir": "選擇目錄匯出",
+      "exportToDefault": "匯出到預設",
+      "exportToDefaultHint": "一鍵匯出到預設資料夾（依命名規則自動重新命名）",
+      "invertSelection": "",
+      "move": "",
+      "rename": "",
+      "renameAria": "",
+      "renameHint": "",
+      "selectedCount": "",
+      "share": "",
+      "shareClipboardTitle": "",
+      "transferToProfile": "",
+      "transferToProfileHint": "",
+      "watermark": "",
+      "wifiShare": "",
+      "wifiShareHint": "",
+      "selectAll": "",
+      "deselectAll": ""
+    },
+    "rename": {
+      "cancel": "",
+      "confirmButton": "",
+      "description": "",
+      "emptyError": "",
+      "examplePlaceholder": "",
+      "invalidError": "",
+      "moreFiles": "",
+      "previewLabel": "",
+      "previewError": "",
+      "templateLabel": "",
+      "title": "",
+      "varClickHint": "",
+      "varDate": "",
+      "varDateDesc": "",
+      "varOriginal": "",
+      "varOriginalDesc": "",
+      "varOutfit": "",
+      "varOutfitDesc": "",
+      "varScene": "",
+      "varSceneDesc": "",
+      "varSeq": "",
+      "varSeqDesc": "",
+      "varTime": "",
+      "varTimeDesc": ""
+    }
+  },
+  "galleryPage": {
+    "cleanupCorruptedConfirm": "",
+    "cleanupCorruptedCount": "",
+    "cleanupCorruptedFailed": "",
+    "cleanupCorruptedTitle": "",
+    "emptySubtitle": "",
+    "emptySubtitleScanned": "已完成掃描，未發現遊戲內截圖。可嘗試掃描選單中的「指定目錄掃描」，或前往「快取」分區查看啟動器圖片",
+    "emptyTitle": "",
+    "batchDeleteConfirm": "",
+    "batchDeleteTitle": "",
+    "confirmCancel": "",
+    "confirmOK": "",
+    "openLocationFailed": "",
+    "noPlayableMedia": "",
+    "selectShareFirst": "",
+    "selectShareFilesFirst": "",
+    "shareUnavailable": "",
+    "showDuplicates": "",
+    "showDuplicatesChecked": "",
+    "showDuplicatesOff": "",
+    "showDuplicatesOn": "",
+    "smartGroup": "",
+    "smartGroupToggle": ""
+  },
+  "diagnostics": {
+    "logs": {
+      "clearAllHint": "",
+      "copyAppVersion": "",
+      "copyElectron": "",
+      "copyEnvInfoTitle": "",
+      "copyErrorDetailTitle": "",
+      "copyFaultId": "",
+      "copyNode": "",
+      "copyPid": "",
+      "copyPlatform": "",
+      "copySummary": "",
+      "copyTime": "",
+      "copyType": "",
+      "exportAllHint": "",
+      "refreshAria": "",
+      "refreshHint": "",
+      "sampleId": "",
+      "unknown": "",
+      "loadFailed": "",
+      "loadCrashesFailed": ""
+    },
+    "crash": {
+      "clearAllHint": "",
+      "refreshAria": "",
+      "refreshHint": "",
+      "processType": {
+        "main": "",
+        "renderer": "",
+        "gpu": "",
+        "utility": "",
+        "plugin": "",
+        "unknown": ""
+      }
+    },
+    "scan": {
+      "title": "掃描鏈路診斷",
+      "legendOk": "成功",
+      "legendPathMissing": "路徑不存在",
+      "legendPermission": "權限不足",
+      "legendEmpty": "目錄為空",
+      "legendInfo": "資訊",
+      "emptyHint": "執行一次掃描後，此處顯示從「掃描啟動」到「檔案掃描」的全流程診斷軌跡。",
+      "autoRefresh": "自動重新整理",
+      "refresh": "重新整理",
+      "copy": "複製",
+      "clear": "清空",
+      "export": "匯出診斷日誌",
+      "exportAll": "匯出全部日誌(zip)",
+      "exportedTo": "已匯出到 {{path}}",
+      "exportFailed": "匯出失敗: {{reason}}",
+      "errorCodeHint": "錯誤碼 E001–E005 對應定位失敗/子目錄缺失/權限不足/無 UID/讀取失敗，匯出日誌可附於工單"
+    },
+    "gpu": {
+      "refreshAria": "重新整理 GPU 狀態"
+    }
+  },
+  "errorFallback": {
+    "componentStack": "",
+    "copied": "",
+    "copyError": "",
+    "errorMessage": "",
+    "errorStack": "",
+    "hideDetail": "",
+    "openLogDir": "",
+    "reload": "",
+    "showDetail": "",
+    "subtitle": "",
+    "title": "",
+    "routeTitle": "",
+    "routeRetry": "",
+    "zoneTitle": "",
+    "zoneRetry": "",
+    "zoneDegraded": "",
+    "ipcFailed": ""
+  },
+  "infoPanel": {
+    "copied": "",
+    "copyAriaLabel": "",
+    "copyDefault": "",
+    "copyTitle": "",
+    "emptyDefault": "",
+    "errorPrefixDefault": "",
+    "loadingDefault": "",
+    "paramNotContained": "不包含該參數"
+  },
+  "taskProgress": {
+    "calculating": "",
+    "cancel": "",
+    "phase": {
+      "cancelled": "",
+      "done": "",
+      "error": "",
+      "finalizing": "",
+      "preparing": "",
+      "processing": ""
+    },
+    "remaining": ""
+  },
+  "albumTypes": {
+    "screenshot": "",
+    "nikkiphotos_highquality": "",
+    "nikkiphotos_lowquality": "",
+    "videos": "",
+    "magazinephotos": "",
+    "clockinphoto": "",
+    "cloudphotos": "",
+    "cloudphotos_lowquality": "",
+    "collage": "",
+    "highquality": "",
+    "lowquality": "",
+    "collagephoto": "",
+    "customavatar": "",
+    "customcard": "",
+    "customhomeboardphoto": "",
+    "hometemplate": "",
+    "plantdyeing": "",
+    "diy": "",
+    "xsdkqrcode": "",
+    "mallpic": "",
+    "video": "",
+    "movies": "",
+    "profilephoto": "",
+    "posephoto": "",
+    "groupphoto": "",
+    "storyphoto": "",
+    "landscapephoto": "",
+    "selfiephoto": "",
+    "autophoto": "",
+    "photostudio": "",
+    "photoframe": "",
+    "adventurephoto": "",
+    "diaryphoto": "",
+    "activityphoto": "",
+    "eventphoto": "",
+    "festivalphoto": "",
+    "missionphoto": "",
+    "videoclip": "",
+    "custom": "",
+    "unknown": ""
+  },
+  "main": {
+    "dialog": {
+      "instanceRunning": {
+        "title": "",
+        "message": "",
+        "detail": "",
+        "cleanupButton": "",
+        "manualButton": "",
+        "exitButton": ""
+      },
+      "cleanupFailed": {
+        "title": "",
+        "message": "",
+        "detail": "",
+        "openTaskManager": ""
+      },
+      "startupFailed": {
+        "title": "",
+        "message": "",
+        "detail": "",
+        "openLogDir": ""
+      },
+      "validation": {
+        "messageRequired": ""
+      },
+      "defaultOk": ""
+    },
+    "error": {
+      "mainWindowNotInit": "",
+      "updaterNotInit": "自動更新器未初始化（開發版預設跳過）",
+      "updateInstallerNotReady": "更新安裝程式尚未就緒，請重新下載更新。",
+      "databaseNotInit": ""
+    },
+    "favorites": {
+      "alreadyExists": "",
+      "notFound": ""
+    },
+    "editor": {
+      "dialog": {
+        "filterPresetName": ""
+      },
+      "error": {
+        "userCanceledSave": "",
+        "userCanceledSelect": "",
+        "userCanceledExportDir": "",
+        "jsonParseFailed": "",
+        "presetFormatInvalid": "",
+        "onlyIndexedPath": "",
+        "emptyImageData": ""
+      },
+      "validation": {
+        "nameRequired": "",
+        "nameMaxLength": "",
+        "categoryRequired": "",
+        "categoryMaxLength": "",
+        "dataUrlRequired": "",
+        "dataUrlMaxLength": "",
+        "fileNameInvalid": ""
+      },
+      "log": {
+        "cleanupSnapshotsDone": "",
+        "cleanupSnapshotsFailed": "",
+        "backupSizeMismatch": "",
+        "backupFailed": "",
+        "backupSizeChanged": "",
+        "restoredFromBackup": "",
+        "restoreFailed": "",
+        "recordHistoryFailed": "",
+        "directWriteNoReencode": "",
+        "transcode": ""
+      }
+    },
+    "plugin": {
+      "error": {
+        "notFound": "",
+        "filePathInvalid": "",
+        "filePathsInvalid": "",
+        "targetDirInvalid": "",
+        "fileNameInvalid": "",
+        "sqlInvalid": "",
+        "selectOnly": "",
+        "tableNotInWhitelist": "",
+        "configInvalid": "",
+        "taskIdInvalid": "",
+        "currentTotalInvalid": "",
+        "notInitialized": "",
+        "noSpecifiers": ""
+      },
+      "dialog": {
+        "installConfirmTitle": "",
+        "installConfirmMessage": "",
+        "installConfirmDetail": "",
+        "install": ""
+      }
+    },
+    "media": {
+      "dialog": {
+        "cancel": "",
+        "confirmDelete": "",
+        "confirmEmpty": "",
+        "permanentDeleteTitle": "",
+        "permanentDeleteMessage": "",
+        "permanentDeleteDetail": "",
+        "emptyRecycleBinTitle": "",
+        "emptyRecycleBinMessage": ""
+      },
+      "error": {
+        "userCanceled": "",
+        "missingNotFound": "",
+        "corruptedNotFound": ""
+      },
+      "message": {
+        "softDeleted": "",
+        "restored": "",
+        "permanentDeleted": "",
+        "permanentDeletePartial": "",
+        "recycleBinEmpty": "",
+        "recycleBinEmptied": "",
+        "cleanedMissing": "",
+        "missingRemoved": "",
+        "cleanedCorrupted": "",
+        "corruptedRemoved": "",
+        "nothingToAnalyze": "",
+        "sceneTimeAnalyzed": "",
+        "permanentDeletePartialForce": ""
+      },
+      "log": {
+        "recycleBinMoveFailed": "",
+        "recycleBinMoveOmitted": "",
+        "recycleBinRemoveFailed": ""
+      },
+      "validation": {
+        "tagsMax": "",
+        "notesMaxLength": "",
+        "outfitMaxLength": ""
+      }
+    },
+    "validator": {
+      "pathRequired": "",
+      "pathMaxLength": "",
+      "pathArrayRequired": "路徑陣列不能為空",
+      "pathArrayMaxLength": "",
+      "mediaIdPositive": "",
+      "mediaIdsRequired": "",
+      "mediaIdsMaxLength": "",
+      "ratingRange": "",
+      "idPositive": "",
+      "stringRequired": "",
+      "stringMaxLength": "",
+      "stringControlChars": "",
+      "uidRequired": "",
+      "uidMaxLength": "",
+      "uidAlphanumeric": "",
+      "urlRequired": "",
+      "urlMaxLength": "",
+      "urlInvalid": "",
+      "urlHttpOnly": "",
+      "backupFilenameInvalid": "",
+      "limitBytesPositive": "",
+      "pathNotAllowed": "路徑不在白名單內，禁止 {{op}} 操作",
+      "opWrite": "寫入",
+      "opRead": "讀取",
+      "paramValidationFailed": "",
+      "log": {
+        "handlerUncaught": ""
+      },
+      "arrayStringRequired": "",
+      "ipcPathArrayMaxLength": "",
+      "pathStringLength": "",
+      "pathMustAbsolute": "",
+      "numberFinite": "",
+      "numberRange": "",
+      "intRequired": "",
+      "stringTypeRequired": "",
+      "stringLengthRange": "",
+      "mediaIdsArrayRequired": "",
+      "mediaIdsNotEmpty": "",
+      "tagNameStringRequired": "",
+      "tagNameLength": "",
+      "tagNameControlChars": "",
+      "urlLength": "",
+      "protocolNotAllowed": "",
+      "urlInvalidLiteral": "",
+      "presetObjectRequired": "",
+      "presetNameRequired": "",
+      "presetCategoryRequired": "",
+      "presetParamsRequired": ""
+    },
+    "db": {
+      "recovery": {
+        "openFailed": "",
+        "integrityCheckFailed": "",
+        "dbHandleNull": "",
+        "reopenFailed": ""
+      },
+      "log": {
+        "lockRetrySucceeded": "",
+        "openFailedTryingBackup": "",
+        "autoRecoveryFailed": "",
+        "autoVacuumFailed": "",
+        "pragmaOptimizeFailed": "",
+        "integrityCheckFault": "",
+        "writeCleanExitMarkerFailed": "",
+        "closeCorruptedFailed": "",
+        "restoreFailedReverted": "",
+        "reopenAfterRestoreFailFailed": "",
+        "reopenAfterRestoreFailed": "",
+        "autoRestored": "",
+        "corruptDbRenamed": "",
+        "corruptDbCopied": "",
+        "corruptDbBackupFailed": "",
+        "recoveryListenerFailed": "",
+        "preMigrationBackupCreated": "",
+        "preMigrationBackupFailed": "",
+        "migrationFailedTxRolledBack": "",
+        "migrationFailedNoBackup": "",
+        "operationHistoryCleanupFailed": "",
+        "indexExistsIgnored": "",
+        "v3IndexExistsIgnored": "",
+        "fts5Unavailable": "",
+        "v3MigrationDone": "",
+        "v3MigrationFailed": "",
+        "backfillApplied": "",
+        "backfillFailed": "",
+        "systemCategoryKeyMigrationFailed": "",
+        "sceneCategoryMigrated": "",
+        "sceneCategoryMigrationFailed": "",
+        "settingTypeMismatch": "",
+        "exitOptimizeFailed": "",
+        "walCheckpointFailed": "",
+        "importRootsGalleryFailed": "",
+        "importRootsCacheFailed": "",
+        "fts5QueryFallback": ""
+      },
+      "error": {
+        "lockedByOtherProgram": "",
+        "openFailedAfterRecovery": "",
+        "initFailedNullHandle": "",
+        "migrationFailedRolledBack": "",
+        "migrationRolledBackToBackup": "",
+        "rollbackToBackupFailed": "",
+        "indexCreationFailed": "",
+        "v3IndexCreationFailed": "",
+        "addColumnFailed": "",
+        "abiIncompatible": "",
+        "permissionDenied": "",
+        "diskFull": "",
+        "databaseCorrupted": "",
+        "unknown": ""
+      }
+    },
+    "file": {
+      "action": {
+        "copy": "",
+        "move": "",
+        "rename": "",
+        "export": "匯出"
+      },
+      "error": {
+        "busy": "",
+        "permission": "",
+        "generic": "",
+        "invalidChars": "",
+        "pathReference": "",
+        "invalidSeparator": "",
+        "targetExists": "",
+        "invalidName": "",
+        "fileTooLarge": "",
+        "noOutputDir": "",
+        "noDefaultExportDir": "未設定預設匯出路徑，請先在設定中配置",
+        "noFilesToExport": "未選擇要匯出的檔案"
+      },
+      "message": {
+        "movedToRecycleBin": "",
+        "deleteFailed": "",
+        "copied": "",
+        "moved": "",
+        "renameSuccess": "",
+        "batchRenameAllSuccess": "",
+        "batchRenamePartial": "",
+        "exported": "已匯出 {{count}} 個檔案",
+        "exportedWithFailures": "部分匯出完成：成功 {{success}} 個，失敗 {{failed}} 個",
+        "saveAsSuccess": "",
+        "saveAsFailed": "",
+        "deletePermanentPartial": "",
+        "deletedPermanent": "",
+        "saveSuccess": "",
+        "saveFailed": "",
+        "notDirectory": "",
+        "cannotAccessDir": "",
+        "insufficientDiskSpace": "",
+        "targetExists": "",
+        "importComplete": "",
+        "editedImageFileName": ""
+      },
+      "log": {
+        "exifReadFailed": "",
+        "dbSyncFailed": "",
+        "pendingRenamesRecordFailed": "",
+        "exportMetadataFallback": "",
+        "exportItemFailed": "[File] 匯出單一檔案失敗:"
+      },
+      "validation": {
+        "operationsRequired": "",
+        "operationsMax": ""
+      },
+      "dialog": {
+        "permanentDeleteTitle": "",
+        "permanentDeleteMessage": "",
+        "permanentDeleteDetail": ""
+      }
+    },
+    "gameEvents": {
+      "versionDescription": ""
+    },
+    "decryption": {
+      "error": {
+        "abiMismatch": "",
+        "step1Failed": "",
+        "cameraParamsNotFound": "",
+        "step3Failed": "",
+        "cameraParamsInvalid": "",
+        "fileTooLarge": "",
+        "fileUnreadable": "",
+        "uidMissing": "",
+        "cameraKeyFailed": "",
+        "unknown": "",
+        "encryptFailed": "",
+        "invalidClothDiyCode": "",
+        "networkDecodeFailed": "",
+        "networkTimeout": "網路解碼逾時（已降級，其餘欄位仍可用）",
+        "networkUnavailable": "網路解碼不可用（可能需要聯網）",
+        "invalidHomeBuildCode": "",
+        "ffiNotInit": "",
+        "findNoEndFlagHint": "解密金鑰可能不匹配，請在設定→角色檔案中確認遊戲 UID",
+        "uidRequired": "",
+        "dllNotInit": "",
+        "initSendFailed": "",
+        "workerReadyTimeout": "",
+        "workerStartFailed": "",
+        "decodeTimeout": "",
+        "autoRestarted": "",
+        "workerDisposed": ""
+      },
+      "log": {
+        "mapHint": "",
+        "noCameraParams": "",
+        "unexpectedError": "",
+        "dllResolveFailed": "",
+        "initSendFailed": "",
+        "readyTimeout": "",
+        "decodeTimeout": "",
+        "requestSendFailed": "",
+        "restartExhausted": "",
+        "restarting": "",
+        "restarted": "",
+        "restartFailed": "",
+        "crashListenerFailed": ""
+      }
+    },
+    "lifecycle": {
+      "log": {
+        "crashReporterStarted": "",
+        "crashReporterFailed": "",
+        "backupInitFailed": "",
+        "themeCleanupFailed": "",
+        "selfCheckFailed": "",
+        "unknownReason": "",
+        "crashCleanFailed": "",
+        "forceExitReasonWal": "",
+        "forceExitReasonDefault": "",
+        "startupFailed": ""
+      }
+    },
+    "autoUpdate": {
+      "log": {
+        "devSkip": "",
+        "updateError": "",
+        "initialized": "",
+        "checkFailed": "",
+        "downloadFailed": ""
+      }
+    },
+    "log": {
+      "dialog": {
+        "filterZipName": ""
+      },
+      "error": {
+        "listFaultsFailed": "",
+        "getFaultDetailFailed": "",
+        "getStatsFailed": "",
+        "userCanceledSave": "",
+        "clearFailed": "",
+        "reportRendererFailed": ""
+      },
+      "log": {
+        "listFaultsFailed": "",
+        "getFaultDetailFailed": "",
+        "clearedAll": "",
+        "reportRendererFailed": ""
+      }
+    },
+    "cleanup": {
+      "log": {
+        "exitDiagnosisSummary": ""
+      }
+    },
+    "gpu": {
+      "log": {
+        "processCrashFallback": ""
+      }
+    },
+    "rendererBridge": {
+      "log": {
+        "sendFailed": ""
+      }
+    },
+    "rendererProtocol": {
+      "error": {
+        "calledBeforeReady": ""
+      }
+    },
+    "setDir": {
+      "message": {
+        "resetToDefault": "",
+        "unified": "",
+        "unifiedReset": ""
+      },
+      "error": {
+        "resetFailed": ""
+      }
+    },
+    "disk": {
+      "error": {
+        "insufficient": ""
+      },
+      "keyword": {
+        "insufficient": ""
+      }
+    },
+    "fileUtils": {
+      "error": {
+        "invalidDataUrl": ""
+      }
+    },
+    "backup": {
+      "log": {
+        "createIpcFailed": "",
+        "listFailed": "",
+        "restoreIpcFailed": "",
+        "startupAutoBackupFailed": "",
+        "skipAutoBackup": "",
+        "runningStartupAutoBackup": "",
+        "createSuccess": "",
+        "createFailed": "",
+        "restoreToFailed": "",
+        "restoredToDb": "",
+        "restoreSuccessRelaunching": "",
+        "relaunchFailed": "",
+        "restoreFailed": "",
+        "relaunchAfterFailureFailed": "",
+        "repairFlagWritten": "",
+        "repairFlagWriteFailed": "",
+        "deleted": "",
+        "deleteFailed": "",
+        "prunedOld": ""
+      },
+      "error": {
+        "createFailed": "",
+        "listFailed": "",
+        "restoreFailed": "",
+        "deleteFailed": "",
+        "dbUnavailable": "",
+        "noBackupToRestore": "",
+        "restoreFailedPlain": "",
+        "backupNotExist": "",
+        "backupCorrupted": "",
+        "restoreFailedRelaunch": "",
+        "pathTraversalDenied": ""
+      },
+      "message": {
+        "restoredFrom": "",
+        "restoredButRelaunchFailed": "",
+        "restoredRelaunching": ""
+      }
+    },
+    "cache": {
+      "log": {
+        "getStatsFailed": "",
+        "cleanFailed": "",
+        "setLimitFailed": "",
+        "enforceLimitFailed": ""
+      },
+      "error": {
+        "getStatsFailed": "",
+        "cleanFailed": "",
+        "setLimitFailed": "",
+        "enforceLimitFailed": ""
+      }
+    },
+    "category": {
+      "error": {
+        "noUpdatableFields": "",
+        "systemCategoryUndeletable": "",
+        "ordersRequired": "",
+        "ordersMax": ""
+      }
+    },
+    "crash": {
+      "log": {
+        "listFailed": "",
+        "clearedAll": ""
+      },
+      "error": {
+        "listFailed": "",
+        "getStatsFailed": "",
+        "clearFailed": "",
+        "openDirFailed": ""
+      },
+      "message": {
+        "nativeCrash": "",
+        "unknownFormat": "",
+        "opened": ""
+      }
+    },
+    "data": {
+      "dialog": {
+        "cancel": "",
+        "confirmClear": "",
+        "clearTitle": "",
+        "clearMessage": "",
+        "clearDetail": ""
+      },
+      "message": {
+        "cleared": ""
+      }
+    },
+    "decrypt": {
+      "validation": {
+        "albumTypeRequired": "",
+        "albumTypeMaxLength": "",
+        "jsonTextRequired": "",
+        "jsonTextMaxLength": "",
+        "codeStrRequired": "",
+        "codeStrMaxLength": "",
+        "idsRequired": "服飾 ID 清單不能為空",
+        "idsBatchMaxLength": "服飾 ID 單次最多查詢 {{max}} 個"
+      },
+      "log": {
+        "mediaWhitelistHit": "",
+        "resolveUidFailed": "",
+        "getKnownUidsFailed": ""
+      }
+    },
+    "duplicate": {
+      "message": {
+        "cancelled": "",
+        "markDone": ""
+      },
+      "progress": {
+        "hashDoneGrouping": "",
+        "hashing": "",
+        "done": ""
+      }
+    },
+    "exportPref": {
+      "validation": {
+        "namingMaxLength": "",
+        "namingNoSeparator": "",
+        "namingNoParentDir": ""
+      }
+    },
+    "import": {
+      "error": {
+        "registerRootOrScanFailed": "",
+        "importFailed": ""
+      },
+      "log": {
+        "registerRootOrScanFailed": "",
+        "importFailed": ""
+      }
+    },
+    "importRoot": {
+      "log": {
+        "removeFailed": "",
+        "clearRecordsFailed": ""
+      },
+      "error": {
+        "removeFailed": ""
+      }
+    },
+    "operationHistory": {
+      "validation": {
+        "operationTypeRequired": ""
+      }
+    },
+    "profile": {
+      "error": {
+        "uidExists": "",
+        "defaultUndeletable": "",
+        "targetNotFound": ""
+      },
+      "message": {
+        "transferred": ""
+      }
+    },
+    "scanner": {
+      "validation": {
+        "customPathsMax": ""
+      },
+      "log": {
+        "postScanThumbFailed": "",
+        "registerImportRootFailed": "",
+        "startFailed": "",
+        "skipRestoreReplay": "",
+        "markMigrationV1FailedRetry": "",
+        "repairV1Failed": "",
+        "markMigrationV2Failed": "",
+        "repairV2Failed": "",
+        "markMigrationV3Failed": "",
+        "repairV3Failed": "",
+        "markMigrationV4Failed": "",
+        "repairV4Failed": "",
+        "markMigrationV5Failed": "",
+        "repairV5Failed": "",
+        "integrityCheckFailed": "",
+        "heartbeatTimeout": "",
+        "bridgeReadyTimeout": "",
+        "bridgeRestarting": "",
+        "bridgeRestarted": "",
+        "scanTaskRestored": "",
+        "scanTaskRestoreFailed": "",
+        "bridgeRestartFailed": "",
+        "bridgeCrashListenerFailed": ""
+      },
+      "error": {
+        "validationFailed": "",
+        "pathCheckFailed": "",
+        "scanFailed": "",
+        "scanInProgress": "",
+        "dbPathNotInitialized": "",
+        "scanStartFailed": "",
+        "noMediaDirFound": "",
+        "gameDirNotFound": "",
+        "workerReadyTimeout": "",
+        "workerStartFailed": "",
+        "scanProcessExit": "",
+        "autoRestarted": "",
+        "duplicateScanStart": "",
+        "workerDisposed": ""
+      },
+      "message": {
+        "scanCancelled": ""
+      }
+    },
+    "searchIndex": {
+      "validation": {
+        "segmentsMax": ""
+      },
+      "error": {
+        "persistFailed": ""
+      },
+      "log": {
+        "importReadFailed": ""
+      }
+    },
+    "settings": {
+      "error": {
+        "customPathsNotArray": "",
+        "customPathsMax": "",
+        "customPathsEmptyItem": "",
+        "validationFailed": "",
+        "valueTooLarge": "",
+        "valueNotSerializable": "",
+        "hwAccelNotBoolean": "",
+        "securitySensitiveKey": "",
+        "unknownKey": "",
+        "gpuPreferenceInvalid": "gpu.discretePreference 必須是 auto 或 high-performance",
+        "launchAtLoginNotBoolean": "launchAtLogin 必須是布林值",
+        "manifestBaseUrlInvalid": "referenceData.manifestBaseUrl 必須是公網 http(s) 位址（留空使用官方站點）",
+        "imageMirrorBaseUrlInvalid": "referenceData.imageMirrorBaseUrl 必須是公網 http(s) 位址（留空走原始位址）",
+        "referenceDataSwitchNotBoolean": "外部參考資料開關必須是布林值",
+        "launchAtLoginSyncFailed": "開機自啟動狀態同步失敗，請重試或檢查系統啟動項權限"
+      },
+      "validation": {
+        "keyRequired": "",
+        "keyMaxLength": ""
+      }
+    },
+    "share": {
+      "log": {
+        "detectAppFailed": "",
+        "launchAppFailed": "",
+        "rejectedNonLan": "",
+        "pinLocked": "",
+        "authSuccess": "",
+        "readFailed": ""
+      },
+      "error": {
+        "launchAppFailed": "",
+        "noFilesToShare": ""
+      },
+      "http": {
+        "serviceNotStarted": "",
+        "forbiddenNonLan": "",
+        "fileNotFound": "",
+        "pathNotFound": "",
+        "authTitle": "",
+        "authPrompt": "",
+        "authHint": "",
+        "pinPlaceholder": "",
+        "authSubmit": "",
+        "networkError": "",
+        "tooManyAttempts": "",
+        "locked": "",
+        "pinWrong": "",
+        "authSuccess": "",
+        "readFailed": ""
+      }
+    },
+    "shell": {
+      "error": {
+        "pathMustBeAbsolute": "",
+        "sensitiveDirForbidden": "",
+        "executableForbidden": "",
+        "openExternalFailed": "",
+        "openPathFailed": "",
+        "showItemFailed": ""
+      }
+    },
+    "similar": {
+      "message": {
+        "phashDone": ""
+      }
+    },
+    "task": {
+      "validation": {
+        "taskIdRequired": "",
+        "taskIdMaxLength": ""
+      },
+      "keyword": {
+        "canceled": "",
+        "alreadyRunning": ""
+      }
+    },
+    "video": {
+      "error": {
+        "endTimeAfterStart": ""
+      },
+      "log": {
+        "exportLivePhotoFailed": ""
+      },
+      "message": {
+        "editSuccess": ""
+      }
+    },
+    "watermark": {
+      "message": {
+        "cancelled": "",
+        "done": "",
+        "failed": ""
+      },
+      "progress": {
+        "applying": ""
+      },
+      "validation": {
+        "configRequired": "",
+        "configMaxLength": ""
+      }
+    },
+    "customDirs": {
+      "label": {
+        "backupFiles": "",
+        "thumbnailMetadata": "",
+        "logFiles": "",
+        "crashDump": ""
+      }
+    },
+    "desktopShortcut": {
+      "log": {
+        "noWritableDesktop": "",
+        "created": "",
+        "createFailedFallback": "",
+        "createdFallback": "",
+        "createFailedAll": ""
+      }
+    },
+    "app": {
+      "name": ""
+    },
+    "errorHandlers": {
+      "unknownPath": "",
+      "dialog": {
+        "errorTitle": "",
+        "errorBody": "",
+        "frequentErrorTitle": "",
+        "frequentErrorMessage": "",
+        "frequentErrorDetail": "",
+        "restartApp": "",
+        "continueUsing": ""
+      }
+    },
+    "mediaProtocol": {
+      "log": {
+        "missingPathParam": "",
+        "realpathFailed": "",
+        "denyNotWhitelisted": "",
+        "fileNotFoundOrNoPerm": "",
+        "handleRequestFailed": "",
+        "whitelistCheckFailed": ""
+      }
+    },
+    "recovery": {
+      "title": {
+        "dbRecovered": "",
+        "dbRecoveryFailed": "",
+        "dbPreserved": ""
+      },
+      "body": {
+        "sourceBackup": "",
+        "corruptedBackupPath": "",
+        "dbPreserved": ""
+      },
+      "worker": {
+        "title": {
+          "startupTimeout": "",
+          "restarted": "",
+          "restartExhausted": "",
+          "exited": ""
+        },
+        "body": {
+          "crashTime": "",
+          "exitCode": "",
+          "crashedAt": "",
+          "restartCount": "",
+          "startupTimeoutHint": "",
+          "restartedHint": "",
+          "exhaustedHint": ""
+        },
+        "state": {
+          "exhausted": "",
+          "continuable": ""
+        },
+        "label": {
+          "scanner": "",
+          "database": "",
+          "media": "",
+          "decryption": ""
+        }
+      },
+      "log": {
+        "repairFailed": "",
+        "showDialogFailed": ""
+      }
+    },
+    "window": {
+      "reason": {
+        "rendererNotReady": ""
+      },
+      "dialog": {
+        "diagTitle": "",
+        "rendererFailed": "",
+        "rendererFailedDetail": "",
+        "gotIt": "",
+        "crashTitle": "",
+        "crashMessage": "",
+        "crashDetail": "",
+        "reload": "",
+        "closeApp": ""
+      },
+      "log": {
+        "rendererCrashed": ""
+      }
+    },
+    "index": {
+      "log": {
+        "gpuFallbackActive": ""
+      },
+      "dialog": {
+        "startupFailedTitle": "",
+        "startupFailedMessage": "",
+        "startupFailedDetail": "",
+        "exit": ""
+      }
+    },
+    "startup": {
+      "log": {
+        "scanComplete": "",
+        "indexingTaskError": "",
+        "autoScanFailed": "",
+        "thumbnailAlreadyRunning": "",
+        "thumbnailBatchFailed": "",
+        "phashStartFailed": "",
+        "indexingFailed": "",
+        "sceneAnalysisNone": "",
+        "sceneAnalysisTimedOut": "場景時段分析逾時",
+        "sceneAnalysisFailed": "",
+        "orphanCleanupFailed": "",
+        "readPendingRenamesFailed": "",
+        "cleanupScanHistoryFailed": "",
+        "notifyScanInterruptedFailed": "",
+        "detectInterruptedFailed": "",
+        "clearRecoveryFlagsFailed": "",
+        "notifyBackupRestoredFailed": "",
+        "postRestorePhashFailed": "",
+        "postRestoreDuplicateFailed": ""
+      },
+      "error": {
+        "indexingTotalTimeout": ""
+      },
+      "index": {
+        "timeoutStopped": "",
+        "cancelled": "",
+        "preparing": "",
+        "analyzingSceneTime": "",
+        "finalizing": "",
+        "done": "",
+        "errorStopped": ""
+      }
+    },
+    "livephoto": {
+      "error": {
+        "invalidVideo": "",
+        "exportFailed": ""
+      },
+      "message": {
+        "exportSuccess": ""
+      }
+    },
+    "logService": {
+      "message": {
+        "opened": "",
+        "exported": "診斷包已匯出（含日誌、崩潰檔案、系統資訊）"
+      },
+      "error": {
+        "openDirFailed": "",
+        "zipRequired": "",
+        "emptyArchive": "",
+        "targetNotGenerated": "",
+        "noErrorOutput": "",
+        "tarStartFailed": "",
+        "packageFailed": ""
+      },
+      "log": {
+        "buildDiagnosticFailed": ""
+      }
+    },
+    "thumbnail": {
+      "log": {
+        "forkFailed": "",
+        "readyTimeout": "",
+        "handshakeFailed": "",
+        "markCorruptedCallbackFailed": "",
+        "clearCorruptedCallbackFailed": "",
+        "lowQualityFailed": "",
+        "highQualityFailed": "",
+        "decodeFailed": "",
+        "generateFailed": "",
+        "workerCallFailed": "",
+        "readCacheMetaFailed": "",
+        "cacheMetaCorrupted": "",
+        "deleteCorruptedMetaFailed": "",
+        "saveCacheMetaFailed": "",
+        "cleanTmpFailed": "",
+        "lruCleanFailed": ""
+      },
+      "error": {
+        "workerForkFailed": "",
+        "workerReadyTimeout": "",
+        "workerStartFailed": "",
+        "workerDisposed": "",
+        "sharpResizeFailed": "",
+        "ffmpegFrameTimeout": "",
+        "videoPathRequired": "",
+        "outputPathRequired": "",
+        "ffmpegEmptyOutput": ""
+      },
+      "kindVideo": "",
+      "kindImage": ""
+    },
+    "xmpMetadata": {
+      "log": {
+        "invalidStructure": "",
+        "parseEditorDataFailed": "",
+        "readInvalidStructure": "",
+        "deserializeFailed": "",
+        "readFailed": ""
+      }
+    },
+    "videoEditor": {
+      "log": {
+        "editStopReceived": "",
+        "readyTimeout": "",
+        "abnormalExit": "",
+        "batchTaskFailed": ""
+      },
+      "error": {
+        "inputPathRequired": "",
+        "outputPathRequired": "",
+        "unsupportedSpeed": "",
+        "cancelledByUser": "",
+        "taskCancelledSkipped": "",
+        "taskCancelled": "",
+        "exportFailed": "",
+        "workerReadyTimeout": "",
+        "workerStartFailed": "",
+        "workerAbnormalExit": "",
+        "taskInProgress": "",
+        "workerDisposed": "",
+        "appExiting": ""
+      },
+      "message": {
+        "progressStart": "",
+        "progressDone": "",
+        "exportSuccess": "",
+        "editCancelled": "",
+        "exportDone": "",
+        "batchCancelled": "",
+        "batchDoneAll": "",
+        "batchDonePartial": ""
+      }
+    },
+    "thumbnailPhash": {
+      "log": {
+        "phashFailed": "",
+        "duplicateMarkFailed": ""
+      }
+    },
+    "videoService": {
+      "log": {
+        "markingCorrupted": "",
+        "markCorruptedCallbackFailed": "",
+        "metadataReadFailed": "",
+        "exportTask": "",
+        "exportFailed": "",
+        "exportDecodeFailed": "",
+        "frameCaptureTask": "",
+        "frameCaptureFailed": "",
+        "frameCaptureDecodeFailed": "",
+        "trimTask": "",
+        "trimFailed": "",
+        "trimDecodeFailed": "",
+        "speedTask": "",
+        "speedFailed": "",
+        "speedDecodeFailed": ""
+      },
+      "error": {
+        "exportFailed": "",
+        "frameCaptureFailed": "",
+        "trimFailed": "",
+        "speedFailed": ""
+      },
+      "message": {
+        "exportSuccess": "",
+        "frameCaptureSuccess": "",
+        "trimSuccess": "",
+        "speedSuccess": ""
+      }
+    },
+    "mediaWorker": {
+      "progress": {
+        "markingDuplicates": ""
+      },
+      "error": {
+        "thumbnailAlreadyRunning": "",
+        "thumbnailStartFailed": "",
+        "phashAlreadyRunning": "",
+        "phashStartFailed": "",
+        "duplicateAlreadyRunning": "",
+        "duplicateStartFailed": "",
+        "similarAlreadyRunning": "",
+        "similarStartFailed": "",
+        "workerReadyTimeout": "",
+        "workerStartFailed": "",
+        "thumbnailProcessExit": "",
+        "phashProcessExit": "",
+        "duplicateProcessExit": "",
+        "similarProcessExit": "",
+        "autoRestarted": "",
+        "workerDisposed": ""
+      },
+      "message": {
+        "thumbnailCancelled": "",
+        "phashCancelled": "",
+        "duplicateCancelled": "",
+        "workerTaskCancelled": "",
+        "workerTaskDone": "",
+        "nothingToGenerate": "",
+        "nothingToPhash": "",
+        "nothingToDetect": "",
+        "batchGenerateFailed": "",
+        "phashBatchFailed": "",
+        "markFailed": ""
+      },
+      "log": {
+        "readyTimeout": "",
+        "restarting": "",
+        "restarted": "",
+        "thumbnailRestored": "",
+        "thumbnailRestoreFailed": "",
+        "phashRestored": "",
+        "phashRestoreFailed": "",
+        "duplicateRestored": "",
+        "duplicateRestoreFailed": "",
+        "similarRestored": "",
+        "similarRestoreFailed": "",
+        "restartFailed": "",
+        "crashListenerFailed": "",
+        "thumbnailBatchFailed": "",
+        "phashBatchFailed": "",
+        "duplicateMarkFailed": "",
+        "duplicateNoGroups": "",
+        "similarFindFailed": "",
+        "similarStartFailed": ""
+      }
+    },
+    "databaseWorker": {
+      "log": {
+        "restarting": "",
+        "restartedWithDb": "",
+        "restartedPendingOpen": "",
+        "restartFailed": "",
+        "crashListenerFailed": ""
+      },
+      "error": {
+        "bridgeDisposed": "",
+        "writeFailed": "",
+        "unknown": "",
+        "autoRestarted": "",
+        "handshakeAborted": "",
+        "requestsAborted": ""
+      }
+    },
+    "readStream": {
+      "log": {
+        "streamErrorDestroyed": ""
+      }
+    },
+    "scanLog": {
+      "error": {
+        "exportCanceled": "",
+        "exportFailed": ""
+      }
+    },
+    "resonance": {
+      "error": {
+        "recordExists": "記錄已存在（同一卡池、同一時間、同一物品）",
+        "recordNotFound": "記錄不存在或已被刪除",
+        "importFileNotReadable": "匯入檔案不存在或不可讀取：{{path}}",
+        "importFileNotFile": "路徑不是檔案：{{path}}",
+        "importFileTooLarge": "匯入檔案過大（{{size}} 位元組，超出上限）",
+        "importFileReadFailed": "讀取匯入檔案失敗：{{reason}}",
+        "exportDirMissing": "匯出目錄不存在：{{path}}",
+        "exportNotJson": "匯出檔案副檔名必須為 .json：{{path}}",
+        "exportWriteFailed": "寫入匯出檔案失敗：{{reason}}"
+      },
+      "log": {
+        "exported": "共鳴錄資料已匯出（{{count}} 條記錄）"
+      }
+    },
+    "zip": {
+      "error": {
+        "sourceMissing": "",
+        "targetMissing": "",
+        "targetParentMissing": "",
+        "timeout": "",
+        "writeFailed": "",
+        "emptyArchive": "",
+        "targetNotGenerated": ""
+      }
+    },
+    "nikkisync": {
+      "photoDirSensitive": "不能使用系統敏感目錄作為照片來源目錄",
+      "photoDirMissing": "照片來源目錄不存在",
+      "photoDirNotDirectory": "該路徑不是目錄",
+      "photoDirNotReadable": "照片來源目錄不可讀",
+      "photoDirBareRoot": "照片來源目錄不能是磁碟根目錄或 UNC 根目錄"
+    },
+    "externalInstaller": {
+      "pathRequired": "安裝器路徑不能為空",
+      "mustBeExe": "安裝器必須是 .exe 檔案",
+      "notFound": "安裝器檔案不存在",
+      "invalidFile": "安裝器路徑不是有效檔案",
+      "mustBeAbsolute": "安裝器必須是絕對路徑",
+      "uncNotAllowed": "不支援網路共享路徑",
+      "symlinkNotAllowed": "安裝器不能是符號連結",
+      "launchFailed": "安裝器啟動失敗，請重試或手動執行安裝包"
+    },
+    "installManifest": {
+      "logWriteFailed": "[install-manifest] 寫入失敗: {{target}}",
+      "logConstructFailed": "[install-manifest] 建構/寫入安裝資訊清單失敗（不阻塞啟動）"
+    },
+    "legacyMigration": {
+      "dialogTitle": "舊版資料遷移未完全成功",
+      "dialogMessage": "有 {{count}} 筆舊版記錄遷移失敗，其餘資料已合併。",
+      "dialogDetail": "遷移報告：{{report}}\n可把報告回饋給開發者逐筆修復；舊版資料未被刪除。",
+      "markerMissing": "[legacy-migration] 標記存在但舊庫/新庫缺失，跳過",
+      "failed": "[legacy-migration] 遷移失敗"
+    }
+  },
+  "appError": {
+    "canceled": "",
+    "database": "",
+    "fileSystem": "",
+    "internal": "",
+    "fallback": ""
+  },
+  "app": {
+    "log": {
+      "pluginBootstrapFailed": ""
+    }
+  },
+  "mock": {
+    "log": {
+      "skipInstall": ""
+    },
+    "feature": {
+      "fileScan": "",
+      "fileDelete": "",
+      "fileDeletePermanent": "",
+      "fileCopy": "",
+      "fileMove": "",
+      "fileRename": "",
+      "batchRename": "",
+      "fileExport": "",
+      "fileSaveAs": "",
+      "exportWithMetadata": "",
+      "batchExportWithMetadata": "",
+      "watermarkApply": "",
+      "videoExport": "",
+      "videoCaptureFrame": "",
+      "videoTrim": "",
+      "videoSpeed": "",
+      "livePhotoExport": "",
+      "videoEdit": "",
+      "videoEditBatch": "",
+      "clearDatabase": "",
+      "createBackup": "",
+      "restoreBackup": "",
+      "deleteBackup": "",
+      "appRelaunch": "",
+      "decryptFile": "",
+      "encryptCameraParams": "",
+      "decodeClothDiy": "",
+      "decodeHomeBuild": "",
+      "pluginDetail": "",
+      "pluginInstall": "",
+      "pluginUninstall": "",
+      "pluginToggle": "",
+      "wifiShare": "",
+      "resonanceAddRecord": "",
+      "resonanceUpdateRecord": "",
+      "resonanceDeleteRecord": "",
+      "resonanceReadImport": "",
+      "resonanceCommitImport": "",
+      "resonanceExport": "",
+      "resonanceUpdateWardrobe": "",
+      "resonanceClearAll": ""
+    },
+    "message": {
+      "browserDownloadTriggered": "",
+      "downloadFailed": "",
+      "openLocalPath": "",
+      "showInFolder": "",
+      "unsupportedShort": "",
+      "openDirectory": "",
+      "exportLogs": "",
+      "clearLogs": "",
+      "clearCrashReports": "",
+      "importPreview": "",
+      "importFiles": "",
+      "copyToClipboard": "",
+      "launchExternalApp": "",
+      "phashDone": "",
+      "duplicatesMarked": "",
+      "batchAnalysisUnsupported": "",
+      "softDeleted": "",
+      "restored": "",
+      "permanentDeleted": "",
+      "recycleBinCleared": "",
+      "noMissingFiles": "",
+      "noCorruptedFiles": "",
+      "exportFileUnsupported": "",
+      "importFileUnsupported": "",
+      "noRestartNeeded": "",
+      "videoMetadataUnsupported": ""
+    }
+  },
+  "scanProgress": {
+    "log": {
+      "getActiveFailed": "",
+      "stopFailed": ""
+    },
+    "stopping": "",
+    "scanning": "",
+    "foundFiles": ""
+  },
+  "plugins": {
+    "log": {
+      "facadeNotReady": "",
+      "registerActiveFailed": "",
+      "triggerInitFailed": "",
+      "bootstrapFailed": "",
+      "i18nInjectFailed": ""
+    }
+  },
+  "themes": {
+    "default": "",
+    "softPinkLuxury": ""
+  },
+  "globalErrorHandler": {
+    "log": {
+      "errorEventFailed": "",
+      "rejectionEventFailed": ""
+    }
+  },
+  "scanButton": {
+    "incrementalDesc": "",
+    "full": "",
+    "fullDesc": "",
+    "custom": "",
+    "customDesc": ""
+  },
+  "videoPlayer": {
+    "restoredTo": "",
+    "exitFullscreen": "",
+    "fullscreenPlayback": "",
+    "fullscreen": "",
+    "captureFrame": "",
+    "capture": ""
+  },
+  "searchService": {
+    "log": {
+      "noIpcFallback": "",
+      "schemaHashMismatch": "",
+      "importFailedFallback": "",
+      "initFailedFallback": "",
+      "rebuildFailed": "",
+      "persistDebouncedFailed": "",
+      "docCountMismatch": "",
+      "verifyFailed": ""
+    }
+  },
+  "mediaStore": {
+    "log": {
+      "persistFailed": "",
+      "noElectronApi": "",
+      "mediaListNull": "",
+      "filesEmpty": "",
+      "categoryListNull": "",
+      "categoriesEmpty": "",
+      "fetchError": "",
+      "loadMoreFailed": "",
+      "loadProfilesFailed": "",
+      "loadRecycleBinFailed": "",
+      "loadRecycleBinMoreFailed": ""
+    }
+  },
+  "operationHistory": {
+    "log": {
+      "dbWriteFailed": "",
+      "conflictCheckFailed": "",
+      "dbRemoveFailed": "",
+      "dbClearFailed": "",
+      "dbLoadFailed": ""
+    },
+    "error": {
+      "dbSaveFailedFull": "",
+      "handlerNotRegistered": "",
+      "recordCorrupted": ""
+    }
+  },
+  "updateDialog": {
+    "checking": "",
+    "downloading": "",
+    "downloadingVersion": "",
+    "ariaLabel": "",
+    "foundNewVersion": "",
+    "availablePrompt": "",
+    "later": "",
+    "downloadNow": "",
+    "downloadedTitle": "",
+    "downloadedPrompt": "",
+    "restartLater": "",
+    "installAndRestart": "",
+    "log": {
+      "downloadFailed": "",
+      "installFailed": "",
+      "openOfficialFailed": ""
+    }
+  },
+  "resonance": {
+    "brand": "無限暖暖",
+    "title": "暖暖共鳴錄",
+    "subtitle": "無限暖暖共鳴記錄與搭配助手 即將上線",
+    "error": {
+      "importJsonParseFailed": "檔案不是有效的 JSON，請確認匯出檔案未損壞",
+      "importInvalidStructure": "檔案結構不符合共鳴錄匯入格式（支援 gongeo.us 匯出的 JSON）",
+      "importTooManyRecords": "檔案記錄數超出上限，請拆分後匯入",
+      "invalidReason": {
+        "invalidShape": "資料行結構不正確",
+        "invalidTimestamp": "時間格式無效",
+        "invalidItemId": "物品 id 無效",
+        "invalidOutfitId": "套裝 id 無效",
+        "invalidEvoLevel": "進化等級無效（應為 0-4）"
+      }
+    },
+    "tab": {
+      "records": "共鳴記錄",
+      "wardrobe": "我的衣櫥",
+      "import": "匯入資料",
+      "stats": "個人統計"
+    },
+    "records": {
+      "bannerLabel": "卡池",
+      "bannerType1": "常駐池",
+      "bannerType2": "限定池",
+      "bannerType3": "4★限定池",
+      "addRecord": "補錄",
+      "addTitle": "手動補錄",
+      "editTimeTitle": "修改補錄時間",
+      "itemLabel": "獲得物品",
+      "timeLabel": "獲得時間",
+      "selectItem": "請選擇獲得物品",
+      "fiveStarItems": "5★ 套裝部件",
+      "fourStarItems": "4★ 套裝部件",
+      "totalPulls": "總抽取次數 {{count}}",
+      "pity5Star": "距上個 5★ {{count}} 抽",
+      "pity4Star": "距上個 4★ {{count}} 抽",
+      "pullNo": "第 {{n}} 抽",
+      "editBadge": "補錄",
+      "listEmpty": "暫無共鳴記錄",
+      "listEmptyHint": "點擊右上角「補錄」手動新增，或在「匯入資料」頁匯入 gongeo.us 匯出的 JSON 檔案",
+      "deleteTitle": "刪除記錄",
+      "deleteMessage": "此操作無法復原。",
+      "invalidTime": "時間格式無效，請重新選擇",
+      "invalidInput": "輸入未通過校驗，請檢查表單"
+    },
+    "wishlist": {
+      "add": "加入心願單",
+      "remove": "移出心願單",
+      "label": "心願單",
+      "added": "已加入心願單",
+      "removed": "已移出心願單",
+      "failed": "心願單更新失敗"
+    },
+    "toast": {
+      "added": "已新增：{{name}}",
+      "updated": "已更新補錄時間",
+      "deleted": "已刪除記錄"
+    },
+    "wardrobe": {
+      "cat": {
+        "item": "部件",
+        "makeup": "妝容",
+        "momo": "Momo",
+        "prop": "道具",
+        "eurekaColor": "共鳴色"
+      },
+      "searchPlaceholder": "搜尋名稱",
+      "statusFilterLabel": "擁有狀態",
+      "statusAll": "全部狀態",
+      "statusOwned": "已擁有",
+      "statusMissing": "未擁有",
+      "qualityFilterLabel": "稀有度",
+      "qualityAll": "全部稀有度",
+      "summaryOwned": "已擁有 {{owned}} / {{total}}",
+      "looseSet": "散件（未歸屬套裝）",
+      "outfitStatus": {
+        "owned": "已集齊",
+        "partial": "集齊中",
+        "missing": "未收集"
+      },
+      "quickOwned": "全部擁有",
+      "quickMissing": "全部取消",
+      "inferButton": "從共鳴記錄推斷",
+      "inferTitle": "從共鳴記錄推斷衣櫥",
+      "inferMessage": "將根據共鳴記錄與卡池進度推斷已獲得的物品：部件 {{items}} 件、妝容 {{makeups}} 件、Momo {{momo}} 件、道具 {{props}} 件。\n\n推斷按保守規則估算（限定池進度與抽取次數門檻），可能少於實際擁有；已擁有的記錄不會被改動。是否繼續？",
+      "inferResult": "已標記 {{count}} 項為擁有",
+      "pearpalImportButton": "從共鳴筆記匯入",
+      "pearpalImportDone": "已從共鳴筆記標記 {{count}} 個部件",
+      "pearpalImportNothing": "筆記檔案中找不到已完成套裝清單（suit_list）",
+      "inferNothing": "沒有可新增的推斷結果",
+      "inferBusy": "推斷中…",
+      "catalogUnavailable": "圖鑑資料載入失敗",
+      "catalogUnavailableHint": "靜態圖鑑檔案缺失或損壞，請重新安裝或更新軟體",
+      "loading": "正在載入圖鑑資料…",
+      "empty": "暫無符合的物品",
+      "emptyHint": "嘗試調整搜尋關鍵字或篩選條件"
+    },
+    "import": {
+      "importSection": "匯入資料",
+      "pickFile": "選擇 JSON 檔案",
+      "previewing": "正在解析檔案…",
+      "formatLegacy": "舊版格式",
+      "formatCurrent": "當前格式",
+      "versionLabel": "檔案版本：{{version}}",
+      "versionUnknown": "未宣告版本",
+      "versionMismatchWarn": "檔案宣告版本高於目前支援版本，可能存在不相容欄位；可選擇嘗試相容匯入或放棄。",
+      "compatImport": "嘗試相容匯入",
+      "abandon": "放棄",
+      "sectionPulls": "抽卡記錄",
+      "sectionEdits": "手動補錄",
+      "sectionPearpal": "Pearpal 手帳",
+      "sectionEvo": "進化覆寫",
+      "sectionWardrobe": "衣櫥擁有狀態",
+      "countsAdded": "新增 {{count}} 條",
+      "countsDuplicate": "重複（跳過）{{count}} 條",
+      "countsInvalid": "無效（跳過）{{count}} 條",
+      "invalidSamplesTitle": "無效記錄示例：",
+      "invalidMore": "…等 {{count}} 條無效記錄已跳過",
+      "includeWardrobeLabel": "同時匯入衣櫥擁有狀態（全量覆寫）",
+      "commit": "開始匯入",
+      "cancelCommit": "取消匯入",
+      "cancelled": "已取消匯入；已寫入部分保留，重複匯入可安全補齊",
+      "commitDone": "匯入完成，共寫入 {{count}} 條記錄",
+      "progressLabel": "{{current}} / {{total}}",
+      "exportSection": "匯出資料",
+      "exportPulls": "抽卡記錄",
+      "exportEdits": "手動補錄",
+      "exportPearpal": "Pearpal 手帳",
+      "exportEvo": "進化覆寫",
+      "exportWardrobe": "衣櫥擁有狀態",
+      "exportWishlist": "卡池心願單",
+      "includeWishlistLabel": "同時匯入心願單（全量覆蓋）",
+      "exportButton": "匯出 JSON",
+      "exportDone": "已匯出 {{count}} 條記錄",
+      "exportNothing": "沒有可匯出的內容，請勾選匯出內容或先錄入資料",
+      "dangerSection": "危險操作",
+      "clearButton": "清空全部共鳴資料",
+      "clearTitle": "清空全部共鳴資料",
+      "clearMessage": "將刪除全部共鳴記錄、衣櫥與統計相關資料，且無法復原。是否繼續？",
+      "clearDone": "已清空全部共鳴資料",
+      "snapshotNote": "內建圖鑑與百分位為靜態快照，不會自動更新",
+      "snapshotMeta": "內建圖鑑/百分位為靜態快照（遊戲版本 {{version}} · 圖鑑生成於 {{catalogDate}} · 百分位生成於 {{percentileDate}}），不會自動更新"
+    },
+    "stats": {
+      "emptyTitle": "暫無統計資料",
+      "emptyHint": "先在「共鳴記錄」補錄或在「匯入資料」頁匯入記錄後即可查看",
+      "totalPulls": "總抽取次數",
+      "total5Star": "5★ 部件",
+      "total4Star": "4★ 部件",
+      "avg5StarPulls": "平均出貨（每 5★）",
+      "banners5Star": "限定池抽取次數",
+      "banners4Star": "4★ 限定池抽取次數",
+      "outfits5Star": "已獲 5★ 套裝",
+      "outfits4Star": "已獲 4★ 套裝",
+      "luckTitle": "歐非分析",
+      "luckTier": "檔位 {{tier}} / 6",
+      "luckSnapshotNote": "百分位為社區靜態快照（生成於 {{date}}），不會自動更新，僅供參考",
+      "distributionTitle": "出貨分布",
+      "dist5Star": "5★（按第 N 抽獲得）",
+      "dist4Star": "4★（按第 N 抽獲得）",
+      "activityTitle": "抽取活動（按卡池累計）",
+      "rankingTitle": "按卡池明細",
+      "ranking5Star": "限定池（5★）",
+      "ranking4Star": "4★ 限定池",
+      "rankingEmpty": "暫無可統計的卡池資料",
+      "colBanner": "卡池",
+      "colPulls": "總抽取次數",
+      "colAvg": "平均出貨",
+      "colPercentile": "百分位"
+    },
+    "gate": {
+      "title": "共鳴錄暫停更新",
+      "notice": "由於作者開發精力有限，軟體內的共鳴錄板塊暫停更新。但如有能力的暖媽，也可以透過 PR 的方式繼續更新該板塊的功能。也可以直接在瀏覽器中前往 gongeo.us。",
+      "continue": "仍要繼續",
+      "visit": "前往網頁"
+    }
+  },
+  "syncGallery": {
+    "insight": {
+      "title": "套裝/服裝檢索與檔案統計",
+      "scope": "檢索範圍",
+      "scopeSuits": "套裝",
+      "scopeClothing": "服裝",
+      "queryLabel": "關鍵詞",
+      "queryPlaceholder": "輸入套裝或服裝名",
+      "submit": "檢索",
+      "searching": "檢索中…",
+      "searchIdle": "輸入關鍵詞後檢索",
+      "searchEmpty": "沒有命中",
+      "searchFailed": "檢索失敗",
+      "photoCount": "{{n}} 張",
+      "statsLoading": "統計載入中…",
+      "statsEmpty": "暫無統計",
+      "statsFailed": "統計讀取失敗",
+      "topSuits": "最常穿的套裝",
+      "topClothing": "最常穿的衣服",
+      "backfillFailed": "命中照片回撈失敗，僅顯示文字結果"
+    },
+    "title": "同步圖庫",
+    "subtitle": "來自 NikkiSync 內嵌庫的資產，與本地圖庫互不影響",
+    "loading": "正在讀取同步圖庫…",
+    "toolbar": {
+      "statusTip": "內嵌 NikkiSync Runtime 的執行狀態",
+      "refresh": "重新整理",
+      "scan": "掃描遊戲相簿",
+      "service": "同步服務",
+      "inspiration": "靈感庫",
+      "status": {
+        "ready": "已就緒",
+        "degraded": "未找到遊戲目錄",
+        "off": "未啟動"
+      },
+      "detail": "詳情",
+      "about": "關於 NikkiSync"
+    },
+    "empty": {
+      "title": "還沒有可瀏覽的資產",
+      "linkHint": "未找到 NikkiSync 套件，請在專案根目錄執行 npm run link:nikkisync 後重新啟動應用",
+      "runtimeOff": "內嵌服務未啟動：請點擊工具欄的「同步服務」，在其中開啟 NikkiSync 執行期後重試",
+      "gameRootMissing": "未找到《無限暖暖》安裝目錄，請在設定裡手動選擇後重新掃描",
+      "noAssets": "已完成掃描但沒有照片，可點選「掃描遊戲相簿」重新索引",
+      "retry": "重新載入"
+    },
+    "error": {
+      "bridgeMissing": "未找到 NikkiSync 執行期，請執行 npm run link:nikkisync",
+      "loadFailed": "讀取同步圖庫失敗"
+    },
+    "drawer": {
+      "title": "資產詳情",
+      "basic": "基本資訊",
+      "fields": {
+        "assetId": "資產 ID",
+        "type": "類型",
+        "state": "狀態",
+        "motion": "實況標識",
+        "revision": "修訂號",
+        "gameVersion": "遊戲版本",
+        "resolution": "解析度",
+        "size": "檔案大小",
+        "hash": "內容雜湊",
+        "metadata": "中繼資料",
+        "gameVersionInferred": "（推斷）"
+      },
+      "upstreamTitle": "上游線上參數",
+      "upstreamFallback": "上游參數不可用，已回退本機解密",
+      "upstream": {
+        "focalLength": "焦距",
+        "aperture": "光圈",
+        "exposure": "曝光",
+        "dressingParts": "服裝部件"
+      }
+    },
+    "inspiration": {
+      "title": "靈感庫",
+      "hint": "與手機端同步的分享碼、分類、狀態與參考圖",
+      "new": "新增",
+      "titleLabel": "標題",
+      "notesLabel": "備註",
+      "imageLabel": "參考圖",
+      "imageFailed": "參考圖上傳失敗",
+      "save": "儲存",
+      "cancel": "取消",
+      "saveFailed": "儲存失敗",
+      "loadFailed": "載入失敗",
+      "loading": "載入中…",
+      "empty": "暫無靈感項目",
+      "edit": "編輯",
+      "delete": "刪除",
+      "loadMore": "載入更多",
+      "loadMoreFailed": "載入更多失敗，點擊重試",
+      "searchPlaceholder": "搜尋標題、備註、標籤…",
+      "categoryPlaceholder": "依分類篩選",
+      "statusLabel": "狀態",
+      "statusAll": "全部狀態",
+      "status": {
+        "self": "自搭",
+        "want": "想搭",
+        "reproduced": "已復刻",
+        "tried": "已試穿",
+        "archived": "已封存"
+      },
+      "refresh": "重新整理",
+      "countNote": "共 {{count}} 筆",
+      "tagsLabel": "標籤",
+      "tagsPlaceholder": "逗號分隔，如：染色, 搭配",
+      "categoriesLabel": "分類",
+      "categoriesPlaceholder": "逗號分隔，如：裙裝, 外套",
+      "codeLabel": "分享碼",
+      "codeRecognized": "偵測到分享碼 {{code}}，點擊填入",
+      "filterEmpty": "沒有符合篩選條件的項目"
+    }
+  },
+  "syncService": {
+    "page": {
+      "title": "同步服務"
+    },
+    "service": {
+      "title": "同步服務",
+      "description": "允許區網內的 NikkiSync 行動裝置透過加密連線同步本機媒體庫"
+    },
+    "enable": "啟用同步服務",
+    "enableDesc": "開啟後本機作為同步伺服器執行（HTTPS + WebSocket，預設連接埠 28080）",
+    "autoStart": "軟體啟動時自動啟用同步服務",
+    "autoStartDesc": "開啟後，每次啟動軟體都會自動啟動區域網路同步服務；關閉時需在下方手動開啟。",
+    "status": {
+      "label": "執行狀態",
+      "running": "執行中",
+      "stopped": "已停止",
+      "unavailable": "同步元件未就緒",
+      "address": "伺服器位址",
+      "serverId": "伺服器 ID",
+      "tlsFingerprint": "TLS 指紋",
+      "inspiration": "靈感同步 v1",
+      "inspirationOn": "端點已掛載",
+      "copied": "已複製"
+    },
+    "pairing": {
+      "title": "配對新裝置",
+      "open": "配對新裝置",
+      "hintRunning": "在行動裝置掃碼完成配對；QR 碼 5 分鐘內有效",
+      "hintDisabled": "啟用同步服務後才能配對新裝置",
+      "expiresIn": "有效期",
+      "refresh": "重新產生",
+      "copyContent": "複製配對內容",
+      "loadFailed": "產生配對 QR 碼失敗",
+      "retry": "重試",
+      "altHosts": "備選位址"
+    },
+    "devices": {
+      "title": "已配對裝置",
+      "empty": "尚無已配對裝置",
+      "emptyHint": "在行動裝置掃描配對 QR 碼完成配對",
+      "lastSeen": "最近活躍",
+      "never": "從未連線",
+      "revoke": "撤銷",
+      "revokeConfirmTitle": "撤銷裝置",
+      "revokeConfirmMessage": "撤銷後「{{name}}」將無法再同步本機媒體庫，需要重新配對。確定撤銷？",
+      "revokeConfirm": "撤銷裝置",
+      "revoked": "裝置已撤銷"
+    },
+    "gallerySource": "圖庫資料來源使用 NikkiSync 資產庫",
+    "gallerySourceDesc": "關閉時讀取本機 media_files（預設）；開啟後圖庫改讀內嵌 NikkiSync Runtime 的 assets，並隱含啟用執行期與一次掃描",
+    "gallerySourceApplied": "圖庫資料來源已切換為 {{source}}",
+    "metadata": {
+      "enable": "解析穿搭與拍攝參數",
+      "enableDesc": "掃描完成後，由上游 NikkiSync 解析器補齊同步圖庫的拍攝參數（焦距、光圈、曝光、濾鏡強度等）。需重啟應用程式後生效。",
+      "disclosure": "開啟後會將照片 UID 與照片內嵌的參數信封傳送至第三方服務 nuan5.pro 以換取解碼結果；返回內容寫入本機同步資料庫，並會隨區域網路同步下发給已配對裝置。套裝與服裝搜尋仍依賴本機字典，本開關不涵蓋該部分。"
+    },
+    "startupStages": {
+      "label": "啟動階段",
+      "stage": {
+        "scanner": "掃描器",
+        "runtimeReady": "執行階段就緒",
+        "lanListen": "區域網路監聽",
+        "cachedMetadata": "快取中繼資料升級"
+      }
+    },
+    "consent": {
+      "title": "線上參數解析說明",
+      "endpoint": "服務端點",
+      "policyVersion": "策略版本",
+      "fields": "外送內容",
+      "enable": "同意傳送照片參數",
+      "enableDesc": "未同意時不會向第三方傳送任何內容；同意後按上方清單外送，用於換取穿搭與拍攝參數解析結果。",
+      "revokeNote": "關閉同意立即撤回授權並中止在途請求；已寫入本機同步資料庫的歷史結果不受影響。"
+    },
+    "diagnostics": {
+      "title": "連線診斷",
+      "bindAddress": "綁定位址",
+      "port": "連接埠",
+      "secure": "加密",
+      "secureOn": "HTTPS（TLS）",
+      "secureOff": "未監聽",
+      "tlsTail": "TLS 指紋（尾 8 位）",
+      "devices": "已配對裝置數",
+      "altHosts": "備選位址",
+      "lastError": "最近錯誤",
+      "lastScan": "上次掃描",
+      "lastScanObserved": "觀察",
+      "lastScanAccepted": "收錄",
+      "lastScanIgnored": "忽略",
+      "lastScanCreated": "新建",
+      "lastScanUpdated": "更新",
+      "lastScanDeleted": "刪除",
+      "lastScanErrors": "錯誤"
+    },
+    "extraDirectories": {
+      "title": "額外照片目錄",
+      "scopeNote": "為同步資料庫掃描器追加照片目錄；僅作用於 NikkiSync 同步資料庫，不影響本機圖庫自有掃描目錄。",
+      "empty": "暫無額外目錄",
+      "emptyHint": "新增其他位置的照片目錄，納入同步資料庫掃描",
+      "add": "新增目錄",
+      "remove": "移除目錄",
+      "confirmAdd": "確認新增",
+      "cancelAdd": "取消",
+      "rescan": "重新掃描",
+      "proposalSummary": "識別到 {{images}} 張照片 / {{videos}} 個影片",
+      "addSpinning": "新增旋轉吧大喵目錄",
+      "markSpinning": "標為旋轉吧大喵",
+      "unmarkSpinning": "取消旋轉吧大喵標記",
+      "sourceSpinning": "旋轉吧大喵",
+      "sourceOther": "其他來源",
+      "sourceUpdated": "目錄來源已更新",
+      "typedPlaceholder": "或手動輸入目錄路徑",
+      "inspectTyped": "預檢並新增",
+      "selectionExpired": "選擇結果已過期，請重新選擇目錄"
+    },
+    "syncAccounts": {
+      "title": "同步帳號",
+      "scopeNote": "選擇要同步到手機的帳號；全部不勾選將暫不同步照片。",
+      "all": "同步全部帳號",
+      "empty": "暫無帳號分組",
+      "emptyHint": "同步庫掃描到照片後，這裡會按 UID 列出帳號",
+      "unknownUid": "未識別 UID 的照片",
+      "spinningMomo": "旋轉吧大喵",
+      "uidLabel": "UID {{uid}}",
+      "count": "{{count}} 張照片",
+      "samples": "樣例縮圖",
+      "save": "儲存選擇",
+      "saving": "儲存中…",
+      "saved": "帳號選擇已儲存",
+      "saveFailed": "儲存失敗，請重試",
+      "loadFailed": "帳號清單更新失敗",
+      "previewEmpty": "暫無樣例"
+    },
+    "organizer": {
+      "title": "整理佇列",
+      "toggle": "整理佇列（批次刪除）",
+      "toggleDesc": "開啟後，手機端發起的刪除請求才可經本機批准執行；刪除由手機與電腦雙重確認，檔案移入 Windows 系統資源回收筒、可復原。",
+      "empty": "暫無待整理刪除項",
+      "emptyHint": "手機端發起刪除請求後將出現在這裡",
+      "unavailable": "整理佇列不可用",
+      "unavailableHint": "同步元件未就緒或工作階段未裝配，稍後自動重試",
+      "state": {
+        "preparing": "準備中",
+        "pending": "等待電腦確認",
+        "confirming": "等待手機核對",
+        "queued": "已排入佇列",
+        "checking": "正在核對檔案",
+        "executing": "正在移入資源回收筒",
+        "recycled": "已移入資源回收筒",
+        "failed": "失敗",
+        "changed": "檔案已變更",
+        "cancelled": "已取消",
+        "rejected": "已拒絕"
+      },
+      "filesCount": "{{count}} 個檔案",
+      "online": "手機線上",
+      "offline": "手機離線",
+      "approve": "批准",
+      "reject": "拒絕",
+      "approveAll": "全部批准",
+      "confirmTitle": "確認移入資源回收筒",
+      "confirmBody": "將把 {{count}} 個檔案移入 Windows 系統資源回收筒（可從資源回收筒復原）。確認繼續？",
+      "confirmAction": "確認移入資源回收筒",
+      "cancel": "取消"
+    },
+    "photoDirectories": {
+      "title": "照片目錄",
+      "description": "自訂同步圖庫的照片來源根目錄（遊戲安裝根或其父目錄）；留空時自動探索。儲存後會當場重建同步庫並重新掃描，無需重啟。",
+      "currentLabel": "目前照片目錄",
+      "defaultValue": "預設（自動探索遊戲目錄）",
+      "inputPlaceholder": "輸入或瀏覽選擇本機目錄",
+      "browse": "瀏覽…",
+      "save": "儲存",
+      "reset": "恢復預設",
+      "saved": "照片目錄已儲存並立即生效",
+      "savedDeferred": "設定已儲存，但未能立即生效，重啟應用後生效",
+      "applyFailedInstallRoot": "該目錄不是有效的遊戲安裝根，已儲存但無法生效；請改選遊戲安裝目錄，或用「額外照片目錄」新增照片資料夾",
+      "notWritable": "目錄不可寫入：掃描讀取不受影響，但無法寫入該目錄",
+      "resetDone": "已還原預設照片目錄並立即生效",
+      "restartTitle": "重新啟動應用程式",
+      "restartMessage": "照片目錄將在下次啟動時生效，是否立即重新啟動？",
+      "restartNow": "立即重新啟動",
+      "restartLater": "稍後再說",
+      "invalidEmpty": "請先輸入或選擇目錄路徑",
+      "invalidAbsolute": "請輸入絕對路徑（如 D:\\Photos）"
+    },
+    "pc": {
+      "title": "PC 端能力",
+      "description": "本機控制頁與微信相簿（上游 NikkiSync PC 端）",
+      "openDesktop": "開啟本機控制頁",
+      "wechatStart": "啟動微信相簿",
+      "wechatStop": "停止微信相簿",
+      "wechatStatus": "微信相簿狀態：{{state}}",
+      "unavailable": "PC 端能力未就緒"
+    },
+    "shell": {
+      "title": "Windows 外殼能力",
+      "description": "上游 PC 端外殼能力，全部預設關閉；開啟前請確認來源可信。",
+      "icon": {
+        "title": "圖示包簽章增量",
+        "check": "檢查更新",
+        "current": "目前圖示包"
+      },
+      "program": {
+        "title": "程式差分更新",
+        "check": "檢查更新",
+        "notes": "更新說明"
+      },
+      "support": {
+        "title": "匿名診斷提交",
+        "submit": "提交診斷"
+      },
+      "network": {
+        "repair": "修復網路衝突",
+        "hotspot": "臨時熱點"
+      },
+      "toggle": {
+        "iconUpdate": "圖示包簽章增量",
+        "programUpdate": "程式差分更新",
+        "tray": "托盤常駐",
+        "support": "匿名診斷提交",
+        "networkRepair": "網路衝突修復",
+        "hotspot": "臨時熱點"
+      },
+      "status": {
+        "disabled": "功能未啟用",
+        "unavailable": "功能不可用",
+        "confirmation-required": "需要二次確認",
+        "failed": "操作失敗",
+        "submitted": "已提交",
+        "invalid-receipt": "回執無效",
+        "toggled": "已切換",
+        "unsupported-action": "不支援的操作",
+        "staged": "已暫存",
+        "error": "發生錯誤"
+      },
+      "event": {
+        "checking": "正在檢查…",
+        "downloading": "正在下載…",
+        "staged": "已暫存",
+        "rolled-back": "已回滾"
+      }
+    }
+  },
+  "shareCard": {
+    "title": "產生分享圖",
+    "generate": "產生分享圖",
+    "save": "儲存",
+    "cancel": "取消",
+    "close": "關閉",
+    "savedCount": "已儲存 {{count}} 張",
+    "progress": "正在產生第 {{current}} / {{total}} 張…",
+    "missingIcons": "{{count}} 個部件圖示暫時不可用",
+    "motionUnsupported": "實況照片本階段不支援產生分享圖",
+    "noParams": "未讀取到拍攝參數，分享圖將以破折號佔位",
+    "errorGenerate": "產生分享圖失敗",
+    "errorCancelled": "已取消產生",
+    "errorSave": "儲存分享圖失敗",
+    "card": {
+      "brand": "",
+      "fallbackTitle": "",
+      "outfitHeading": "",
+      "parameterHeading": "",
+      "iconMissing": "",
+      "categoryBadge": "",
+      "noOutfit": "",
+      "footer": "",
+      "labelFocalLength": "",
+      "labelAperture": "",
+      "labelVignette": "",
+      "labelBloom": "",
+      "labelBloomRange": "",
+      "labelBrightness": "",
+      "labelExposure": "",
+      "labelContrast": "",
+      "labelSaturation": "",
+      "labelNaturalSaturation": "",
+      "labelHighlights": "",
+      "labelShadows": "",
+      "labelRotation": "",
+      "labelDepthOfField": "",
+      "labelAction": "",
+      "labelLighting": "",
+      "labelFilter": "",
+      "labelLocation": ""
+    }
+  },
+  "locationMap": {
+    "title": "拍攝地點",
+    "clickToView": "點擊定位到地圖",
+    "loading": "地圖載入中",
+    "outdatedVersion": "2.9 版本及之前的圖片暫不支援查看拍攝地點",
+    "lackData": "資料缺失",
+    "notReady": "參考資料尚未就緒",
+    "noTiles": "暫無地圖資料",
+    "lackWorldMap": "該地點暫不支援查看地圖",
+    "outsideBounds": "拍攝點超出地圖範圍"
+  },
+  "syncConsole": {
+    "nav": {
+      "connect": "手機連線",
+      "settings": "同步設定",
+      "organizer": "最近刪除",
+      "inspiration": "靈感庫",
+      "about": "關於"
+    },
+    "heading": {
+      "connect": {
+        "title": "暖暖相簿",
+        "subtitle": "電腦裡的風景與穿搭，在手機上慢慢欣賞。"
+      },
+      "settings": {
+        "title": "同步設定",
+        "subtitle": "管理這台電腦的連線與啟動偏好。"
+      },
+      "organizer": {
+        "title": "最近刪除",
+        "subtitle": "核對手機整理的照片，確認後移入電腦回收站。"
+      },
+      "inspiration": {
+        "title": "靈感庫",
+        "subtitle": "收藏喜歡的染色碼、搭配碼和穿搭參考圖。",
+        "cardTitle": "穿搭靈感庫",
+        "cardDescription": "收藏染色碼、搭配碼和參考圖。手機離線時可先記錄，連接後同步。"
+      },
+      "about": {
+        "title": "關於",
+        "subtitle": "版本、更新與專案儲存庫。"
+      }
+    },
+    "connect": {
+      "stats": {
+        "label": "資產總覽",
+        "assetsUnit": "項資產",
+        "devicesUnit": "台已配對裝置",
+        "caption": "資料來自同步庫觀測，隨掃描與配對即時更新",
+        "unavailable": "資產總覽不可用（同步元件未就緒或通道失敗）"
+      },
+      "firstRun": {
+        "hint": "首次配對：用 NikkiSync 行動端掃描下方 QR 碼"
+      },
+      "android": {
+        "title": "Android 用戶端",
+        "description": "在手機上安裝 NikkiSync Android 端，掃碼即可配對同步",
+        "paired": "已有配對裝置",
+        "pairedHint": "換機或重裝後可重新產生 QR 碼配對",
+        "newQrNote": "服務執行中可隨時產生新的配對 QR 碼（5 分鐘內有效）",
+        "newQr": "產生新 QR 碼",
+        "download": "下載 Android APK",
+        "export": "匯出診斷包",
+        "exportNote": "連線異常時可匯出診斷包，隨回饋附上以便排查",
+        "stepInstall": "下載並安裝 NikkiSync Android 安裝包",
+        "stepPair": "用 App 掃描電腦端配對碼",
+        "stepBrowse": "在同一 Wi-Fi 下瀏覽與保存原圖"
+      },
+      "guide": {
+        "title": "首次使用引導",
+        "summary": "三步驟完成手機連線",
+        "step1Title": "第一步：安裝行動端",
+        "step1Body": "從夸克網盤或百度網盤下載 NikkiSync Android 安裝包並安裝。",
+        "step2Title": "第二步：啟用同步服務並配對",
+        "step2Body": "在上方開啟同步服務，用手機掃描配對 QR 碼完成配對。",
+        "step3Title": "第三步：檢查網路與掃描設定",
+        "step3Body": "確認本地網路權限已授權、照片目錄與掃描設定符合預期。",
+        "quark": "夸克網盤下載",
+        "baidu": "百度網盤下載",
+        "openNetwork": "前往網路權限",
+        "openScan": "前往掃描與解析設定"
+      },
+      "privacyNote": "照片與參數僅在本機與已配對裝置之間的區域網路內傳輸，不經過雲端；線上參數解析為可選功能，開啟前會單獨徵求同意。",
+      "selfCheck": {
+        "title": "連線自查",
+        "connectionTitle": "手機連不上？",
+        "serviceLabel": "服務狀態",
+        "serviceUnavailable": "同步元件未裝配",
+        "serviceOnline": "服務執行中",
+        "serviceOffline": "服務已停止",
+        "connectionStep1": "確認手機與電腦在同一區域網路，且同步服務已啟用。",
+        "connectionStep2": "檢查 Windows 防火牆是否放行本應用（可用下方「檢查連線權限」）。",
+        "connectionStep3": "仍失敗時匯出診斷包，檢視最近錯誤與綁定位址。",
+        "openNetwork": "檢查連線權限",
+        "metadataTitle": "照片參數讀取不到？",
+        "metadataStep1": "確認照片目錄已納入掃描，且掃描已完成。",
+        "metadataStep2": "線上參數解析預設關閉，需在同步設定中開啟並同意披露條款。",
+        "metadataStep3": "本地解碼內建於同步元件，無需額外安裝。",
+        "openScan": "檢查掃描與解析設定"
+      },
+      "section": {
+        "title": "連接到手機",
+        "networkHint": "電腦和手機需連接同一 Wi-Fi"
+      },
+      "wechat": {
+        "title": "微信小程式",
+        "description": "微信掃碼，瀏覽相簿，保存照片與影片。",
+        "entrySummary": "首次使用？微信掃碼開啟小程式",
+        "entryAlt": "大喵相機助手微信小程式碼",
+        "entryHint": "先用微信掃一掃開啟小程式，再掃描下方按鈕生成的電腦連接碼。下次可從微信「最近使用的小程式」進入。",
+        "platforms": "iPhone · Android",
+        "step1": "用微信掃描上方小程式碼",
+        "step2": "在小程式內掃碼連接電腦",
+        "step3": "挑選照片，保存原圖到手機",
+        "note": "照片與影片分別保存 · 連接碼 10 分鐘內有效"
+      }
+    },
+    "settings": {
+      "connection": {
+        "title": "連線資訊",
+        "address": "連線位址",
+        "addressUnknown": "服務未執行"
+      },
+      "static": {
+        "albumUpdate": "相簿更新",
+        "albumUpdateValue": "自動收錄新照片",
+        "tray": "關閉視窗後",
+        "trayValue": "在托盤繼續執行"
+      },
+      "startup": {
+        "title": "啟動偏好",
+        "launchAtLogin": "開機時自動啟動喵星圖",
+        "launchAtLoginDesc": "登入 Windows 後自動啟動喵星圖；同步服務是否自動啟用由上方開關單獨控制。"
+      },
+      "legal": {
+        "title": "法律條款",
+        "privacy": "隱私政策",
+        "terms": "使用者協議",
+        "services": "服務條款",
+        "unavailable": "PC 服務未就緒，暫無法開啟條款"
+      },
+      "network": {
+        "title": "本地網路權限",
+        "description": "為同步服務新增 Windows 防火牆輸入規則，讓手機可以連入本機。",
+        "disabled": "未啟用「網路衝突修復」開關，啟用後方可管理本地網路權限。",
+        "enableJump": "去開啟",
+        "unavailable": "目前構建暫不可用：主行程未落地網路權限通道。",
+        "authorize": "允許手機連線",
+        "revoke": "撤銷目前服務的網路授權",
+        "note": "授權僅為本應用新增防火牆規則；撤銷後手機將無法連入，需重新授權。",
+        "conflictTitle": "網路衝突檢查",
+        "conflictDesc": "檢查其他軟體遺留的防火牆規則是否與同步服務衝突，並可一鍵修復。",
+        "inspect": "重新檢查",
+        "repair": "一鍵檢查並修復",
+        "restore": "撤銷上次修復",
+        "conflictsFound": "發現 {{count}} 條衝突規則",
+        "noConflicts": "未發現衝突規則",
+        "conflictNote": "修復前會記錄原始規則，可隨時撤銷；僅處理與本應用相關的衝突。",
+        "status": {
+          "authorized": "已新增本地網路權限",
+          "revoked": "已撤銷網路授權",
+          "present": "防火牆規則已存在",
+          "absent": "尚未授權",
+          "disabled": "功能未啟用",
+          "elevation-declined": "已取消管理員提權",
+          "failed": "操作失敗",
+          "ok": "檢查完成",
+          "repaired": "修復完成",
+          "restored": "已撤銷上次修復",
+          "nothing-to-restore": "沒有可撤銷的修復記錄"
+        }
+      },
+      "hotspot": {
+        "title": "臨時熱點",
+        "description": "沒有可用區域網路時，用本機 Windows 行動熱點臨時組網供手機連線。",
+        "disabled": "未啟用「臨時熱點」開關，啟用後方可使用臨時組網。",
+        "unavailable": "目前構建暫不可用：主行程未落地熱點控制通道。",
+        "start": "開啟臨時熱點",
+        "stop": "結束臨時組網",
+        "openSettings": "開啟系統熱點設定",
+        "ssid": "熱點名稱（SSID）",
+        "password": "熱點密碼",
+        "hide": "隱藏",
+        "reveal": "顯示",
+        "note": "僅本應用開啟的熱點可由本應用結束；密碼預設遮罩，注意肩屏防窺。",
+        "status": {
+          "started": "熱點已開啟",
+          "stopped": "熱點已結束",
+          "unchanged": "熱點狀態未變化",
+          "disabled": "功能未啟用",
+          "failed": "操作失敗"
+        }
+      }
+    },
+    "organizer": {
+      "batchResult": "已批准 {{approved}} 項，跳過 {{skipped}} 項",
+      "openRecycleBin": "開啟最近刪除",
+      "batchFailed": "批量批准失敗，請重試"
+    },
+    "about": {
+      "version": {
+        "title": "版本資訊",
+        "tagline": "NikkiSync —— 暖暖相簿同步元件（上游移植）",
+        "host": "宿主版本",
+        "aligned": "上游對齊版本",
+        "commit": "對齊提交",
+        "author": "上游作者：ToStardust（大喵相機助手）",
+        "attribution": "照片參數解碼元件署名：RanAxro / Nikki Albums（nikki_albums）"
+      },
+      "download": {
+        "title": "下載與更新",
+        "networkHint": "以下連結指向 NikkiSync 上游發布管道，下載與安裝由上游負責。",
+        "cnb": "CNB 測試版",
+        "cnbNote": "上游 CI 構建的 Android 測試包（APK 直鏈）。",
+        "quark": "夸克網盤",
+        "quarkNote": "上游維護的夸克網盤分流，含 Android 安裝包。",
+        "baidu": "百度網盤",
+        "baiduNote": "上游維護的百度網盤分流，含 Android 安裝包。",
+        "github": "GitHub Releases",
+        "githubNote": "上游 GitHub 發布頁（PC 端與源碼）。"
+      },
+      "update": {
+        "unavailable": "更新通道不可用",
+        "started": "已發起更新檢查",
+        "check": "檢查更新",
+        "note": "使用宿主應用內更新通道檢查新版本。"
+      },
+      "feedback": {
+        "title": "診斷與回饋",
+        "exportNote": "匯出本應用診斷日誌壓縮包，回饋問題時附上可加快排查。",
+        "support": "傳送診斷",
+        "supportNote": "需先在同步設定開啟「匿名診斷提交」；目前構建未裝配提交通道，按鈕暫不可用。"
+      },
+      "repos": {
+        "title": "專案倉庫與來源",
+        "momo": "大喵相機助手 · NikkiSync",
+        "nuannuanStudio": "暖暖照相館",
+        "nikkiAlbums": "RanAxro · Nikki Albums",
+        "meowStarMap": "喵星圖 · MeowStarMap",
+        "nuan5": "NUAN5.PRO · 線上參數解析",
+        "gongeo": "暖暖共鳴錄 · gongeo.us",
+        "nikkiAlbumsNote": "照片參數解碼元件的來源倉庫。",
+        "meowStarMapNote": "本應用倉庫：同步控制台的宿主。",
+        "nuan5Note": "線上參數解析服務端點來源。",
+        "gongeoNote": "共鳴錄資料與服飾目錄來源。"
+      }
+    },
+    "statusBar": {
+      "unavailable": "目前構建不可用",
+      "restartSuccess": "同步服務已重啟",
+      "restartFailed": "重啟同步服務失敗",
+      "version": "宿主版本",
+      "aligned": "上游對齊",
+      "restart": "重啟同步服務",
+      "export": "匯出診斷包",
+      "exported": "診斷包已匯出：{{path}}",
+      "exportFailed": "匯出診斷包失敗",
+      "recoveryHint": "同步服務已停止。資料與配對紀錄仍保留；重新啟動服務即可繼續。"
+    },
+    "shell": {
+      "brandName": "大喵相機助手",
+      "brandLatin": "Momo Camera",
+      "brandAlt": "大喵相機助手",
+      "navAria": "主導覽",
+      "footerCompat": "Windows 用戶端 · 僅需 App",
+      "footerDisclaimer": "無限暖暖 · 非官方攝影助手"
+    },
+    "status": {
+      "running": "同步服務執行中",
+      "stopped": "同步服務已停止",
+      "unavailable": "同步元件未就緒"
+    }
+  }
+}

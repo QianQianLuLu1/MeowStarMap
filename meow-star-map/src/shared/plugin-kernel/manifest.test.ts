@@ -1,0 +1,159 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import {
+  isCoreSlotId,
+  pluginManifestSchema,
+  satisfiesEngine,
+  validateManifest
+} from './manifest'
+
+describe('validateManifest', () => {
+  const valid = {
+    name: 'meow-star-map.core-ui',
+    version: '0.1.0',
+    kind: 'core-ui',
+    type: 'renderer',
+    engines: { meowStarMap: '^0.1.0' },
+    slots: ['page', 'sidebar.entry']
+  }
+
+  it('接受合法清单并填充默认值', () => {
+    const manifest = validateManifest(valid)
+    expect(manifest.slots).toEqual(['page', 'sidebar.entry'])
+    expect(manifest.permissions).toEqual([])
+  })
+
+  it('拒绝非法插件名', () => {
+    expect(() => validateManifest({ ...valid, name: 'Bad_Name' })).toThrow()
+    expect(() => validateManifest({ ...valid, name: 'ab' })).toThrow()
+  })
+
+  it('拒绝非 x.y.z 版本', () => {
+    expect(() => validateManifest({ ...valid, version: '1.0' })).toThrow()
+  })
+
+  it('接受预留签名字段（v0.1 仅保留不校验）', () => {
+    const manifest = validateManifest({
+      ...valid,
+      signatures: { author: 'author-sig', marketplace: 'market-sig' }
+    })
+    expect(manifest.signatures).toEqual({ author: 'author-sig', marketplace: 'market-sig' })
+  })
+
+  it('拒绝非法签名字段', () => {
+    expect(() => validateManifest({ ...valid, signatures: { author: 1 } })).toThrow()
+    expect(() => validateManifest({ ...valid, signatures: { extra: 'x' } })).toThrow()
+    expect(() => validateManifest({ ...valid, signatures: 'sig' })).toThrow()
+  })
+
+  it('接受可选仓库地址并校验 URL', () => {
+    const manifest = validateManifest({
+      ...valid,
+      repository: 'https://github.com/example/meow-star-map-plugin'
+    })
+    expect(manifest.repository).toBe('https://github.com/example/meow-star-map-plugin')
+    expect(() => validateManifest({ ...valid, repository: 'not-a-url' })).toThrow()
+  })
+
+  it('拒绝未知字段（strict）', () => {
+    expect(() => validateManifest({ ...valid, extra: true })).toThrow()
+  })
+
+  it('拒绝非法插槽', () => {
+    expect(() => validateManifest({ ...valid, slots: ['page', 'not-a-slot'] })).toThrow()
+  })
+
+  it('拒绝非法引擎约束形式', () => {
+    expect(() => validateManifest({ ...valid, engines: { meowStarMap: '>=0.1.0' } })).toThrow()
+  })
+
+  it('schema 可复用（parse 不修改入参）', () => {
+    const copy = { ...valid, slots: [...valid.slots] }
+    pluginManifestSchema.parse(copy)
+    expect(copy).toEqual(valid)
+  })
+})
+
+describe('updateProviders', () => {
+  const base = {
+    name: 'meow-star-map.custom-source',
+    version: '0.1.0',
+    kind: 'extension',
+    type: 'renderer',
+    engines: { meowStarMap: '^0.1.0' },
+    slots: []
+  }
+  const withProviders = (updateProviders: unknown) =>
+    validateManifest({ ...base, updateProviders })
+
+  it('接受固定 feedUrl，configurable 默认 false', () => {
+    const manifest = withProviders([
+      { id: 'github', label: 'GitHub', feedUrl: 'https://example.com/latest.yml' }
+    ])
+    expect(manifest.updateProviders?.[0]).toMatchObject({
+      id: 'github',
+      feedUrl: 'https://example.com/latest.yml',
+      configurable: false
+    })
+  })
+
+  it('允许 configurable 源不声明地址', () => {
+    const manifest = withProviders([{ id: 'custom', label: '自定义', configurable: true }])
+    expect(manifest.updateProviders?.[0]).toMatchObject({ id: 'custom', configurable: true })
+  })
+
+  it('既无 feedUrl 又非 configurable 时拒绝', () => {
+    expect(() => withProviders([{ id: 'custom', label: '自定义' }])).toThrow()
+  })
+
+  it('拒绝 http 地址与内置 id', () => {
+    expect(() =>
+      withProviders([{ id: 'github', label: 'GitHub', feedUrl: 'http://example.com/latest.yml' }])
+    ).toThrow()
+    expect(() =>
+      withProviders([{ id: 'atomgit', label: '冒名', configurable: true }])
+    ).toThrow()
+  })
+})
+
+describe('satisfiesEngine', () => {
+  it('^ 约束：同主版本且不低于', () => {
+    expect(satisfiesEngine('^0.1.0', '0.1.0')).toBe(true)
+    expect(satisfiesEngine('^0.1.0', '0.1.5')).toBe(true)
+    expect(satisfiesEngine('^0.1.0', '0.2.0')).toBe(false)
+    expect(satisfiesEngine('^1.2.3', '1.3.0')).toBe(true)
+    expect(satisfiesEngine('^1.2.3', '2.0.0')).toBe(false)
+  })
+
+  it('^0.x 按 semver 锁次版本', () => {
+    expect(satisfiesEngine('^0.2.0', '0.2.5')).toBe(true)
+    expect(satisfiesEngine('^0.2.0', '0.3.0')).toBe(false)
+    expect(satisfiesEngine('^0.0.3', '0.0.3')).toBe(true)
+    expect(satisfiesEngine('^0.0.3', '0.0.4')).toBe(false)
+  })
+
+  it('精确约束：完全相等', () => {
+    expect(satisfiesEngine('1.2.3', '1.2.3')).toBe(true)
+    expect(satisfiesEngine('1.2.3', '1.2.4')).toBe(false)
+  })
+})
+
+describe('isCoreSlotId', () => {
+  it('识别 core: 前缀', () => {
+    expect(isCoreSlotId('core:gallery')).toBe(true)
+    expect(isCoreSlotId('extension:demo')).toBe(false)
+  })
+})
+
+describe('插件开发示例工程', () => {
+  it('hello-plugin 清单通过严格校验，且覆盖页面/侧边栏/图库视图', () => {
+    const file = fileURLToPath(
+      new URL('../../../examples/hello-plugin/manifest.json', import.meta.url)
+    )
+    const manifest = validateManifest(JSON.parse(readFileSync(file, 'utf8')))
+    expect(manifest.name).toBe('com.example.hello')
+    expect(manifest.kind).toBe('extension')
+    expect(manifest.slots).toEqual(['page', 'sidebar.entry', 'gallery.view'])
+  })
+})

@@ -1,37 +1,39 @@
+#!/bin/sh
 # ============================================================
-# commit-msg 钩子
-# 钩子职责：校验提交信息是否符合 Conventional Commits 规范
-# 配置文件：commitlint.config.cjs
+# commit-msg 钩子：Conventional Commits 校验（零依赖实现）
+#
+# 根目录已无 node_modules，故不再经 commitlint 校验，改为等价的 POSIX 正则。
+# 规则与 legacy/commitlint.config.cjs 保持同一 type 集合。
 # 模板文件：.gitmessage（通过 git config commit.template 启用）
-# 失败处理：校验失败即阻止提交，输出错误详情
-# 详见：docs/CODING_CONVENTIONS.md「校验与提交」节与 .gitmessage 模板
 # ============================================================
 
-# Windows 环境下 commit-msg 文件路径作为 $1 传入
-# 使用 npx 调用本地安装的 commitlint
-npx --no-install commitlint --edit "$1" || (
-  echo ""
-  echo "================================================"
-  echo " [commit-msg] 提交信息不符合 Conventional Commits 规范"
-  echo ""
-  echo " 正确格式：<type>(<scope>): <subject>"
-  echo ""
-  echo " type 可选值："
-  echo "   feat / fix / docs / style / refactor / perf"
-  echo "   test / build / ci / chore / revert / i18n / release"
-  echo ""
-  echo " scope 推荐值："
-  echo "   main / renderer / shared / scanner / ipc / db / editor"
-  echo "   gallery / video / share / watermark / i18n / theme"
-  echo "   comments / deps / config"
-  echo ""
-  echo " 示例："
-  echo "   feat(scanner): 新增 Epic 游戏目录自动检测"
-  echo "   fix(db): 修复扫描完成后未触发 scanner:complete 事件"
-  echo "   chore(comments): 清理 src/main/services 冗余注释"
-  echo ""
-  echo " 详见：docs/CODING_CONVENTIONS.md「校验与提交」节 / .gitmessage 模板"
-  echo " 或使用交互式提交：npm run commit"
-  echo "================================================"
-  exit 1
-)
+MSG_FILE="$1"
+FIRST_LINE=$(head -n 1 "$MSG_FILE")
+
+# 放过 git 自动生成的合并/回滚/修复提交
+case "$FIRST_LINE" in
+  "Merge "* | "Revert "* | "fixup! "* | "squash! "*) exit 0 ;;
+esac
+
+PATTERN='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert|i18n|release)(\([a-z0-9._/-]+\))?!?: .+'
+
+if echo "$FIRST_LINE" | grep -Eq "$PATTERN"; then
+  exit 0
+fi
+
+echo ""
+echo "================================================"
+echo " [commit-msg] 提交信息不符合 Conventional Commits 规范"
+echo ""
+echo " 正确格式：<type>(<scope>): <subject>"
+echo ""
+echo " type 可选值："
+echo "   feat / fix / docs / style / refactor / perf"
+echo "   test / build / ci / chore / revert / i18n / release"
+echo ""
+echo " 示例："
+echo "   feat(admin): 新增上报记录分页查询接口"
+echo "   fix(client): 修复插件心跳超时未触发弹窗"
+echo "   chore(repo): 仓库重组为 monorepo 三目录结构"
+echo "================================================"
+exit 1

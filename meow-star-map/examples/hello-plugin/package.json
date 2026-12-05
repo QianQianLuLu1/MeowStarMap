@@ -1,0 +1,18 @@
+{
+  "name": "msm-plugin-hello",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "喵星图插件开发示例项目（Hello Plugin）",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "pack": "npm run build && node scripts/pack.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

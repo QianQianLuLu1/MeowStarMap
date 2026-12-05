@@ -1,0 +1,45 @@
+import { IconScan } from '@shared/plugin-ui/icons'
+import type { GalleryViewProps } from '@shared/plugin-sdk'
+import { MediaCard } from './MediaCard'
+import { VirtualGrid } from './VirtualGrid'
+
+/** 内置默认图库视图：行虚拟化正方形网格 */
+export function GridGalleryView({
+  files,
+  onOpen,
+  onToggleFavorite,
+  onLoadMore,
+  loadingMore,
+  selection
+}: GalleryViewProps) {
+  if (files.length === 0) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 text-ink-3">
+        <IconScan size={40} />
+        <p className="text-sm">图库为空</p>
+        <p className="text-xs">点击上方「扫描」从游戏目录导入照片与视频</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <VirtualGrid
+        items={files}
+        onNearEnd={onLoadMore}
+        renderItem={(file, size) => (
+          <MediaCard
+            file={file}
+            size={size}
+            selectable={selection?.enabled === true}
+            selected={selection?.enabled === true && selection.selectedIds.includes(file.id)}
+            onOpen={() => onOpen(file)}
+            onToggleFavorite={() => onToggleFavorite(file)}
+            onToggleSelect={selection ? () => selection.onToggle(file.id) : undefined}
+          />
+        )}
+      />
+      {loadingMore && <div className="py-2 text-center text-xs text-ink-3">加载更多…</div>}
+    </div>
+  )
+}

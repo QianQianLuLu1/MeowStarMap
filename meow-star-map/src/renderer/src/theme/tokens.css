@@ -1,0 +1,375 @@
+/* ============================================
+   设计令牌（默认：简约浅色）
+   与旧版 CSS 变量口径一致；主题通过 html[data-theme=*] 覆写。
+   ============================================ */
+
+:root {
+  color-scheme: light;
+
+  --bg-primary: #f3eef8;
+  --bg-secondary: rgba(255, 255, 255, 0.72);
+  --bg-tertiary: #ffffff;
+  --text-primary: #141417;
+  --text-secondary: #6b6b72;
+  --text-tertiary: #9c9ca3;
+  --accent: #0078d4;
+  --accent-light: #60cdff;
+  --accent-deep: #005a9e;
+  --accent-soft: rgba(0, 120, 212, 0.12);
+  --divider: rgba(20, 20, 23, 0.07);
+  --hover-bg: rgba(20, 20, 23, 0.05);
+  --hover-bg-strong: rgba(20, 20, 23, 0.09);
+
+  --surface-glass: linear-gradient(160deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.55));
+  --surface-glass-strong: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.92),
+    rgba(255, 255, 255, 0.72)
+  );
+  --border-subtle: rgba(20, 20, 23, 0.06);
+  --border-strong: rgba(20, 20, 23, 0.12);
+  --focus-ring: 0 0 0 3px rgba(0, 120, 212, 0.18);
+  --selection-halo: rgba(0, 120, 212, 0.38);
+
+  --overlay-bg: rgba(0, 0, 0, 0.4);
+  --overlay-bg-medium: rgba(0, 0, 0, 0.5);
+  --overlay-bg-strong: rgba(0, 0, 0, 0.6);
+
+  --shadow-xs: 0 1px 2px rgba(17, 17, 20, 0.05);
+  --shadow-sm: 0 1px 2px rgba(17, 17, 20, 0.04), 0 4px 14px rgba(17, 17, 20, 0.06);
+  --shadow-md: 0 2px 6px rgba(17, 17, 20, 0.05), 0 12px 32px rgba(17, 17, 20, 0.09);
+  --shadow-lg: 0 4px 12px rgba(17, 17, 20, 0.06), 0 24px 56px rgba(17, 17, 20, 0.12);
+  --shadow-xl: 0 8px 24px rgba(17, 17, 20, 0.08), 0 40px 88px rgba(17, 17, 20, 0.16);
+
+  --glass-blur: 22px;
+  --glass-blur-sm: 16px;
+  --glass-saturate: 1.6;
+  --backdrop-blur: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  --backdrop-blur-sm: blur(var(--glass-blur-sm)) saturate(var(--glass-saturate));
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow: 350ms cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --ease-decelerate: cubic-bezier(0, 0, 0.2, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --danger: #ef4444;  --danger-hover: #dc2626;
+  --danger-bg: rgba(239, 68, 68, 0.12);
+  --success: #10b981;
+  --success-bg: rgba(34, 197, 94, 0.1);
+  --success-deep: #16a34a;
+  --favorite: #fd79a8;
+  --warning: #f59e0b;
+  --warning-bg: rgba(245, 158, 11, 0.15);
+  --warning-text: #d97706;
+
+  --text-on-accent: #ffffff;
+  --text-on-overlay: #ffffff;
+  --text-on-overlay-secondary: rgba(255, 255, 255, 0.7);
+  --overlay-gradient-bottom: linear-gradient(transparent, rgba(0, 0, 0, 0.5));
+  --overlay-control-bg: rgba(0, 0, 0, 0.6);
+  --overlay-control-bg-hover: rgba(0, 0, 0, 0.72);
+  --grain-opacity: 0.035;
+
+  /* 沉浸层：不透明回退（系统关闭透明效果时使用） */
+  --bg-opaque: #ffffff;
+  --chrome-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  /* 侧边栏选中项：半透明白，嵌进玻璃而不是贴一块实白 */
+  --nav-active-bg: rgba(20, 20, 23, 0.08);
+  /* 画布底纹：右下角手写签名水印（低透明度，凸显玻璃菜单） */
+  --canvas-signature: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 260' fill='none' stroke='%232a2140' stroke-opacity='0.13' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M70 196c6-40 18-84 34-112 12-21 26-38 38-36 14 2 12 26 2 50-12 29-34 58-34 74 0 12 10 12 22 2 24-20 52-58 70-84 10-15 22-30 30-26 8 4 2 22-8 40-10 19-22 38-16 46 6 8 22-2 36-18 16-18 32-38 44-34 10 3 4 20-4 34-8 15-16 28-10 34 7 7 24-6 34-16'/%3E%3Cpath d='M96 206c96 10 214-6 330-52'/%3E%3Cpath d='M372 214c14-40 30-70 44-76 10-4 8 14 2 28-6 15-14 32-8 40 6 8 20 2 30-8'/%3E%3Cpath d='M470 168c10-10 24-8 22 4-2 12-20 18-26 8-4-7 8-16 18-14'/%3E%3Ccircle cx='546' cy='118' r='2.6'/%3E%3C/svg%3E");
+}
+
+/* 画布纹理层：签名水印铺在左下角，浮起的玻璃菜单压在它上面 */
+.msm-canvas-texture {
+  background-image: var(--canvas-signature);
+  background-repeat: no-repeat;
+  background-position: left -2% bottom -6%;
+  background-size: min(48vw, 700px) auto;
+}
+
+/* Electron 无边框窗口拖拽区域 */
+.app-drag {
+  -webkit-app-region: drag;
+}
+
+.app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* 原生滚动条整体隐藏；滚动指示由 Shell 的 ScrollIndicator 悬浮条呈现（滚动时出现、静止 2s 淡出） */
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+/* 沉浸光感（强档）：feDisplacementMap 真实折射 + 低底色 + 高饱和，
+   厚度感来自边缘折射与高光，而不是一层白纱；底色随背景亮度自适应。
+   模糊只用于柔化细节，超过 5px 就开始变成磨砂（蒙蒙的），折射带也会被拉糊。 */
+.msm-titlebar {
+  background: none;
+}
+
+.msm-titlebar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.08) 56%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+  backdrop-filter: url(#msm-glass-titlebar) blur(5px) saturate(175%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+/* 底部悬浮件：THIN 玻璃 + 向上渐变消失（与标题栏同一套 ::before + 蒙版做法），
+   底色保持低不透明度，向下才逐渐压实保证状态文字对比度 */
+.msm-statusbar {
+  background: none;
+}
+
+.msm-statusbar::before {
+  content: '';
+  position: absolute;
+  /* 向上多铺 40px：渐变从状态栏上沿再往上淡出 */
+  inset: -40px 0 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(243, 243, 245, 0) 0%,
+    rgba(243, 243, 245, 0.1) 40%,
+    rgba(243, 243, 245, 0.28) 74%,
+    rgba(243, 243, 245, 0.7) 100%
+  );
+  backdrop-filter: blur(12px) saturate(180%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 62%, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 62%, #000 100%);
+}
+
+.msm-sidebar {
+  /* 两道光：左上角的镜面高光条 + 整体的低白纱，追求通透而不是磨砂 */
+  background:
+    linear-gradient(
+      115deg,
+      rgba(255, 255, 255, 0.34) 0%,
+      rgba(255, 255, 255, 0.08) 24%,
+      rgba(255, 255, 255, 0) 48%
+    ),
+    linear-gradient(
+      160deg,
+      rgba(255, 255, 255, 0.16) 0%,
+      rgba(255, 255, 255, 0.06) 46%,
+      rgba(255, 255, 255, 0.12) 100%
+    );
+  backdrop-filter: url(#msm-glass-sidebar) blur(5px) saturate(175%);
+  border: 1px solid transparent;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.8),
+    inset 0 0 22px rgba(255, 255, 255, 0.14),
+    0 20px 48px rgba(20, 20, 23, 0.2);
+}
+
+/* 背景偏暗 → 只翻墨色（文字/控件转浅），玻璃材质保持亮色：
+   深色玻璃是「夜间」主题的身份，日间主题不能借用，避免两套视觉混淆 */
+html[data-hero-tone-bar='dark'] .msm-titlebar,
+html[data-hero-tone-side='dark'] .msm-sidebar {
+  --text-primary: #ffffff;
+  --text-secondary: rgba(255, 255, 255, 0.88);
+  --text-tertiary: rgba(255, 255, 255, 0.66);
+  --hover-bg: rgba(255, 255, 255, 0.16);
+  --hover-bg-strong: rgba(255, 255, 255, 0.24);
+  --bg-tertiary: rgba(255, 255, 255, 0.24);
+  --border-subtle: rgba(255, 255, 255, 0.22);
+  --nav-active-bg: rgba(255, 255, 255, 0.18);
+}
+
+/* 滚过首屏后玻璃下是瀑布流而不是照片：折射没有意义，
+   而 feDisplacementMap 每帧重算背景很贵，退回普通模糊换滚动帧率 */
+html[data-hero-tone-muted='true'] .msm-titlebar::before,
+html[data-hero-tone-muted='true'] .msm-sidebar {
+  backdrop-filter: blur(5px) saturate(175%);
+}
+
+/* 品牌徽标是实底色块，不跟随墨色翻转：深底玻璃上换成白底深字 */
+.msm-brand-chip {
+  background: var(--text-primary);
+  color: #ffffff;
+}
+
+html[data-hero-tone-bar='dark'] .msm-brand-chip {
+  background: #ffffff;
+  color: #141417;
+}
+
+/* 侧边栏选中指示器：菜单项之间滑动的一块共享底色，
+   按鸿蒙动效规范取局部切换 240ms + 强调减速曲线（不原地淡入淡出） */
+.msm-nav-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  border-radius: 12px;
+  background: var(--nav-active-bg);
+  pointer-events: none;
+  transition:
+    transform 240ms var(--ease-emphasized),
+    width 240ms var(--ease-emphasized),
+    height 240ms var(--ease-emphasized);
+  will-change: transform, width, height;
+}
+
+/* ============================================
+   文字对比度自适应（华为建议：浅底深字 / 深底浅字，控件带实底衬）
+   tone 由首屏底图采样写入 html[data-hero-tone-*]
+   ============================================ */
+
+.msm-hero-dot {
+  background: rgba(20, 20, 23, 0.22);
+}
+
+.msm-hero-dot[data-on='true'] {
+  background: rgba(20, 20, 23, 0.7);
+}
+
+html[data-hero-tone-dots='dark'] .msm-hero-dot {
+  background: rgba(255, 255, 255, 0.45);
+}
+
+html[data-hero-tone-dots='dark'] .msm-hero-dot[data-on='true'] {
+  background: #ffffff;
+}
+
+/* 沉浸态浮动关闭键：压在图片上，同样按背景亮度翻转 */
+.msm-immersive-close {
+  color: var(--text-primary);
+  filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.85));
+}
+
+html[data-hero-tone-top='dark'] .msm-immersive-close {
+  color: #ffffff;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
+}
+
+.msm-immersive-close:hover {
+  background: rgba(20, 20, 23, 0.12);
+  color: var(--text-primary);
+}
+
+html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+
+/* ============================================
+   沉浸首屏
+   ============================================ */
+
+.msm-hero-slide {
+  will-change: opacity;
+}
+
+.msm-kenburns {
+  animation: msm-kenburns 18s ease-out both;
+}
+
+@keyframes msm-kenburns {
+  from {
+    transform: scale(1.04);
+  }
+  to {
+    transform: scale(1.13);
+  }
+}
+
+/* 系统设置跟随：关闭动画 / 关闭透明效果时降级，避免副作用 */
+@media (prefers-reduced-motion: reduce) {
+  .msm-kenburns {
+    animation: none;
+  }
+  .msm-hero-slide {
+    transition-duration: 1ms !important;
+  }
+  .msm-nav-indicator {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .msm-titlebar,
+  .msm-sidebar,
+  .msm-statusbar {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--bg-opaque);
+    box-shadow: none;
+    border-color: var(--border-subtle);
+  }
+  .msm-titlebar::before,
+  .msm-statusbar::before {
+    display: none;
+  }
+}
+
+.msm-panel {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+/* 页面/画廊的玻璃面板：与侧边栏同一套通透配方（低白纱 + 5px 模糊 + 镜面高光边），
+   把画布底色与手写签名透过来，而不是一层不透明的白卡 */
+.msm-surface-glass {
+  background:
+    linear-gradient(
+      115deg,
+      rgba(255, 255, 255, 0.22) 0%,
+      rgba(255, 255, 255, 0.06) 26%,
+      rgba(255, 255, 255, 0) 52%
+    ),
+    linear-gradient(
+      160deg,
+      rgba(255, 255, 255, 0.12) 0%,
+      rgba(255, 255, 255, 0.05) 50%,
+      rgba(255, 255, 255, 0.1) 100%
+    );
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(5px) saturate(175%);
+  box-shadow: var(--shadow-lg);
+}
+
+/* 界面字号：Tailwind 的 text-* 基于 rem，改根字号即可整体缩放 */
+html[data-font-size='small'] {
+  font-size: 14px;
+}
+
+html[data-font-size='large'] {
+  font-size: 18px;
+}
+
+html[data-font-size='xlarge'] {
+  font-size: 20px;
+}

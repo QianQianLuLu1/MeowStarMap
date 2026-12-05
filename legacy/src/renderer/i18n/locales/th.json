@@ -1,0 +1,5144 @@
+{
+  "appShell": {
+    "categoriesSummary": "",
+    "detailPosition": "",
+    "duplicatesHint": "",
+    "editorMode": "",
+    "favoritesSummary": "",
+    "feedbackButton": "",
+    "gallerySummary": "",
+    "imagesVideosSummary": "",
+    "ready": "",
+    "recycleBinHint": "",
+    "recycleBinSummary": "",
+    "selectedCount": "",
+    "settingsHint": "",
+    "storageUsage": "",
+    "viewStatus": {
+      "categories": "",
+      "detail": "",
+      "duplicates": "",
+      "editor": "",
+      "favorites": "",
+      "resonanceRecords": "บันทึกเรโซแนนซ์",
+      "syncGallery": "แกลเลอรีซิงค์",
+      "gallery": "",
+      "launcherCache": "",
+      "recycleBin": "",
+      "settings": "",
+      "syncService": "บริการซิงค์",
+      "syncInspiration": "คลังแรงบันดาลใจ"
+    }
+  },
+  "categories": {
+    "iconLabel": {
+      "calendar": "วันที่",
+      "camera": "กล้อง",
+      "folder": "โฟลเดอร์",
+      "heart": "ถูกใจ",
+      "image": "รูปภาพ",
+      "location": "สถานที่",
+      "palette": "ชุดสี",
+      "sparkles": "คัดสรร",
+      "star": "รายการโปรด",
+      "tag": "แท็ก",
+      "user": "บุคคล",
+      "video": "วิดีโอ"
+    },
+    "page": {
+      "title": "",
+      "assign": {
+        "emptyMedia": "",
+        "failedToast": "",
+        "nextPage": "",
+        "noMatch": "",
+        "pageRange": "",
+        "prevPage": "",
+        "searchPlaceholder": "",
+        "subtitle": "",
+        "successToast": "",
+        "title": ""
+      },
+      "create": {
+        "colorTitle": "",
+        "failedToast": "",
+        "namePlaceholder": "",
+        "noParent": "",
+        "submit": "",
+        "successToast": "",
+        "title": ""
+      },
+      "delete": {
+        "confirmMessage": "",
+        "confirmTitle": "",
+        "failedToast": "",
+        "successToast": ""
+      },
+      "list": {
+        "assignMedia": "",
+        "collapse": "",
+        "dragHint": "",
+        "edit": "",
+        "expand": "",
+        "hierarchyFailedToast": "",
+        "hierarchySuccessToast": "",
+        "iconTitle": "",
+        "invalidDragToast": "",
+        "itemCount": "",
+        "moveDown": "",
+        "moveUp": "",
+        "reorderFailedToast": "",
+        "subCategoryCount": "",
+        "systemDragDisabled": "",
+        "systemTag": "",
+        "title": ""
+      },
+      "scene": {
+        "clearFilter": "",
+        "multiSelectHint": "",
+        "selectAll": "",
+        "tip": "",
+        "title": "",
+        "unselectAll": ""
+      },
+      "sceneTime": {
+        "analyzeButton": "",
+        "analyzedToast": "",
+        "analyzingButton": "",
+        "analyzeFailedToast": "",
+        "clearFilter": "",
+        "multiSelectHint": "",
+        "selectAll": "",
+        "subtitle": "",
+        "tip": "",
+        "title": "",
+        "unselectAll": ""
+      },
+      "update": {
+        "failedToast": "",
+        "successToast": ""
+      }
+    },
+    "system": {
+      "people": "",
+      "location": "",
+      "scene": "",
+      "screenshot": "",
+      "recording": "",
+      "recent": "",
+      "favorite": ""
+    }
+  },
+  "common": {
+    "all": "ทั้งหมด",
+    "apply": "นำไปใช้",
+    "back": "ย้อนกลับ",
+    "cancel": "ยกเลิก",
+    "clear": "ล้าง",
+    "close": "ปิด",
+    "contextMenu": {
+      "ariaLabel": "เมนูตามบริบท",
+      "submenuAriaLabel": "เมนูย่อย {{label}}"
+    },
+    "copy": "คัดลอก",
+    "default": "ค่าเริ่มต้น",
+    "delete": "ลบ",
+    "error": "ข้อผิดพลาด",
+    "export": "ส่งออก",
+    "failed": "ล้มเหลว",
+    "feedbackDialog": {
+      "attachLogsLabel": "แนบบันทึกล่าสุด (แนะนำ ช่วยวินิจฉัยปัญหา)",
+      "attachSystemInfoLabel": "แนบข้อมูลระบบ (เวอร์ชัน, OS, ฮาร์ดแวร์)",
+      "attachmentsLabel": "ไฟล์แนบ",
+      "closeAriaLabel": "ปิด",
+      "contactLabel": "ติดต่อ",
+      "copyFailed": "คัดลอกล้มเหลว กรุณาเลือกข้อความด้วยตนเอง",
+      "copySuccess": "คัดลอก {{label}} ไปยังคลิปบอร์ดแล้ว",
+      "descriptionLabel": "คำอธิบายปัญหา",
+      "descriptionPlaceholder": "อธิบายปัญหาที่พบโดยย่อ (ไม่บังคับ)...",
+      "exportButton": "ส่งออกแพ็กเกจวินิจฉัย",
+      "exportFailed": "ส่งออกล้มเหลว",
+      "exportHint": "แพ็กเกจวินิจฉัยประกอบด้วยบันทึก, ไฟล์ข้อขัดข้อง และข้อมูลระบบ หลังจากส่งออก คุณสามารถส่งให้ผู้พัฒนาผ่านช่องทางติดต่อด้านล่าง",
+      "exportSuccess": "ส่งออกชุดวินิจฉัยแล้ว: {{path}} โปรดส่งให้นักพัฒนาผ่านช่องทางติดต่อด้านล่าง",
+      "exporting": "กำลังส่งออก...",
+      "githubCopyHint": "คลิกเพื่อคัดลอกลิงก์",
+      "githubLabel": "GitHub Issues",
+      "githubName": "ลิงก์ GitHub Issues",
+      "githubValue": "https://github.com/QianQianLuLu1/MeowStarMap/issues",
+      "qqGroupCopyHint": "คลิกเพื่อคัดลอกหมายเลขกลุ่ม",
+      "qqGroupLabel": "กลุ่ม QQ",
+      "qqGroupName": "หมายเลขกลุ่ม QQ",
+      "qqGroupValue": "QQ Group: 635492596",
+      "title": "ผลตอบรับ"
+    },
+    "import": "นำเข้า",
+    "invertSelection": "กลับการเลือก",
+    "loading": "กำลังโหลด...",
+    "move": "ย้าย",
+    "no": "ไม่",
+    "ok": "ตกลง",
+    "processing": "กำลังประมวลผล...",
+    "propertiesDialog": {
+      "basic": {
+        "createdAt": "วันที่สร้าง",
+        "modifiedAt": "วันที่แก้ไข",
+        "name": "ชื่อ",
+        "path": "เส้นทาง",
+        "resolution": "ความละเอียด",
+        "size": "ขนาด",
+        "type": "ประเภท",
+        "typeImage": "รูปภาพ",
+        "typeVideo": "วิดีโอ"
+      },
+      "copied": "คัดลอกแล้ว",
+      "copyAll": "คัดลอกทั้งหมด",
+      "copyAllTitle": "คัดลอกคุณสมบัติทั้งหมด",
+      "copySection": {
+        "aperture": "รูรับแสง",
+        "cameraModel": "รุ่นกล้อง",
+        "dateTaken": "วันที่ถ่าย",
+        "fileInfo": "=== ข้อมูลไฟล์ ===",
+        "focalLength": "ระยะโฟกัส",
+        "lens": "เลนส์",
+        "originalSize": "ขนาดดั้งเดิม",
+        "shootingParams": "=== พารามิเตอร์การถ่ายภาพ ===",
+        "shutter": "ความเร็วชัตเตอร์"
+      },
+      "openLocation": "ตำแหน่ง",
+      "openLocationTitle": "แสดงใน Explorer",
+      "title": "คุณสมบัติไฟล์"
+    },
+    "refresh": "รีเฟรช",
+    "rename": "เปลี่ยนชื่อ",
+    "reset": "รีเซ็ต",
+    "restore": "กู้คืน",
+    "retry": "ลองอีกครั้ง",
+    "save": "บันทึก",
+    "search": "ค้นหา",
+    "select": "เลือก",
+    "selectAll": "เลือกทั้งหมด",
+    "shareCodeDecoder": {
+      "apiUnavailable": "API ไม่พร้อมใช้งาน",
+      "closeAriaLabel": "ปิด",
+      "decodeButton": "ถอดรหัส",
+      "decodeSuccess": "ถอดรหัสสำเร็จ",
+      "decoding": "กำลังถอดรหัส...",
+      "descriptions": {
+        "clothDiy": "รหัสแชร์การย้อมสีสามารถรับได้จากฟังก์ชันย้อมสีในเกม การถอดรหัสเครือข่ายต้องเชื่อมต่อกับเซิร์ฟเวอร์เกม ออฟไลน์สามารถดึงเฉพาะการประทับเวลาและ UID เท่านั้น",
+        "homeBuild": "รหัสแชร์การสร้างบ้านสามารถรับได้จากฟังก์ชันการสร้างบ้านในเกม การถอดรหัสเครือข่ายต้องเชื่อมต่อกับเซิร์ฟเวอร์เกม",
+        "mediaEncrypt": "เข้ารหัส JSON พารามิเตอร์กล้องเป็นข้อความเข้ารหัส (รูปแบบ Base64) มีประโยชน์สำหรับทดสอบขั้นตอนการถอดรหัสหรือสร้างพารามิเตอร์ที่กำหนดเอง"
+      },
+      "encryptButton": "เข้ารหัส",
+      "encryptSuccess": "เข้ารหัสสำเร็จ",
+      "operationFailed": "การดำเนินการล้มเหลว",
+      "placeholders": {
+        "clothDiy": "วางรหัสแชร์การย้อมสีในเกม...",
+        "homeBuild": "วางรหัสแชร์การสร้างบ้านในเกม...",
+        "mediaEncrypt": "วาง JSON พารามิเตอร์กล้อง..."
+      },
+      "result": {
+        "encryptedResult": "ผลลัพธ์ที่เข้ารหัส (Base64)",
+        "networkData": "ข้อมูลเครือข่าย",
+        "networkUnavailable": "การถอดรหัสเครือข่ายไม่พร้อมใช้งาน (อาจต้องเชื่อมต่ออินเทอร์เน็ต)",
+        "serverId": "รหัสเซิร์ฟเวอร์",
+        "timestamp": "การประทับเวลา",
+        "clothesEmpty": "โค้ดแชร์นี้ไม่มีข้อมูลเครื่องแต่งกาย",
+        "featureRaw": "สไตล์ {{value}}",
+        "outfitTitle": "เครื่องแต่งกายที่สวมใส่",
+        "parseFailed": "แยกวิเคราะห์ข้อมูลโครงสร้างไม่สำเร็จ ขยายเพื่อดูข้อมูลเครือข่ายดิบ",
+        "poseId": "ID ท่าทาง",
+        "rawDataSummary": "ข้อมูลเครือข่ายดิบ",
+        "speciesRaw": "ซีรีส์ {{value}}",
+        "stateRaw": "สถานะ {{value}}",
+        "uidHex": "UID (เลขฐานสิบหก)"
+      },
+      "tabs": {
+        "clothDiy": "รหัสแชร์การย้อมสี",
+        "homeBuild": "รหัสสร้างบ้าน",
+        "mediaEncrypt": "การเข้ารหัสพารามิเตอร์กล้อง"
+      },
+      "title": "เครื่องมือรหัสแชร์",
+      "unknownError": "ข้อผิดพลาดที่ไม่รู้จัก"
+    },
+    "success": "สำเร็จ",
+    "warning": "คำเตือน",
+    "yes": "ใช่",
+    "confirm": "",
+    "copied": "",
+    "corruptedBadge": {
+      "label": "",
+      "labelSm": "",
+      "title": "",
+      "titleWithReason": ""
+    },
+    "loadFailed": "",
+    "missingBadge": {
+      "label": "",
+      "labelSm": ""
+    }
+  },
+  "detail": {
+    "actions": {
+      "backToGallery": "",
+      "deleteConfirmMessage": "",
+      "deleteFailed": "",
+      "deleteTitle": "",
+      "edit": "",
+      "operationFailed": "",
+      "ratingAria": "",
+      "ratingFailed": "",
+      "saveAs": "",
+      "saveAsFailed": "",
+      "saveAsSuccess": "",
+      "tags": ""
+    },
+    "editorMetadata": {
+      "exportedAt": "",
+      "filter": "",
+      "intensity": "",
+      "loading": "",
+      "lut": "",
+      "restore": "",
+      "restoreTooltip": "",
+      "title": "",
+      "watermark": "",
+      "yes": ""
+    },
+    "emptyTitle": "",
+    "exif": {
+      "gps": "",
+      "title": "",
+      "viewOnMap": "",
+      "aperture": "",
+      "cameraModel": "",
+      "copied": "",
+      "copyAriaLabel": "",
+      "copyFullTitle": "",
+      "copyLabel": "",
+      "emptyText": "",
+      "errorPrefix": "",
+      "focalLength": "",
+      "lens": "",
+      "dateTaken": "",
+      "loadingText": "",
+      "originalSize": "",
+      "panelTitle": "",
+      "shutter": "",
+      "gamePhotoEmpty": ""
+    },
+    "fields": {
+      "favorite": "",
+      "favorited": "",
+      "notFavorited": "",
+      "sceneTime": "",
+      "type": ""
+    },
+    "missing": {
+      "removeFailed": "",
+      "removeFromLibrary": "",
+      "removeSuccess": "",
+      "warningText": ""
+    },
+    "outfit": {
+      "add": "",
+      "clearFailed": "",
+      "edit": "",
+      "emptyValue": "",
+      "inputPlaceholder": "",
+      "maxLengthError": "",
+      "saveFailed": "",
+      "selectPresetPlaceholder": "",
+      "title": ""
+    },
+    "video": {
+      "codec": "",
+      "duration": "",
+      "frameRate": "",
+      "title": ""
+    },
+    "zoomable": {
+      "ariaLabel": "",
+      "resetButton": "",
+      "resetZoom": ""
+    },
+    "dressing": {
+      "copyHeader": "",
+      "emptyText": "",
+      "eureka": {
+        "label": ""
+      },
+      "loadingText": "",
+      "title": ""
+    },
+    "interaction": {
+      "carrier": {
+        "label": ""
+      },
+      "copyHeader": "",
+      "emptyText": "",
+      "format": {
+        "location": "",
+        "rotation": "",
+        "scale": ""
+      },
+      "loadingText": "",
+      "mount": {
+        "label": ""
+      },
+      "none": "",
+      "object": {
+        "label": ""
+      },
+      "title": ""
+    },
+    "nikki": {
+      "copyHeader": "",
+      "emptyText": "",
+      "giantState": {
+        "label": "",
+        "off": "",
+        "on": ""
+      },
+      "hidden": {
+        "label": "",
+        "off": "",
+        "on": ""
+      },
+      "loadingText": "",
+      "location": {
+        "label": ""
+      },
+      "rotation": {
+        "label": ""
+      },
+      "scale": {
+        "label": ""
+      },
+      "title": ""
+    },
+    "photography": {
+      "copyHeader": "",
+      "date": {
+        "dayValue": "",
+        "label": ""
+      },
+      "edit": {
+        "edited": "",
+        "editedWithDetails": "",
+        "label": "",
+        "notEdited": "",
+        "sticker": "",
+        "text": ""
+      },
+      "emptyText": "",
+      "loadingText": "",
+      "location": {
+        "label": ""
+      },
+      "photoWall": {
+        "joinedValue": "",
+        "label": "",
+        "notJoined": ""
+      },
+      "task": {
+        "interactiveFallback": "",
+        "label": "",
+        "none": "",
+        "puzzleFallback": "",
+        "risk": ""
+      },
+      "time": {
+        "label": ""
+      },
+      "title": "",
+      "weather": {
+        "label": "",
+        "typeValue": ""
+      },
+      "photoMode": {
+        "label": "โหมดกล้อง",
+        "typeValue": "ประเภท {{type}}"
+      },
+      "windIntensity": {
+        "label": "ความแรงลม",
+        "typeValue": "ประเภท {{type}}"
+      },
+      "windDirection": {
+        "label": "ทิศทางลม",
+        "typeValue": "ประเภท {{type}}"
+      }
+    },
+    "multiPlayer": {
+      "title": "ข้อมูลผู้เล่นหลายคน",
+      "anotherPose": "ท่าทางของผู้เล่นอีกคน",
+      "poseTime": "ความคืบหน้า",
+      "copyHeader": "=== ข้อมูลผู้เล่นหลายคน ==="
+    }
+  },
+  "dialog": {
+    "exportFormat": "การแปลงรูปแบบ",
+    "exportLivePhoto": "ส่งออก Live Photo",
+    "exportSpeed": "ส่งออกวิดีโอที่ปรับความเร็วแล้ว",
+    "exportTrim": "ส่งออกวิดีโอที่ตัดแล้ว",
+    "sameFormat": "รูปแบบเป้าหมายเหมือนกับรูปแบบเดิม",
+    "selectDirUnsupported": "การเลือกไดเรกทอรีไม่ได้รับการสนับสนุนในสภาพแวดล้อมนี้",
+    "trimTooShort": "ช่วงการตัดสั้นเกินไป โปรดปรับเวลาเริ่มต้น/สิ้นสุด"
+  },
+  "duplicates": {
+    "strategy": {
+      "bestQuality": "",
+      "favorited": "",
+      "largest": "",
+      "newest": "",
+      "smallest": ""
+    },
+    "threshold": {
+      "default": "",
+      "defaultHint": "",
+      "loose": "",
+      "looseHint": "",
+      "veryLoose": "",
+      "veryLooseHint": "",
+      "veryStrict": "",
+      "veryStrictHint": ""
+    },
+    "task": {
+      "calculateEta": "",
+      "cancel": "",
+      "cancelAria": "",
+      "cancelFailed": "",
+      "cancelRequested": "",
+      "cancelUnsupported": "",
+      "cancelled": "",
+      "cancelling": "",
+      "exactCancelled": "",
+      "remainingTime": "",
+      "similarCancelled": ""
+    },
+    "ariaCollapse": "",
+    "ariaCollapseBtn": "",
+    "ariaExpand": "",
+    "ariaExpandBtn": "",
+    "ariaGroupToggle": "",
+    "backToGallery": "",
+    "confirmMessage": "",
+    "confirmTitle": "",
+    "emptyExact": "",
+    "emptySimilarCompared": "",
+    "emptySimilarNoPhash": "",
+    "exactDesc": "",
+    "favoriteTooltip": "",
+    "foundGroups": "",
+    "groupExact": "",
+    "groupImageTag": "",
+    "groupReleasable": "",
+    "groupSelected": "",
+    "groupSimilar": "",
+    "groupSingleSize": "",
+    "groupVideoTag": "",
+    "loadingExact": "",
+    "loadingHintExact": "",
+    "loadingHintSimilar": "",
+    "loadingSimilar": "",
+    "markButton": "",
+    "markCompleted": "",
+    "markFailed": "",
+    "markNoGroups": "",
+    "markingButton": "",
+    "modeExact": "",
+    "modeLabel": "",
+    "modeSimilar": "",
+    "moveToTrash": "",
+    "noDuplicates": "",
+    "noFilesSelected": "",
+    "noSimilar": "",
+    "phashAllDone": "",
+    "phashButton": "",
+    "phashCalculating": "",
+    "phashCompleted": "",
+    "phashFailed": "",
+    "phashRecalcNow": "",
+    "pleaseSelect": "",
+    "ratingTooltip": "",
+    "recommendKeep": "",
+    "recommendTooltip": "",
+    "rescan": "",
+    "scanFailed": "",
+    "selectedToDelete": "",
+    "similarDesc": "",
+    "strategyAll": "",
+    "strategyApplied": "",
+    "strategyTooltipBest": "",
+    "strategyTooltipFavorited": "",
+    "strategyTooltipGroupBest": "",
+    "strategyTooltipGroupFavorited": "",
+    "strategyTooltipGroupLargest": "",
+    "strategyTooltipGroupNewest": "",
+    "strategyTooltipLargest": "",
+    "strategyTooltipNewest": "",
+    "subtitleExact": "",
+    "subtitleFailed": "",
+    "subtitleMeta": "",
+    "subtitleScanningExact": "",
+    "subtitleScanningSimilar": "",
+    "subtitleSimilar": "",
+    "subtitleSimilarMeta": "",
+    "thresholdGroupLabel": "",
+    "thresholdLabel": "",
+    "titleExact": "",
+    "titleSimilar": "",
+    "toolbarLabel": "",
+    "typeExact": "",
+    "typeSimilar": "",
+    "unsupported": "",
+    "unsupportedDelete": "",
+    "unsupportedExact": "",
+    "unsupportedMark": "",
+    "unsupportedPhash": "",
+    "unsupportedSimilar": "",
+    "videoBadge": ""
+  },
+  "editor": {
+    "basic": {
+      "blacks": "ระดับสีดำ",
+      "brightness": "ความสว่าง",
+      "clarity": "ความคมชัด",
+      "contrast": "คอนทราสต์",
+      "dehaze": "กำจัดหมอก",
+      "denoise": "ลดสัญญาณรบกวน",
+      "highlights": "แสงสว่าง",
+      "saturation": "ความอิ่มสี",
+      "shadows": "เงา",
+      "sharpen": "เพิ่มความคม",
+      "temperature": "อุณหภูมิสี",
+      "tint": "ธาตุสี",
+      "vibrance": "ความอิ่มสีธรรมชาติ",
+      "whites": "ระดับสีขาว"
+    },
+    "batchApply": {
+      "calculating": "",
+      "cancelAria": "",
+      "cancelRequested": "",
+      "cancelledMessage": "",
+      "cancelledToast": "",
+      "completedAll": "",
+      "completedToast": "",
+      "completedWithFailures": "",
+      "confirmMessage": "",
+      "confirmStart": "",
+      "confirmTitle": "",
+      "failedCount": "",
+      "invalidPathError": "",
+      "loadFailedError": "",
+      "noSelectionError": "",
+      "preparing": "",
+      "processingHint": "",
+      "processingLabel": "",
+      "remainingLabel": "",
+      "throughputSuffix": "",
+      "title": ""
+    },
+    "compare": {
+      "edited": "หลังแก้ไข",
+      "loading": "กำลังโหลด...",
+      "original": "ต้นฉบับ"
+    },
+    "hsl": {
+      "balance": "สมดุล",
+      "blue": "น้ำเงิน",
+      "bluePurple": "น้ำเงินม่วง",
+      "cyan": "ฟ้า",
+      "green": "เขียว",
+      "highlights": "แสงสว่าง",
+      "hue": "ธาตุสี",
+      "lightness": "ความสว่าง",
+      "magenta": "แมเจนตา",
+      "orange": "ส้ม",
+      "purple": "ม่วง",
+      "red": "แดง",
+      "saturation": "ความอิ่มสี",
+      "shadows": "เงา",
+      "skin": "ผิว",
+      "warm": "โทนอุ่น",
+      "yellow": "เหลือง",
+      "yellowGreen": "เหลืองเขียว"
+    },
+    "metadata": {
+      "batchExported": "",
+      "batchExportedWithFailures": "",
+      "exportFailed": "",
+      "exported": "",
+      "restoreFailed": "",
+      "restored": "",
+      "unavailable": ""
+    },
+    "page": {
+      "clipboardEmpty": "",
+      "customPresetDefault": "",
+      "editedFileSuffix": "",
+      "exportFailed": "",
+      "imageLoadFailed": "",
+      "importedPresetDefault": "",
+      "paramsCopied": "",
+      "paramsPasted": "",
+      "pasteFailed": "",
+      "presetExportFailed": "",
+      "presetExportSuccess": "",
+      "presetExportUnsupported": "",
+      "presetImportFailed": "",
+      "presetImportSuccess": "",
+      "presetImportUnsupported": "",
+      "presetSaveFailed": "",
+      "presetSaveSuccess": "",
+      "presetSaveUnsupported": ""
+    },
+    "recover": {
+      "discard": "ยกเลิก",
+      "discarded": "ยกเลิกผลการแก้ไขที่เก็บไว้ชั่วคราวแล้ว",
+      "download": "ดาวน์โหลดไปยังเครื่อง",
+      "downloadSuffix": "",
+      "downloaded": "ดาวน์โหลดผลการแก้ไขแล้ว",
+      "message": "การบันทึกครั้งล่าสุดล้มเหลว ผลการแก้ไขถูกเก็บไว้ชั่วคราว ({{fileName}}, {{time}}) ต้องการดาวน์โหลดไปยังเครื่องหรือไม่?",
+      "storeFailed": "การบันทึกล้มเหลว และผลการแก้ไขใหญ่เกินกว่าจะเก็บไว้ชั่วคราว โปรดแก้ไขและบันทึกใหม่",
+      "stored": "การบันทึกล้มเหลว ผลการแก้ไขถูกเก็บไว้ชั่วคราว สามารถดาวน์โหลดกู้คืนได้เมื่อเข้าสู่เครื่องมือแก้ไขครั้งถัดไป",
+      "title": "กู้คืนผลการแก้ไขที่ยังไม่ได้บันทึก"
+    },
+    "shortcuts": {
+      "desc": {
+        "compareOriginal": "",
+        "copyParams": "",
+        "fullscreenToggle": "",
+        "pasteParams": "",
+        "redo": "",
+        "save": "",
+        "saveAs": "",
+        "togglePanel": "",
+        "undo": ""
+      },
+      "title": ""
+    },
+    "tabs": {
+      "basic": "พื้นฐาน",
+      "collapsePanel": "ยุบแผง",
+      "curves": "เส้นโค้ง",
+      "expandPanel": "ขยายแผง",
+      "filters": "ฟิลเตอร์",
+      "hsl": "HSL",
+      "lut": "LUT",
+      "split": "แยก",
+      "watermark": "ลายน้ำ"
+    },
+    "toolbar": {
+      "applyToSelected": "นำไปใช้กับที่เลือก ({{count}})",
+      "applyToSelectedAria": "นำไปใช้กับภาพ {{count}} รูปที่เลือก",
+      "applyToSelectedTooltip": "นำการปรับ/ฟิลเตอร์/ลายน้ำปัจจุบันไปใช้กับภาพ {{count}} รูปที่เลือก",
+      "applying": "กำลังนำไปใช้...",
+      "back": "ย้อนกลับ",
+      "compare": "เปรียบเทียบ",
+      "compareHold": "กดค้างเพื่อเปรียบเทียบต้นฉบับ",
+      "copyParams": "คัดลอกพารามิเตอร์",
+      "exportWithMetadata": "",
+      "exportWithMetadataTooltip": "",
+      "exportingWithMetadata": "",
+      "fullscreenEnter": "แก้ไขแบบเต็มหน้าจอ (F11)",
+      "fullscreenEnterAria": "แก้ไขแบบเต็มหน้าจอ",
+      "fullscreenExit": "ออกจากเต็มหน้าจอ (F11)",
+      "fullscreenExitAria": "ออกจากเต็มหน้าจอ",
+      "pasteParams": "วางพารามิเตอร์",
+      "redo": "ทำซ้ำ",
+      "reset": "รีเซ็ต",
+      "save": "บันทึก",
+      "saveAs": "บันทึกเป็น",
+      "saving": "กำลังบันทึก...",
+      "shortcuts": "คำอธิบายปุ่มลัด (?)",
+      "splitCompare": "เปรียบเทียบแบบแบ่ง",
+      "splitCompareAria": "เปรียบเทียบแบบแบ่ง",
+      "splitCompareTooltip": "สลับโหมดเปรียบเทียบแบบแบ่งซ้ายขวา (ซ้าย: ต้นฉบับ, ขวา: หลังแก้ไข)",
+      "undo": "เลิกทำ"
+    },
+    "colorWheel": {
+      "ariaLabel": ""
+    },
+    "histogram": {
+      "ariaLabel": "",
+      "error": ""
+    },
+    "lut": {
+      "clear": "",
+      "deleteAria": "",
+      "deleteTitle": "",
+      "import": ""
+    },
+    "toneCurve": {
+      "ariaLabel": "",
+      "channelB": "",
+      "channelG": "",
+      "channelR": "",
+      "channelRgb": "",
+      "curveLabel": "",
+      "inputOutput": "",
+      "reset": ""
+    }
+  },
+  "gallery": {
+    "fullscreen": {
+      "ariaLabel": "",
+      "closeTitle": "",
+      "deleteConfirmMessage": "",
+      "favoriteTitle": "",
+      "hideInfoTitle": "",
+      "infoPanelCloseAria": "",
+      "infoPanelTitle": "",
+      "intervalOption": "",
+      "intervalTitle": "",
+      "nextAriaLabel": "",
+      "prevAriaLabel": "",
+      "saveAsFailed": "",
+      "saveAsTitle": "",
+      "showInfoTitle": "",
+      "slideshowMinImages": "",
+      "slideshowPauseAria": "",
+      "slideshowPauseTitle": "",
+      "slideshowPlayAria": "",
+      "slideshowPlayTitle": "",
+      "title": "",
+      "unfavoriteTitle": ""
+    },
+    "import": {
+      "browse": "",
+      "categorize": {
+        "byDate": {
+          "desc": "",
+          "label": ""
+        },
+        "byMonth": {
+          "desc": "",
+          "label": ""
+        },
+        "flat": {
+          "desc": "",
+          "label": ""
+        }
+      },
+      "categorizeLabel": "",
+      "conflict": {
+        "overwrite": {
+          "desc": "",
+          "label": ""
+        },
+        "rename": {
+          "desc": "",
+          "label": ""
+        },
+        "skip": {
+          "desc": "",
+          "label": ""
+        }
+      },
+      "conflictLabel": "",
+      "deselectAll": "",
+      "errors": {
+        "importFailed": "",
+        "loadFailed": "",
+        "readSourceFailed": ""
+      },
+      "finish": "",
+      "imagesCount": "",
+      "importing": "",
+      "naming": {
+        "date": {
+          "desc": "",
+          "label": ""
+        },
+        "keep": {
+          "desc": "",
+          "label": ""
+        },
+        "seq": {
+          "desc": "",
+          "label": ""
+        }
+      },
+      "namingRuleLabel": "",
+      "nextStep": "",
+      "prevStep": "",
+      "progressLabel": "",
+      "resultImported": "",
+      "resultSkipped": "",
+      "scanHint": "",
+      "scanResult": "",
+      "scanSummary": "",
+      "scanning": "",
+      "selectionSummary": "",
+      "sourceDirLabel": "",
+      "sourceDirPlaceholder": "",
+      "startImport": "",
+      "step1": "",
+      "step2": "",
+      "step3": "",
+      "summaryDiskSpace": "",
+      "summaryFiles": "",
+      "summaryFilesValue": "",
+      "targetDirLabel": "",
+      "targetDirPlaceholder": "",
+      "title": "",
+      "videosCount": "",
+      "indexingHint": ""
+    },
+    "slideshow": {
+      "ariaLabel": "",
+      "exitAriaLabel": "",
+      "exitTitle": "",
+      "intervalLabel": "",
+      "intervalPreset": {
+        "10s": "",
+        "1s": "",
+        "3s": "",
+        "5s": ""
+      },
+      "loopLabel": "",
+      "nextTitle": "",
+      "orderLabel": "",
+      "orderPreset": {
+        "sequence": "",
+        "shuffle": ""
+      },
+      "pauseAriaLabel": "",
+      "pauseTitle": "",
+      "playAriaLabel": "",
+      "playTitle": "",
+      "prevTitle": "",
+      "progress": "",
+      "settingsAriaLabel": "",
+      "settingsCloseAriaLabel": "",
+      "settingsPanelTitle": "",
+      "settingsTitle": "",
+      "shortcutsHint": "",
+      "shuffleBadge": "",
+      "skipVideoLabel": "",
+      "title": "",
+      "transitionLabel": "",
+      "transitionPreset": {
+        "fade": "",
+        "none": "",
+        "slide": ""
+      }
+    },
+    "smartGroup": {
+      "dimensionDesc": {
+        "albumType": "",
+        "fileType": "",
+        "outfit": "",
+        "sceneCategory": "",
+        "sceneTime": ""
+      },
+      "emptyHint": "",
+      "fileType": {
+        "image": "",
+        "video": ""
+      }
+    },
+    "toolbar": {
+      "cleanupCorrupted": "",
+      "cleanupCorruptedTitle": "",
+      "corruptedOnly": "",
+      "corruptedOnlyTitle": "",
+      "dateLabel": "",
+      "dateRange": {
+        "clear": "",
+        "endLabel": "",
+        "startLabel": ""
+      },
+      "filterType": {
+        "all": "",
+        "image": "",
+        "video": ""
+      },
+      "importTitle": "",
+      "missingOnly": "",
+      "missingOnlyTitle": "",
+      "rating": {
+        "all": "",
+        "label": "",
+        "star1Plus": "",
+        "star2Plus": "",
+        "star3Plus": "",
+        "star4Plus": "",
+        "star5": "",
+        "starNPlus": ""
+      },
+      "searchPlaceholder": "",
+      "shareTitle": "",
+      "sortBy": {
+        "date": "",
+        "name": "",
+        "rating": "",
+        "resolution": "",
+        "size": ""
+      },
+      "viewMode": {
+        "eventTimeline": "",
+        "grid": "",
+        "list": "",
+        "masonry": "",
+        "timeline": ""
+      },
+      "exitMultiSelect": "",
+      "multiSelect": ""
+    },
+    "contextMenu": {
+      "copyTo": "",
+      "delete": "",
+      "deletePermanent": "",
+      "edit": "",
+      "export": "ส่งออก",
+      "favorite": "",
+      "moveTo": "",
+      "open": "",
+      "openLocation": "",
+      "properties": "",
+      "rename": "",
+      "saveAs": "",
+      "selectAllInCategory": "",
+      "share": "",
+      "shareToQQ": "",
+      "shareToVivo": "",
+      "shareToWechat": "",
+      "unfavorite": ""
+    },
+    "eventTimeline": {
+      "ariaLabel": "",
+      "emptyHint": "",
+      "itemCount": "",
+      "unknownPeriodDesc": "",
+      "unknownPeriodName": "",
+      "versionBadge": ""
+    },
+    "masonry": {
+      "ariaLabel": ""
+    },
+    "renameDialog": {
+      "cancel": "",
+      "confirm": "",
+      "emptyError": "",
+      "invalidCharsError": "",
+      "title": ""
+    },
+    "tagManager": {
+      "addButton": "",
+      "commonTags": "",
+      "duplicateToast": "",
+      "emptyHint": "",
+      "inputPlaceholder": "",
+      "presetTags": {
+        "battle": "",
+        "drama": "",
+        "equipment": "",
+        "explore": "",
+        "landscape": "",
+        "people": "",
+        "screenshot": ""
+      },
+      "title": ""
+    },
+    "timeline": {
+      "ariaLabel": "",
+      "itemCount": ""
+    },
+    "virtualGrid": {
+      "ariaLabel": "",
+      "deleteAria": "",
+      "deleteTitle": "",
+      "editAria": "",
+      "editTitle": "",
+      "favoriteAria": "",
+      "favoriteTitle": "",
+      "loadingMore": "กำลังโหลด…",
+      "noMore": "ไม่มีรายการเพิ่มเติม",
+      "unfavoriteAria": "",
+      "unfavoriteTitle": ""
+    },
+    "watermarkDialog": {
+      "cancel": "",
+      "cancelTask": "",
+      "closeAria": "",
+      "computing": "",
+      "processing": "",
+      "processingHint": "",
+      "remaining": "",
+      "startAdd": "",
+      "title": ""
+    },
+    "search": {
+      "log": {
+        "indexNotReadyFallback": ""
+      }
+    },
+    "media": {
+      "log": {
+        "refreshNullFailed": ""
+      }
+    }
+  },
+  "group": {
+    "albumType": "ประเภทอัลบั้ม",
+    "all": "ทั้งหมด",
+    "fileType": "ประเภทไฟล์",
+    "none": "ไม่จัดกลุ่ม",
+    "other": "อื่นๆ",
+    "outfit": "ชุด",
+    "sceneCategory": "ฉาก",
+    "sceneTime": "ช่วงเวลา",
+    "title": "กลุ่มอัจฉริยะ",
+    "log": {
+      "loadCountsFailed": ""
+    }
+  },
+  "logAction": {
+    "backupDeleted": "ลบข้อมูลสำรองแล้ว",
+    "backupFailed": "การสำรองข้อมูลล้มเหลว",
+    "backupSuccess": "สร้างข้อมูลสำรองสำเร็จ",
+    "backupSuccessWithProfile": "สร้างข้อมูลสำรองสำเร็จ (โปรไฟล์ {{name}})",
+    "cleanFailed": "การล้างล้มเหลว",
+    "cleanMissingError": "การล้างบันทึกที่สูญหายล้มเหลว",
+    "cleanMissingFailed": "การล้างล้มเหลว",
+    "cleanMissingSuccess": "ล้างบันทึกที่สูญหาย {{count}} รายการ",
+    "cleanSuccess": "ล้าง {{count}} ไฟล์ ปล่อยพื้นที่ {{size}}",
+    "clearData": "ล้างข้อมูลในเครื่องแล้ว",
+    "clearDataFailed": "การล้างข้อมูลล้มเหลว",
+    "clearFailed": "การล้างล้มเหลว",
+    "clearSuccess": "ล้างบันทึกแล้ว",
+    "compactModeOff": "ปิดโหมดกะทัดรัด",
+    "compactModeOn": "เปิดโหมดกะทัดรัด",
+    "copyFailed": "การคัดลอกล้มเหลว โปรดเลือกข้อความเพื่อคัดลอกด้วยตนเอง",
+    "copySuccess": "คัดลอกไปยังคลิปบอร์ดแล้ว",
+    "deleteFailed": "การลบล้มเหลว",
+    "enforceEvicted": "LRU ขับไล่ภาพขนาดย่อที่ใช้น้อยที่สุด {{count}} รายการ",
+    "enforceFailed": "การตรวจสอบล้มเหลว",
+    "enforceNoop": "แคชต่ำกว่าขีดจำกัด ไม่ต้องขับไล่",
+    "exportFailed": "การส่งออกล้มเหลว",
+    "exportSuccess": "ส่งออกบันทึกแล้ว: {{path}}",
+    "fontSizeSet": "ตั้งขนาดแบบอักษรเป็น {{label}}",
+    "incrementalOff": "ปิดการสแกนแบบเพิ่มขึ้น",
+    "incrementalOn": "เปิดการสแกนแบบเพิ่มขึ้น",
+    "limitSet": "ปรับขีดจำกัดเป็น {{gb}}GB",
+    "limitSetEvicted": "ปรับขีดจำกัดเป็น {{gb}}GB LRU ขับไล่ {{count}} ไฟล์",
+    "limitSetFailed": "การตั้งค่าล้มเหลว",
+    "loadStatsFailed": "ไม่สามารถโหลดสถิติแคชได้",
+    "openDirFailed": "ไม่สามารถเปิดไดเรกทอรีได้",
+    "qqCopied": "คัดลอกหมายเลขกลุ่ม QQ ไปยังคลิปบอร์ดแล้ว",
+    "qqCopyFailed": "การคัดลอกล้มเหลว โปรดเลือกหมายเลขกลุ่มเพื่อคัดลอกด้วยตนเอง",
+    "reduceMotionOff": "ปิดการลดแอนิเมชัน",
+    "reduceMotionOn": "เปิดการลดแอนิเมชัน",
+    "restoreFailed": "การกู้คืนล้มเหลว",
+    "restoreSuccess": "กู้คืนสำเร็จ โปรดรีสตาร์ทแอปพลิเคชัน",
+    "sceneAnalyzeFailed": "การวิเคราะห์ล้มเหลว",
+    "sceneAnalyzed": "วิเคราะห์เวลาฉากสำหรับ {{count}} รูปภาพ",
+    "settingFailed": "การตั้งค่าล้มเหลว",
+    "themeChanged": "เปลี่ยนธีมแล้ว",
+    "glassEffectSet": "ตั้งค่าเอฟเฟกต์กระจกเป็น {{label}} แล้ว"
+  },
+  "nav": {
+    "allProfiles": "โปรไฟล์ทั้งหมด",
+    "alreadyAtTop": "อยู่บนสุดแล้ว",
+    "backToTop": "ย้อนกลับ",
+    "categories": "หมวดหมู่",
+    "collapse": "ย่อ",
+    "duplicates": "ไฟล์ซ้ำ",
+    "expand": "ขยาย",
+    "favorites": "รายการโปรด",
+    "gallery": "แกลเลอรี",
+    "images": "รูปภาพ",
+    "launcherCache": "แคชของตัวเปิด",
+    "menu": "เมนู",
+    "recycleBin": "ถังรีไซเคิล",
+    "resonanceRecords": "บันทึกเรโซแนนซ์",
+    "syncGallery": "แกลเลอรีซิงค์",
+    "syncService": "บริการซิงค์",
+    "settings": "การตั้งค่า",
+    "smartGroup": "กลุ่มอัจฉริยะ",
+    "storage": "พื้นที่จัดเก็บ",
+    "switchProfile": "สลับโปรไฟล์",
+    "videos": "วิดีโอ",
+    "screenshots": "ภาพหน้าจอ"
+  },
+  "outfit": {
+    "collectedHint": "ชุดที่มีภาพในฐานข้อมูล",
+    "collectedLabel": "ชุดที่เก็บแล้ว",
+    "collectedSection": "ชุดที่เก็บแล้ว ({{count}})",
+    "count": "{{count}} ชุด",
+    "customSection": "ชุดกำหนดเอง ({{count}})",
+    "emptyHint": "ยังไม่มีข้อมูลชุด โปรดทำเครื่องหมายชุดในหน้ารายละเอียด",
+    "filtered": "กรองภาพของ「{{outfit}}」แล้ว",
+    "latestShot": "ถ่ายล่าสุด",
+    "loadFailed": "โหลดล้มเหลว",
+    "loadStatsFailed": "โหลดสถิติชุดล้มเหลว",
+    "loading": "กำลังโหลดสถิติชุด…",
+    "locked": "ยังไม่ปลดล็อก",
+    "noData": "ยังไม่มีข้อมูล",
+    "photosCount": "{{count}} รูป",
+    "presetTotalHint": "คลังพรีเซ็ตในตัว",
+    "presetTotalLabel": "จำนวนพรีเซ็ตทั้งหมด",
+    "progressLabel": "ความคืบหน้าการเก็บ",
+    "progressValue": "{{collected}} / {{total}}",
+    "refresh": "รีเฟรช",
+    "refreshStats": "นับสถิติใหม่",
+    "summary": "เก็บ {{collected}} ชุด · พรีเซ็ต {{presets}} ชุด · ความคืบหน้า {{progress}}%",
+    "title": "แคตตาล็อกชุด",
+    "topOutfitLabel": "ชุดสมบูรณ์ที่สุด",
+    "uncollectedHint": "ยังไม่ได้เก็บภาพของ「{{outfit}}」",
+    "uncollectedSection": "ชุดที่ยังไม่เก็บ ({{count}})",
+    "unsupported": "สภาพแวดล้อมปัจจุบันไม่รองรับแคตตาล็อกชุด",
+    "viewOutfitPhotos": "ดูภาพทั้งหมดของ「{{outfit}}」",
+    "presets": {
+      "amberCharm": "",
+      "ancientElegance": "",
+      "auroraPhantom": "",
+      "brilliantGalaxy": "",
+      "butterflyEffect": "",
+      "campusDays": "",
+      "cherryBlossomLover": "",
+      "cloudSinger": "",
+      "cloudWalk": "",
+      "crystalOath": "",
+      "desertRose": "",
+      "emeraldOath": "",
+      "fairyTale": "",
+      "firstKiss": "",
+      "floralGirl": "",
+      "futureTech": "",
+      "glazeDream": "",
+      "islandHoliday": "",
+      "moonlightSonata": "",
+      "morningLight": "",
+      "newYearSplendor": "",
+      "nightPoem": "",
+      "oceanMystery": "",
+      "roseGarden": "",
+      "roseKnight": "",
+      "seaOfStars": "",
+      "snowElf": "",
+      "snowlandTrain": "",
+      "springWaltz": "",
+      "stardustMagic": "",
+      "summerBreeze": "",
+      "urbanBeauty": "",
+      "wisteriaWhisper": "",
+      "winterSnow": "",
+      "autumnLeaves": ""
+    }
+  },
+  "profile": {
+    "defaultProfile": "โปรไฟล์เริ่มต้น",
+    "transferToProfile": "ถ่ายโอนไปยังโปรไฟล์"
+  },
+  "profileAction": {
+    "createFailed": "การสร้างล้มเหลว",
+    "created": "สร้างโปรไฟล์แล้ว",
+    "defaultCannotDelete": "ไม่สามารถลบโปรไฟล์เริ่มต้นได้",
+    "deleteConfirm": "ลบโปรไฟล์ {{uid}}? ไฟล์ภายใต้โปรไฟล์นี้จะถูกย้ายไปยังโปรไฟล์เริ่มต้น",
+    "deleteFailed": "การลบล้มเหลว",
+    "deleted": "ลบโปรไฟล์แล้ว",
+    "nicknameRequired": "ชื่อเล่นไม่สามารถเว้นว่างได้",
+    "nicknameUpdated": "อัปเดตชื่อเล่นแล้ว",
+    "switchFailed": "การสลับล้มเหลว",
+    "switched": "สลับโปรไฟล์แล้ว",
+    "uidExists": "UID นี้มีอยู่แล้ว",
+    "uidInvalid": "UID อนุญาตเฉพาะตัวอักษรและตัวเลข",
+    "uidRequired": "กรุณาใส่ UID",
+    "unsupported": "การจัดการโปรไฟล์ไม่ได้รับการสนับสนุนในสภาพแวดล้อมนี้",
+    "updateFailed": "การอัปเดตล้มเหลว"
+  },
+  "recycleBin": {
+    "assetEmptyConfirm": "ไฟล์ทั้งหมด {{count}} รายการในถังรีไซเคิลจะถูกลบอย่างถาวร\nไฟล์จะถูกลบจากดิสก์โดยตรงโดยไม่ผ่านถังรีไซเคิลของระบบ ทั้งแอปนี้และ Windows ไม่สามารถกู้คืนได้\nต้องการล้างถังรีไซเคิลหรือไม่?",
+    "assetPermanentConfirm": "ไฟล์ที่เลือก {{count}} รายการจะถูกลบอย่างถาวร\nไฟล์จะถูกลบจากดิสก์โดยตรงโดยไม่ผ่านถังรีไซเคิลของระบบ ทั้งแอปนี้และ Windows ไม่สามารถกู้คืนได้\nต้องการลบหรือไม่?",
+    "backToGallery": "กลับไปคลังภาพ",
+    "clearSelection": "ยกเลิกการเลือก",
+    "confirmEmpty": "ล้าง",
+    "deleteFailed": "การลบล้มเหลว",
+    "empty": "ล้างถังขยะ",
+    "emptyConfirm": "จะลบไฟล์ทั้งหมด {{count}} รายการในถังขยะถาวร\nไฟล์จะถูกย้ายไปถังขยะระบบก่อน หลังจากนั้นจะกู้คืนจากแอปนี้ไม่ได้\nต้องการล้างถังขยะหรือไม่?",
+    "emptyConfirmTitle": "ล้างถังขยะ",
+    "emptyFailed": "การล้างถังขยะล้มเหลว",
+    "emptySuccess": "ล้างถังขยะแล้ว",
+    "emptyTitle": "ถังขยะว่าง",
+    "itemLabel": "รายการในถังขยะ {{name}}",
+    "permanentConfirm": "จะลบไฟล์ที่เลือก {{count}} รายการถาวร\nไฟล์จะถูกย้ายไปถังขยะระบบก่อน หลังจากนั้นจะกู้คืนจากแอปนี้ไม่ได้\nต้องการลบหรือไม่?",
+    "permanentConfirmTitle": "ลบถาวร",
+    "permanentDelete": "ลบถาวร",
+    "permanentDeleteSuccess": "ลบถาวรแล้ว {{count}} รายการ",
+    "permanentDeleteSelected": "ลบถาวรรายการที่เลือก",
+    "permanentHint": "หลังลบถาวรไฟล์จะถูกย้ายไปถังขยะระบบ",
+    "restore": "กู้คืน",
+    "restoreFailed": "การกู้คืนล้มเหลว",
+    "restoreSelected": "กู้คืนรายการที่เลือก",
+    "retryDelete": "ลองลบอีกครั้ง",
+    "retryEmpty": "ลองล้างอีกครั้ง",
+    "retryRestore": "ลองกู้คืนอีกครั้ง",
+    "selectToDelete": "โปรดเลือกรายการที่ต้องการลบ",
+    "selectToRestore": "โปรดเลือกรายการที่ต้องการกู้คืน",
+    "selectedCount": "เลือก {{count}} รายการ",
+    "summary": "{{count}} รายการ · รวม {{size}}",
+    "summaryWithHint": "{{count}} รายการ · รวม {{size}} · หลังลบถาวรไฟล์จะถูกย้ายไปถังขยะระบบ",
+    "title": "ถังขยะ",
+    "toolbarLabel": "การดำเนินการถังขยะ",
+    "videoBadge": "วิดีโอ",
+    "emptyForce": "",
+    "emptyForceConfirm": "",
+    "emptyForceConfirmTitle": ""
+  },
+  "sceneLabel": {
+    "location": "สถานที่",
+    "other": "อื่นๆ",
+    "portrait": "ภาพบุคคล",
+    "recording": "การบันทึก",
+    "scene": "ฉาก",
+    "screenshot": "ภาพหน้าจอ",
+    "unknown": "ไม่ทราบ"
+  },
+  "settings": {
+    "about": {
+      "alias": "(ชื่อเดียวกันในทุกแพลตฟอร์ม)",
+      "appName": "ชื่อแอปพลิเคชัน",
+      "appValue": "Meow Star Map",
+      "authorLabel": "ผู้เขียน: QianLu",
+      "bilibili": "Bilibili",
+      "buildTools": "ชุดเครื่องมือสร้าง",
+      "checkUpdate": "ตรวจสอบการอัปเดต",
+      "checkUpdateHint": "เปิดที่เก็บ GitHub ในเบราว์เซอร์; ดาวน์โหลดเวอร์ชันล่าสุดด้วยตนเอง",
+      "contactDesc": "ที่เก็บ GitHub กลุ่ม QQ และโซเชียลมีเดีย",
+      "contactTitle": "ติดต่อ",
+      "copyGroup": "คัดลอกหมายเลขกลุ่ม",
+      "copyright": "© 2026 QianLu. สงวนลิขสิทธิ์",
+      "devCredit": "นักพัฒนา: 纖璐不會玩攝影",
+      "developer": "นักพัฒนา",
+      "douyin": "Douyin",
+      "githubRepo": "ที่เก็บ GitHub",
+      "licenseApache": "• Apache-2.0: ใช้งานได้อย่างเสรี; ต้องเก็บลิขสิทธิ์และการอนุญาตสิทธิบัตร",
+      "licenseDesc": "การพึ่งพาและข้อมูลลิขสิทธิ์",
+      "licenseGpl": "• GPL-3.0: โค้ดที่ใช้หรือปรับปรุงต้องเป็นโอเพ่นซอร์สด้วย",
+      "licenseMit": "• MIT: ใช้งาน ปรับปรุงและแจกจ่ายได้อย่างเสรี; ต้องเก็บการแจ้งลิขสิทธิ์ไว้",
+      "licenseNote": "หมายเหตุลิขสิทธิ์",
+      "upstreamCopyright": "Copyright (c) 2025 Ran",
+      "upstreamCopyrightNote": "ประกาศลิขสิทธิ์ MIT และข้อความ licenses ฉบับเต็มของโปรเจกต์ต้นทาง nikki_albums ถูกเก็บรักษาตามต้นฉบับในไฟล์ THIRD_PARTY_NOTICES ที่มาพร้อมกับแอป",
+      "licenseTitle": "กิตติกรรมประกาศและลิขสิทธิ์",
+      "open": "เปิด",
+      "projectIntro": "ซอฟต์แวร์นี้สร้างบนโครงการโอเพ่นซอร์สข้างต้น ขอบคุณผู้มีส่วนร่วมในชุมชนโอเพ่นซอร์สทุกคน ซอฟต์แวร์เองเป็นโอเพ่นซอร์สภายใต้ลิขสิทธิ์ MIT; ยินดีต้อนรับการใช้งาน การปรับปรุงและการแจกจ่ายอย่างเสรี",
+      "qqGroup": "กลุ่ม QQ",
+      "repo": "ที่เก็บโค้ด",
+      "repoLabel": "ที่เก็บโค้ด:",
+      "runtimeDeps": "การพึ่งพารันไทม์",
+      "socialMedia": "โซเชียลมีเดียของนักพัฒนา",
+      "techStack": "เทคโนโลยีที่ใช้",
+      "version": "เวอร์ชัน",
+      "versionLabel": "เวอร์ชัน: v{{version}}",
+      "xiaohongshu": "Xiaohongshu",
+      "depDesc": {
+        "autoAnimate": "",
+        "betterSqlite3": "",
+        "electron": "",
+        "exifr": "",
+        "ffmpegStatic": "",
+        "ffprobeStatic": "",
+        "fluentFfmpeg": "",
+        "motion": "",
+        "react": "",
+        "reactDom": "",
+        "sharp": "",
+        "zustand": "",
+        "gongeouNikkiTracker": "The local features of the \"Resonance\" section — resonance (wish) records, wardrobe, data import, and personal statistics — partially reuse and adapt the offline-capable source code from the open-source project gongeo.us-nikki-tracker（https://github.com/dastrokes/gongeo.us-nikki-tracker）by dastrokes, licensed under the MIT License, with the original author’s permission. Special thanks.",
+        "nikkiAlbums": "การแยกพารามิเตอร์กล้องและภาพขนาดย่อของท่าทาง: ไปป์ไลน์ข้อมูลอ้างอิง (nuan5_database) และทรัพยากรภาพ CDN นำกลับมาใช้จากโครงการโอเพนซอร์ส nikki_albums (https://github.com/RanAxro/nikki_albums) (ผู้เขียน: RanAxro, สัญญาอนุญาต MIT) โดยได้รับอนุญาตจากผู้เขียน (nikki_albums#20) ภาพจะโหลดเมื่อต้องการและแคชในเครื่องประมาณ 7 วัน คำขอมีตัวระบุแหล่งที่มาแบบมีเวอร์ชัน ไม่มีการแจกจ่ายซ้ำ แนวคิดการถอดรหัสและโครงสร้างข้อมูลก็มาจากโครงการนี้เช่นกัน ขอขอบคุณ",
+        "leaflet": "ไลบรารีเรนเดอร์แผนที่ไทล์สำหรับแผนที่โลก (https://leafletjs.com) สัญญาอนุญาต BSD-2-Clause สงวนลิขสิทธิ์ (c) 2010-2023 Vladimir Agafonkin, (c) 2010-2011 CloudMade ซึ่งเก็บรักษาไว้ในส่วนหัว @preserve ของซอร์สโค้ดและคำประกาศนี้ ขอขอบคุณ",
+        "protobufjs": "ไลบรารีถอดรหัส Nuan5Config protobuf สำหรับข้อมูลอ้างอิง v1.db (https://github.com/protobufjs/protobuf.js) สัญญาอนุญาต Apache-2.0, Copyright (c) 2016 Daniel Wirtz ขอขอบคุณ"
+      },
+      "toolDesc": {
+        "electronBuilder": "",
+        "eslint": "",
+        "tailwindCss": "",
+        "typeScript": "",
+        "vite": "",
+        "vitest": ""
+      },
+      "updateTitle": "อัปเดต",
+      "updateNetworkBusy": "เครือข่ายไม่ว่าง คลิกตกลงเพื่อเปิดเว็บไซต์ทางการ",
+      "updateSourceUnavailable": "ไม่สามารถโหลดข้อมูลอัปเดตได้ คลิกตกลงเพื่อเปิดเว็บไซต์ทางการ",
+      "updateInstallerLaunchFailed": "ไม่สามารถเริ่มตัวติดตั้งได้ โปรดลองอีกครั้งหรือเริ่มตัวติดตั้งด้วยตนเอง",
+      "updateNoNewVersion": "คุณใช้เวอร์ชันล่าสุดอยู่แล้ว",
+      "depDescTodo": {
+        "gongeous": "(This acknowledgment entry is a placeholder in English, pending translation)"
+      }
+    },
+    "backup": {
+      "archiveTag": "โปรไฟล์: {{name}}",
+      "create": "สำรองข้อมูลทันที",
+      "creating": "กำลังสำรองข้อมูล…",
+      "delete": "ลบ",
+      "empty": "ไม่มีบันทึกข้อมูลสำรอง",
+      "emptyHint": "คลิก \"สำรองข้อมูลทันที\" เพื่อสร้างข้อมูลสำรองชุดแรก",
+      "hint": "แอปพลิเคชันตรวจสอบข้อมูลสำรองเมื่อเริ่มต้น (ทำงานหากข้อมูลสำรองล่าสุดเก่ากว่า 7 วัน), เก็บ 5 รายการล่าสุด, ล้างอัตโนมัติรายการเก่า การกู้คืนจะเขียนทับฐานข้อมูลปัจจุบัน; ต้องรีสตาร์ท การสำรองข้อมูลตามโปรไฟล์เพิ่มเฉพาะคำต่อท้าย UID ในชื่อไฟล์เพื่อระบุ; เนื้อหายังคงเป็นฐานข้อมูลทั้งหมด (การกู้คืนไม่สูญเสียข้อมูลของโปรไฟล์อื่น)",
+      "loading": "กำลังโหลด…",
+      "modifyDir": "เปลี่ยนไดเรกทอรี",
+      "openDir": "เปิดไดเรกทอรี",
+      "records": "บันทึกข้อมูลสำรอง (ใหม่ล่าสุดก่อน)",
+      "refresh": "รีเฟรช",
+      "restartLater": "รีสตาร์ทในภายหลังด้วยตนเอง",
+      "restartNow": "รีสตาร์ททันที",
+      "restartTitle": "รีสตาร์ทแอปพลิเคชัน",
+      "restore": "กู้คืน",
+      "restoreConfirm": "กู้คืนจากข้อมูลสำรองนี้? การกระทำนี้จะเขียนทับข้อมูลฐานข้อมูลปัจจุบันทั้งหมด; รีสตาร์ทแอปพลิเคชันหลังกู้คืนเพื่อให้มีผล",
+      "restoreTitle": "กู้คืนฐานข้อมูล",
+      "storageLocation": "ตำแหน่งจัดเก็บข้อมูลสำรอง",
+      "total": "{{count}} ข้อมูลสำรอง",
+      "wholeDb": "สำรองฐานข้อมูลทั้งหมด",
+      "log": {
+        "loadBackupsFailed": ""
+      }
+    },
+    "cache": {
+      "cacheLimit": "ขีดจำกัดแคช",
+      "cacheLocation": "ตำแหน่งแคชภาพขนาดย่อ",
+      "cleanAll": "ล้างทั้งหมด",
+      "cleanConfirm": "ล้างแคชภาพขนาดย่อทั้งหมด {{count}} รายการ?\n({{size}} ใช้งานอยู่, ภาพที่ล้างจะถูกสร้างใหม่เมื่อเข้าถึง)",
+      "cleanTitle": "ล้างภาพขนาดย่อทั้งหมด",
+      "confirmClean": "ยืนยันการล้าง",
+      "currentUsage": "การใช้งานปัจจุบัน",
+      "enforceLru": "ดำเนินการตรวจสอบ LRU ทันที",
+      "fileCount": "{{count}} ไฟล์",
+      "hint": "คำแนะนำ: หลังจากล้าง การเข้าถึงภาพที่ล้างจะสร้างภาพขนาดย่อใหม่อัตโนมัติ การขับไล่ LRU ไม่มีผลต่อภาพต้นฉบับ เฉพาะแคชเท่านั้น",
+      "limit": "ขีดจำกัด",
+      "lruHint": "การขับไล่ LRU อัตโนมัติเมื่อเกินขีดจำกัด",
+      "modifyDir": "เปลี่ยนไดเรกทอรี",
+      "noData": "ไม่มีข้อมูล",
+      "openDir": "เปิดไดเรกทอรี",
+      "refreshStats": "รีเฟรชสถิติ",
+      "usage": "อัตราการใช้งาน",
+      "strategyTitle": "",
+      "strategyDesc": "",
+      "invalidLimit": "",
+      "customLimitHint": ""
+    },
+    "clear": {
+      "cleanMissing": "ล้างบันทึกที่สูญหาย",
+      "cleaning": "กำลังล้าง...",
+      "clearConfirm": "ล้างข้อมูลในเครื่องทั้งหมด? การกระทำนี้จะลบบันทึกฐานข้อมูล ประวัติการสแกน แท็กและการตั้งค่า แต่ไม่มีผลต่อไฟล์สื่อต้นฉบับ",
+      "clearLocal": "ล้างข้อมูลในเครื่อง",
+      "clearTitle": "ล้างข้อมูลในเครื่อง",
+      "missingConfirm": "ล้างบันทึกที่ทำเครื่องหมายเป็น \"สูญหาย\" ทั้งหมด? การกระทำนี้ลบเฉพาะดัชนีฐานข้อมูล ไม่มีผลต่อไฟล์ปกติอื่น ๆ และไม่สามารถย้อนกลับได้",
+      "missingConfirmTitle": "ล้างบันทึกที่สูญหาย",
+      "missingDesc": "หากระหว่างการสแกนพบไฟล์ถูกลบจากภายนอก (ไม่พบสองครั้งติดต่อกัน) จะถูกทำเครื่องหมายเป็น \"สูญหาย\" คลิกด้านล่างเพื่อล้างบันทึกที่สูญหายทั้งหมดในครั้งเดียว; ลบเฉพาะดัชนีฐานข้อมูล ไม่มีผลต่อไฟล์ปกติ",
+      "missingTitle": "ล้างบันทึกที่สูญหาย"
+    },
+    "crash": {
+      "clear": "ล้างบันทึก",
+      "clearConfirm": "ล้างไฟล์การถ่ายโอนการขัดข้องทั้งหมด? การกระทำนี้จะลบบันทึกการขัดข้องทั้งหมดอย่างถาวร ไม่สามารถกู้คืนได้",
+      "clearDisabled": "ไม่มีบันทึกการขัดข้องให้ล้าง",
+      "clearTitle": "ล้างบันทึกการขัดข้อง",
+      "clearing": "กำลังล้าง…",
+      "crashFiles": "ไฟล์การขัดข้อง",
+      "crashReason": "สาเหตุการขัดข้อง",
+      "desc": "รวบรวมไฟล์การถ่ายโอนการขัดข้องของกระบวนการอัตโนมัติ มีประโยชน์สำหรับการให้ข้อมูลย้อนกลับและการแก้ไขปัญหา",
+      "empty": "ไม่มีบันทึกการขัดข้อง",
+      "emptyLoading": "ไม่มีบันทึกการขัดข้อง กำลังโหลด…",
+      "emptyStable": "ไม่มีบันทึกการขัดข้อง ซอฟต์แวร์ทำงานเสถียร",
+      "hint": "ไฟล์การถ่ายโอนการขัดข้องถูกสร้างโดยอัตโนมัติโดย Electron crashpad เก็บ 10 รายการล่าสุด ล้างอัตโนมัติหลัง 30 วัน บันทึกเฉพาะข้อมูลการขัดข้องของกระบวนการ ไม่มีข้อมูลความเป็นส่วนตัวของผู้ใช้",
+      "listCount": "{{count}} บันทึก",
+      "listTitle": "บันทึกการขัดข้อง (ใหม่ล่าสุดก่อน)",
+      "oldest": "บันทึกเก่าที่สุด",
+      "openDir": "เปิดไดเรกทอรี",
+      "processMain": "กระบวนการหลัก",
+      "processOther": "อื่นๆ",
+      "processRenderer": "กระบวนการเรนเดอร์",
+      "refresh": "รีเฟรช",
+      "size": "ขนาด",
+      "storageLocation": "ตำแหน่งจัดเก็บไฟล์การขัดข้อง",
+      "storageUsage": "การใช้พื้นที่",
+      "title": "รายงานการขัดข้อง",
+      "topFrame": "เฟรมสแต็กบนสุด",
+      "userDataPath": "userData/crashes/"
+    },
+    "display": {
+      "compactMode": "โหมดกะทัดรัด",
+      "compactModeDesc": "ลดการเติมของการ์ดและระยะห่างขององค์ประกอบเพื่อแสดงเนื้อหามากขึ้นต่อหน้าจอ",
+      "fontSize": "ขนาดแบบอักษร",
+      "fontSizeHint": "ปรับขนาดข้อความของอินเทอร์เฟซ, มีผลต่อทุกหน้าและกล่องโต้ตอบ",
+      "fontSizeLarge": "ใหญ่",
+      "fontSizeNormal": "ปกติ",
+      "fontSizeSmall": "เล็ก",
+      "fontSizeXLarge": "ใหญ่มาก",
+      "reduceMotion": "ลดแอนิเมชัน",
+      "reduceMotionDesc": "ปิดการเปลี่ยนผ่านและเอฟเฟกต์การโฮเวอร์เพื่อปรับปรุงการตอบสนองบนอุปกรณ์ที่มีประสิทธิภาพต่ำ",
+      "glassEffect": "เอฟเฟกต์กระจก",
+      "ambientGrain": "เท็กซ์เจอร์เกรน",
+      "ambientGrainDesc": "เพิ่มลายจุดเนื้อละเอียดให้พื้นหลัง (ไม่ทำงานในโหมดลิต)",
+      "ambientShapes": "รูปทรงลอยตัว",
+      "ambientShapesDesc": "รูปทรงเรขาคณิตลอยช้า ๆ เพิ่มมิติความลึก (ไม่ทำงานในโหมดลิต)",
+      "glassEffectHint": "\"ความลื่นไหลชัดเจน\" จะเพิ่มจุดแสงรอบตัวและความอิ่มสีที่สูงขึ้นเบื้องหลังการ์ดกระจก \"ละมุนกว่า\" จะซ่อนจุดแสงและลดความอิ่มสี ลดภาระประสิทธิภาพ",
+      "glassEffectLite": "ละมุนกว่า",
+      "glassEffectRich": "ความลื่นไหลชัดเจน"
+    },
+    "export": {
+      "clearDir": "ล้าง",
+      "defaultDir": "เส้นทางการส่งออกเริ่มต้น",
+      "defaultDirHint": "เมื่อกำหนดค่าแล้ว การส่งออกแบบแบตช์สามารถทำได้ด้วยคลิกเดียวไปยังเส้นทางนี้ ไม่ต้องเลือกไดเรกทอรีทุกครั้ง",
+      "defaultDirPlaceholder": "ไม่ได้กำหนดค่า (ไดเรกทอรีเป้าหมายจะถูกถามเมื่อส่งออก)",
+      "description": "เส้นทางการส่งออกเริ่มต้นและกฎการตั้งชื่ออัจฉริยะ",
+      "namingPattern": "กฎการตั้งชื่อการส่งออก",
+      "namingPatternEmpty": "ปล่อยว่างไว้เพื่อใช้ชื่อไฟล์เดิม; เพิ่มหมายเลขลำดับอัตโนมัติเมื่อชื่อขัดแย้งกัน",
+      "namingPatternHint": "ตัวแปร: {date} วันที่ปัจจุบัน · {album_type} ประเภทอัลบั้ม · {uid} UID โปรไฟล์ · {original_name} ชื่อไฟล์เดิม · {sequence} หมายเลขลำดับ",
+      "namingPatternPlaceholder": "เช่น: {date}_{album_type}_{original_name}",
+      "preview": "พรีวิว",
+      "previewEmpty": "ชื่อไฟล์เดิม.นามสกุล",
+      "selectDir": "เลือก",
+      "title": "ขั้นตอนการส่งออก",
+      "previewAlbumType": "",
+      "previewExtension": ""
+    },
+    "fileops": {
+      "batchThreshold": "ขีดจำกัดการดำเนินการแบบแบตช์",
+      "batchThresholdDesc": "แสดงการยืนยันรองเมื่อไฟล์ที่เลือกเกินจำนวนนี้",
+      "deleteConfirm": "ยืนยันก่อนลบ",
+      "deleteConfirmDesc": "แสดงกล่องโต้ตอบยืนยันเมื่อลบไฟล์เพื่อหลีกเลี่ยงการลบโดยไม่ได้ตั้งใจ",
+      "description": "การยืนยันการลบ ขีดจำกัดการดำเนินการแบบแบตช์ และการตั้งค่าการดำเนินการไฟล์อื่นๆ",
+      "permanentDoubleConfirm": "ยืนยันสองครั้งสำหรับการลบถาวร",
+      "permanentDoubleConfirmDesc": "แสดงการยืนยันอีกครั้งเมื่อใช้ Shift+Delete สำหรับการลบถาวร",
+      "preferSoftDelete": "ต้องการการลบแบบนุ่มนวล",
+      "preferSoftDeleteDesc": "ย้ายไปยังถังรีไซเคิลโดยค่าเริ่มต้น สามารถกู้คืนจากถังรีไซเคิลได้",
+      "thresholdCount": "จำนวนขีดจำกัด",
+      "title": "การดำเนินการไฟล์"
+    },
+    "groups": {
+      "about": "เกี่ยวกับ",
+      "appearance": "ลักษณะ",
+      "data": "จัดการข้อมูล",
+      "diagnostics": "บันทึกและการวินิจฉัย",
+      "general": "ทั่วไป",
+      "plugins": "ปลั๊กอิน",
+      "profile": "โปรไฟล์",
+      "scan": "สแกน",
+      "tools": "เครื่องมือ",
+      "toolsPlugins": "เครื่องมือและปลั๊กอิน"
+    },
+    "language": {
+      "auto": "ตามระบบ",
+      "description": "สลับภาษาที่แสดงของอินเทอร์เฟซ",
+      "restartHint": "ข้อความบางส่วนอาจต้องรีสตาร์ทแอปพลิเคชันเพื่อรีเฟรชให้เรียบร้อย",
+      "title": "ภาษา",
+      "loading": ""
+    },
+    "logs": {
+      "aggregateTooltip": "สลับไปยังมุมมองรวบรวม (รวมข้อผิดพลาดเดียวกัน)",
+      "clear": "ล้างบันทึก",
+      "clearConfirm": "ล้างบันทึกประวัติทั้งหมด? การกระทำนี้จะลบบันทึกความล้มเหลวและไฟล์บันทึกทั้งหมดอย่างถาวร ไม่สามารถกู้คืนได้",
+      "clearDisabled": "ไม่มีบันทึกให้ล้าง",
+      "clearTitle": "ล้างบันทึก",
+      "clearing": "กำลังล้าง…",
+      "copy": "คัดลอก",
+      "copySample": "คัดลอกตัวอย่าง",
+      "dayTooltip": "{{date}}: {{count}} ความล้มเหลว",
+      "desc": "บันทึกข้อยกเว้นการทำงานของซอฟต์แวร์อัตโนมัติ มีประโยชน์สำหรับการให้ข้อมูลย้อนกลับและการแก้ไขปัญหา",
+      "empty": "ไม่มีบันทึกความล้มเหลว",
+      "emptyHint": "ข้อยกเว้นระหว่างการทำงานของซอฟต์แวร์จะถูกบันทึกอัตโนมัติที่นี่",
+      "expandFault": "ขยายรายละเอียดความล้มเหลว: {{summary}}",
+      "expandSample": "ขยายรายละเอียดรวบรวม: {{summary}}",
+      "export": "ส่งออกบันทึก",
+      "exportDisabled": "ไม่มีบันทึกให้ส่งออก",
+      "exporting": "กำลังส่งออก…",
+      "faultId": "ID ความล้มเหลว: {{id}}",
+      "faultTotal": "ความล้มเหลวทั้งหมด",
+      "firstSeen": "ครั้งแรก: {{time}}",
+      "fullLog": "เนื้อหาบันทึกทั้งหมด",
+      "hint": "บันทึกจะถูกหมุนเวียนอัตโนมัติตามวันที่ ขีดจำกัดรวม 2GB ล้างอัตโนมัติหลัง 90 วัน บันทึกเฉพาะข้อมูลการทำงานของซอฟต์แวร์ ไม่มีข้อมูลความเป็นส่วนตัวของผู้ใช้",
+      "lastSeen": "ครั้งสุดท้าย: {{time}}",
+      "listAggregate": "การรวบรวมความล้มเหลว (ตามจำนวนมากไปน้อย)",
+      "listCount": "{{count}} รายการ",
+      "listCountWithGroup": "{{count}} รายการ · {{groups}} กลุ่ม",
+      "listTimeline": "บันทึกความล้มเหลว (ใหม่ล่าสุดก่อน)",
+      "logFiles": "ไฟล์บันทึก",
+      "notInit": "ยังไม่ได้เริ่มต้น",
+      "occurrenceCount": "จำนวนครั้ง: {{count}}",
+      "openDir": "เปิดไดเรกทอรี",
+      "refresh": "รีเฟรช",
+      "sampleDetail": "รายละเอียดตัวอย่าง (ล่าสุด)",
+      "sourceFile": "ไฟล์ต้นทาง: {{file}}",
+      "storageLocation": "ตำแหน่งจัดเก็บบันทึก",
+      "storageUsage": "การใช้พื้นที่",
+      "switchAggregate": "รวบรวม",
+      "switchTimeline": "ตามลำดับเวลา",
+      "timelineTooltip": "สลับไปยังมุมมองตามลำดับเวลา",
+      "title": "การจัดการบันทึก",
+      "totalLabel": "รวม: {{count}}",
+      "trendTitle": "แนวโน้มข้อผิดพลาด (14 วันล่าสุด)",
+      "trendTotal": "{{count}} รายการ"
+    },
+    "plugin": {
+      "checkUpdate": "",
+      "description": "",
+      "detail": "",
+      "detailTitle": "",
+      "disable": "",
+      "disabled": "",
+      "empty": "",
+      "enable": "",
+      "enabled": "",
+      "fieldActivationPoints": "",
+      "fieldActive": "",
+      "fieldAuthor": "",
+      "fieldDescription": "",
+      "fieldError": "",
+      "fieldExtensionPoints": "",
+      "fieldLicense": "",
+      "fieldMain": "",
+      "fieldPermissions": "",
+      "fieldVersion": "",
+      "install": "",
+      "installHint": "",
+      "installPlaceholder": "",
+      "installTitle": "",
+      "installed": "",
+      "noUpdate": "",
+      "notAvailable": "",
+      "statusDisabled": "",
+      "statusEnabled": "",
+      "statusError": "",
+      "storagePath": "",
+      "storagePathDesc": "",
+      "uninstall": "",
+      "uninstallConfirm": "",
+      "uninstallTitle": "",
+      "uninstalled": "",
+      "update": "",
+      "updateConfirm": "",
+      "updateTitle": "",
+      "updated": ""
+    },
+    "profile": {
+      "add": "เพิ่ม",
+      "addProfile": "เพิ่มโปรไฟล์",
+      "cancel": "ยกเลิก",
+      "deleteProfile": "ลบโปรไฟล์",
+      "editNickname": "แก้ไขชื่อเล่น",
+      "empty": "ไม่มีโปรไฟล์",
+      "images": "รูปภาพ",
+      "list": "รายการโปรไฟล์",
+      "loading": "กำลังโหลด…",
+      "nicknamePlaceholder": "ชื่อเล่น (ไม่บังคับ)",
+      "noData": "ไม่มีข้อมูล",
+      "outfitTop": "การตั้งค่าชุด 5 อันดับแรก",
+      "photos": "{{count}} รูป",
+      "photosWithPercent": "{{count}} รูป ({{percent}}%)",
+      "save": "บันทึก",
+      "sceneTop": "การตั้งค่าฉาก 5 อันดับแรก",
+      "shotRange": "ช่วงเวลาถ่ายภาพ:",
+      "stats": "สถิติการถ่ายภาพ ({{name}})",
+      "storageUsage": "การใช้พื้นที่จัดเก็บ",
+      "switchTo": "สลับไปยังโปรไฟล์นี้",
+      "timeTop": "การตั้งค่าเวลา",
+      "totalFiles": "ไฟล์ทั้งหมด",
+      "uidPlaceholder": "UID (8-12 หลัก)",
+      "videos": "วิดีโอ",
+      "virtualBadge": "ไม่มีสื่อ (เสมือน)",
+      "cleanupVirtual": "ล้างโปรไฟล์เสมือน",
+      "cleanupVirtualConfirm": "ล้างโปรไฟล์เสมือนที่ไม่มีสื่อ {{count}} รายการหรือไม่? รายการเหล่านี้ถูกลงทะเบียนอัตโนมัติระหว่างการสแกน แต่ไม่มีไฟล์สื่อจริง",
+      "noVirtual": "ไม่มีโปรไฟล์เสมือนที่ต้องล้าง",
+      "cleanupDone": "ล้างโปรไฟล์เสมือนแล้ว {{count}} รายการ",
+      "cleanupPartial": "การล้างเสร็จสิ้น แต่ลบโปรไฟล์เสมือนไม่สำเร็จ {{failed}} รายการ"
+    },
+    "scan": {
+      "analyzeNow": "วิเคราะห์ทันที",
+      "analyzing": "กำลังวิเคราะห์…",
+      "incremental": "การสแกนแบบเพิ่มขึ้น",
+      "sceneTimeDesc": "การจดจำอัตโนมัติของกลางวัน/กลางคืน/รุ่งอรุณ/พลบค่ำตามฮิสโทแกรมความสว่างของภาพ",
+      "sceneTimeTitle": "การวิเคราะห์เวลาฉาก",
+      "addPath": "เพิ่มไดเรกทอรีเกม",
+      "adding": "กำลังเพิ่ม…",
+      "emptyPaths": "ยังไม่ได้ตั้งค่าไดเรกทอรีเกมแบบกำหนดเอง สแกนเนอร์จะค้นหาไฟล์ลักษณะเฉพาะของเกมโดยอัตโนมัติ",
+      "pathAdded": "เพิ่มไดเรกทอรีเกมแล้ว",
+      "pathExists": "มีไดเรกทอรีนี้อยู่แล้ว",
+      "pathLimit": "ไดเรกทอรีเกมสูงสุด {{max}} รายการ",
+      "pathRemove": "ลบออก",
+      "pathRemoved": "ลบไดเรกทอรีเกมออกแล้ว",
+      "pathsDescription": "ระบุไดเรกทอรีติดตั้งเกม (หรือโฟลเดอร์อัลบั้ม GamePlayPhotos) ด้วยตนเอง การสแกนจะค้นหาเส้นทางเหล่านี้ก่อน หากการสแกนอัตโนมัติใช้ไม่ได้ สามารถระบุไดเรกทอรีสำรองได้ที่นี่",
+      "importRootsTitle": "ไดเรกทอรีที่ระบุ",
+      "importRootsDescription": "สามารถยกเลิกการจัดการไดเรกทอรีที่ลงทะเบียนผ่าน \"สแกนไดเรกทอรีที่ระบุ\" ได้ที่นี่",
+      "importRootsEmpty": "ยังไม่มีไดเรกทอรีที่ระบุที่ลงทะเบียน",
+      "importRootsLoading": "กำลังโหลด…",
+      "importRootsRemove": "ลบไดเรกทอรีที่ระบุนี้ออก",
+      "importRootsManageHint": "ไดเรกทอรีที่ลงทะเบียนผ่าน \"สแกนไดเรกทอรีที่ระบุ\" กรุณาจัดการใน \"ไดเรกทอรีที่ระบุ\"",
+      "importRootsConfirmTitle": "ลบไดเรกทอรีที่ระบุ",
+      "importRootsConfirmBody": "จะยกเลิกการลงทะเบียนไดเรกทอรี \"{{path}}\" ต้องการล้างบันทึกดัชนีสื่อด้วยหรือไม่?",
+      "importRootsConfirmClearRecords": "ล้างบันทึกดัชนีสื่อของไดเรกทอรีนี้ด้วย (ย้ายไปถังขยะ กู้คืนได้)",
+      "importRootsClearRecordsHint": "ข้อแนะนำ: หากติ๊กเลือก สื่อจะถูกย้ายไปถังขยะ (กู้คืนได้) หากไม่ติ๊ก บันทึกจะยังอยู่แต่จะไม่แสดงใน \"คลังภาพ\" และ \"แคช\" (ข้อมูลของไดเรกทอรีที่ปิดยังอยู่ในคลัง กู้คืนได้ด้วยการสแกนซ้ำ)",
+      "importRootsConfirmCancel": "ยกเลิก",
+      "importRootsConfirmRemove": "ยืนยันการลบ",
+      "importRootsRemoving": "กำลังลบ…",
+      "importRootsRemovedOnly": "นำออกจากการจัดการแล้ว",
+      "importRootsRemovedWithCleared": "นำออกจากการจัดการและล้างบันทึกสื่อ {{count}} รายการแล้ว",
+      "importRootsClearFailed": "นำออกจากการจัดการแล้ว แต่ล้างบันทึกดัชนีสื่อของไดเรกทอรีนี้ไม่สำเร็จ บันทึกยังคงอยู่ในคลัง",
+      "importRootsRemoveFailed": "ลบไดเรกทอรีที่ระบุไม่สำเร็จ",
+      "importRootsLoadFailed": "โหลดไดเรกทอรีที่ระบุไม่สำเร็จ",
+      "importRootsAdd": "เพิ่มไดเรกทอรีที่ระบุ",
+      "importRootsAddScanning": "กำลังสแกนไดเรกทอรีที่ระบุ…",
+      "importRootsAddSuccess": "เพิ่มไดเรกทอรีแล้ว: {{path}}",
+      "importRootsAddFailed": "สแกนไดเรกทอรีไม่สำเร็จ: {{reason}}",
+      "gameRootsDescription": "แสดงรายการไดเรกทอรีติดตั้งเกมทั้งหมดที่ตรวจพบในเครื่องนี้ ติ๊กเลือกไดเรกทอรีที่จะให้เข้าร่วมการสแกน หากมีหลายไดเรกทอรี จะเลือกตั้งต้นเป็นไดเรกทอรีที่แก้ไขล่าสุดและมีอัลบั้มทางการ",
+      "gameRootsLoading": "กำลังตรวจจับไดเรกทอรีเกม…",
+      "gameRootsEmpty": "ไม่พบไดเรกทอรีติดตั้งเกม กรุณาเพิ่มด้วยตนเองใน \"ไดเรกทอรีเกม\" หรือใช้การสแกนสำรองแบบกำหนดเองด้านล่าง",
+      "gameRootsLoadFailed": "ตรวจจับไดเรกทอรีเกมไม่สำเร็จ: {{reason}}",
+      "gameRootsRetry": "ลองอีกครั้ง",
+      "gameRootsSaved": "บันทึกการเลือกไดเรกทอรีสแกนแล้ว",
+      "hasGamePlayPhotos": "มีอัลบั้มทางการ",
+      "noGamePlayPhotos": "ไม่พบอัลบั้มทางการ",
+      "sourceCustom": "เพิ่มด้วยตนเอง",
+      "sourceOfficial": "ตัวเปิดทางการ",
+      "sourceSteam": "Steam",
+      "sourceEpic": "Epic",
+      "fallbackDescription": "หากระบุตำแหน่งอัตโนมัติไม่สำเร็จ สามารถเลือกไดเรกทอรีด้วยตนเองแล้วสแกนทันที ไดเรกทอรีที่เลือกจะถูกบันทึกอัตโนมัติและสแกนก่อนเมื่อเปิดโปรแกรมครั้งถัดไป (รองรับหลายรายการ)",
+      "fallbackPickGameRoot": "เลือกไดเรกทอรีรากของการติดตั้งเกม",
+      "fallbackPickAlbumDir": "เลือกโฟลเดอร์ GamePlayPhotos โดยตรง",
+      "fallbackRootNoAlbum": "ไม่พบอัลบั้มทางการ (GamePlayPhotos) ในไดเรกทอรีนี้ กรุณายืนยันว่าเลือกไดเรกทอรีรากของการติดตั้งเกมที่มี X6Game",
+      "fallbackScanSuccess": "สแกนเสร็จสิ้น พบไฟล์สื่อ {{count}} ไฟล์",
+      "fallbackScanFailed": "สแกนไม่สำเร็จ: {{reason}}",
+      "fallbackScanHint": "สามารถใช้ \"เลือกโฟลเดอร์ GamePlayPhotos โดยตรง\" แทน หรือส่งออกบันทึกใน \"การวินิจฉัยการสแกน\" แล้วแจ้งให้เราทราบ",
+      "fallbackHint": "สำรองระดับหนึ่ง: เลือกไดเรกทอรีรากของการติดตั้งเกมที่มี X6Game (โปรแกรมจะต่อท้าย GamePlayPhotos ให้อัตโนมัติ) สำรองระดับสอง: เลือกโฟลเดอร์ GamePlayPhotos โดยตรง หากแจ้งว่าสิทธิ์ไม่เพียงพอ (E003) สามารถคลิก \"รีสตาร์ทในฐานะผู้ดูแลระบบ\"",
+      "relaunchAsAdmin": "รีสตาร์ทในฐานะผู้ดูแลระบบ",
+      "elevating": "กำลังรีสตาร์ทในฐานะผู้ดูแลระบบ…",
+      "elevateFailed": "รีสตาร์ทด้วยสิทธิ์ยกระดับไม่สำเร็จ: {{reason}}"
+    },
+    "referenceData": {
+      "description": "ภาพขนาดย่อของแสง ฟิลเตอร์ และท่าทางมาจากข้อมูลอ้างอิงภายนอก (nikki_albums ใบอนุญาต MIT) ภาพจะถูกโหลดตามความจำเป็นและแคชไว้ในเครื่องประมาณ 7 วัน ช่องสองช่องด้านล่างมีไว้ให้คุณกรอกที่อยู่ตัวเร่ง/มิเรอร์ของคุณเอง แอปไม่ได้ฝังหรือสร้างโหนดตัวเร่งให้",
+      "imageMirrorHint": "เว้นว่างไว้เพื่อใช้ที่อยู่เดิม แทนที่เฉพาะจุดเข้าถึงของทรัพยากรรูปภาพที่ได้รับอนุญาต ไม่เปลี่ยนขอบเขตการอนุญาต",
+      "imageMirrorLabel": "ตัวเร่งความเร็วรูปภาพ",
+      "manifestMirrorHint": "เว้นว่างไว้เพื่อใช้ไซต์ทางการต้นทาง",
+      "manifestMirrorLabel": "ไซต์มิเรอร์ข้อมูลอ้างอิง",
+      "save": "บันทึก",
+      "saved": "บันทึกแล้ว",
+      "imageSourceLabel": "แหล่งที่มาของภาพ",
+      "imageSourceNotice": "ภาพเอนทิตีมาจาก gongeo.us ผ่าน hot-link ตามความต้องการ ลิงก์ไปยังแหล่งที่มาอยู่ด้านล่าง",
+      "trademarkNotice": "สินทรัพย์ในเกม ชื่อ และเครื่องหมายการค้าของ Infinity Nikki ทั้งหมดเป็นของ Infold และผู้ถือสิทธิ์ที่เกี่ยวข้อง",
+      "usageNotice": "สินทรัพย์ภาพเกมจากบุคคลที่สามเหล่านี้แสดงตามความต้องการภายในแอปนี้เท่านั้น และไม่ได้ใช้สำหรับการฝึก AI หรือเพื่อวัตถุประสงค์เชิงพาณิชย์ใดๆ ข้อจำกัดนี้ไม่ใช้กับซอร์สโค้ดของโปรเจกต์เองซึ่งเผยแพร่ภายใต้ MIT License",
+      "remoteImagesEnabledLabel": "เปิดใช้งานภาพอ้างอิงภายนอก",
+      "remoteImagesEnabledHint": "เมื่อปิด จะไม่โหลดภาพอ้างอิงภายนอกใดๆ (ภาพย่อหรือไทล์แผนที่) สามารถเปิดกลับได้ทุกเมื่อ",
+      "autoUpdateLabel": "ตรวจสอบการอัปเดตข้อมูลอ้างอิงเมื่อเริ่มต้น",
+      "autoUpdateHint": "เมื่อปิด จะตรวจสอบเฉพาะเมื่อรีเฟรชด้วยตนเอง",
+      "refreshLabel": "ตรวจสอบการอัปเดต",
+      "refreshSuccess": "อัปเดตข้อมูลอ้างอิงแล้ว",
+      "refreshFailed": "อัปเดตข้อมูลอ้างอิงไม่สำเร็จ โปรดลองอีกครั้งในภายหลัง"
+    },
+    "sections": {
+      "referenceData": "ข้อมูลอ้างอิงภายนอก",
+      "aboutContact": "ติดต่อ",
+      "aboutInfo": "ข้อมูลแอปพลิเคชัน",
+      "aboutLicense": "กิตติกรรมประกาศและลิขสิทธิ์โอเพ่นซอร์ส",
+      "dataBackup": "สำรองข้อมูลฐานข้อมูล",
+      "dataCache": "การจัดการแคช",
+      "dataClear": "ล้างข้อมูล",
+      "diagnosticsCrash": "รายงานการขัดข้อง",
+      "diagnosticsLogs": "การจัดการบันทึก",
+      "display": "แบบอักษรและการแสดงผล",
+      "exportWorkflow": "ขั้นตอนการส่งออก",
+      "fileops": "การดำเนินการไฟล์",
+      "language": "ภาษา",
+      "pluginManage": "การจัดการปลั๊กอิน",
+      "profileManage": "การจัดการโปรไฟล์",
+      "scanOptions": "ตัวเลือกการสแกน",
+      "shareCode": "เครื่องมือรหัสแชร์",
+      "startup": "พฤติกรรมการเริ่มต้น",
+      "theme": "ธีม",
+      "scanPaths": "โฟลเดอร์เกม",
+      "importRoots": "โฟลเดอร์ที่ระบุ",
+      "scanDiagnostic": "扫描链路诊断",
+      "gameRoots": "โฟลเดอร์เกมที่ตรวจพบ",
+      "scanFallback": "สแกนสำรองแบบแมนนวล",
+      "themeDisplay": "ธีมและการแสดงผล",
+      "scanDirectories": "โฟลเดอร์สำหรับสแกน",
+      "cacheCleanup": "แคชและการล้างข้อมูล",
+      "aboutOverview": "ข้อมูลแอปพลิเคชันและการติดต่อ",
+      "diagnosticsGpu": "สถานะ GPU"
+    },
+    "startup": {
+      "autoScan": "สแกนอัตโนมัติเมื่อเริ่มต้น",
+      "autoScanDesc": "เมื่อเปิดใช้งาน แอปพลิเคชันจะสแกนเส้นทางเกมสำหรับไฟล์สื่อใหม่โดยอัตโนมัติเมื่อเริ่มต้น",
+      "hardwareAcceleration": "การเร่งฮาร์ดแวร์ GPU",
+      "hardwareAccelerationDesc": "เมื่อปิดจะใช้การเรนเดอร์ด้วยซอฟต์แวร์เพื่อหลีกเลี่ยงการพังเมื่อเริ่มโปรแกรมบนบางการ์ดจอ ต้องรีสตาร์ทเพื่อใช้งาน",
+      "hardwareAccelerationRestartHint": "บันทึกการตั้งค่าการเร่งฮาร์ดแวร์ GPU แล้ว ต้องรีสตาร์ทแอปเพื่อใช้งาน ต้องการรีสตาร์ทเลยหรือไม่?",
+      "restartNow": "รีสตาร์ทเลย",
+      "restartLater": "ไว้ทีหลัง",
+      "description": "การกำหนดค่าพฤติกรรมอัตโนมัติเมื่อเริ่มต้นแอปพลิเคชัน",
+      "title": "พฤติกรรมการเริ่มต้น",
+      "discreteGpu": "ใช้ GPU แยกเป็นลำดับแรก",
+      "discreteGpuDesc": "บนเครื่องที่มีหลาย GPU ให้ GPU แยกประสิทธิภาพสูงรับผิดชอบการเรนเดอร์หน้าจอและรูปภาพ (มีผลหลังรีสตาร์ท)",
+      "discreteGpuRestartHint": "บันทึกการตั้งค่าแล้วและจะมีผลหลังรีสตาร์ท รีสตาร์ทตอนนี้หรือไม่?",
+      "launchAtLogin": "เริ่มต้นเมื่อเข้าสู่ระบบ",
+      "launchAtLoginDesc": "เริ่มแอปโดยอัตโนมัติเมื่อลงชื่อเข้าใช้ Windows"
+    },
+    "theme": {
+      "desc": "มีผลทันที; ค่ากำหนดธีมจะถูกบันทึกอัตโนมัติในการกำหนดค่าในเครื่อง",
+      "label": "ธีมของอินเทอร์เฟซ"
+    },
+    "title": "การตั้งค่า",
+    "tools": {
+      "shareCode": {
+        "decoder": "ตัวถอดรหัสแชร์โค้ด",
+        "decoderDesc": "ถอดรหัสแชร์โค้ดย้อมสีในเกม แชร์โค้ดสร้างบ้าน หรือเข้ารหัสพารามิเตอร์กล้อง รองรับการดึงข้อมูลเมตา เช่น การประทับเวลา UID และ ID เซิร์ฟเวอร์",
+        "openTool": "เปิดเครื่องมือ"
+      }
+    },
+    "navigation": {
+      "ariaLabel": ""
+    },
+    "plugins": {
+      "error": {
+        "unavailable": ""
+      }
+    },
+    "gpu": {
+      "title": "สถานะ GPU",
+      "desc": "ภาพรวมสดของการเร่งด้วยฮาร์ดแวร์ GPU ที่ใช้อยู่ และการตั้งค่า GPU แยก (วินิจฉัยแบบอ่านอย่างเดียว)",
+      "refresh": "รีเฟรช",
+      "hwAccel": "การเร่งด้วยฮาร์ดแวร์",
+      "hwOn": "เปิดอยู่",
+      "hwOff": "ปิดอยู่",
+      "reason": {
+        "default": "เปิดโดยค่าเริ่มต้น",
+        "userDisabled": "ผู้ใช้ปิด",
+        "crashFallback": "ถอยกลับอัตโนมัติหลังพัง",
+        "retryAfterUpdate": "ลองใหม่อัตโนมัติหลังอัปเดต"
+      },
+      "activeGpu": "GPU ที่ใช้อยู่",
+      "gpuCount": "GPU ที่ตรวจพบ",
+      "featureStatus": "สถานะฟีเจอร์หลัก",
+      "fallback": "สถานะถอยกลับจากการพัง",
+      "fallbackActive": "ใช้งาน",
+      "fallbackInactive": "ไม่ใช้งาน",
+      "discrete": "การตั้งค่า GPU แยก",
+      "discreteOn": "GPU แยกประสิทธิภาพสูง",
+      "discreteOff": "ตามการตั้งค่าระบบ",
+      "registry": {
+        "set": "เขียนลงรีจิสทรีแล้ว",
+        "removed": "ลบออกจากรีจิสทรีแล้ว",
+        "kept-foreign": "คงค่าที่ตั้งเองไว้",
+        "skipped-dev": "ข้ามในโหมดพัฒนา",
+        "skipped-platform": "ข้ามบน Windows อื่น",
+        "noop": "ไม่มีการกระทำ"
+      },
+      "unavailable": "ไม่พร้อมใช้งาน",
+      "loadFailed": "อ่านสถานะ GPU ไม่สำเร็จ",
+      "hint": "การตั้งค่า GPU แยกใช้ผ่านการตั้งค่ากราฟิกของ Windows (รีจิสทรี GpuPreference) และมีผลหลังรีสตาร์ท หลังอัปเดตแอป ระบบจะลองเปิดการเร่งฮาร์ดแวร์ใหม่อัตโนมัติหนึ่งครั้ง"
+    }
+  },
+  "share": {
+    "guide": {
+      "channels": {
+        "qq": "QQ",
+        "vivo": "vivo Office Suite",
+        "wechat": "WeChat"
+      },
+      "failed": "การแชร์ล้มเหลว",
+      "guides": {
+        "qq": {
+          "notInstalled": "ไม่พบการติดตั้ง QQ\nไฟล์ถูกคัดลอกไปยังคลิปบอร์ด สามารถเปิดแอปด้วยตนเองแล้ววาง",
+          "notRunning": "✅ คัดลอกไฟล์ไปยังคลิปบอร์ดแล้ว\nQQ ไม่ได้ทำงาน คลิกปุ่มด้านล่างเพื่อเริ่มแล้ววาง",
+          "running": "✅ คัดลอกไฟล์ไปยังคลิปบอร์ดแล้ว\nเปิดหน้าต่างแชท QQ กด Ctrl+V เพื่อวางและส่ง"
+        },
+        "vivo": {
+          "notInstalled": "ไม่พบการติดตั้ง vivo Office Suite\nไฟล์ถูกคัดลอกไปยังคลิปบอร์ด สามารถเปิดแอปด้วยตนเองแล้ววาง",
+          "notRunning": "✅ คัดลอกไฟล์ไปยังคลิปบอร์ดแล้ว\nvivo Office Suite ไม่ได้ทำงาน คลิกปุ่มด้านล่างเพื่อเริ่มแล้ววาง",
+          "running": "✅ คัดลอกไฟล์ไปยังคลิปบอร์ดแล้ว\nเปิด vivo Office Suite กด Ctrl+V เพื่อวางและซิงค์ไปยังโทรศัพท์"
+        },
+        "wechat": {
+          "notInstalled": "ไม่พบการติดตั้ง WeChat\nไฟล์ถูกคัดลอกไปยังคลิปบอร์ด สามารถเปิดแอปด้วยตนเองแล้ววาง",
+          "notRunning": "✅ คัดลอกไฟล์ไปยังคลิปบอร์ดแล้ว\nWeChat ไม่ได้ทำงาน คลิกปุ่มด้านล่างเพื่อเริ่มแล้ววาง",
+          "running": "✅ คัดลอกไฟล์ไปยังคลิปบอร์ดแล้ว\nเปิดหน้าต่างแชท WeChat กด Ctrl+V เพื่อวางและส่ง"
+        }
+      },
+      "known": "เข้าใจแล้ว",
+      "launchFailed": "การเริ่มต้นล้มเหลว",
+      "launchSuccess": "เริ่มต้นแล้ว โปรดรอให้หน้าต่างโหลดเสร็จแล้วจึงวาง",
+      "launching": "กำลังเริ่มต้น...",
+      "open": "เปิด {{name}}",
+      "shareTo": "แชร์ไปยัง {{name}}",
+      "skipped": "(ข้ามไฟล์ที่เข้าถึงไม่ได้ {{count}} ไฟล์)"
+    },
+    "menu": {
+      "label": "แชร์",
+      "toQQ": "แชร์ไปยัง QQ",
+      "toVivo": "แชร์ไปยัง vivo Office Suite",
+      "toWechat": "แชร์ไปยัง WeChat"
+    },
+    "wifi": {
+      "accessUrl": "เข้าถึง URL ต่อไปนี้จากเบราว์เซอร์โทรศัพท์",
+      "copyPin": "คัดลอก PIN",
+      "copyPinFailed": "การคัดลอกล้มเหลว โปรดจดบันทึกด้วยตนเอง",
+      "copyUrl": "คัดลอก URL",
+      "copyUrlFailed": "การคัดลอกล้มเหลว โปรดเลือกและคัดลอก URL ด้วยตนเอง",
+      "fileCount": "ไฟล์",
+      "noFiles": "โปรดเลือกไฟล์ที่ต้องการแชร์ก่อน",
+      "pin": "PIN สำหรับเข้าถึง",
+      "pinCopied": "คัดลอก PIN แล้ว",
+      "port": "พอร์ต",
+      "remainTime": "เวลาที่เหลือ",
+      "restart": "รีสตาร์ทบริการ",
+      "restartButton": "รีสตาร์ท",
+      "restartTitle": "รีสตาร์ทบริการ (เปลี่ยนพอร์ต)",
+      "startFailed": "การเริ่มต้นล้มเหลว",
+      "started": "บริการแชร์เริ่มทำงานแล้ว พอร์ต {{port}}",
+      "starting": "กำลังเริ่มบริการแชร์...",
+      "stop": "หยุดการแชร์",
+      "stopFailed": "การหยุดล้มเหลว",
+      "stopped": "บริการแชร์หยุดทำงานแล้ว",
+      "timeoutClosed": "บริการแชร์หมดเวลาและปิดอัตโนมัติ",
+      "tips": {
+        "firewall": "· หากถูกบล็อกโดยไฟร์วอลล์ในการเริ่มครั้งแรก โปรดอนุญาต Node ผ่าน",
+        "lanOnly": "· บริการเฉพาะใน LAN เท่านั้น ไม่เปิดเผยสู่สาธารณะ",
+        "pinAuth": "· ต้องใส่ PIN สำหรับการเข้าถึงครั้งแรกจากโทรศัพท์",
+        "sameWifi": "· ตรวจสอบให้แน่ใจว่าโทรศัพท์และคอมพิวเตอร์เชื่อมต่อ WiFi เดียวกัน",
+        "timeout": "· ปิดอัตโนมัติเมื่อหมดเวลา หรือหยุดด้วยตนเอง"
+      },
+      "title": "การแชร์ผ่าน WiFi LAN",
+      "unsupported": "การแชร์ WiFi ไม่ได้รับการสนับสนุนในสภาพแวดล้อมนี้",
+      "urlCopied": "คัดลอก URL ไปยังคลิปบอร์ดแล้ว"
+    },
+    "message": {
+      "allInaccessible": "",
+      "copiedToClipboard": "",
+      "copiedWithSkipped": "",
+      "copyFailed": "",
+      "exeNotExist": "",
+      "launched": "",
+      "launchFailed": "",
+      "noFilesSelected": "",
+      "notInstalled": "",
+      "unsupportedPlatform": ""
+    },
+    "log": {
+      "copiedToClipboard": "",
+      "copyFailed": "",
+      "detectInstallPathFailed": "",
+      "launchFailed": "",
+      "launched": ""
+    }
+  },
+  "timeLabel": {
+    "dawn": "รุ่งอรุณ",
+    "day": "กลางวัน",
+    "dusk": "พลบค่ำ",
+    "night": "กลางคืน",
+    "unknown": "ไม่ทราบ"
+  },
+  "titleBar": {
+    "appTitle": "Meow Star Map"
+  },
+  "toast": {
+    "autoScanOff": "ปิดใช้งานการสแกนอัตโนมัติเมื่อเริ่มต้น",
+    "autoScanOn": "เปิดใช้งานการสแกนอัตโนมัติเมื่อเริ่มต้น",
+    "gpuOn": "เปิดการเร่งฮาร์ดแวร์ GPU แล้ว (ใช้งานหลังรีสตาร์ท)",
+    "gpuOff": "ปิดการเร่งฮาร์ดแวร์ GPU แล้ว (ใช้งานหลังรีสตาร์ท)",
+    "batchThresholdOff": "ปิดใช้งานขีดจำกัดการดำเนินการแบบแบตช์",
+    "batchThresholdOn": "เปิดใช้งานขีดจำกัดการดำเนินการแบบแบตช์",
+    "batchThresholdSet": "ขีดจำกัดการดำเนินการแบบแบตช์ตั้งเป็น {{count}}",
+    "defaultDirCleared": "เส้นทางการส่งออกเริ่มต้นถูกล้าง",
+    "defaultDirSet": "เส้นทางการส่งออกเริ่มต้นตั้งเป็น {{dir}}",
+    "deleteConfirmOff": "ปิดใช้งานการยืนยันก่อนลบ",
+    "deleteConfirmOn": "เปิดใช้งานการยืนยันก่อนลบ",
+    "invalidIds": "ID ไฟล์ที่เลือกไม่ถูกต้อง",
+    "languageChanged": "เปลี่ยนภาษาเป็น {{lang}}",
+    "noSelectionTransfer": "ไม่ได้เลือกไฟล์สำหรับการถ่ายโอน",
+    "permanentDoubleConfirmOff": "ปิดใช้งานการยืนยันสองครั้งสำหรับการลบถาวร",
+    "permanentDoubleConfirmOn": "เปิดใช้งานการยืนยันสองครั้งสำหรับการลบถาวร",
+    "preferSoftDeleteOff": "ปิดใช้งานการต้องการการลบแบบนุ่มนวล",
+    "preferSoftDeleteOn": "เปิดใช้งานการต้องการการลบแบบนุ่มนวล",
+    "transferError": "การถ่ายโอนระหว่างโปรไฟล์ล้มเหลว",
+    "transferFailed": "การถ่ายโอนล้มเหลว",
+    "transferSuccess": "การถ่ายโอนสำเร็จ",
+    "transferUnsupported": "การถ่ายโอนระหว่างโปรไฟล์ไม่ได้รับการสนับสนุนในสภาพแวดล้อมนี้",
+    "batchExportFailed": "ส่งออกเป็นชุดไม่สำเร็จ",
+    "batchMoveFailed": "",
+    "batchRenameFailed": "",
+    "batchRenameUnsupported": "",
+    "cancelFailed": "",
+    "cancelRequested": "",
+    "cancelUnsupported": "",
+    "copyFailed": "",
+    "copyUnsupported": "",
+    "decodeFailed": "",
+    "deleteFailed": "",
+    "deleteFileTitle": "",
+    "deleteUnsupported": "",
+    "exportFailed": "ส่งออกไม่สำเร็จ",
+    "exportUnsupported": "ไม่รองรับการส่งออกในสภาพแวดล้อมนี้",
+    "favorite": "",
+    "favoriteFailed": "",
+    "fileProperties": {
+      "resolutionDash": "",
+      "template": "",
+      "typeImage": "",
+      "typeVideo": ""
+    },
+    "imageLoadFailed": "",
+    "ipcCallFailed": "",
+    "mediaLoadFailed": "",
+    "moveFailed": "",
+    "moveToRecycleConfirm": "",
+    "moveUnsupported": "",
+    "noCancellableTask": "",
+    "noDefaultExportDir": "ยังไม่ได้กำหนดโฟลเดอร์ส่งออกเริ่มต้น กรุณากำหนดในการตั้งค่า",
+    "noWatermarkSelection": "",
+    "permanentDeleteConfirm": "",
+    "permanentDeleteTitle": "",
+    "previewRenderFailed": "",
+    "renameFailed": "",
+    "renameUnsupported": "",
+    "saveAsFailed": "",
+    "saveAsUnsupported": "",
+    "undo": {
+      "failed": "",
+      "favorite": "",
+      "move": "",
+      "moveToRecycle": "",
+      "none": "",
+      "permanentDelete": "",
+      "rename": "",
+      "undone": "",
+      "unfavorite": "",
+      "conflictPrompt": ""
+    },
+    "undoUnsupported": "",
+    "unfavorite": "",
+    "unknownError": "",
+    "watermarkCancelled": "",
+    "watermarkFailed": "",
+    "watermarkNotConfigured": "",
+    "watermarkUnsupported": "",
+    "scanFailed": "",
+    "scanNoGameDir": "",
+    "manualPathHint": "",
+    "manualPathHintMessage": "",
+    "scanCompletedNoGameShots": "Scan finished: no in-game screenshots found. If your screenshot folder was not detected, use \"Scan specific folder\" in the scan menu",
+    "scanFoundButGalleryEmpty": "Scan finished: {{count}} files found, but none are in-game screenshots (launcher images were saved to the \"Cache\" tab). If your screenshot folder was not detected, use \"Scan specific folder\" in the scan menu",
+    "batchDelete": {
+      "allSucceeded": "",
+      "missingFile": "",
+      "partial": ""
+    },
+    "backup": {
+      "restored": ""
+    },
+    "scanInterrupted": "",
+    "imageProcessorCanvasFailed": "",
+    "imageProcessorLoadFailed": "โหลดรูปภาพไม่สำเร็จ: {{src}}",
+    "syncEnabled": "เปิดใช้บริการซิงค์แล้ว",
+    "syncDisabled": "ปิดบริการซิงค์แล้ว",
+    "gpuDiscreteOn": "ใช้ GPU แยกเป็นลำดับแรกแล้ว (มีผลหลังรีสตาร์ท)",
+    "gpuDiscreteOff": "สลับเป็นการเลือก GPU ตามระบบแล้ว (มีผลหลังรีสตาร์ท)",
+    "launchAtLoginOn": "เปิดการเริ่มต้นอัตโนมัติแล้ว",
+    "launchAtLoginOff": "ปิดการเริ่มต้นอัตโนมัติแล้ว",
+    "launchAtLoginDevSkipped": "โหมดพัฒนาไม่เปลี่ยนรายการเริ่มต้นของระบบ (บันทึกการตั้งค่าแล้ว)",
+    "launchAtLoginSaveFailed": "บันทึกการตั้งค่าเริ่มต้นอัตโนมัติไม่สำเร็จ โปรดลองอีกครั้ง"
+  },
+  "video": {
+    "applyEdit": "",
+    "backToDetail": "กลับไปยังรายละเอียด",
+    "color": "",
+    "colorDesc": "",
+    "colorNoPreview": "",
+    "confirmExport": "แปลงวิดีโอเป็นรูปแบบ {{format}}? ต้องเข้ารหัสใหม่ ใช้เวลานาน",
+    "confirmLivePhoto": "ส่งออกวิดีโอเป็น Apple Live Photo (ไฟล์คู่ JPG + MOV)? การเข้ารหัสใช้เวลานาน ไฟล์สามารถจดจำได้เป็น Live Photo บน iPhone",
+    "confirmSpeed": "ส่งออกวิดีโอใหม่ที่ความเร็ว {{speed}}x? ระยะเวลาโดยประมาณ {{duration}}",
+    "confirmTrim": "ส่งออกช่วงการตัด {{start}} - {{end}} (ระยะเวลา {{duration}}) เป็นไฟล์วิดีโอใหม่?",
+    "customSpeed": "ความเร็วกำหนดเอง",
+    "editFailed": "",
+    "editSuccess": "",
+    "editorUnsupported": "",
+    "endLabel": "สิ้นสุด",
+    "endLtStart": "เวลาสิ้นสุดไม่สามารถน้อยกว่าหรือเท่ากับเวลาเริ่มต้นได้",
+    "estimatedDuration": "ระยะเวลาโดยประมาณ",
+    "exportDesc": "แปลงวิดีโอปัจจุบันเป็นรูปแบบอื่น การแปลงต้องเข้ารหัสใหม่ เวลาขึ้นอยู่กับระยะเวลาวิดีโอ GIF จะไม่มีเสียง",
+    "exportFormats": {
+      "avi": "ไม่สูญเสียคุณภาพ แต่ขนาดใหญ่",
+      "gif": "ภาพเคลื่อนไหว ไม่มีเสียง",
+      "mov": "Apple QuickTime",
+      "mp4": "ความเข้ากันได้ทั่วไปดีที่สุด",
+      "webm": "เป็นมิตรกับเว็บ ขนาดเล็ก"
+    },
+    "exportMode": "ส่งออก",
+    "exportVideo": "ส่งออกวิดีโอ",
+    "fastMotionLabel": "4.0x เร่ง",
+    "formatConvert": "แปลงรูปแบบ",
+    "gifWarning": "รูปแบบ GIF เก็บเฉพาะเฟรมวิดีโอ เสียงจะถูกทิ้ง ความละเอียดและอัตราเฟรมจะลดลงเพื่อควบคุมขนาดไฟล์",
+    "jumpToEnd": "ข้ามไปสิ้นสุด",
+    "jumpToStart": "ข้ามไปเริ่มต้น",
+    "livePhoto": {
+      "button": "ส่งออก Live Photo",
+      "desc": "สร้างไฟล์คู่ JPG (ปก) + MOV (การเคลื่อนไหว), สามารถจดจำได้เป็น Live Photo บน iPhone",
+      "limitation": "ข้อจำกัดที่ทราบ: JPG ไม่รวม Apple MakerNote ContentIdentifier; การซิงค์ iCloud อาจสูญเสียการจับคู่, การนำเข้าในเครื่องทำงานปกติ",
+      "title": "ส่งออกเป็น Live Photo"
+    },
+    "notes": {
+      "noModifyOriginal": "การส่งออกสร้างไฟล์ใหม่ ไม่แก้ไขวิดีโอต้นฉบับ",
+      "reencode": "การปรับความเร็วต้องเข้ารหัสใหม่ ใช้เวลานานขึ้น",
+      "streamCopy": "การตัดใช้การคัดลอกสตรีม (การเข้ารหัสเดียวกัน) เร็ว",
+      "supportedFormats": "รองรับ mp4/mov/avi/mkv/webm/wmv"
+    },
+    "notesTitle": "หมายเหตุ",
+    "originalFormat": "รูปแบบเดิม",
+    "originalSpeedLabel": "1.0x เดิม",
+    "outputDuration": "ระยะเวลาผลลัพธ์",
+    "playPause": "เล่น/หยุดชั่วคราว",
+    "previewSpeed": "ความเร็วพรีวิว",
+    "processing": "กำลังประมวลผล...",
+    "readMetadataFailed": "ไม่สามารถอ่านเมทาดาต้าของวิดีโอได้",
+    "resetColor": "",
+    "selectDirAndExport": "เลือกไดเรกทอรีและส่งออก",
+    "selectedRange": "ช่วงที่เลือก",
+    "setToCurrent": "ตั้งเป็นตำแหน่งปัจจุบัน",
+    "slowMotionLabel": "0.25x ช้า",
+    "speed": "ความเร็ว",
+    "speedChange": "การเปลี่ยนความเร็ว",
+    "speedDesc": "เลือกความเร็วเป้าหมาย (0.25x - 4.0x) การปรับความเร็วต้องเข้ารหัสใหม่ ใช้เวลานานขึ้น พรีวิวแสดงผลแบบเรียลไทม์",
+    "speedFast": "เร่ง {{n}}x",
+    "speedOriginal": "ความเร็วเดิม",
+    "speedSlow": "ช้า {{n}}x",
+    "startGtEnd": "เวลาเริ่มต้นไม่สามารถมากกว่าหรือเท่ากับเวลาสิ้นสุดได้",
+    "startLabel": "เริ่มต้น",
+    "targetFormat": "รูปแบบเป้าหมาย",
+    "trim": "ตัด",
+    "trimDesc": "ลากสไลเดอร์หรือคลิกปุ่มระหว่างการเล่นเพื่อตั้งค่าเวลาเริ่มต้น/สิ้นสุด การตัดจะสร้างไฟล์ใหม่โดยไม่แก้ไขวิดีโอต้นฉบับ",
+    "trimmedDuration": "ระยะเวลาที่ตัดแล้ว",
+    "unknown": "ไม่ทราบ",
+    "unknownCodec": "ตัวแปลงสัญญาณที่ไม่รู้จัก",
+    "watermark": "",
+    "watermarkDesc": ""
+  },
+  "enums": {
+    "aperture": {
+      "1": "",
+      "2": "",
+      "3": "",
+      "4": "",
+      "5": "",
+      "6": "",
+      "7": "",
+      "8": "",
+      "9": "",
+      "10": "",
+      "11": "",
+      "12": "",
+      "13": "",
+      "14": "",
+      "15": "",
+      "neg1": ""
+    },
+    "clothState": {
+      "0": "",
+      "1": "",
+      "2": "",
+      "3": "",
+      "4": "",
+      "5": "",
+      "9": ""
+    },
+    "clothType": {
+      "0": "",
+      "10": "",
+      "20": "",
+      "30": "",
+      "41": "",
+      "50": "",
+      "60": "",
+      "71": "",
+      "72": "",
+      "73": "",
+      "74": "",
+      "75": "",
+      "76": "",
+      "77": "",
+      "78": "",
+      "79": "",
+      "80": "",
+      "81": "",
+      "82": "",
+      "83": "",
+      "84": "",
+      "85": "",
+      "86": "",
+      "90": "",
+      "92": "",
+      "93": "",
+      "94": "",
+      "95": "",
+      "96": "",
+      "97": "",
+      "unknown": ""
+    },
+    "colorPalette": {
+      "0": "",
+      "1": "",
+      "2": "",
+      "3": "",
+      "4": "",
+      "5": "",
+      "6": "",
+      "7": "",
+      "8": "",
+      "9": "",
+      "10": "",
+      "11": "",
+      "12": "",
+      "13": "",
+      "14": "",
+      "15": "",
+      "16": "",
+      "17": "",
+      "18": ""
+    },
+    "colorSwatch": {
+      "0": "",
+      "1": "",
+      "2": "",
+      "3": "",
+      "4": "",
+      "5": "",
+      "6": "",
+      "7": "",
+      "8": ""
+    },
+    "eurekaAttachment": {
+      "0": "",
+      "1": "",
+      "2": "",
+      "3": ""
+    },
+    "eurekaColor": {
+      "0": "",
+      "1": "",
+      "2": "",
+      "3": "",
+      "4": "",
+      "5": "",
+      "6": "",
+      "7": "",
+      "8": "",
+      "9": ""
+    },
+    "expedition": {
+      "101020301": "",
+      "101020302": "",
+      "101020303": "",
+      "101020304": "",
+      "101020305": "",
+      "101020306": "",
+      "101020307": "",
+      "101020308": ""
+    },
+    "filter": {
+      "Fresh_001": "",
+      "Fresh_002": "",
+      "Fresh_003": "",
+      "Fresh_004": "",
+      "Fresh_005": "",
+      "None": "",
+      "Vibe_001": "",
+      "Vibe_002": "",
+      "Vibe_003": "",
+      "Vibe_004": "",
+      "Vibe_005": "",
+      "Vibe_009": "",
+      "Weather_001": "",
+      "Weather_002": "",
+      "Weather_003": "",
+      "Weather_004": ""
+    },
+    "framedMoment": {
+      "0": ""
+    },
+    "interactive": {
+      "206001": "",
+      "261003": "",
+      "42031201": "",
+      "42031202": "",
+      "42031203": ""
+    },
+    "light": {
+      "DirectionLight_B": "",
+      "DirectionLight_L": "",
+      "DirectionLight_R": "",
+      "DirectionLight_T": "",
+      "HueEdgeLight_001_L": "",
+      "HueEdgeLight_001_R": "",
+      "HueEdgeLight_002_L": "",
+      "HueEdgeLight_002_R": "",
+      "HueEdgeLight_003_L": "",
+      "HueEdgeLight_003_R": "",
+      "HueEdgeLight_004_L": "",
+      "HueEdgeLight_004_R": "",
+      "None": "",
+      "VibeLight_001": "",
+      "VibeLight_002": "",
+      "VibeLight_003": "",
+      "VibeLight_004": ""
+    },
+    "poseId": {
+      "0": ""
+    },
+    "puzzle": {
+      "30": "",
+      "31": "",
+      "neg1": ""
+    },
+    "weather": {
+      "0": "",
+      "2": "",
+      "4": "",
+      "7": "",
+      "neg1": ""
+    },
+    "photoMode": {
+      "0": "การถ่ายภาพปกติ",
+      "1": "ตรึงช่วงเวลา",
+      "2": "การถ่ายคู่",
+      "3": "ภาพหน้าจอ"
+    },
+    "windIntensity": {
+      "0": "ไม่มีลม",
+      "1": "ลมเบา",
+      "2": "ลมปานกลาง",
+      "3": "ลมแรง",
+      "4": "ลมแรงมาก",
+      "neg1": "ไม่ทราบ"
+    },
+    "windDirection": {
+      "0": "ตะวันออก",
+      "1": "ใต้",
+      "2": "ตะวันตก",
+      "3": "เหนือ",
+      "4": "ตะวันออกเฉียงใต้",
+      "5": "ตะวันตกเฉียงใต้",
+      "6": "ตะวันออกเฉียงเหนือ",
+      "7": "ตะวันตกเฉียงเหนือ",
+      "8": "ไม่มี",
+      "neg1": "ไม่ทราบ"
+    }
+  },
+  "filter": {
+    "applyPresetAria": "",
+    "category": {
+      "all": "",
+      "artistic": "",
+      "cinematic": "",
+      "custom": "",
+      "natural": "",
+      "vintage": ""
+    },
+    "preset": {
+      "natural-1": "",
+      "natural-2": "",
+      "natural-3": "",
+      "natural-4": "",
+      "natural-5": "",
+      "vintage-1": "",
+      "vintage-2": "",
+      "vintage-3": "",
+      "vintage-4": "",
+      "vintage-5": "",
+      "artistic-1": "",
+      "artistic-2": "",
+      "artistic-3": "",
+      "artistic-4": "",
+      "artistic-5": "",
+      "cinematic-1": "",
+      "cinematic-2": "",
+      "cinematic-3": "",
+      "cinematic-4": "",
+      "cinematic-5": ""
+    },
+    "deleteCustomAria": "",
+    "exportAria": "",
+    "exportJson": "",
+    "generatingPreview": "",
+    "importAria": "",
+    "importJson": "",
+    "intensity": "",
+    "namePlaceholder": "",
+    "save": "",
+    "saveCurrentAria": "",
+    "saving": ""
+  },
+  "locations": {
+    "Miraland": "",
+    "HeartcraftKingdom": "",
+    "Wishfield": "",
+    "MemorialMountains": "",
+    "OldFlorawishMemorial": "",
+    "StylistGuildMemorial": "",
+    "Florawish": "",
+    "DreamwovenRuins": "",
+    "FortuneFalls": "",
+    "GreatWishtreeSquare": "",
+    "LakesideDistrict": "",
+    "OutskirtsForest": "",
+    "BreezyMeadow": "",
+    "AbandonedFanaticWisherCamp": "",
+    "BreezyMeadowActivityArea": "",
+    "BugSongHills": "",
+    "CiciaHighlands": "",
+    "HeartcraftKingdomOutpost": "",
+    "LakesideHill": "",
+    "MeadowWharf": "",
+    "QueenPalaceRuins": "",
+    "RelicHill": "",
+    "SleepyFishHills": "",
+    "SwanGazebo": "",
+    "Stoneville": "",
+    "DyeWorkshop": "",
+    "FlowerFieldsResidence": "",
+    "RockfallValley": "",
+    "StonevilleMarket": "",
+    "AbandonedDistrict": "",
+    "ChooChooStation": "",
+    "GoldenFields": "",
+    "MarketOfMirth": "",
+    "Prosperville": "",
+    "RippleEstate": "",
+    "StellarFishingGround": "",
+    "Stonecrown": "",
+    "WindriderMill": "",
+    "WishingWoods": "",
+    "BrookwoodForest": "",
+    "CavernOfWishes": "",
+    "FallenWishHighlands": "",
+    "GrandTreeValley": "",
+    "SacredMountains": "",
+    "ValleyOfBlossoms": "",
+    "FireworkIsles": "",
+    "ClearheartLake": "",
+    "CrescentMoonRuins": "",
+    "FlamingForest": "",
+    "RelicIsles": "",
+    "SongbreezeHighland": "",
+    "SparkheartIsland": "",
+    "SerenityIsland": "",
+    "OldRuins": "",
+    "Soakville": "",
+    "SoakvilleOutskirts": "",
+    "Steamville": "",
+    "DanqingIsland": "",
+    "BackMountain": "",
+    "BambooGrove": "",
+    "Inkville": "",
+    "InkwashStream": "",
+    "LoongPagoda": "",
+    "LoongPeak": "",
+    "ReedblossomShore": "",
+    "DanqingRealm": "",
+    "GreenBambooGrove": "",
+    "InkPool": "",
+    "InkshorePlain": "",
+    "WildfieldWaterside": "",
+    "TerraAlliance": "",
+    "Itzaland": "",
+    "ItzalandCanyon": "",
+    "ElderwoodForest": "",
+    "BehemothObservationSite": "",
+    "Coliseum": "",
+    "ElderwoodShade": "",
+    "ElderwoodWharf": "",
+    "ForestOfSlumber": "",
+    "ForgottenStreet": "",
+    "GiantVineForest": "",
+    "LeafRiver": "",
+    "MothershroomWoods": "",
+    "ParkyaCraterLake": "",
+    "Pottsville": "",
+    "RockvilleRuins": "",
+    "ShellIsland": "",
+    "Shroomville": "",
+    "SnailRanch": "",
+    "SpiraWaterfall": "",
+    "TitanGraveyard": "",
+    "TitansOutpostRuins": "",
+    "Spira": "",
+    "Spira1F": "",
+    "Spira2F": "",
+    "Spira3F": "",
+    "SpiraShelldome": "",
+    "Boneyard": "",
+    "BluePools": "",
+    "Cultivarium": "",
+    "DragonRuins": "",
+    "DragonrestFlowerfield": "",
+    "GlimmeringLake": "",
+    "GreatLumieville": "",
+    "HealingGround": "",
+    "HollowbreathPassage": "",
+    "LonestoneShore": "",
+    "SoulSpring": "",
+    "WanxiangRealm": "",
+    "CaiYeMarket": "",
+    "CaiYeOutskirts": "",
+    "DazzlebloomMeadow": "",
+    "DeepValleySpring": "",
+    "JiuhuaPavilion": "",
+    "JiuhuaPenitentiary": "",
+    "ValleyPath": "",
+    "WhereWoodEchoes": "",
+    "EmpireOfLight": "",
+    "StarhailFederation": "",
+    "LinlangEmpire": "",
+    "TwinmoonKingdom": "",
+    "WhalePort": "",
+    "Umbraso": "",
+    "SeaOfStars": "",
+    "Crystalvale": "",
+    "DreamStarIsles": "",
+    "Starshore": "",
+    "UnboundWharf": "",
+    "Home": "",
+    "DockArea": ""
+  },
+  "sceneCategory": {
+    "collage": "",
+    "other": "",
+    "screenshot": "",
+    "thumbnail": "",
+    "travelJournal": "",
+    "worldTour": ""
+  },
+  "sceneTime": {
+    "dawn": "",
+    "dawnDesc": "",
+    "day": "",
+    "dayDesc": "",
+    "dusk": "",
+    "duskDesc": "",
+    "night": "",
+    "nightDesc": "",
+    "unknown": "",
+    "unknownDesc": ""
+  },
+  "faultTypes": {
+    "uncaughtException": "",
+    "unhandledRejection": "",
+    "rendererCrash": "",
+    "rendererError": "",
+    "ipcError": "",
+    "manual": "",
+    "rendererComponent": "",
+    "rendererPromise": "",
+    "rendererResource": "",
+    "exitDiagnosis": "",
+    "workerCrash": "",
+    "workerRestart": "",
+    "databaseCorruption": "",
+    "databaseRestore": "",
+    "indexingTimeout": "",
+    "renderer-not-ready": "",
+    "schedulerStuckPaused": "",
+    "navigation-blocked": ""
+  },
+  "lut": {
+    "builtin": {
+      "identity": "",
+      "tealOrange": "",
+      "warmVintage": "",
+      "coolDrama": "",
+      "highContrast": ""
+    },
+    "log": {
+      "persistFailed": ""
+    }
+  },
+  "watermark": {
+    "blendMode": {
+      "multiply": "",
+      "normal": "",
+      "overlay": "",
+      "screen": "",
+      "softLight": ""
+    },
+    "bold": "",
+    "boldOff": "",
+    "color": "",
+    "deleteTemplateAria": "",
+    "deleteText": "",
+    "font": "",
+    "fontMicrosoftYaHei": "",
+    "fontMonospace": "",
+    "fontSansSerif": "",
+    "fontSerif": "",
+    "height": "",
+    "horizontalSpacing": "",
+    "imageMode": "",
+    "imagePreviewAlt": "",
+    "imageSelectButton": "",
+    "imageSelectPlaceholder": "",
+    "imageWatermark": "",
+    "italic": "",
+    "italicOff": "",
+    "margin": "",
+    "opacity": "",
+    "pluginTemplateImage": "",
+    "pluginTemplateText": "",
+    "pluginTemplates": "",
+    "position": "",
+    "positionBottomCenter": "",
+    "positionBottomLeft": "",
+    "positionBottomRight": "",
+    "positionCenter": "",
+    "positionCenterLeft": "",
+    "positionCenterRight": "",
+    "positionTopCenter": "",
+    "positionTopLeft": "",
+    "positionTopRight": "",
+    "presetAria": "",
+    "presets": "",
+    "rotation": "",
+    "saveTemplateAria": "",
+    "size": "",
+    "stylePresetCopyright": "",
+    "stylePresetCopyrightDesc": "",
+    "stylePresetDateLabel": "",
+    "stylePresetDateLabelDesc": "",
+    "stylePresetPolaroid": "",
+    "stylePresetPolaroidDesc": "",
+    "stylePresetSignature": "",
+    "stylePresetSignatureDesc": "",
+    "templateNamePlaceholder": "",
+    "templates": "",
+    "text": "",
+    "textMode": "",
+    "textPlaceholder": "",
+    "tileMode": "",
+    "underline": "",
+    "underlineOff": "",
+    "verticalSpacing": "",
+    "width": "",
+    "log": {
+      "saveTemplateFailed": "",
+      "deleteTemplateFailed": ""
+    }
+  },
+  "camera": {
+    "aperture": "",
+    "bloomIntensity": "",
+    "bloomThreshold": "",
+    "brightness": "",
+    "cameraInfo": "",
+    "cameraLoc": "",
+    "cameraPitch": "",
+    "cameraYaw": "",
+    "comparison": "",
+    "contrast": "",
+    "copyCode": "",
+    "empty": "",
+    "errorPrefix": "",
+    "exposure": "",
+    "filter": "",
+    "framedMoment": "",
+    "highlights": "",
+    "hidden": "",
+    "light": "",
+    "loading": "",
+    "momoHidden": "",
+    "nikkiPoseAction": "ท่าของนิกกิ",
+    "playingPercent": "ความคืบหน้าของท่า",
+    "momoPose": "ท่าของโมโมะ",
+    "momoPoseTime": "ความคืบหน้าท่าของโมโมะ",
+    "momoAdjust": "ปรับตำแหน่งโมโมะ (ซ้าย/หน้า/สูง)",
+    "momoRotate": "หมุนโมโมะ",
+    "autoGroundSnap": "จัดตำแหน่งอัตโนมัติกับพื้น",
+    "floatingEffect": "เอฟเฟกต์ลอยตัว",
+    "poseWithNikki": "โพสท่ากับนิกกิ",
+    "notHidden": "",
+    "optic": "",
+    "pose": "",
+    "rawParams": "",
+    "scene": "",
+    "sectionAdjust": "",
+    "shadows": "",
+    "softIntensity": "",
+    "unknown": "",
+    "vibrance": "",
+    "yes": "",
+    "no": "",
+    "saturation": "",
+    "zoom": "",
+    "focalLength": "",
+    "lensRotation": "",
+    "portraitMode": "",
+    "copyHeader": "",
+    "copyEnvHeader": "",
+    "copyErrorHeader": "",
+    "copyFaultId": "",
+    "copyTime": "",
+    "copyType": "",
+    "copySummary": "",
+    "copyAppVersion": "",
+    "copyElectron": "",
+    "copyNode": "",
+    "copyPlatform": "",
+    "copyPidUptime": ""
+  },
+  "batch": {
+    "actions": {
+      "ariaLabel": "",
+      "categorize": "",
+      "clearSelection": "",
+      "delete": "",
+      "export": "ส่งออก",
+      "exportSelectDir": "ส่งออกไปยังโฟลเดอร์ที่เลือก",
+      "exportToDefault": "ส่งออกไปยังค่าเริ่มต้น",
+      "exportToDefaultHint": "ส่งออกด้วยคลิกเดียวไปยังโฟลเดอร์เริ่มต้น (เปลี่ยนชื่ออัตโนมัติตามกฎการตั้งชื่อ)",
+      "invertSelection": "",
+      "move": "",
+      "rename": "",
+      "renameAria": "",
+      "renameHint": "",
+      "selectedCount": "",
+      "share": "",
+      "shareClipboardTitle": "",
+      "transferToProfile": "",
+      "transferToProfileHint": "",
+      "watermark": "",
+      "wifiShare": "",
+      "wifiShareHint": "",
+      "selectAll": "",
+      "deselectAll": ""
+    },
+    "rename": {
+      "cancel": "",
+      "confirmButton": "",
+      "description": "",
+      "emptyError": "",
+      "examplePlaceholder": "",
+      "invalidError": "",
+      "moreFiles": "",
+      "previewLabel": "",
+      "previewError": "",
+      "templateLabel": "",
+      "title": "",
+      "varClickHint": "",
+      "varDate": "",
+      "varDateDesc": "",
+      "varOriginal": "",
+      "varOriginalDesc": "",
+      "varOutfit": "",
+      "varOutfitDesc": "",
+      "varScene": "",
+      "varSceneDesc": "",
+      "varSeq": "",
+      "varSeqDesc": "",
+      "varTime": "",
+      "varTimeDesc": ""
+    }
+  },
+  "galleryPage": {
+    "cleanupCorruptedConfirm": "",
+    "cleanupCorruptedCount": "",
+    "cleanupCorruptedFailed": "",
+    "cleanupCorruptedTitle": "",
+    "emptySubtitle": "",
+    "emptySubtitleScanned": "Scan finished, but no in-game screenshots were found. Try \"Scan specific folder\" in the scan menu, or check the \"Cache\" tab for launcher images",
+    "emptyTitle": "",
+    "batchDeleteConfirm": "",
+    "batchDeleteTitle": "",
+    "confirmCancel": "",
+    "confirmOK": "",
+    "openLocationFailed": "",
+    "noPlayableMedia": "",
+    "selectShareFirst": "",
+    "selectShareFilesFirst": "",
+    "shareUnavailable": "",
+    "showDuplicates": "",
+    "showDuplicatesChecked": "",
+    "showDuplicatesOff": "",
+    "showDuplicatesOn": "",
+    "smartGroup": "",
+    "smartGroupToggle": ""
+  },
+  "diagnostics": {
+    "logs": {
+      "clearAllHint": "",
+      "copyAppVersion": "",
+      "copyElectron": "",
+      "copyEnvInfoTitle": "",
+      "copyErrorDetailTitle": "",
+      "copyFaultId": "",
+      "copyNode": "",
+      "copyPid": "",
+      "copyPlatform": "",
+      "copySummary": "",
+      "copyTime": "",
+      "copyType": "",
+      "exportAllHint": "",
+      "refreshAria": "",
+      "refreshHint": "",
+      "sampleId": "",
+      "unknown": "",
+      "loadFailed": "",
+      "loadCrashesFailed": ""
+    },
+    "crash": {
+      "clearAllHint": "",
+      "refreshAria": "",
+      "refreshHint": "",
+      "processType": {
+        "main": "",
+        "renderer": "",
+        "gpu": "",
+        "utility": "",
+        "plugin": "",
+        "unknown": ""
+      }
+    },
+    "scan": {
+      "title": "การวินิจฉัยการสแกน",
+      "legendOk": "สำเร็จ",
+      "legendPathMissing": "ไม่พบเส้นทาง",
+      "legendPermission": "สิทธิ์ไม่เพียงพอ",
+      "legendEmpty": "ไดเรกทอรีว่างเปล่า",
+      "legendInfo": "ข้อมูล",
+      "emptyHint": "หลังจากรันการสแกนหนึ่งครั้ง เส้นเวลาการวินิจฉัยทั้งหมดตั้งแต่ \"เริ่มการสแกน\" ถึง \"การสแกนไฟล์\" จะแสดงที่นี่",
+      "autoRefresh": "รีเฟรชอัตโนมัติ",
+      "refresh": "รีเฟรช",
+      "copy": "คัดลอก",
+      "clear": "ล้าง",
+      "export": "ส่งออกบันทึกการวินิจฉัย",
+      "exportAll": "ส่งออกบันทึกทั้งหมด (zip)",
+      "exportedTo": "ส่งออกไปที่ {{path}} แล้ว",
+      "exportFailed": "ส่งออกไม่สำเร็จ: {{reason}}",
+      "errorCodeHint": "รหัสข้อผิดพลาด E001–E005 หมายถึง ระบุตำแหน่งไม่สำเร็จ/ไม่มีไดเรกทอรีย่อย/สิทธิ์ไม่เพียงพอ/ไม่มี UID/อ่านไม่สำเร็จ สามารถแนบบันทึกที่ส่งออกไปกับตั๋วได้"
+    },
+    "gpu": {
+      "refreshAria": "รีเฟรชสถานะ GPU"
+    }
+  },
+  "errorFallback": {
+    "componentStack": "",
+    "copied": "",
+    "copyError": "",
+    "errorMessage": "",
+    "errorStack": "",
+    "hideDetail": "",
+    "openLogDir": "",
+    "reload": "",
+    "showDetail": "",
+    "subtitle": "",
+    "title": "",
+    "routeTitle": "",
+    "routeRetry": "",
+    "zoneTitle": "",
+    "zoneRetry": "",
+    "zoneDegraded": "",
+    "ipcFailed": ""
+  },
+  "infoPanel": {
+    "copied": "",
+    "copyAriaLabel": "",
+    "copyDefault": "",
+    "copyTitle": "",
+    "emptyDefault": "",
+    "errorPrefixDefault": "",
+    "loadingDefault": "",
+    "paramNotContained": "ไฟล์นี้ไม่มีพารามิเตอร์ที่ร้องขอ"
+  },
+  "taskProgress": {
+    "calculating": "",
+    "cancel": "",
+    "phase": {
+      "cancelled": "",
+      "done": "",
+      "error": "",
+      "finalizing": "",
+      "preparing": "",
+      "processing": ""
+    },
+    "remaining": ""
+  },
+  "albumTypes": {
+    "screenshot": "",
+    "nikkiphotos_highquality": "",
+    "nikkiphotos_lowquality": "",
+    "videos": "",
+    "magazinephotos": "",
+    "clockinphoto": "",
+    "cloudphotos": "",
+    "cloudphotos_lowquality": "",
+    "collage": "",
+    "highquality": "",
+    "lowquality": "",
+    "collagephoto": "",
+    "customavatar": "",
+    "customcard": "",
+    "customhomeboardphoto": "",
+    "hometemplate": "",
+    "plantdyeing": "",
+    "diy": "",
+    "xsdkqrcode": "",
+    "mallpic": "",
+    "video": "",
+    "movies": "",
+    "profilephoto": "",
+    "posephoto": "",
+    "groupphoto": "",
+    "storyphoto": "",
+    "landscapephoto": "",
+    "selfiephoto": "",
+    "autophoto": "",
+    "photostudio": "",
+    "photoframe": "",
+    "adventurephoto": "",
+    "diaryphoto": "",
+    "activityphoto": "",
+    "eventphoto": "",
+    "festivalphoto": "",
+    "missionphoto": "",
+    "videoclip": "",
+    "custom": "",
+    "unknown": ""
+  },
+  "main": {
+    "dialog": {
+      "instanceRunning": {
+        "title": "",
+        "message": "",
+        "detail": "",
+        "cleanupButton": "",
+        "manualButton": "",
+        "exitButton": ""
+      },
+      "cleanupFailed": {
+        "title": "",
+        "message": "",
+        "detail": "",
+        "openTaskManager": ""
+      },
+      "startupFailed": {
+        "title": "",
+        "message": "",
+        "detail": "",
+        "openLogDir": ""
+      },
+      "validation": {
+        "messageRequired": ""
+      },
+      "defaultOk": ""
+    },
+    "error": {
+      "mainWindowNotInit": "",
+      "updaterNotInit": "ตัวอัปเดตอัตโนมัติยังไม่ถูกเริ่มต้น (จะข้ามไปตามค่าเริ่มต้นในรุ่นนักพัฒนา)",
+      "updateInstallerNotReady": "ตัวติดตั้งอัปเดตยังไม่พร้อม โปรดดาวน์โหลดอัปเดตอีกครั้ง",
+      "databaseNotInit": ""
+    },
+    "favorites": {
+      "alreadyExists": "",
+      "notFound": ""
+    },
+    "editor": {
+      "dialog": {
+        "filterPresetName": ""
+      },
+      "error": {
+        "userCanceledSave": "",
+        "userCanceledSelect": "",
+        "userCanceledExportDir": "",
+        "jsonParseFailed": "",
+        "presetFormatInvalid": "",
+        "onlyIndexedPath": "",
+        "emptyImageData": ""
+      },
+      "validation": {
+        "nameRequired": "",
+        "nameMaxLength": "",
+        "categoryRequired": "",
+        "categoryMaxLength": "",
+        "dataUrlRequired": "",
+        "dataUrlMaxLength": "",
+        "fileNameInvalid": ""
+      },
+      "log": {
+        "cleanupSnapshotsDone": "",
+        "cleanupSnapshotsFailed": "",
+        "backupSizeMismatch": "",
+        "backupFailed": "",
+        "backupSizeChanged": "",
+        "restoredFromBackup": "",
+        "restoreFailed": "",
+        "recordHistoryFailed": "",
+        "directWriteNoReencode": "",
+        "transcode": ""
+      }
+    },
+    "plugin": {
+      "error": {
+        "notFound": "",
+        "filePathInvalid": "",
+        "filePathsInvalid": "",
+        "targetDirInvalid": "",
+        "fileNameInvalid": "",
+        "sqlInvalid": "",
+        "selectOnly": "",
+        "tableNotInWhitelist": "",
+        "configInvalid": "",
+        "taskIdInvalid": "",
+        "currentTotalInvalid": "",
+        "notInitialized": "",
+        "noSpecifiers": ""
+      },
+      "dialog": {
+        "installConfirmTitle": "",
+        "installConfirmMessage": "",
+        "installConfirmDetail": "",
+        "install": ""
+      }
+    },
+    "media": {
+      "dialog": {
+        "cancel": "",
+        "confirmDelete": "",
+        "confirmEmpty": "",
+        "permanentDeleteTitle": "",
+        "permanentDeleteMessage": "",
+        "permanentDeleteDetail": "",
+        "emptyRecycleBinTitle": "",
+        "emptyRecycleBinMessage": ""
+      },
+      "error": {
+        "userCanceled": "",
+        "missingNotFound": "",
+        "corruptedNotFound": ""
+      },
+      "message": {
+        "softDeleted": "",
+        "restored": "",
+        "permanentDeleted": "",
+        "permanentDeletePartial": "",
+        "recycleBinEmpty": "",
+        "recycleBinEmptied": "",
+        "cleanedMissing": "",
+        "missingRemoved": "",
+        "cleanedCorrupted": "",
+        "corruptedRemoved": "",
+        "nothingToAnalyze": "",
+        "sceneTimeAnalyzed": "",
+        "permanentDeletePartialForce": ""
+      },
+      "log": {
+        "recycleBinMoveFailed": "",
+        "recycleBinMoveOmitted": "",
+        "recycleBinRemoveFailed": ""
+      },
+      "validation": {
+        "tagsMax": "",
+        "notesMaxLength": "",
+        "outfitMaxLength": ""
+      }
+    },
+    "validator": {
+      "pathRequired": "",
+      "pathMaxLength": "",
+      "pathArrayRequired": "อาร์เรย์ของพาธต้องไม่ว่าง",
+      "pathArrayMaxLength": "",
+      "mediaIdPositive": "",
+      "mediaIdsRequired": "",
+      "mediaIdsMaxLength": "",
+      "ratingRange": "",
+      "idPositive": "",
+      "stringRequired": "",
+      "stringMaxLength": "",
+      "stringControlChars": "",
+      "uidRequired": "",
+      "uidMaxLength": "",
+      "uidAlphanumeric": "",
+      "urlRequired": "",
+      "urlMaxLength": "",
+      "urlInvalid": "",
+      "urlHttpOnly": "",
+      "backupFilenameInvalid": "",
+      "limitBytesPositive": "",
+      "pathNotAllowed": "Path is not in the whitelist, {{op}} operation is forbidden",
+      "opWrite": "write",
+      "opRead": "read",
+      "paramValidationFailed": "",
+      "log": {
+        "handlerUncaught": ""
+      },
+      "arrayStringRequired": "",
+      "ipcPathArrayMaxLength": "",
+      "pathStringLength": "",
+      "pathMustAbsolute": "",
+      "numberFinite": "",
+      "numberRange": "",
+      "intRequired": "",
+      "stringTypeRequired": "",
+      "stringLengthRange": "",
+      "mediaIdsArrayRequired": "",
+      "mediaIdsNotEmpty": "",
+      "tagNameStringRequired": "",
+      "tagNameLength": "",
+      "tagNameControlChars": "",
+      "urlLength": "",
+      "protocolNotAllowed": "",
+      "urlInvalidLiteral": "",
+      "presetObjectRequired": "",
+      "presetNameRequired": "",
+      "presetCategoryRequired": "",
+      "presetParamsRequired": ""
+    },
+    "db": {
+      "recovery": {
+        "openFailed": "",
+        "integrityCheckFailed": "",
+        "dbHandleNull": "",
+        "reopenFailed": ""
+      },
+      "log": {
+        "lockRetrySucceeded": "",
+        "openFailedTryingBackup": "",
+        "autoRecoveryFailed": "",
+        "autoVacuumFailed": "",
+        "pragmaOptimizeFailed": "",
+        "integrityCheckFault": "",
+        "writeCleanExitMarkerFailed": "",
+        "closeCorruptedFailed": "",
+        "restoreFailedReverted": "",
+        "reopenAfterRestoreFailFailed": "",
+        "reopenAfterRestoreFailed": "",
+        "autoRestored": "",
+        "corruptDbRenamed": "",
+        "corruptDbCopied": "",
+        "corruptDbBackupFailed": "",
+        "recoveryListenerFailed": "",
+        "preMigrationBackupCreated": "",
+        "preMigrationBackupFailed": "",
+        "migrationFailedTxRolledBack": "",
+        "migrationFailedNoBackup": "",
+        "operationHistoryCleanupFailed": "",
+        "indexExistsIgnored": "",
+        "v3IndexExistsIgnored": "",
+        "fts5Unavailable": "",
+        "v3MigrationDone": "",
+        "v3MigrationFailed": "",
+        "backfillApplied": "",
+        "backfillFailed": "",
+        "systemCategoryKeyMigrationFailed": "",
+        "sceneCategoryMigrated": "",
+        "sceneCategoryMigrationFailed": "",
+        "settingTypeMismatch": "",
+        "exitOptimizeFailed": "",
+        "walCheckpointFailed": "",
+        "importRootsGalleryFailed": "",
+        "importRootsCacheFailed": "",
+        "fts5QueryFallback": ""
+      },
+      "error": {
+        "lockedByOtherProgram": "",
+        "openFailedAfterRecovery": "",
+        "initFailedNullHandle": "",
+        "migrationFailedRolledBack": "",
+        "migrationRolledBackToBackup": "",
+        "rollbackToBackupFailed": "",
+        "indexCreationFailed": "",
+        "v3IndexCreationFailed": "",
+        "addColumnFailed": "",
+        "abiIncompatible": "",
+        "permissionDenied": "",
+        "diskFull": "",
+        "databaseCorrupted": "",
+        "unknown": ""
+      }
+    },
+    "file": {
+      "action": {
+        "copy": "",
+        "move": "",
+        "rename": "",
+        "export": "ส่งออก"
+      },
+      "error": {
+        "busy": "",
+        "permission": "",
+        "generic": "",
+        "invalidChars": "",
+        "pathReference": "",
+        "invalidSeparator": "",
+        "targetExists": "",
+        "invalidName": "",
+        "fileTooLarge": "",
+        "noOutputDir": "",
+        "noDefaultExportDir": "ยังไม่ได้กำหนดโฟลเดอร์ส่งออกเริ่มต้น กรุณากำหนดในการตั้งค่า",
+        "noFilesToExport": "ยังไม่ได้เลือกไฟล์สำหรับส่งออก"
+      },
+      "message": {
+        "movedToRecycleBin": "",
+        "deleteFailed": "",
+        "copied": "",
+        "moved": "",
+        "renameSuccess": "",
+        "batchRenameAllSuccess": "",
+        "batchRenamePartial": "",
+        "exported": "ส่งออกไฟล์แล้ว {{count}} ไฟล์",
+        "exportedWithFailures": "ส่งออกบางส่วนสำเร็จ: สำเร็จ {{success}} รายการ, ล้มเหลว {{failed}} รายการ",
+        "saveAsSuccess": "",
+        "saveAsFailed": "",
+        "deletePermanentPartial": "",
+        "deletedPermanent": "",
+        "saveSuccess": "",
+        "saveFailed": "",
+        "notDirectory": "",
+        "cannotAccessDir": "",
+        "insufficientDiskSpace": "",
+        "targetExists": "",
+        "importComplete": "",
+        "editedImageFileName": ""
+      },
+      "log": {
+        "exifReadFailed": "",
+        "dbSyncFailed": "",
+        "pendingRenamesRecordFailed": "",
+        "exportMetadataFallback": "",
+        "exportItemFailed": "[File] ส่งออกไฟล์ไม่สำเร็จ:"
+      },
+      "validation": {
+        "operationsRequired": "",
+        "operationsMax": ""
+      },
+      "dialog": {
+        "permanentDeleteTitle": "",
+        "permanentDeleteMessage": "",
+        "permanentDeleteDetail": ""
+      }
+    },
+    "gameEvents": {
+      "versionDescription": ""
+    },
+    "decryption": {
+      "error": {
+        "abiMismatch": "",
+        "step1Failed": "",
+        "cameraParamsNotFound": "",
+        "step3Failed": "",
+        "cameraParamsInvalid": "",
+        "fileTooLarge": "",
+        "fileUnreadable": "",
+        "uidMissing": "",
+        "cameraKeyFailed": "",
+        "unknown": "",
+        "encryptFailed": "",
+        "invalidClothDiyCode": "",
+        "networkDecodeFailed": "",
+        "networkTimeout": "หมดเวลาการถอดรหัสเครือข่าย (ลดระดับแล้ว; ฟิลด์อื่นยังใช้ได้)",
+        "networkUnavailable": "การถอดรหัสเครือข่ายไม่พร้อมใช้งาน (อาจต้องเชื่อมต่ออินเทอร์เน็ต)",
+        "invalidHomeBuildCode": "",
+        "ffiNotInit": "",
+        "findNoEndFlagHint": "",
+        "uidRequired": "",
+        "dllNotInit": "",
+        "initSendFailed": "",
+        "workerReadyTimeout": "",
+        "workerStartFailed": "",
+        "decodeTimeout": "",
+        "autoRestarted": "",
+        "workerDisposed": ""
+      },
+      "log": {
+        "mapHint": "",
+        "noCameraParams": "",
+        "unexpectedError": "",
+        "dllResolveFailed": "",
+        "initSendFailed": "",
+        "readyTimeout": "",
+        "decodeTimeout": "",
+        "requestSendFailed": "",
+        "restartExhausted": "",
+        "restarting": "",
+        "restarted": "",
+        "restartFailed": "",
+        "crashListenerFailed": ""
+      }
+    },
+    "lifecycle": {
+      "log": {
+        "crashReporterStarted": "",
+        "crashReporterFailed": "",
+        "backupInitFailed": "",
+        "themeCleanupFailed": "",
+        "selfCheckFailed": "",
+        "unknownReason": "",
+        "crashCleanFailed": "",
+        "forceExitReasonWal": "",
+        "forceExitReasonDefault": "",
+        "startupFailed": ""
+      }
+    },
+    "autoUpdate": {
+      "log": {
+        "devSkip": "",
+        "updateError": "",
+        "initialized": "",
+        "checkFailed": "",
+        "downloadFailed": ""
+      }
+    },
+    "log": {
+      "dialog": {
+        "filterZipName": ""
+      },
+      "error": {
+        "listFaultsFailed": "",
+        "getFaultDetailFailed": "",
+        "getStatsFailed": "",
+        "userCanceledSave": "",
+        "clearFailed": "",
+        "reportRendererFailed": ""
+      },
+      "log": {
+        "listFaultsFailed": "",
+        "getFaultDetailFailed": "",
+        "clearedAll": "",
+        "reportRendererFailed": ""
+      }
+    },
+    "cleanup": {
+      "log": {
+        "exitDiagnosisSummary": ""
+      }
+    },
+    "gpu": {
+      "log": {
+        "processCrashFallback": ""
+      }
+    },
+    "rendererBridge": {
+      "log": {
+        "sendFailed": ""
+      }
+    },
+    "rendererProtocol": {
+      "error": {
+        "calledBeforeReady": ""
+      }
+    },
+    "setDir": {
+      "message": {
+        "resetToDefault": "",
+        "unified": "",
+        "unifiedReset": ""
+      },
+      "error": {
+        "resetFailed": ""
+      }
+    },
+    "disk": {
+      "error": {
+        "insufficient": ""
+      },
+      "keyword": {
+        "insufficient": ""
+      }
+    },
+    "fileUtils": {
+      "error": {
+        "invalidDataUrl": ""
+      }
+    },
+    "backup": {
+      "log": {
+        "createIpcFailed": "",
+        "listFailed": "",
+        "restoreIpcFailed": "",
+        "startupAutoBackupFailed": "",
+        "skipAutoBackup": "",
+        "runningStartupAutoBackup": "",
+        "createSuccess": "",
+        "createFailed": "",
+        "restoreToFailed": "",
+        "restoredToDb": "",
+        "restoreSuccessRelaunching": "",
+        "relaunchFailed": "",
+        "restoreFailed": "",
+        "relaunchAfterFailureFailed": "",
+        "repairFlagWritten": "",
+        "repairFlagWriteFailed": "",
+        "deleted": "",
+        "deleteFailed": "",
+        "prunedOld": ""
+      },
+      "error": {
+        "createFailed": "",
+        "listFailed": "",
+        "restoreFailed": "",
+        "deleteFailed": "",
+        "dbUnavailable": "",
+        "noBackupToRestore": "",
+        "restoreFailedPlain": "",
+        "backupNotExist": "",
+        "backupCorrupted": "",
+        "restoreFailedRelaunch": "",
+        "pathTraversalDenied": ""
+      },
+      "message": {
+        "restoredFrom": "",
+        "restoredButRelaunchFailed": "",
+        "restoredRelaunching": ""
+      }
+    },
+    "cache": {
+      "log": {
+        "getStatsFailed": "",
+        "cleanFailed": "",
+        "setLimitFailed": "",
+        "enforceLimitFailed": ""
+      },
+      "error": {
+        "getStatsFailed": "",
+        "cleanFailed": "",
+        "setLimitFailed": "",
+        "enforceLimitFailed": ""
+      }
+    },
+    "category": {
+      "error": {
+        "noUpdatableFields": "",
+        "systemCategoryUndeletable": "",
+        "ordersRequired": "",
+        "ordersMax": ""
+      }
+    },
+    "crash": {
+      "log": {
+        "listFailed": "",
+        "clearedAll": ""
+      },
+      "error": {
+        "listFailed": "",
+        "getStatsFailed": "",
+        "clearFailed": "",
+        "openDirFailed": ""
+      },
+      "message": {
+        "nativeCrash": "",
+        "unknownFormat": "",
+        "opened": ""
+      }
+    },
+    "data": {
+      "dialog": {
+        "cancel": "",
+        "confirmClear": "",
+        "clearTitle": "",
+        "clearMessage": "",
+        "clearDetail": ""
+      },
+      "message": {
+        "cleared": ""
+      }
+    },
+    "decrypt": {
+      "validation": {
+        "albumTypeRequired": "",
+        "albumTypeMaxLength": "",
+        "jsonTextRequired": "",
+        "jsonTextMaxLength": "",
+        "codeStrRequired": "",
+        "codeStrMaxLength": "",
+        "idsRequired": "รายการ ID เสื้อผ้าต้องไม่ว่าง",
+        "idsBatchMaxLength": "ค้นหา ID เสื้อผ้าได้สูงสุด {{max}} รายการต่อครั้ง"
+      },
+      "log": {
+        "mediaWhitelistHit": "",
+        "resolveUidFailed": "",
+        "getKnownUidsFailed": ""
+      }
+    },
+    "duplicate": {
+      "message": {
+        "cancelled": "",
+        "markDone": ""
+      },
+      "progress": {
+        "hashDoneGrouping": "",
+        "hashing": "",
+        "done": ""
+      }
+    },
+    "exportPref": {
+      "validation": {
+        "namingMaxLength": "",
+        "namingNoSeparator": "",
+        "namingNoParentDir": ""
+      }
+    },
+    "import": {
+      "error": {
+        "registerRootOrScanFailed": "",
+        "importFailed": ""
+      },
+      "log": {
+        "registerRootOrScanFailed": "",
+        "importFailed": ""
+      }
+    },
+    "importRoot": {
+      "log": {
+        "removeFailed": "",
+        "clearRecordsFailed": ""
+      },
+      "error": {
+        "removeFailed": ""
+      }
+    },
+    "operationHistory": {
+      "validation": {
+        "operationTypeRequired": ""
+      }
+    },
+    "profile": {
+      "error": {
+        "uidExists": "",
+        "defaultUndeletable": "",
+        "targetNotFound": ""
+      },
+      "message": {
+        "transferred": ""
+      }
+    },
+    "scanner": {
+      "validation": {
+        "customPathsMax": ""
+      },
+      "log": {
+        "postScanThumbFailed": "",
+        "registerImportRootFailed": "",
+        "startFailed": "",
+        "skipRestoreReplay": "",
+        "markMigrationV1FailedRetry": "",
+        "repairV1Failed": "",
+        "markMigrationV2Failed": "",
+        "repairV2Failed": "",
+        "markMigrationV3Failed": "",
+        "repairV3Failed": "",
+        "markMigrationV4Failed": "",
+        "repairV4Failed": "",
+        "markMigrationV5Failed": "",
+        "repairV5Failed": "",
+        "integrityCheckFailed": "",
+        "heartbeatTimeout": "",
+        "bridgeReadyTimeout": "",
+        "bridgeRestarting": "",
+        "bridgeRestarted": "",
+        "scanTaskRestored": "",
+        "scanTaskRestoreFailed": "",
+        "bridgeRestartFailed": "",
+        "bridgeCrashListenerFailed": ""
+      },
+      "error": {
+        "validationFailed": "",
+        "pathCheckFailed": "",
+        "scanFailed": "",
+        "scanInProgress": "",
+        "dbPathNotInitialized": "",
+        "scanStartFailed": "",
+        "noMediaDirFound": "",
+        "gameDirNotFound": "",
+        "workerReadyTimeout": "",
+        "workerStartFailed": "",
+        "scanProcessExit": "",
+        "autoRestarted": "",
+        "duplicateScanStart": "",
+        "workerDisposed": ""
+      },
+      "message": {
+        "scanCancelled": ""
+      }
+    },
+    "searchIndex": {
+      "validation": {
+        "segmentsMax": ""
+      },
+      "error": {
+        "persistFailed": ""
+      },
+      "log": {
+        "importReadFailed": ""
+      }
+    },
+    "settings": {
+      "error": {
+        "customPathsNotArray": "",
+        "customPathsMax": "",
+        "customPathsEmptyItem": "",
+        "validationFailed": "",
+        "valueTooLarge": "",
+        "valueNotSerializable": "",
+        "hwAccelNotBoolean": "",
+        "securitySensitiveKey": "",
+        "unknownKey": "",
+        "gpuPreferenceInvalid": "ค่าต้องเป็น auto หรือ high-performance",
+        "launchAtLoginNotBoolean": "launchAtLogin ต้องเป็นค่าบูลีน",
+        "manifestBaseUrlInvalid": "referenceData.manifestBaseUrl ต้องเป็น URL http(s) สาธารณะ (เว้นว่างเพื่อใช้เว็บไซต์ทางการ)",
+        "imageMirrorBaseUrlInvalid": "referenceData.imageMirrorBaseUrl ต้องเป็น URL http(s) สาธารณะ (เว้นว่างเพื่อใช้ที่อยู่เดิม)",
+        "referenceDataSwitchNotBoolean": "สวิตช์ข้อมูลอ้างอิงภายนอกต้องเป็นค่าบูลีน",
+        "launchAtLoginSyncFailed": "ซิงก์สถานะเริ่มต้นอัตโนมัติไม่สำเร็จ โปรดลองอีกครั้งหรือตรวจสอบสิทธิ์"
+      },
+      "validation": {
+        "keyRequired": "",
+        "keyMaxLength": ""
+      }
+    },
+    "share": {
+      "log": {
+        "detectAppFailed": "",
+        "launchAppFailed": "",
+        "rejectedNonLan": "",
+        "pinLocked": "",
+        "authSuccess": "",
+        "readFailed": ""
+      },
+      "error": {
+        "launchAppFailed": "",
+        "noFilesToShare": ""
+      },
+      "http": {
+        "serviceNotStarted": "",
+        "forbiddenNonLan": "",
+        "fileNotFound": "",
+        "pathNotFound": "",
+        "authTitle": "",
+        "authPrompt": "",
+        "authHint": "",
+        "pinPlaceholder": "",
+        "authSubmit": "",
+        "networkError": "",
+        "tooManyAttempts": "",
+        "locked": "",
+        "pinWrong": "",
+        "authSuccess": "",
+        "readFailed": ""
+      }
+    },
+    "shell": {
+      "error": {
+        "pathMustBeAbsolute": "",
+        "sensitiveDirForbidden": "",
+        "executableForbidden": "",
+        "openExternalFailed": "",
+        "openPathFailed": "",
+        "showItemFailed": ""
+      }
+    },
+    "similar": {
+      "message": {
+        "phashDone": ""
+      }
+    },
+    "task": {
+      "validation": {
+        "taskIdRequired": "",
+        "taskIdMaxLength": ""
+      },
+      "keyword": {
+        "canceled": "",
+        "alreadyRunning": ""
+      }
+    },
+    "video": {
+      "error": {
+        "endTimeAfterStart": ""
+      },
+      "log": {
+        "exportLivePhotoFailed": ""
+      },
+      "message": {
+        "editSuccess": ""
+      }
+    },
+    "watermark": {
+      "message": {
+        "cancelled": "",
+        "done": "",
+        "failed": ""
+      },
+      "progress": {
+        "applying": ""
+      },
+      "validation": {
+        "configRequired": "",
+        "configMaxLength": ""
+      }
+    },
+    "customDirs": {
+      "label": {
+        "backupFiles": "",
+        "thumbnailMetadata": "",
+        "logFiles": "",
+        "crashDump": ""
+      }
+    },
+    "desktopShortcut": {
+      "log": {
+        "noWritableDesktop": "",
+        "created": "",
+        "createFailedFallback": "",
+        "createdFallback": "",
+        "createFailedAll": ""
+      }
+    },
+    "app": {
+      "name": ""
+    },
+    "errorHandlers": {
+      "unknownPath": "",
+      "dialog": {
+        "errorTitle": "",
+        "errorBody": "",
+        "frequentErrorTitle": "",
+        "frequentErrorMessage": "",
+        "frequentErrorDetail": "",
+        "restartApp": "",
+        "continueUsing": ""
+      }
+    },
+    "mediaProtocol": {
+      "log": {
+        "missingPathParam": "",
+        "realpathFailed": "",
+        "denyNotWhitelisted": "",
+        "fileNotFoundOrNoPerm": "",
+        "handleRequestFailed": "",
+        "whitelistCheckFailed": ""
+      }
+    },
+    "recovery": {
+      "title": {
+        "dbRecovered": "",
+        "dbRecoveryFailed": "",
+        "dbPreserved": ""
+      },
+      "body": {
+        "sourceBackup": "",
+        "corruptedBackupPath": "",
+        "dbPreserved": ""
+      },
+      "worker": {
+        "title": {
+          "startupTimeout": "",
+          "restarted": "",
+          "restartExhausted": "",
+          "exited": ""
+        },
+        "body": {
+          "crashTime": "",
+          "exitCode": "",
+          "crashedAt": "",
+          "restartCount": "",
+          "startupTimeoutHint": "",
+          "restartedHint": "",
+          "exhaustedHint": ""
+        },
+        "state": {
+          "exhausted": "",
+          "continuable": ""
+        },
+        "label": {
+          "scanner": "",
+          "database": "",
+          "media": "",
+          "decryption": ""
+        }
+      },
+      "log": {
+        "repairFailed": "",
+        "showDialogFailed": ""
+      }
+    },
+    "window": {
+      "reason": {
+        "rendererNotReady": ""
+      },
+      "dialog": {
+        "diagTitle": "",
+        "rendererFailed": "",
+        "rendererFailedDetail": "",
+        "gotIt": "",
+        "crashTitle": "",
+        "crashMessage": "",
+        "crashDetail": "",
+        "reload": "",
+        "closeApp": ""
+      },
+      "log": {
+        "rendererCrashed": ""
+      }
+    },
+    "index": {
+      "log": {
+        "gpuFallbackActive": ""
+      },
+      "dialog": {
+        "startupFailedTitle": "",
+        "startupFailedMessage": "",
+        "startupFailedDetail": "",
+        "exit": ""
+      }
+    },
+    "startup": {
+      "log": {
+        "scanComplete": "",
+        "indexingTaskError": "",
+        "autoScanFailed": "",
+        "thumbnailAlreadyRunning": "",
+        "thumbnailBatchFailed": "",
+        "phashStartFailed": "",
+        "indexingFailed": "",
+        "sceneAnalysisNone": "",
+        "sceneAnalysisTimedOut": "หมดเวลาวิเคราะห์ช่วงเวลาของฉาก",
+        "sceneAnalysisFailed": "",
+        "orphanCleanupFailed": "",
+        "readPendingRenamesFailed": "",
+        "cleanupScanHistoryFailed": "",
+        "notifyScanInterruptedFailed": "",
+        "detectInterruptedFailed": "",
+        "clearRecoveryFlagsFailed": "",
+        "notifyBackupRestoredFailed": "",
+        "postRestorePhashFailed": "",
+        "postRestoreDuplicateFailed": ""
+      },
+      "error": {
+        "indexingTotalTimeout": ""
+      },
+      "index": {
+        "timeoutStopped": "",
+        "cancelled": "",
+        "preparing": "",
+        "analyzingSceneTime": "",
+        "finalizing": "",
+        "done": "",
+        "errorStopped": ""
+      }
+    },
+    "livephoto": {
+      "error": {
+        "invalidVideo": "",
+        "exportFailed": ""
+      },
+      "message": {
+        "exportSuccess": ""
+      }
+    },
+    "logService": {
+      "message": {
+        "opened": "",
+        "exported": "ส่งออกชุดวินิจฉัยแล้ว (รวมบันทึก ไฟล์ข้อขัดข้อง ข้อมูลระบบ)"
+      },
+      "error": {
+        "openDirFailed": "",
+        "zipRequired": "",
+        "emptyArchive": "",
+        "targetNotGenerated": "",
+        "noErrorOutput": "",
+        "tarStartFailed": "",
+        "packageFailed": ""
+      },
+      "log": {
+        "buildDiagnosticFailed": ""
+      }
+    },
+    "thumbnail": {
+      "log": {
+        "forkFailed": "",
+        "readyTimeout": "",
+        "handshakeFailed": "",
+        "markCorruptedCallbackFailed": "",
+        "clearCorruptedCallbackFailed": "",
+        "lowQualityFailed": "",
+        "highQualityFailed": "",
+        "decodeFailed": "",
+        "generateFailed": "",
+        "workerCallFailed": "",
+        "readCacheMetaFailed": "",
+        "cacheMetaCorrupted": "",
+        "deleteCorruptedMetaFailed": "",
+        "saveCacheMetaFailed": "",
+        "cleanTmpFailed": "",
+        "lruCleanFailed": ""
+      },
+      "error": {
+        "workerForkFailed": "",
+        "workerReadyTimeout": "",
+        "workerStartFailed": "",
+        "workerDisposed": "",
+        "sharpResizeFailed": "",
+        "ffmpegFrameTimeout": "",
+        "videoPathRequired": "",
+        "outputPathRequired": "",
+        "ffmpegEmptyOutput": ""
+      },
+      "kindVideo": "",
+      "kindImage": ""
+    },
+    "xmpMetadata": {
+      "log": {
+        "invalidStructure": "",
+        "parseEditorDataFailed": "",
+        "readInvalidStructure": "",
+        "deserializeFailed": "",
+        "readFailed": ""
+      }
+    },
+    "videoEditor": {
+      "log": {
+        "editStopReceived": "",
+        "readyTimeout": "",
+        "abnormalExit": "",
+        "batchTaskFailed": ""
+      },
+      "error": {
+        "inputPathRequired": "",
+        "outputPathRequired": "",
+        "unsupportedSpeed": "",
+        "cancelledByUser": "",
+        "taskCancelledSkipped": "",
+        "taskCancelled": "",
+        "exportFailed": "",
+        "workerReadyTimeout": "",
+        "workerStartFailed": "",
+        "workerAbnormalExit": "",
+        "taskInProgress": "",
+        "workerDisposed": "",
+        "appExiting": ""
+      },
+      "message": {
+        "progressStart": "",
+        "progressDone": "",
+        "exportSuccess": "",
+        "editCancelled": "",
+        "exportDone": "",
+        "batchCancelled": "",
+        "batchDoneAll": "",
+        "batchDonePartial": ""
+      }
+    },
+    "thumbnailPhash": {
+      "log": {
+        "phashFailed": "",
+        "duplicateMarkFailed": ""
+      }
+    },
+    "videoService": {
+      "log": {
+        "markingCorrupted": "",
+        "markCorruptedCallbackFailed": "",
+        "metadataReadFailed": "",
+        "exportTask": "",
+        "exportFailed": "",
+        "exportDecodeFailed": "",
+        "frameCaptureTask": "",
+        "frameCaptureFailed": "",
+        "frameCaptureDecodeFailed": "",
+        "trimTask": "",
+        "trimFailed": "",
+        "trimDecodeFailed": "",
+        "speedTask": "",
+        "speedFailed": "",
+        "speedDecodeFailed": ""
+      },
+      "error": {
+        "exportFailed": "",
+        "frameCaptureFailed": "",
+        "trimFailed": "",
+        "speedFailed": ""
+      },
+      "message": {
+        "exportSuccess": "",
+        "frameCaptureSuccess": "",
+        "trimSuccess": "",
+        "speedSuccess": ""
+      }
+    },
+    "mediaWorker": {
+      "progress": {
+        "markingDuplicates": ""
+      },
+      "error": {
+        "thumbnailAlreadyRunning": "",
+        "thumbnailStartFailed": "",
+        "phashAlreadyRunning": "",
+        "phashStartFailed": "",
+        "duplicateAlreadyRunning": "",
+        "duplicateStartFailed": "",
+        "similarAlreadyRunning": "",
+        "similarStartFailed": "",
+        "workerReadyTimeout": "",
+        "workerStartFailed": "",
+        "thumbnailProcessExit": "",
+        "phashProcessExit": "",
+        "duplicateProcessExit": "",
+        "similarProcessExit": "",
+        "autoRestarted": "",
+        "workerDisposed": ""
+      },
+      "message": {
+        "thumbnailCancelled": "",
+        "phashCancelled": "",
+        "duplicateCancelled": "",
+        "workerTaskCancelled": "",
+        "workerTaskDone": "",
+        "nothingToGenerate": "",
+        "nothingToPhash": "",
+        "nothingToDetect": "",
+        "batchGenerateFailed": "",
+        "phashBatchFailed": "",
+        "markFailed": ""
+      },
+      "log": {
+        "readyTimeout": "",
+        "restarting": "",
+        "restarted": "",
+        "thumbnailRestored": "",
+        "thumbnailRestoreFailed": "",
+        "phashRestored": "",
+        "phashRestoreFailed": "",
+        "duplicateRestored": "",
+        "duplicateRestoreFailed": "",
+        "similarRestored": "",
+        "similarRestoreFailed": "",
+        "restartFailed": "",
+        "crashListenerFailed": "",
+        "thumbnailBatchFailed": "",
+        "phashBatchFailed": "",
+        "duplicateMarkFailed": "",
+        "duplicateNoGroups": "",
+        "similarFindFailed": "",
+        "similarStartFailed": ""
+      }
+    },
+    "databaseWorker": {
+      "log": {
+        "restarting": "",
+        "restartedWithDb": "",
+        "restartedPendingOpen": "",
+        "restartFailed": "",
+        "crashListenerFailed": ""
+      },
+      "error": {
+        "bridgeDisposed": "",
+        "writeFailed": "",
+        "unknown": "",
+        "autoRestarted": "",
+        "handshakeAborted": "",
+        "requestsAborted": ""
+      }
+    },
+    "readStream": {
+      "log": {
+        "streamErrorDestroyed": ""
+      }
+    },
+    "scanLog": {
+      "error": {
+        "exportCanceled": "",
+        "exportFailed": ""
+      }
+    },
+    "resonance": {
+      "error": {
+        "recordExists": "Record already exists (same banner, same time, same item)",
+        "recordNotFound": "Record not found or already deleted",
+        "importFileNotReadable": "Import file does not exist or cannot be read: {{path}}",
+        "importFileNotFile": "Path is not a file: {{path}}",
+        "importFileTooLarge": "Import file is too large ({{size}} bytes, exceeding the limit)",
+        "importFileReadFailed": "Failed to read the import file: {{reason}}",
+        "exportDirMissing": "Export directory does not exist: {{path}}",
+        "exportNotJson": "Export file extension must be .json: {{path}}",
+        "exportWriteFailed": "Failed to write the export file: {{reason}}"
+      },
+      "log": {
+        "exported": "Resonance data exported ({{count}} records)"
+      }
+    },
+    "zip": {
+      "error": {
+        "sourceMissing": "",
+        "targetMissing": "",
+        "targetParentMissing": "",
+        "timeout": "",
+        "writeFailed": "",
+        "emptyArchive": "",
+        "targetNotGenerated": ""
+      }
+    },
+    "nikkisync": {
+      "photoDirSensitive": "ไม่สามารถใช้ไดเรกทอรีที่เป็นความลับของระบบเป็นไดเรกทอรีต้นทางของรูปภาพได้",
+      "photoDirMissing": "ไม่พบไดเรกทอรีต้นทางของรูปภาพ",
+      "photoDirNotDirectory": "พาธนี้ไม่ใช่ไดเรกทอรี",
+      "photoDirNotReadable": "ไม่สามารถอ่านไดเรกทอรีต้นทางของรูปภาพได้",
+      "photoDirBareRoot": "ไดเรกทอรีต้นทางของรูปภาพไม่สามารถเป็นรูทของไดรฟ์หรือรูท UNC ได้"
+    },
+    "externalInstaller": {
+      "pathRequired": "Installer path is required",
+      "mustBeExe": "Installer must be an .exe file",
+      "notFound": "Installer file not found",
+      "invalidFile": "Installer path is not a valid file",
+      "mustBeAbsolute": "Installer path must be absolute",
+      "uncNotAllowed": "Network share paths are not allowed",
+      "symlinkNotAllowed": "Installer must not be a symbolic link",
+      "launchFailed": "ไม่สามารถเริ่มตัวติดตั้งได้ โปรดลองอีกครั้งหรือเริ่มตัวติดตั้งด้วยตนเอง"
+    },
+    "installManifest": {
+      "logWriteFailed": "[install-manifest] failed to write: {{target}}",
+      "logConstructFailed": "[install-manifest] failed to build/write install manifest (startup continues)"
+    },
+    "legacyMigration": {
+      "dialogTitle": "Legacy data migration incomplete",
+      "dialogMessage": "{{count}} legacy records failed to migrate; the rest were merged.",
+      "dialogDetail": "Report: {{report}}\nSend it to the developer for repair; legacy data was not deleted.",
+      "markerMissing": "[legacy-migration] marker present but old/new database missing, skipped",
+      "failed": "[legacy-migration] migration failed"
+    }
+  },
+  "appError": {
+    "canceled": "",
+    "database": "",
+    "fileSystem": "",
+    "internal": "",
+    "fallback": ""
+  },
+  "app": {
+    "log": {
+      "pluginBootstrapFailed": ""
+    }
+  },
+  "mock": {
+    "log": {
+      "skipInstall": ""
+    },
+    "feature": {
+      "fileScan": "",
+      "fileDelete": "",
+      "fileDeletePermanent": "",
+      "fileCopy": "",
+      "fileMove": "",
+      "fileRename": "",
+      "batchRename": "",
+      "fileExport": "",
+      "fileSaveAs": "",
+      "exportWithMetadata": "",
+      "batchExportWithMetadata": "",
+      "watermarkApply": "",
+      "videoExport": "",
+      "videoCaptureFrame": "",
+      "videoTrim": "",
+      "videoSpeed": "",
+      "livePhotoExport": "",
+      "videoEdit": "",
+      "videoEditBatch": "",
+      "clearDatabase": "",
+      "createBackup": "",
+      "restoreBackup": "",
+      "deleteBackup": "",
+      "appRelaunch": "",
+      "decryptFile": "",
+      "encryptCameraParams": "",
+      "decodeClothDiy": "",
+      "decodeHomeBuild": "",
+      "pluginDetail": "",
+      "pluginInstall": "",
+      "pluginUninstall": "",
+      "pluginToggle": "",
+      "wifiShare": "",
+      "resonanceAddRecord": "",
+      "resonanceUpdateRecord": "",
+      "resonanceDeleteRecord": "",
+      "resonanceReadImport": "",
+      "resonanceCommitImport": "",
+      "resonanceExport": "",
+      "resonanceUpdateWardrobe": "",
+      "resonanceClearAll": ""
+    },
+    "message": {
+      "browserDownloadTriggered": "",
+      "downloadFailed": "",
+      "openLocalPath": "",
+      "showInFolder": "",
+      "unsupportedShort": "",
+      "openDirectory": "",
+      "exportLogs": "",
+      "clearLogs": "",
+      "clearCrashReports": "",
+      "importPreview": "",
+      "importFiles": "",
+      "copyToClipboard": "",
+      "launchExternalApp": "",
+      "phashDone": "",
+      "duplicatesMarked": "",
+      "batchAnalysisUnsupported": "",
+      "softDeleted": "",
+      "restored": "",
+      "permanentDeleted": "",
+      "recycleBinCleared": "",
+      "noMissingFiles": "",
+      "noCorruptedFiles": "",
+      "exportFileUnsupported": "",
+      "importFileUnsupported": "",
+      "noRestartNeeded": "",
+      "videoMetadataUnsupported": ""
+    }
+  },
+  "scanProgress": {
+    "log": {
+      "getActiveFailed": "",
+      "stopFailed": ""
+    },
+    "stopping": "",
+    "scanning": "",
+    "foundFiles": ""
+  },
+  "plugins": {
+    "log": {
+      "facadeNotReady": "",
+      "registerActiveFailed": "",
+      "triggerInitFailed": "",
+      "bootstrapFailed": "",
+      "i18nInjectFailed": ""
+    }
+  },
+  "themes": {
+    "default": "",
+    "softPinkLuxury": ""
+  },
+  "globalErrorHandler": {
+    "log": {
+      "errorEventFailed": "",
+      "rejectionEventFailed": ""
+    }
+  },
+  "scanButton": {
+    "incrementalDesc": "",
+    "full": "",
+    "fullDesc": "",
+    "custom": "",
+    "customDesc": ""
+  },
+  "videoPlayer": {
+    "restoredTo": "",
+    "exitFullscreen": "",
+    "fullscreenPlayback": "",
+    "fullscreen": "",
+    "captureFrame": "",
+    "capture": ""
+  },
+  "searchService": {
+    "log": {
+      "noIpcFallback": "",
+      "schemaHashMismatch": "",
+      "importFailedFallback": "",
+      "initFailedFallback": "",
+      "rebuildFailed": "",
+      "persistDebouncedFailed": "",
+      "docCountMismatch": "",
+      "verifyFailed": ""
+    }
+  },
+  "mediaStore": {
+    "log": {
+      "persistFailed": "",
+      "noElectronApi": "",
+      "mediaListNull": "",
+      "filesEmpty": "",
+      "categoryListNull": "",
+      "categoriesEmpty": "",
+      "fetchError": "",
+      "loadMoreFailed": "",
+      "loadProfilesFailed": "",
+      "loadRecycleBinFailed": "",
+      "loadRecycleBinMoreFailed": ""
+    }
+  },
+  "operationHistory": {
+    "log": {
+      "dbWriteFailed": "",
+      "conflictCheckFailed": "",
+      "dbRemoveFailed": "",
+      "dbClearFailed": "",
+      "dbLoadFailed": ""
+    },
+    "error": {
+      "dbSaveFailedFull": "",
+      "handlerNotRegistered": "",
+      "recordCorrupted": ""
+    }
+  },
+  "updateDialog": {
+    "checking": "",
+    "downloading": "",
+    "downloadingVersion": "",
+    "ariaLabel": "",
+    "foundNewVersion": "",
+    "availablePrompt": "",
+    "later": "",
+    "downloadNow": "",
+    "downloadedTitle": "",
+    "downloadedPrompt": "",
+    "restartLater": "",
+    "installAndRestart": "",
+    "log": {
+      "downloadFailed": "",
+      "installFailed": "",
+      "openOfficialFailed": ""
+    }
+  },
+  "resonance": {
+    "brand": "Infinity Nikki",
+    "title": "บันทึกเรโซแนนซ์ Nikki",
+    "subtitle": "บันทึกเรโซแนนซ์และผู้ช่วยแต่งกาย Infinity Nikki · เร็วๆ นี้",
+    "error": {
+      "importJsonParseFailed": "The file is not valid JSON. Please make sure the exported file is not corrupted",
+      "importInvalidStructure": "File structure does not match the resonance import format (supports JSON exported from gongeo.us)",
+      "importTooManyRecords": "The file contains too many records. Please split it and import again",
+      "invalidReason": {
+        "invalidShape": "Invalid record shape",
+        "invalidTimestamp": "Invalid timestamp format",
+        "invalidItemId": "Invalid item id",
+        "invalidOutfitId": "Invalid outfit id",
+        "invalidEvoLevel": "Invalid evolution level (expected 0-4)"
+      }
+    },
+    "tab": {
+      "records": "Resonance Records",
+      "wardrobe": "My Wardrobe",
+      "import": "Import Data",
+      "stats": "Personal Statistics"
+    },
+    "records": {
+      "bannerLabel": "Banner",
+      "bannerType1": "Standard Banner",
+      "bannerType2": "Limited Banner",
+      "bannerType3": "4★ Limited Banner",
+      "addRecord": "Add Record",
+      "addTitle": "Add Record Manually",
+      "editTimeTitle": "Edit Record Time",
+      "itemLabel": "Obtained Item",
+      "timeLabel": "Obtained At",
+      "selectItem": "Select the obtained item",
+      "fiveStarItems": "5★ Outfit Pieces",
+      "fourStarItems": "4★ Outfit Pieces",
+      "totalPulls": "Total pulls {{count}}",
+      "pity5Star": "{{count}} pulls since last 5★",
+      "pity4Star": "{{count}} pulls since last 4★",
+      "pullNo": "Pull #{{n}}",
+      "editBadge": "Manual",
+      "listEmpty": "No resonance records yet",
+      "listEmptyHint": "Click \"Add Record\" in the top right to add manually, or import a JSON file exported from gongeo.us on the \"Import Data\" page",
+      "deleteTitle": "Delete Record",
+      "deleteMessage": "This action cannot be undone.",
+      "invalidTime": "Invalid time format. Please choose again",
+      "invalidInput": "Input failed validation. Please check the form"
+    },
+    "wishlist": {
+      "add": "เพิ่มลงในวิชลิสต์",
+      "remove": "ลบออกจากวิชลิสต์",
+      "label": "วิชลิสต์",
+      "added": "เพิ่มลงในวิชลิสต์แล้ว",
+      "removed": "ลบออกจากวิชลิสต์แล้ว",
+      "failed": "อัปเดตวิชลิสต์ไม่สำเร็จ"
+    },
+    "toast": {
+      "added": "Added: {{name}}",
+      "updated": "Record time updated",
+      "deleted": "Record deleted"
+    },
+    "wardrobe": {
+      "cat": {
+        "item": "Pieces",
+        "makeup": "Makeup",
+        "momo": "Momo",
+        "prop": "Props",
+        "eurekaColor": "Eureka Colors"
+      },
+      "searchPlaceholder": "Search by name",
+      "statusFilterLabel": "Ownership",
+      "statusAll": "All statuses",
+      "statusOwned": "Owned",
+      "statusMissing": "Not owned",
+      "qualityFilterLabel": "Rarity",
+      "qualityAll": "All rarities",
+      "summaryOwned": "Owned {{owned}} / {{total}}",
+      "looseSet": "Standalone pieces (not in an outfit)",
+      "outfitStatus": {
+        "owned": "Complete",
+        "partial": "In progress",
+        "missing": "Not collected"
+      },
+      "quickOwned": "Mark all owned",
+      "quickMissing": "Clear all",
+      "inferButton": "Infer from records",
+      "inferTitle": "Infer wardrobe from resonance records",
+      "inferMessage": "This will infer obtained items from your resonance records and banner progress: {{items}} pieces, {{makeups}} makeups, {{momo}} Momo, {{props}} props.\n\nThe inference uses conservative rules (limited banner progress and pull thresholds) and may be lower than actual ownership; existing records will not be modified. Continue?",
+      "inferResult": "Marked {{count}} items as owned",
+      "pearpalImportButton": "นำเข้าจากโน้ต Pearpal",
+      "pearpalImportDone": "ทำเครื่องหมายไอเทม {{count}} ชิ้นเป็นเจ้าของแล้วจากโน้ต",
+      "pearpalImportNothing": "ไม่พบรายการชุดที่ครบสมบูรณ์ (suit_list) ในไฟล์โน้ต",
+      "inferNothing": "Nothing new to infer",
+      "inferBusy": "Inferring…",
+      "catalogUnavailable": "Failed to load catalog data",
+      "catalogUnavailableHint": "Static catalog files are missing or corrupted. Please reinstall or update the app",
+      "loading": "Loading catalog data…",
+      "empty": "No matching items",
+      "emptyHint": "Try adjusting the search keyword or filters"
+    },
+    "import": {
+      "importSection": "Import Data",
+      "pickFile": "Choose JSON file",
+      "previewing": "Parsing file…",
+      "formatLegacy": "Legacy format",
+      "formatCurrent": "Current format",
+      "versionLabel": "File version: {{version}}",
+      "versionUnknown": "No version declared",
+      "versionMismatchWarn": "The file declares a newer version than currently supported; fields may be incompatible. You can try compatible import or abandon.",
+      "compatImport": "Try compatible import",
+      "abandon": "Abandon",
+      "sectionPulls": "Pull records",
+      "sectionEdits": "Manual records",
+      "sectionPearpal": "Pearpal journal",
+      "sectionEvo": "Evolution overrides",
+      "sectionWardrobe": "Wardrobe ownership",
+      "countsAdded": "{{count}} to add",
+      "countsDuplicate": "{{count}} duplicates (skipped)",
+      "countsInvalid": "{{count}} invalid (skipped)",
+      "invalidSamplesTitle": "Examples of invalid records:",
+      "invalidMore": "…and {{count}} more invalid records skipped",
+      "includeWardrobeLabel": "Also import wardrobe ownership (full overwrite)",
+      "commit": "Start import",
+      "cancelCommit": "Cancel import",
+      "cancelled": "Import cancelled; already written batches are kept. Re-importing is safe",
+      "commitDone": "Import finished, {{count}} records written",
+      "progressLabel": "{{current}} / {{total}}",
+      "exportSection": "Export Data",
+      "exportPulls": "Pull records",
+      "exportEdits": "Manual records",
+      "exportPearpal": "Pearpal journal",
+      "exportEvo": "Evolution overrides",
+      "exportWardrobe": "Wardrobe ownership",
+      "exportWishlist": "วิชลิสต์แบนเนอร์",
+      "includeWishlistLabel": "นำเข้าวิชลิสต์ด้วย (แทนที่ทั้งหมด)",
+      "exportButton": "Export JSON",
+      "exportDone": "Exported {{count}} records",
+      "exportNothing": "Nothing to export. Select content or enter data first",
+      "dangerSection": "Danger Zone",
+      "clearButton": "Clear all resonance data",
+      "clearTitle": "Clear all resonance data",
+      "clearMessage": "All resonance records, wardrobe and statistics data will be permanently deleted. Continue?",
+      "clearDone": "All resonance data cleared",
+      "snapshotNote": "The bundled catalog and percentile data are static snapshots and do not update automatically",
+      "snapshotMeta": "Bundled catalog/percentile data are static snapshots (game version {{version}} · catalog generated {{catalogDate}} · percentile generated {{percentileDate}}) and do not update automatically"
+    },
+    "stats": {
+      "emptyTitle": "No statistics yet",
+      "emptyHint": "Add records on the \"Resonance Records\" page or import them on the \"Import Data\" page first",
+      "totalPulls": "Total pulls",
+      "total5Star": "5★ pieces",
+      "total4Star": "4★ pieces",
+      "avg5StarPulls": "Avg. pulls per 5★",
+      "banners5Star": "Limited banner pulls",
+      "banners4Star": "4★ banner pulls",
+      "outfits5Star": "5★ outfits obtained",
+      "outfits4Star": "4★ outfits obtained",
+      "luckTitle": "Luck Analysis",
+      "luckTier": "Tier {{tier}} / 6",
+      "luckSnapshotNote": "Percentiles come from a community static snapshot (generated {{date}}), do not update automatically, and are for reference only",
+      "distributionTitle": "Pull Distribution",
+      "dist5Star": "5★ (by pull count to obtain)",
+      "dist4Star": "4★ (by pull count to obtain)",
+      "activityTitle": "Pull Activity (cumulative by banner)",
+      "rankingTitle": "Per-banner Details",
+      "ranking5Star": "Limited banners (5★)",
+      "ranking4Star": "4★ limited banners",
+      "rankingEmpty": "No banner data to analyze yet",
+      "colBanner": "Banner",
+      "colPulls": "Total pulls",
+      "colAvg": "Avg. pulls",
+      "colPercentile": "Percentile"
+    },
+    "gate": {
+      "title": "หยุดอัปเดตบันทึกเรโซแนนซ์ Nikki ชั่วคราว",
+      "notice": "เนื่องจากเวลาพัฒนาของผู้สร้างมีจำกัด การอัปเดตส่วนบันทึกเรโซแนนซ์ในแอปจึงหยุดชั่วคราว แต่หากมีผู้ที่สามารถช่วยพัฒนาได้ ก็สามารถอัปเดตฟังก์ชันส่วนนี้ต่อผ่าน PR ได้ หรือจะเข้าชม gongeo.us ผ่านเบราว์เซอร์ก็ได้เช่นกัน",
+      "continue": "ยังคงเข้าใช้งานต่อ",
+      "visit": "เปิดหน้าเว็บ"
+    }
+  },
+  "syncGallery": {
+    "insight": {
+      "title": "ค้นหาชุด/เสื้อผ้าและสถิติโปรไฟล์",
+      "scope": "ขอบเขตการค้นหา",
+      "scopeSuits": "ชุด",
+      "scopeClothing": "เสื้อผ้า",
+      "queryLabel": "คำค้น",
+      "queryPlaceholder": "ชื่อชุดหรือเสื้อผ้า",
+      "submit": "ค้นหา",
+      "searching": "กำลังค้นหา…",
+      "searchIdle": "พิมพ์คำค้นเพื่อค้นหา",
+      "searchEmpty": "ไม่พบผลลัพธ์",
+      "searchFailed": "ค้นหาไม่สำเร็จ",
+      "photoCount": "{{n}} รูป",
+      "statsLoading": "กำลังโหลดสถิติ…",
+      "statsEmpty": "ยังไม่มีสถิติ",
+      "statsFailed": "โหลดสถิติไม่สำเร็จ",
+      "topSuits": "ชุดที่ใส่บ่อยสุด",
+      "topClothing": "เสื้อผ้าที่ใส่บ่อยสุด",
+      "backfillFailed": "โหลดรูปที่ตรงกันไม่สำเร็จ แสดงเฉพาะผลลัพธ์ข้อความ"
+    },
+    "title": "Sync Gallery",
+    "subtitle": "Assets from the embedded NikkiSync library, independent of the local gallery",
+    "loading": "Loading sync gallery…",
+    "toolbar": {
+      "statusTip": "Status of the embedded NikkiSync runtime",
+      "refresh": "Refresh",
+      "scan": "Scan game album",
+      "service": "บริการซิงค์",
+      "inspiration": "คลังแรงบันดาลใจ",
+      "status": {
+        "ready": "Ready",
+        "degraded": "Game folder not found",
+        "off": "Not started"
+      },
+      "detail": "Details",
+      "about": "เกี่ยวกับ NikkiSync"
+    },
+    "empty": {
+      "title": "No assets to browse yet",
+      "linkHint": "NikkiSync packages not found. Run npm run link:nikkisync in the project root, then restart the app",
+      "runtimeOff": "บริการฝังในตัวไม่ได้ทำงาน: โปรดเปิด บริการซิงค์ บนแถบเครื่องมือ แล้วเปิดใช้รันไทม์ NikkiSync จากนั้นลองอีกครั้ง",
+      "gameRootMissing": "Infinity Nikki install folder not found. Select it manually in Settings, then rescan",
+      "noAssets": "Scan finished but no photos were found. Click “Scan game album” to reindex",
+      "retry": "Reload"
+    },
+    "error": {
+      "bridgeMissing": "NikkiSync runtime not found. Run npm run link:nikkisync",
+      "loadFailed": "Failed to load sync gallery"
+    },
+    "drawer": {
+      "title": "Asset details",
+      "basic": "Basic info",
+      "fields": {
+        "assetId": "Asset ID",
+        "type": "Type",
+        "state": "State",
+        "motion": "LIVE flag",
+        "revision": "Revision",
+        "gameVersion": "Game version",
+        "resolution": "Resolution",
+        "size": "File size",
+        "hash": "Content hash",
+        "metadata": "Metadata",
+        "gameVersionInferred": " (ประมาณจากเวลาถ่าย)"
+      },
+      "upstreamTitle": "ข้อมูลเมตาดาต้าต้นทาง",
+      "upstreamFallback": "ไม่สามารถใช้ข้อมูลเมตาดาต้าต้นทางได้ แสดงผลจากการถอดรหัสในเครื่อง",
+      "upstream": {
+        "focalLength": "ระยะโฟกัส",
+        "aperture": "รูรับแสง",
+        "exposure": "การรับแสง",
+        "dressingParts": "ชิ้นส่วนชุด"
+      }
+    },
+    "inspiration": {
+      "title": "คลังแรงบันดาลใจ",
+      "hint": "โค้ดแชร์ หมวดหมู่ สถานะ และภาพอ้างอิงที่ซิงก์กับมือถือ",
+      "new": "สร้างใหม่",
+      "titleLabel": "ชื่อเรื่อง",
+      "notesLabel": "บันทึกย่อ",
+      "imageLabel": "ภาพอ้างอิง",
+      "imageFailed": "อัปโหลดภาพอ้างอิงไม่สำเร็จ",
+      "save": "บันทึก",
+      "cancel": "ยกเลิก",
+      "saveFailed": "บันทึกไม่สำเร็จ",
+      "loadFailed": "โหลดไม่สำเร็จ",
+      "loading": "กำลังโหลด…",
+      "empty": "ยังไม่มีรายการแรงบันดาลใจ",
+      "edit": "แก้ไข",
+      "delete": "ลบ",
+      "loadMore": "โหลดเพิ่มเติม",
+      "loadMoreFailed": "โหลดเพิ่มเติมไม่สำเร็จ คลิกเพื่อลองอีกครั้ง",
+      "searchPlaceholder": "ค้นหาชื่อเรื่อง บันทึก แท็ก…",
+      "categoryPlaceholder": "กรองตามหมวดหมู่",
+      "statusLabel": "สถานะ",
+      "statusAll": "ทุกสถานะ",
+      "status": {
+        "self": "จัดเอง",
+        "want": "อยากจัด",
+        "reproduced": "ทำซ้ำแล้ว",
+        "tried": "ลองสวมแล้ว",
+        "archived": "เก็บถาวรแล้ว"
+      },
+      "refresh": "รีเฟรช",
+      "countNote": "ทั้งหมด {{count}} รายการ",
+      "tagsLabel": "แท็ก",
+      "tagsPlaceholder": "คั่นด้วยจุลภาค เช่น ย้อมสี, ชุด",
+      "categoriesLabel": "หมวดหมู่",
+      "categoriesPlaceholder": "คั่นด้วยจุลภาค เช่น เดรส, เสื้อคลุม",
+      "codeLabel": "โค้ดแชร์",
+      "codeRecognized": "พบโค้ดแชร์ {{code}} คลิกเพื่อกรอก",
+      "filterEmpty": "ไม่มีรายการที่ตรงกับตัวกรอง"
+    }
+  },
+  "syncService": {
+    "page": {
+      "title": "บริการซิงค์"
+    },
+    "service": {
+      "title": "บริการซิงค์",
+      "description": "อนุญาตให้ไคลเอนต์มือถือ NikkiSync ซิงค์คลังสื่อนี้ผ่านการเชื่อมต่อที่เข้ารหัสในเครือข่ายท้องถิ่น"
+    },
+    "enable": "เปิดใช้บริการซิงค์",
+    "enableDesc": "เครื่องนี้จะทำหน้าที่เป็นเซิร์ฟเวอร์ซิงค์ (HTTPS + WebSocket, พอร์ตเริ่มต้น 28080)",
+    "autoStart": "เปิดใช้งานบริการซิงค์อัตโนมัติเมื่อเริ่มแอป",
+    "autoStartDesc": "เมื่อเปิด บริการซิงค์ LAN จะเริ่มทำงานทุกครั้งที่เปิดแอป หากปิดให้เริ่มด้วยตนเองด้านล่าง",
+    "status": {
+      "label": "สถานะ",
+      "running": "กำลังทำงาน",
+      "stopped": "หยุดอยู่",
+      "unavailable": "ส่วนประกอบซิงค์ยังไม่พร้อม",
+      "address": "ที่อยู่เซิร์ฟเวอร์",
+      "serverId": "ID เซิร์ฟเวอร์",
+      "tlsFingerprint": "ลายนิ้วมือ TLS",
+      "inspiration": "ซิงค์แรงบันดาลใจ v1",
+      "inspirationOn": "จุดปลายทางติดตั้งแล้ว",
+      "copied": "คัดลอกแล้ว"
+    },
+    "pairing": {
+      "title": "จับคู่อุปกรณ์ใหม่",
+      "open": "จับคู่อุปกรณ์ใหม่",
+      "hintRunning": "สแกน QR Code บนมือถือ หมดอายุใน 5 นาที",
+      "hintDisabled": "ต้องเปิดใช้บริการซิงค์ก่อนจึงจะจับคู่อุปกรณ์ใหม่ได้",
+      "expiresIn": "หมดอายุใน",
+      "refresh": "สร้างใหม่",
+      "copyContent": "คัดลอกเนื้อหาการจับคู่",
+      "loadFailed": "สร้าง QR Code จับคู่ไม่สำเร็จ",
+      "retry": "ลองอีกครั้ง",
+      "altHosts": "ที่อยู่สำรอง"
+    },
+    "devices": {
+      "title": "อุปกรณ์ที่จับคู่แล้ว",
+      "empty": "ยังไม่มีอุปกรณ์ที่จับคู่",
+      "emptyHint": "สแกน QR Code จับคู่บนมือถือของคุณ",
+      "lastSeen": "ใช้งานล่าสุด",
+      "never": "ไม่เคยเชื่อมต่อ",
+      "revoke": "เพิกถอน",
+      "revokeConfirmTitle": "เพิกถอนอุปกรณ์",
+      "revokeConfirmMessage": "หลังเพิกถอน \"{{name}}\" จะซิงค์กับคลังสื่อนี้ไม่ได้อีกและต้องจับคู่ใหม่ ยืนยันการเพิกถอน?",
+      "revokeConfirm": "เพิกถอนอุปกรณ์",
+      "revoked": "เพิกถอนอุปกรณ์แล้ว"
+    },
+    "gallerySource": "ใช้คลังแอสเซตของ NikkiSync เป็นแหล่งข้อมูลแกลเลอรี",
+    "gallerySourceDesc": "ปิด: อ่าน media_files ในเครื่อง (ค่าเริ่มต้น) เปิด: แกลเลอรีอ่าน assets ของรันไทม์ NikkiSync ในตัว พร้อมเปิดรันไทม์และสแกนหนึ่งครั้งโดยนัย",
+    "gallerySourceApplied": "เปลี่ยนแหล่งข้อมูลแกลเลอรีเป็น {{source}} แล้ว",
+    "metadata": {
+      "enable": "วิเคราะห์พารามิเตอร์ชุดแต่งกายและการถ่าย",
+      "enableDesc": "หลังการสแกนเสร็จสิ้น ตัววิเคราะห์ของ NikkiSync ฝั่งต้นทางจะเติมพารามิเตอร์การถ่าย (ทางยาวโฟกัส รูรับแสง การเปิดรับแสง ความเข้มฟิลเตอร์ ฯลฯ) ให้แกลเลอรีที่ซิงก์ มีผลหลังเริ่มแอปใหม่",
+      "disclosure": "เมื่อเปิดใช้งาน UID ของรูปและซองพารามิเตอร์ที่ฝังในรูปจะถูกส่งไปยังบริการของบุคคลที่สาม nuan5.pro เพื่อแลกผลการถอดรหัส เนื้อหาที่ส่งกลับจะถูกเขียนลงในฐานข้อมูลซิงก์ในเครื่องและส่งต่อไปยังอุปกรณ์ที่จับคู่แล้วผ่านเครือข่ายในท้องถิ่น การค้นหาชุดและชิ้นส่วนยังต้องพจนานุกรมในเครื่อง สวิตช์นี้ไม่ครอบคลุมส่วนนั้น"
+    },
+    "startupStages": {
+      "label": "ขั้นตอนการเริ่มต้น",
+      "stage": {
+        "scanner": "ตัวสแกน",
+        "runtimeReady": "รันไทม์พร้อมแล้ว",
+        "lanListen": "รอฟัง LAN",
+        "cachedMetadata": "อัปเกรดข้อมูลเมตาแคช"
+      }
+    },
+    "consent": {
+      "title": "ข้อกำหนดการถอดรหัสพารามิเตอร์ออนไลน์",
+      "endpoint": "จุดเชื่อมต่อบริการ",
+      "policyVersion": "เวอร์ชันนโยบาย",
+      "fields": "ข้อมูลที่ส่ง",
+      "enable": "ยินยอมส่งพารามิเตอร์รูปภาพ",
+      "enableDesc": "ก่อนให้ความยินยอมจะไม่มีการส่งข้อมูลใด ๆ ให้บุคคลที่สาม เมื่อยินยอมแล้วรายการข้างต้นจะถูกส่งเพื่อแลกผลการถอดรหัสชุดและพารามิเตอร์การถ่ายภาพ",
+      "revokeNote": "การปิดความยินยอมจะเพิกถอนทันทีและยกเลิกคำขอที่กำลังดำเนินการ ผลลัพธ์ที่บันทึกในฐานข้อมูลซิงก์ในเครื่องแล้วไม่ได้รับผลกระทบ"
+    },
+    "diagnostics": {
+      "title": "การวินิจฉัยการเชื่อมต่อ",
+      "bindAddress": "ที่อยู่ผูก",
+      "port": "พอร์ต",
+      "secure": "การเข้ารหัส",
+      "secureOn": "HTTPS (TLS)",
+      "secureOff": "ไม่ได้รอฟัง",
+      "tlsTail": "ลายนิ้วมือ TLS (8 ตัวท้าย)",
+      "devices": "อุปกรณ์ที่จับคู่แล้ว",
+      "altHosts": "ที่อยู่สำรอง",
+      "lastError": "ข้อผิดพลาดล่าสุด",
+      "lastScan": "การสแกนล่าสุด",
+      "lastScanObserved": "พบไฟล์",
+      "lastScanAccepted": "รับเข้า",
+      "lastScanIgnored": "ข้าม",
+      "lastScanCreated": "สร้างใหม่",
+      "lastScanUpdated": "อัปเดต",
+      "lastScanDeleted": "ลบแล้ว",
+      "lastScanErrors": "ข้อผิดพลาด"
+    },
+    "extraDirectories": {
+      "title": "โฟลเดอร์รูปภาพเพิ่มเติม",
+      "scopeNote": "เพิ่มโฟลเดอร์รูปภาพให้ตัวสแกนของไลบรารีซิงก์ มีผลเฉพาะไลบรารีซิงก์ NikkiSync ไม่กระทบพาธสแกนของแกลเลอรีในเครื่อง",
+      "empty": "ยังไม่มีโฟลเดอร์เพิ่มเติม",
+      "emptyHint": "เพิ่มโฟลเดอร์รูปภาพจากที่อื่นเพื่อรวมเข้าการสแกนซิงก์",
+      "add": "เพิ่มโฟลเดอร์",
+      "remove": "ลบออก",
+      "confirmAdd": "ยืนยันเพิ่ม",
+      "cancelAdd": "ยกเลิก",
+      "rescan": "สแกนใหม่",
+      "proposalSummary": "พบรูปภาพ {{images}} รายการ / วิดีโอ {{videos}} รายการ",
+      "addSpinning": "เพิ่มโฟลเดอร์ SpinningMomo",
+      "markSpinning": "ทำเครื่องหมายเป็น SpinningMomo",
+      "unmarkSpinning": "ยกเลิกเครื่องหมาย SpinningMomo",
+      "sourceSpinning": "SpinningMomo",
+      "sourceOther": "แหล่งอื่น",
+      "sourceUpdated": "อัปเดตแหล่งของโฟลเดอร์แล้ว",
+      "typedPlaceholder": "หรือพิมพ์พาธโฟลเดอร์ด้วยตนเอง",
+      "inspectTyped": "ตรวจสอบและเพิ่ม",
+      "selectionExpired": "ผลการเลือกหมดอายุแล้ว กรุณาเลือกไดเรกทอรีอีกครั้ง"
+    },
+    "syncAccounts": {
+      "title": "บัญชีที่ซิงค์",
+      "scopeNote": "เลือกบัญชีที่จะซิงค์ไปยังโทรศัพท์ หากไม่เลือกเลยจะหยุดซิงค์รูปภาพชั่วคราว",
+      "all": "ซิงค์ทุกบัญชี",
+      "empty": "ยังไม่มีกลุ่มบัญชี",
+      "emptyHint": "บัญชีจะแสดงที่นี่ตาม UID หลังจากไลบรารีซิงค์สแกนรูปภาพแล้ว",
+      "unknownUid": "รูปที่ระบุ UID ไม่ได้",
+      "spinningMomo": "SpinningMomo",
+      "uidLabel": "UID {{uid}}",
+      "count": "{{count}} รูป",
+      "samples": "ภาพตัวอย่างขนาดย่อ",
+      "save": "บันทึกการเลือก",
+      "saving": "กำลังบันทึก…",
+      "saved": "บันทึกการเลือกบัญชีแล้ว",
+      "saveFailed": "บันทึกไม่สำเร็จ โปรดลองอีกครั้ง",
+      "loadFailed": "รีเฟรชรายการบัญชีไม่สำเร็จ",
+      "previewEmpty": "ไม่มีตัวอย่าง"
+    },
+    "organizer": {
+      "title": "คิวจัดระเบียบ",
+      "toggle": "คิวจัดระเบียบ (ลบเป็นชุด)",
+      "toggleDesc": "เมื่อเปิดใช้งาน คำขอลบจากโทรศัพท์จะสามารถอนุมัติได้จากเครื่องนี้ การลบต้องยืนยันสองชั้น (โทรศัพท์และคอมพิวเตอร์) และไฟล์จะถูกย้ายไปถังรีไซเคิลของ Windows (กู้คืนได้)",
+      "empty": "ไม่มีรายการลบที่รอจัดการ",
+      "emptyHint": "คำขอลบจากโทรศัพท์จะปรากฏที่นี่",
+      "unavailable": "คิวจัดระเบียบไม่พร้อมใช้งาน",
+      "unavailableHint": "องค์ประกอบซิงก์ยังไม่พร้อม จะลองใหม่อัตโนมัติ",
+      "state": {
+        "preparing": "กำลังเตรียม",
+        "pending": "รอการยืนยันจากคอมพิวเตอร์",
+        "confirming": "รอการตรวจสอบจากโทรศัพท์",
+        "queued": "อยู่ในคิว",
+        "checking": "กำลังตรวจสอบไฟล์",
+        "executing": "กำลังย้ายไปถังรีไซเคิล",
+        "recycled": "ย้ายไปถังรีไซเคิลแล้ว",
+        "failed": "ล้มเหลว",
+        "changed": "ไฟล์มีการเปลี่ยนแปลง",
+        "cancelled": "ยกเลิกแล้ว",
+        "rejected": "ปฏิเสธแล้ว"
+      },
+      "filesCount": "{{count}} ไฟล์",
+      "online": "โทรศัพท์ออนไลน์",
+      "offline": "โทรศัพท์ออฟไลน์",
+      "approve": "อนุมัติ",
+      "reject": "ปฏิเสธ",
+      "approveAll": "อนุมัติทั้งหมด",
+      "confirmTitle": "ยืนยันการย้ายไปถังรีไซเคิล",
+      "confirmBody": "จะย้าย {{count}} ไฟล์ไปยังถังรีไซเคิลของ Windows (กู้คืนได้จากถังรีไซเคิล) ต้องการดำเนินการต่อหรือไม่?",
+      "confirmAction": "ย้ายไปถังรีไซเคิล",
+      "cancel": "ยกเลิก"
+    },
+    "photoDirectories": {
+      "title": "โฟลเดอร์รูปภาพ",
+      "description": "กำหนดโฟลเดอร์รากของรูปภาพในแกลเลอรีที่ซิงก์ (รากการติดตั้งเกมหรือโฟลเดอร์ระดับบน) เว้นว่างไว้เพื่อค้นหาอัตโนมัติ เมื่อบันทึกแล้ว ระบบจะสร้างไลบรารีซิงก์ใหม่และสแกนทันทีโดยไม่ต้องรีสตาร์ท",
+      "currentLabel": "โฟลเดอร์รูปภาพปัจจุบัน",
+      "defaultValue": "ค่าเริ่มต้น (ค้นหาโฟลเดอร์เกมอัตโนมัติ)",
+      "inputPlaceholder": "พิมพ์หรือเรียกดูโฟลเดอร์ในเครื่อง",
+      "browse": "เรียกดู…",
+      "save": "บันทึก",
+      "reset": "คืนค่าเริ่มต้น",
+      "saved": "บันทึกโฟลเดอร์รูปภาพและมีผลทันที",
+      "savedDeferred": "บันทึกการตั้งค่าแล้ว แต่ยังไม่สามารถมีผลทันที จะมีผลหลังจากรีสตาร์ทแอป",
+      "applyFailedInstallRoot": "โฟลเดอร์นี้ไม่ใช่รากการติดตั้งเกมที่ถูกต้อง บันทึกแล้วแต่ไม่สามารถใช้ได้ กรุณาเลือกโฟลเดอร์ที่ติดตั้งเกมใหม่ หรือเพิ่มโฟลเดอร์รูปภาพผ่าน “โฟลเดอร์รูปภาพเพิ่มเติม”",
+      "notWritable": "โฟลเดอร์เขียนไม่ได้: การสแกนและอ่านไม่ได้รับผลกระทบ แต่เขียนลงโฟลเดอร์นี้ไม่ได้",
+      "resetDone": "คืนค่าโฟลเดอร์รูปภาพเป็นค่าเริ่มต้นและมีผลทันที",
+      "restartTitle": "รีสตาร์ทแอป",
+      "restartMessage": "โฟลเดอร์รูปภาพจะมีผลในการเปิดครั้งถัดไป รีสตาร์ทตอนนี้หรือไม่?",
+      "restartNow": "รีสตาร์ทตอนนี้",
+      "restartLater": "ภายหลัง",
+      "invalidEmpty": "กรุณาพิมพ์หรือเลือกพาธโฟลเดอร์ก่อน",
+      "invalidAbsolute": "กรุณาพิมพ์พาธแบบสัมบูรณ์ (เช่น D:\\Photos)"
+    },
+    "pc": {
+      "title": "ฟีเจอร์เสริมบน PC",
+      "description": "หน้าควบคุมในเครื่องและแกลเลอรี WeChat (NikkiSync PC ต้นทาง)",
+      "openDesktop": "เปิดหน้าควบคุมในเครื่อง",
+      "wechatStart": "เริ่มแกลเลอรี WeChat",
+      "wechatStop": "หยุดแกลเลอรี WeChat",
+      "wechatStatus": "สถานะแกลเลอรี WeChat: {{state}}",
+      "unavailable": "ฟีเจอร์เสริมบน PC ไม่พร้อมใช้งาน"
+    },
+    "shell": {
+      "title": "ความสามารถเชลล์ Windows",
+      "description": "ความสามารถเชลล์ PC จากต้นทาง ปิดทั้งหมดโดยค่าเริ่มต้น โปรดยืนยันแหล่งที่มาว่าเชื่อถือได้ก่อนเปิดใช้",
+      "icon": {
+        "title": "ส่วนต่างแพ็กไอคอนที่ลงนาม",
+        "check": "ตรวจสอบการอัปเดต",
+        "current": "แพ็กไอคอนปัจจุบัน"
+      },
+      "program": {
+        "title": "การอัปเดตโปรแกรมแบบส่วนต่าง",
+        "check": "ตรวจสอบการอัปเดต",
+        "notes": "บันทึกประจำรุ่น"
+      },
+      "support": {
+        "title": "การวินิจฉัยแบบไม่ระบุตัวตน",
+        "submit": "ส่งข้อมูลการวินิจฉัย"
+      },
+      "network": {
+        "repair": "ซ่อมแซมความขัดแย้งเครือข่าย",
+        "hotspot": "ฮอตสปอตชั่วคราว"
+      },
+      "toggle": {
+        "iconUpdate": "ส่วนต่างแพ็กไอคอนที่ลงนาม",
+        "programUpdate": "การอัปเดตโปรแกรมแบบส่วนต่าง",
+        "tray": "ถาดระบบ",
+        "support": "การวินิจฉัยแบบไม่ระบุตัวตน",
+        "networkRepair": "การซ่อมแซมความขัดแย้งเครือข่าย",
+        "hotspot": "ฮอตสปอตชั่วคราว"
+      },
+      "status": {
+        "disabled": "ปิดใช้งาน",
+        "unavailable": "ไม่พร้อมใช้งาน",
+        "confirmation-required": "ต้องยืนยัน",
+        "failed": "ล้มเหลว",
+        "submitted": "ส่งแล้ว",
+        "invalid-receipt": "ใบรับไม่ถูกต้อง",
+        "toggled": "สลับแล้ว",
+        "unsupported-action": "การกระทำที่ไม่รองรับ",
+        "staged": "เตรียมไว้แล้ว",
+        "error": "ข้อผิดพลาด"
+      },
+      "event": {
+        "checking": "กำลังตรวจสอบ…",
+        "downloading": "กำลังดาวน์โหลด…",
+        "staged": "เตรียมไว้แล้ว",
+        "rolled-back": "ย้อนกลับแล้ว"
+      }
+    }
+  },
+  "shareCard": {
+    "title": "Generate share card",
+    "generate": "Generate share card",
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "savedCount": "Saved {{count}} image(s)",
+    "progress": "Rendering {{current}} / {{total}}…",
+    "missingIcons": "{{count}} item icon(s) unavailable",
+    "motionUnsupported": "Share cards for LIVE photos are not supported in this phase",
+    "noParams": "No shooting parameters found; the card will show dashes",
+    "errorGenerate": "Failed to generate the share card",
+    "errorCancelled": "Generation cancelled",
+    "errorSave": "Failed to save the share card",
+    "card": {
+      "brand": "",
+      "fallbackTitle": "",
+      "outfitHeading": "",
+      "parameterHeading": "",
+      "iconMissing": "",
+      "categoryBadge": "",
+      "noOutfit": "",
+      "footer": "",
+      "labelFocalLength": "",
+      "labelAperture": "",
+      "labelVignette": "",
+      "labelBloom": "",
+      "labelBloomRange": "",
+      "labelBrightness": "",
+      "labelExposure": "",
+      "labelContrast": "",
+      "labelSaturation": "",
+      "labelNaturalSaturation": "",
+      "labelHighlights": "",
+      "labelShadows": "",
+      "labelRotation": "",
+      "labelDepthOfField": "",
+      "labelAction": "",
+      "labelLighting": "",
+      "labelFilter": "",
+      "labelLocation": ""
+    }
+  },
+  "locationMap": {
+    "title": "สถานที่ถ่ายภาพ",
+    "clickToView": "คลิกเพื่อระบุตำแหน่งบนแผนที่",
+    "loading": "กำลังโหลดแผนที่",
+    "outdatedVersion": "ภาพจากเวอร์ชัน 2.9 และก่อนหน้าไม่รองรับการดูสถานที่ถ่ายภาพ",
+    "lackData": "ไม่มีข้อมูล",
+    "notReady": "ข้อมูลอ้างอิงยังไม่พร้อม",
+    "noTiles": "ไม่มีข้อมูลแผนที่",
+    "lackWorldMap": "ไม่มีแผนที่สำหรับสถานที่นี้",
+    "outsideBounds": "จุดถ่ายภาพอยู่นอกขอบเขตแผนที่"
+  },
+  "syncConsole": {
+    "nav": {
+      "connect": "เชื่อมต่อโทรศัพท์",
+      "settings": "การตั้งค่าการซิงค์",
+      "organizer": "ลบเมื่อไม่นานนี้",
+      "inspiration": "คลังแรงบันดาลใจ",
+      "about": "เกี่ยวกับ"
+    },
+    "heading": {
+      "connect": {
+        "title": "อัลบั้ม Nikki",
+        "subtitle": "จับคู่โทรศัพท์ ดูสถิติคลัง และตรวจสอบการเชื่อมต่อด้วยตนเอง"
+      },
+      "settings": {
+        "title": "การตั้งค่าการซิงค์",
+        "subtitle": "บริการ ไดเรกทอรี บัญชี และความสามารถเชลล์ของ Windows"
+      },
+      "organizer": {
+        "title": "ลบเมื่อไม่นานนี้",
+        "subtitle": "คำขอลบจากโทรศัพท์จะย้ายไปถังขยะหลังอนุมัติบนพีซีเครื่องนี้"
+      },
+      "inspiration": {
+        "title": "คลังแรงบันดาลใจ",
+        "subtitle": "รวบรวมและจัดการแรงบันดาลใจการแต่งตัว พร้อมตัวกรองและโค้ดแชร์",
+        "cardTitle": "คลังแรงบันดาลใจการแต่งตัว",
+        "cardDescription": "บันทึกรหัสย้อม รหัสชุด และภาพอ้างอิง บันทึกออฟไลน์บนมือถือแล้วซิงก์เมื่อเชื่อมต่อ"
+      },
+      "about": {
+        "title": "เกี่ยวกับ",
+        "subtitle": "เวอร์ชัน ช่องทางดาวน์โหลด และแหล่งที่มาของโปรเจกต์ต้นน้ำ"
+      }
+    },
+    "connect": {
+      "stats": {
+        "label": "ภาพรวมคลัง",
+        "assetsUnit": "รายการ",
+        "devicesUnit": "อุปกรณ์ที่จับคู่แล้ว",
+        "caption": "ข้อมูลจากคลังซิงค์ อัปเดตตามการสแกนและการจับคู่",
+        "unavailable": "ดูภาพรวมคลังไม่ได้ (คอมโพเนนต์ซิงค์ยังไม่พร้อมหรือช่องทางล้มเหลว)"
+      },
+      "firstRun": {
+        "hint": "จับคู่ครั้งแรก: สแกนคิวอาร์โค้ดด้านล่างด้วยแอปมือถือ NikkiSync"
+      },
+      "android": {
+        "title": "ไคลเอ็นต์ Android",
+        "description": "ติดตั้งแอป Android ของ NikkiSync บนโทรศัพท์แล้วสแกนเพื่อจับคู่และซิงค์",
+        "paired": "มีอุปกรณ์ที่จับคู่แล้ว",
+        "pairedHint": "หลังเปลี่ยนโทรศัพท์หรือติดตั้งใหม่ ให้สร้างคิวอาร์โค้ดใหม่เพื่อจับคู่",
+        "newQrNote": "เมื่อบริการกำลังทำงาน คุณสามารถสร้างคิวอาร์โค้ดจับคู่ใหม่ได้ทุกเมื่อ (ใช้ได้ 5 นาที)",
+        "newQr": "สร้างคิวอาร์โค้ดใหม่",
+        "download": "ดาวน์โหลด APK Android",
+        "export": "ส่งออกชุดวินิจฉัย",
+        "exportNote": "หากเชื่อมต่อไม่สำเร็จ ให้ส่งออกชุดวินิจฉัยแล้วแนบไปกับข้อเสนอแนะ",
+        "stepInstall": "ดาวน์โหลดและติดตั้งแพ็กเกจ NikkiSync สำหรับ Android",
+        "stepPair": "สแกนรหัสจับคู่คอมพิวเตอร์ด้วยแอป",
+        "stepBrowse": "เลือกดูและบันทึกต้นฉบับใน Wi-Fi เดียวกัน"
+      },
+      "guide": {
+        "title": "คู่มือการใช้งานครั้งแรก",
+        "summary": "เชื่อมต่อโทรศัพท์ในสามขั้นตอน",
+        "step1Title": "ขั้นที่ 1: ติดตั้งแอปมือถือ",
+        "step1Body": "ดาวน์โหลดตัวติดตั้ง Android ของ NikkiSync จาก Quark Drive หรือ Baidu Netdisk แล้วติดตั้ง",
+        "step2Title": "ขั้นที่ 2: เปิดบริการซิงค์และจับคู่",
+        "step2Body": "เปิดบริการด้านบนแล้วใช้โทรศัพท์สแกนคิวอาร์โค้ดจับคู่",
+        "step3Title": "ขั้นที่ 3: ตรวจสอบเครือข่ายและการตั้งค่าการสแกน",
+        "step3Body": "ยืนยันว่าได้รับสิทธิ์เครือข่ายท้องถิ่นแล้ว และไดเรกทอรีรูปภาพกับการตั้งค่าการสแกนถูกต้องตามที่คาด",
+        "quark": "ดาวน์โหลดจาก Quark Drive",
+        "baidu": "ดาวน์โหลดจาก Baidu Netdisk",
+        "openNetwork": "ไปที่สิทธิ์เครือข่าย",
+        "openScan": "ไปที่การตั้งค่าการสแกนและการอ่านค่า"
+      },
+      "privacyNote": "รูปภาพและพารามิเตอร์ส่งผ่านเครือข่าย LAN ระหว่างพีซีเครื่องนี้กับอุปกรณ์ที่จับคู่เท่านั้น ไม่ผ่านคลาวด์ การอ่านพารามิเตอร์ออนไลน์เป็นฟีเจอร์เสริมที่ต้องขอความยินยอมแยกก่อนเปิดใช้",
+      "selfCheck": {
+        "title": "ตรวจสอบการเชื่อมต่อด้วยตนเอง",
+        "connectionTitle": "โทรศัพท์เชื่อมต่อไม่ได้?",
+        "serviceLabel": "สถานะบริการ",
+        "serviceUnavailable": "ยังไม่ได้โหลดคอมโพเนนต์ซิงค์",
+        "serviceOnline": "บริการกำลังทำงาน",
+        "serviceOffline": "บริการหยุดแล้ว",
+        "connectionStep1": "ตรวจสอบว่าโทรศัพท์และพีซีอยู่ใน LAN เดียวกัน และเปิดบริการซิงค์แล้ว",
+        "connectionStep2": "ตรวจสอบว่าไฟร์วอลล์ Windows อนุญาตแอปนี้ (ใช้ «ตรวจสอบสิทธิ์การเชื่อมต่อ» ด้านล่าง)",
+        "connectionStep3": "หากยังไม่ได้ ให้ส่งออกชุดวินิจฉัยแล้วดูข้อผิดพลาดล่าสุดและที่อยู่เชื่อมต่อ",
+        "openNetwork": "ตรวจสอบสิทธิ์การเชื่อมต่อ",
+        "metadataTitle": "อ่านพารามิเตอร์รูปภาพไม่ได้?",
+        "metadataStep1": "ตรวจสอบว่าไดเรกทอรีรูปภาพรวมอยู่ในการสแกนและสแกนเสร็จแล้ว",
+        "metadataStep2": "การอ่านพารามิเตอร์ออนไลน์ปิดไว้โดยค่าเริ่มต้น เปิดในการตั้งค่าการซิงค์และยอมรับข้อความแจ้งก่อน",
+        "metadataStep3": "การถอดรหัสในเครื่องฝังอยู่ในคอมโพเนนต์ซิงค์แล้ว ไม่ต้องติดตั้งเพิ่ม",
+        "openScan": "ตรวจสอบการตั้งค่าการสแกนและการอ่านค่า"
+      },
+      "section": {
+        "title": "เชื่อมต่อกับมือถือ",
+        "networkHint": "คอมพิวเตอร์และมือถือต้องอยู่ใน Wi-Fi เดียวกัน"
+      },
+      "wechat": {
+        "title": "มินิโปรแกรม WeChat",
+        "description": "สแกนด้วย WeChat เพื่อดูอัลบั้มและบันทึกรูปกับวิดีโอ",
+        "entrySummary": "ครั้งแรก? สแกนรหัสมินิโปรแกรมด้วย WeChat",
+        "entryAlt": "รหัสมินิโปรแกรม WeChat ของ Momo Camera",
+        "entryHint": "เปิดมินิโปรแกรมด้วย WeChat ก่อน แล้วสแกนรหัสเชื่อมต่อคอมพิวเตอร์ที่สร้างด้านล่าง ครั้งหน้าสามารถเปิดจากมินิโปรแกรมที่ใช้ล่าสุดของ WeChat",
+        "platforms": "iPhone · Android",
+        "step1": "สแกนรหัสมินิโปรแกรมด้านบนด้วย WeChat",
+        "step2": "สแกนในมินิโปรแกรมเพื่อเชื่อมต่อคอมพิวเตอร์",
+        "step3": "เลือกรูปและบันทึกต้นฉบับลงมือถือ",
+        "note": "รูปและวิดีโอบันทึกแยกกัน · รหัสเชื่อมต่อใช้ได้ 10 นาที"
+      }
+    },
+    "settings": {
+      "connection": {
+        "title": "ข้อมูลการเชื่อมต่อ",
+        "address": "ที่อยู่เชื่อมต่อ",
+        "addressUnknown": "บริการไม่ได้ทำงาน"
+      },
+      "static": {
+        "albumUpdate": "การอัปเดตอัลบั้ม",
+        "albumUpdateValue": "เพิ่มรูปใหม่อัตโนมัติ",
+        "tray": "หลังปิดหน้าต่าง",
+        "trayValue": "ทำงานต่อในถาดระบบ"
+      },
+      "startup": {
+        "title": "ค่ากำหนดการเริ่มระบบ",
+        "launchAtLogin": "เปิด MeowStarMap เมื่อเข้าสู่ระบบ",
+        "launchAtLoginDesc": "เปิด MeowStarMap อัตโนมัติหลังเข้าสู่ระบบ Windows ส่วนการเปิดบริการซิงค์อัตโนมัติควบคุมด้วยสวิตช์ด้านบนแยกต่างหาก"
+      },
+      "legal": {
+        "title": "ข้อกำหนดทางกฎหมาย",
+        "privacy": "นโยบายความเป็นส่วนตัว",
+        "terms": "ข้อตกลงผู้ใช้",
+        "services": "เงื่อนไขการให้บริการ",
+        "unavailable": "บริการฝั่งพีซียังไม่พร้อม เปิดข้อกำหนดไม่ได้ในขณะนี้"
+      },
+      "network": {
+        "title": "สิทธิ์เครือข่ายท้องถิ่น",
+        "description": "เพิ่มกฎขาเข้าของไฟร์วอลล์ Windows ให้บริการซิงค์ เพื่อให้โทรศัพท์เข้าถึงพีซีเครื่องนี้ได้",
+        "disabled": "สวิตช์ «ซ่อมความขัดแย้งเครือข่าย» ปิดอยู่ เปิดก่อนจึงจะจัดการสิทธิ์เครือข่ายท้องถิ่นได้",
+        "enableJump": "ไปเปิด",
+        "unavailable": "บิลด์นี้ยังใช้ไม่ได้: โปรเซสหลักยังไม่มีช่องทางสิทธิ์เครือข่าย",
+        "authorize": "อนุญาตให้โทรศัพท์เชื่อมต่อ",
+        "revoke": "เพิกถอนสิทธิ์เครือข่ายของบริการนี้",
+        "note": "การอนุญาตเพียงเพิ่มกฎไฟร์วอลล์ให้แอปนี้ หลังเพิกถอนแล้วโทรศัพท์จะเชื่อมต่อไม่ได้จนกว่าจะอนุญาตใหม่",
+        "conflictTitle": "ตรวจสอบความขัดแย้งเครือข่าย",
+        "conflictDesc": "ตรวจว่ากฎไฟร์วอลล์ที่ซอฟต์แวร์อื่นทิ้งไว้ขัดแย้งกับบริการซิงค์หรือไม่ และซ่อมได้ในคลิกเดียว",
+        "inspect": "ตรวจสอบอีกครั้ง",
+        "repair": "ตรวจสอบและซ่อมในคลิกเดียว",
+        "restore": "ยกเลิกการซ่อมครั้งล่าสุด",
+        "conflictsFound": "พบกฎที่ขัดแย้ง {{count}} รายการ",
+        "noConflicts": "ไม่พบกฎที่ขัดแย้ง",
+        "conflictNote": "กฎเดิมจะถูกบันทึกก่อนซ่อมและยกเลิกได้เสมอ จัดการเฉพาะความขัดแย้งที่เกี่ยวข้องกับแอปนี้",
+        "status": {
+          "authorized": "เพิ่มสิทธิ์เครือข่ายท้องถิ่นแล้ว",
+          "revoked": "เพิกถอนสิทธิ์เครือข่ายแล้ว",
+          "present": "มีกฎไฟร์วอลล์อยู่แล้ว",
+          "absent": "ยังไม่ได้รับอนุญาต",
+          "disabled": "ฟีเจอร์ปิดอยู่",
+          "elevation-declined": "ยกเลิกการขอสิทธิ์ผู้ดูแลระบบแล้ว",
+          "failed": "การดำเนินการล้มเหลว",
+          "ok": "ตรวจสอบเสร็จแล้ว",
+          "repaired": "ซ่อมเสร็จแล้ว",
+          "restored": "ยกเลิกการซ่อมครั้งล่าสุดแล้ว",
+          "nothing-to-restore": "ไม่มีบันทึกการซ่อมให้ยกเลิก"
+        }
+      },
+      "hotspot": {
+        "title": "ฮอตสปอตชั่วคราว",
+        "description": "เมื่อไม่มี LAN ให้ใช้ฮอตสปอตมือถือของ Windows บนพีซีนี้เชื่อมต่อโทรศัพท์ชั่วคราว",
+        "disabled": "สวิตช์ «ฮอตสปอตชั่วคราว» ปิดอยู่ เปิดก่อนจึงจะใช้เครือข่ายชั่วคราวได้",
+        "unavailable": "บิลด์นี้ยังใช้ไม่ได้: โปรเซสหลักยังไม่มีช่องทางควบคุมฮอตสปอต",
+        "start": "เปิดฮอตสปอตชั่วคราว",
+        "stop": "จบเครือข่ายชั่วคราว",
+        "openSettings": "เปิดการตั้งค่าฮอตสปอตของระบบ",
+        "ssid": "ชื่อฮอตสปอต (SSID)",
+        "password": "รหัสผ่านฮอตสปอต",
+        "hide": "ซ่อน",
+        "reveal": "แสดง",
+        "note": "แอปนี้จบได้เฉพาะฮอตสปอตที่ตัวเองเปิด รหัสผ่านถูกบังไว้โดยค่าเริ่มต้น ระวังคนแอบมอง",
+        "status": {
+          "started": "เปิดฮอตสปอตแล้ว",
+          "stopped": "จบฮอตสปอตแล้ว",
+          "unchanged": "สถานะฮอตสปอตไม่เปลี่ยนแปลง",
+          "disabled": "ฟีเจอร์ปิดอยู่",
+          "failed": "การดำเนินการล้มเหลว"
+        }
+      }
+    },
+    "organizer": {
+      "batchResult": "อนุมัติ {{approved}} รายการ ข้าม {{skipped}} รายการ",
+      "openRecycleBin": "เปิดลบเมื่อไม่นานนี้",
+      "batchFailed": "อนุมัติเป็นชุดไม่สำเร็จ โปรดลองอีกครั้ง"
+    },
+    "about": {
+      "version": {
+        "title": "ข้อมูลเวอร์ชัน",
+        "tagline": "NikkiSync — คอมโพเนนต์ซิงค์อัลบั้ม Nikki (พอร์ตจากต้นน้ำ)",
+        "host": "เวอร์ชันโฮสต์",
+        "aligned": "เวอร์ชันต้นน้ำที่ตรงกัน",
+        "commit": "คอมมิตที่ตรงกัน",
+        "author": "ผู้เขียนต้นน้ำ: ToStardust (ผู้ช่วยกล้อง Momo)",
+        "attribution": "เครดิตคอมโพเนนต์ถอดรหัสพารามิเตอร์รูป: RanAxro / Nikki Albums (nikki_albums)"
+      },
+      "download": {
+        "title": "ดาวน์โหลดและอัปเดต",
+        "networkHint": "ลิงก์ด้านล่างชี้ไปยังช่องทางเผยแพร่ต้นน้ำของ NikkiSync การดาวน์โหลดและติดตั้งทำฝั่งต้นน้ำ",
+        "cnb": "บิลด์ทดสอบ CNB",
+        "cnbNote": "แพ็กเกจทดสอบ Android ที่ CI ต้นน้ำสร้าง (ลิงก์ตรงถึง APK)",
+        "quark": "Quark Drive",
+        "quarkNote": "มิเรอร์ Quark Drive ที่ต้นน้ำดูแล มีตัวติดตั้ง Android",
+        "baidu": "Baidu Netdisk",
+        "baiduNote": "มิเรอร์ Baidu Netdisk ที่ต้นน้ำดูแล มีตัวติดตั้ง Android",
+        "github": "GitHub Releases",
+        "githubNote": "หน้ารีลีส GitHub ต้นน้ำ (แอปคู่พีซีและซอร์สโค้ด)"
+      },
+      "update": {
+        "unavailable": "ช่องทางอัปเดตใช้ไม่ได้",
+        "started": "เริ่มตรวจหาอัปเดตแล้ว",
+        "check": "ตรวจหาอัปเดต",
+        "note": "ตรวจเวอร์ชันใหม่ผ่านช่องทางอัปเดตในแอปโฮสต์"
+      },
+      "feedback": {
+        "title": "การวินิจฉัยและข้อเสนอแนะ",
+        "exportNote": "ส่งออก zip ของบันทึกวินิจฉัยแอปนี้ แนบไปกับข้อเสนอแนะเพื่อแก้ปัญหาได้เร็วขึ้น",
+        "support": "ส่งข้อมูลวินิจฉัย",
+        "supportNote": "ต้องเปิด «ส่งข้อมูลวินิจฉัยแบบไม่ระบุตัวตน» ในการตั้งค่าการซิงค์ก่อน บิลด์นี้ยังไม่ได้โหลดช่องทางส่ง ปุ่มจึงใช้ไม่ได้"
+      },
+      "repos": {
+        "title": "คลังโปรเจกต์และแหล่งที่มา",
+        "momo": "ผู้ช่วยกล้อง Momo · NikkiSync",
+        "nuannuanStudio": "สตูดิโอภาพถ่าย Nikki",
+        "nikkiAlbums": "RanAxro · Nikki Albums",
+        "meowStarMap": "MeowStarMap · แผนที่ดาวเหมียว",
+        "nuan5": "NUAN5.PRO · การอ่านพารามิเตอร์ออนไลน์",
+        "gongeo": "บันทึกเรโซแนนซ์ Nikki · gongeo.us",
+        "nikkiAlbumsNote": "คลังต้นทางของคอมโพเนนต์ถอดรหัสพารามิเตอร์รูป",
+        "meowStarMapNote": "คลังของแอปนี้ ซึ่งเป็นโฮสต์ของคอนโซลซิงค์",
+        "nuan5Note": "แหล่งที่มาของปลายทางอ่านพารามิเตอร์ออนไลน์",
+        "gongeoNote": "แหล่งข้อมูลบันทึกเรโซแนนซ์และแคตตาล็อกเสื้อผ้า"
+      }
+    },
+    "statusBar": {
+      "unavailable": "บิลด์นี้ใช้ไม่ได้",
+      "restartSuccess": "รีสตาร์ตบริการซิงค์แล้ว",
+      "restartFailed": "รีสตาร์ตบริการซิงค์ไม่สำเร็จ",
+      "version": "เวอร์ชันโฮสต์",
+      "aligned": "ตรงกับต้นน้ำ",
+      "restart": "รีสตาร์ตบริการซิงค์",
+      "export": "ส่งออกชุดวินิจฉัย",
+      "exported": "ส่งออกชุดวินิจฉัยแล้ว: {{path}}",
+      "exportFailed": "ส่งออกชุดวินิจฉัยไม่สำเร็จ",
+      "recoveryHint": "บริการซิงก์หยุดแล้ว ข้อมูลและบันทึกการจับคู่ยังอยู่ รีสตาร์ทบริการเพื่อดำเนินการต่อ"
+    },
+    "shell": {
+      "brandName": "Momo Camera",
+      "brandLatin": "Momo Camera",
+      "brandAlt": "Momo Camera",
+      "navAria": "การนำทางหลัก",
+      "footerCompat": "ไคลเอนต์ Windows · รองรับมินิโปรแกรมและแอป",
+      "footerDisclaimer": "อินฟินิตี้นิกกิ · ผู้ช่วยถ่ายภาพอย่างไม่เป็นทางการ"
+    },
+    "status": {
+      "running": "บริการซิงก์กำลังทำงาน",
+      "stopped": "บริการซิงก์หยุดแล้ว",
+      "unavailable": "คอมโพเนนต์ซิงก์ไม่พร้อมใช้งาน"
+    }
+  }
+}

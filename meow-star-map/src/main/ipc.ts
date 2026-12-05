@@ -1,0 +1,446 @@
+import fsp from 'node:fs/promises'
+import path from 'node:path'
+import { app, ipcMain, shell } from 'electron'
+import { z } from 'zod'
+import { channels, isKnownChannel, type ChannelName } from '../shared/contracts/index'
+import type { PluginInstallResult } from '../shared/contracts/domains/plugins'
+import {
+  DEFAULT_APP_SETTINGS,
+  settingsKey,
+  type AppSettings
+} from '../shared/contracts/domains/settings'
+import { CONTRACT_CALL } from '../shared/contracts/registry'
+import type { PluginManifest } from '../shared/plugin-kernel/manifest'
+import type { CategoriesRepository } from './database/repositories/categories-repository'
+import type { ImportRootRepository } from './database/repositories/import-root-repository'
+import type { MediaRepository } from './database/repositories/media-repository'
+import type { SettingsRepository } from './database/repositories/settings-repository'
+import type { ProfileRepository } from './database/repositories/profile-repository'
+import type { HistoryRepository } from './database/repositories/history-repository'
+import type { MediaLifecycleService } from './media/media-lifecycle'
+import type { MediaMetadataService } from './media/metadata-service'
+import type { MediaFileService } from './media/file-operations'
+import type { HealthMonitor } from './plugins/health'
+import type { PluginHost } from './plugins/host'
+import type { ScannerManager } from './scanner/scanner-manager'
+import type { UpdateSourceRegistry } from './update/update-sources'
+import type { Updater } from './update/updater'
+
+export interface PluginServices {
+  /** 弹文件选择框并从 zip 安装；用户取消返回 cancelled */
+  install(): Promise<PluginInstallResult>
+  uninstall(name: string): void
+  readEntry(name: string): { source: string; manifest: PluginManifest }
+}
+
+export interface DataServices {
+  media: MediaRepository
+  metadata: MediaMetadataService
+  files: MediaFileService
+  settings: SettingsRepository
+  profiles: ProfileRepository
+  history: HistoryRepository
+  categories: CategoriesRepository
+  scanner: ScannerManager
+  lifecycle: MediaLifecycleService
+  importRoots: ImportRootRepository
+}
+
+function readAppSettings(settings: SettingsRepository): AppSettings {
+  return {
+    autoScanOnLaunch: settings.get(
+      settingsKey('autoScanOnLaunch'),
+      DEFAULT_APP_SETTINGS.autoScanOnLaunch
+    ),
+    launchAtLogin: settings.get(settingsKey('launchAtLogin'), DEFAULT_APP_SETTINGS.launchAtLogin),
+    incrementalScan: settings.get(
+      settingsKey('incrementalScan'),
+      DEFAULT_APP_SETTINGS.incrementalScan
+    ),
+    exportDir: settings.get(settingsKey('exportDir'), DEFAULT_APP_SETTINGS.exportDir),
+    exportNamingPattern: settings.get(
+      settingsKey('exportNamingPattern'),
+      DEFAULT_APP_SETTINGS.exportNamingPattern
+    ),
+    fontSize: settings.get(settingsKey('fontSize'), DEFAULT_APP_SETTINGS.fontSize)
+  }
+}
+
+export interface WindowControlServices {
+  minimize(): void
+  /** 切换最大化并返回切换后的状态 */
+  toggleMaximize(): boolean
+  close(): void
+  isMaximized(): boolean
+}
+
+export interface IpcDeps {
+  host: PluginHost
+  monitor: HealthMonitor
+  plugins: PluginServices
+  data: DataServices
+  /** 主进程日志（冒烟模式据此观察 ui-ready） */
+  log: (message: string) => void
+  /** 向所有渲染窗口广播契约事件（图库/回收站据此刷新） */
+  notify: (event: string, payload: unknown) => void
+  /** 系统目录选择框；用户取消返回 null */
+  pickDirectory: () => Promise<string | null>
+  /** 应用信息（关于页展示） */
+  appInfo: { version: string; platform: string; arch: string }
+  /** 更新源注册表：内置 AtomGit + 已启用插件声明 */
+  updateSources: UpdateSourceRegistry
+  /** 检查/下载/安装更新（元数据拉取与校验都在主进程） */
+  updater: Updater
+  /** 自绘标题栏的窗口控制 */
+  windowControl: WindowControlServices
+}
+
+function normalizeRootPath(value: string): string {
+  return path.resolve(value.trim())
+}
+
+type ParsedInput<K extends ChannelName> = z.output<(typeof channels)[K]['input']>
+
+async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise<unknown> {
+  switch (channel) {
+    case 'window:get-state':
+      return { maximized: deps.windowControl.isMaximized() }
+    case 'window:minimize':
+      deps.windowControl.minimize()
+      return { ok: true as const }
+    case 'window:toggle-maximize':
+      return { maximized: deps.windowControl.toggleMaximize() }
+    case 'window:close':
+      deps.windowControl.close()
+      return { ok: true as const }
+    case 'plugins:list':
+      return deps.host.list()
+    case 'plugins:set-enabled': {
+      const { name, enabled } = input as ParsedInput<'plugins:set-enabled'>
+      return deps.host.setEnabled(name, enabled)
+    }
+    case 'plugins:install':
+      return deps.plugins.install()
+    case 'plugins:uninstall': {
+      const { name } = input as ParsedInput<'plugins:uninstall'>
+      deps.plugins.uninstall(name)
+      return { ok: true as const }
+    }
+    case 'plugins:read-entry': {
+      const { name } = input as ParsedInput<'plugins:read-entry'>
+      return deps.plugins.readEntry(name)
+    }
+    case 'health:ui-ready': {
+      const { plugin } = input as ParsedInput<'health:ui-ready'>
+      deps.monitor.markReady(plugin)
+      deps.log(`[health] ui-ready received plugin=${plugin}`)
+      return { ok: true }
+    }
+    case 'health:plugin-error': {
+      const { plugin, message } = input as ParsedInput<'health:plugin-error'>
+      // 异常已确定，无需再等心跳
+      deps.monitor.markReady(plugin)
+      const action = deps.host.markAbnormal(plugin, message)
+      deps.log(`[health] plugin-error plugin=${plugin} action=${action}`)
+      return { action }
+    }
+    case 'media:list':
+      return deps.data.media.list(input as ParsedInput<'media:list'>)
+    case 'media:get': {
+      const { id } = input as ParsedInput<'media:get'>
+      const file = deps.data.media.get(id)
+      if (!file) throw new Error('媒体不存在')
+      return file
+    }
+    case 'media:get-metadata': {
+      const { id } = input as ParsedInput<'media:get-metadata'>
+      const file = deps.data.media.get(id)
+      if (!file) throw new Error('媒体不存在')
+      return deps.data.metadata.read(file.filePath, file.fileType)
+    }
+    case 'media:set-tags': {
+      const { id, tags } = input as ParsedInput<'media:set-tags'>
+      await deps.data.media.setTags(id, [...new Set(tags)])
+      return { updated: true as const }
+    }
+    case 'media:set-notes': {
+      const { id, notes } = input as ParsedInput<'media:set-notes'>
+      await deps.data.media.setNotes(id, notes)
+      return { updated: true as const }
+    }
+    case 'media:reveal': {
+      const { id } = input as ParsedInput<'media:reveal'>
+      return deps.data.files.reveal(id)
+    }
+    case 'media:rename': {
+      const { id, fileName } = input as ParsedInput<'media:rename'>
+      const result = await deps.data.files.rename(id, fileName)
+      deps.notify('media:updated', { reason: 'rename' })
+      return result
+    }
+    case 'media:facets': {
+      return deps.data.media.facets()
+    }
+    case 'media:export': {
+      const { ids, targetDir, namingPattern } = input as ParsedInput<'media:export'>
+      let dir = targetDir?.trim() || deps.data.settings.get<string>('export.defaultDir', '').trim()
+      if (!dir) {
+        const picked = await deps.pickDirectory()
+        if (!picked) return { exported: 0, failed: [], cancelled: true }
+        dir = picked
+      }
+      const pattern =
+        namingPattern?.trim() ||
+        deps.data.settings.get<string>('export.namingPattern', '{name}{ext}')
+      return deps.data.files.export(ids, dir, pattern)
+    }
+    case 'media:transfer': {
+      const { ids, mode, targetDir } = input as ParsedInput<'media:transfer'>
+      let dir = targetDir?.trim()
+      if (!dir) {
+        const picked = await deps.pickDirectory()
+        if (!picked) return { affected: 0, files: [], failed: [], cancelled: true }
+        dir = picked
+      }
+      const result = await deps.data.files.transfer(ids, mode, dir)
+      deps.notify('media:updated', { reason: mode })
+      return result
+    }
+    case 'media:set-favorite': {
+      const { id, favorite } = input as ParsedInput<'media:set-favorite'>
+      await deps.data.media.setFavorite(id, favorite)
+      return { updated: true as const }
+    }
+    case 'media:set-rating': {
+      const { id, rating } = input as ParsedInput<'media:set-rating'>
+      await deps.data.media.setRating(id, rating)
+      return { updated: true as const }
+    }
+    case 'media:set-category': {
+      const { id, categoryId } = input as ParsedInput<'media:set-category'>
+      await deps.data.media.setCategory(id, categoryId)
+      return { updated: true as const }
+    }
+    case 'media:set-account': {
+      const { ids, accountUid } = input as ParsedInput<'media:set-account'>
+      const affected = await deps.data.media.setAccount(ids, accountUid)
+      deps.notify('media:updated', { reason: 'account' })
+      return { affected }
+    }
+    case 'profiles:list':
+      return { profiles: deps.data.profiles.list() }
+    case 'profiles:upsert': {
+      const { uid, nickname } = input as ParsedInput<'profiles:upsert'>
+      await deps.data.profiles.upsert(uid, nickname)
+      return { updated: true as const }
+    }
+    case 'profiles:remove': {
+      const { uid } = input as ParsedInput<'profiles:remove'>
+      await deps.data.profiles.remove(uid)
+      return { removed: true as const }
+    }
+    case 'diagnostics:get':
+      return {
+        logsDir: path.join(app.getPath('userData'), 'logs'),
+        crashDir: app.getPath('crashDumps'),
+        userDataDir: app.getPath('userData')
+      }
+    case 'diagnostics:open': {
+      const { target } = input as ParsedInput<'diagnostics:open'>
+      const dir =
+        target === 'logs'
+          ? path.join(app.getPath('userData'), 'logs')
+          : target === 'crashes'
+            ? app.getPath('crashDumps')
+            : app.getPath('userData')
+      await shell.openPath(dir)
+      return { opened: true as const }
+    }
+    case 'diagnostics:clear-crashes': {
+      const dir = app.getPath('crashDumps')
+      let cleared = 0
+      try {
+        const entries = await fsp.readdir(dir)
+        for (const entry of entries) {
+          await fsp.rm(path.join(dir, entry), { recursive: true, force: true })
+          cleared += 1
+        }
+        await fsp.mkdir(dir, { recursive: true })
+      } catch {
+        // 目录不存在视为已清空
+      }
+      return { cleared }
+    }
+    case 'history:list': {
+      const { limit } = input as ParsedInput<'history:list'>
+      return { items: deps.data.history.list(limit) }
+    }
+    case 'history:undo': {
+      const { id } = input as ParsedInput<'history:undo'>
+      await deps.data.files.undo(id)
+      deps.notify('media:updated', { reason: 'undo' })
+      return { undone: true as const }
+    }
+    case 'media:trash': {
+      const { ids } = input as ParsedInput<'media:trash'>
+      const affected = await deps.data.media.trash(ids)
+      deps.notify('media:updated', { reason: 'trash' })
+      return { affected }
+    }
+    case 'media:restore': {
+      const { ids } = input as ParsedInput<'media:restore'>
+      const affected = await deps.data.media.restore(ids)
+      deps.notify('media:updated', { reason: 'restore' })
+      return { affected }
+    }
+    case 'media:permanent-delete': {
+      const { ids, skipSystemTrash } = input as ParsedInput<'media:permanent-delete'>
+      const result = await deps.data.lifecycle.permanentDelete(ids, { skipSystemTrash })
+      deps.notify('media:updated', { reason: 'permanent-delete' })
+      return result
+    }
+    case 'media:empty-trash': {
+      const { skipSystemTrash } = input as ParsedInput<'media:empty-trash'>
+      const result = await deps.data.lifecycle.emptyTrash({ skipSystemTrash })
+      deps.notify('media:updated', { reason: 'permanent-delete' })
+      return result
+    }
+    case 'import:list-roots':
+      return {
+        roots: deps.data.importRoots.list().map((root) => ({
+          rootPath: root.rootPath,
+          enabled: !root.disabled
+        }))
+      }
+    case 'import:pick-directory':
+      return { path: await deps.pickDirectory() }
+    case 'import:add-root': {
+      const { rootPath } = input as ParsedInput<'import:add-root'>
+      const normalized = normalizeRootPath(rootPath)
+      const added = await deps.data.importRoots.add(normalized)
+      // 同一目录此前被移除过：按前缀把「因移除导入源而隐藏」的记录带回图库
+      const restored = await deps.data.media.restoreByRootPath(normalized)
+      deps.notify('media:updated', { reason: 'import-root' })
+      return { added, restored }
+    }
+    case 'import:remove-root': {
+      const { rootPath, purgeRecords } = input as ParsedInput<'import:remove-root'>
+      const normalized = normalizeRootPath(rootPath)
+      const softDeleted = purgeRecords ? await deps.data.media.softDeleteByRootPath(normalized) : 0
+      const removed = await deps.data.importRoots.remove(normalized)
+      deps.notify('media:updated', { reason: 'import-root' })
+      return { removed, softDeleted }
+    }
+    case 'import:set-root-enabled': {
+      const { rootPath, enabled } = input as ParsedInput<'import:set-root-enabled'>
+      await deps.data.importRoots.setDisabled(normalizeRootPath(rootPath), !enabled)
+      return { updated: true as const }
+    }
+    case 'app:get-info':
+      return deps.appInfo
+    case 'settings:get':
+      return readAppSettings(deps.data.settings)
+    case 'settings:update': {
+      const patch = input as ParsedInput<'settings:update'>
+      for (const key of Object.keys(patch) as Array<keyof AppSettings>) {
+        const value = patch[key]
+        if (value !== undefined) {
+          await deps.data.settings.set(settingsKey(key), value)
+        }
+      }
+      if (patch.launchAtLogin !== undefined && app.isPackaged) {
+        app.setLoginItemSettings({ openAtLogin: patch.launchAtLogin })
+      }
+      return readAppSettings(deps.data.settings)
+    }
+    case 'update:get-config':
+      return {
+        sources: deps.updateSources.list(),
+        currentId: deps.updateSources.currentId()
+      }
+    case 'update:set-source': {
+      const { sourceId } = input as ParsedInput<'update:set-source'>
+      await deps.updateSources.setCurrent(sourceId)
+      return { updated: true as const }
+    }
+    case 'update:set-feed-url': {
+      const { sourceId, feedUrl } = input as ParsedInput<'update:set-feed-url'>
+      await deps.updateSources.setFeedUrl(sourceId, feedUrl)
+      return { updated: true as const }
+    }
+    case 'update:check':
+      return deps.updater.check()
+    case 'update:install':
+      return deps.updater.install()
+    case 'categories:list':
+      return deps.data.categories.list()
+    case 'categories:create': {
+      const category = input as ParsedInput<'categories:create'>
+      return runCategoryAction(async () => ({
+        id: await deps.data.categories.create(category)
+      }))
+    }
+    case 'categories:update': {
+      const { id, ...patch } = input as ParsedInput<'categories:update'>
+      await runCategoryAction(() => deps.data.categories.update(id, patch))
+      return { updated: true as const }
+    }
+    case 'categories:delete': {
+      const { id } = input as ParsedInput<'categories:delete'>
+      await deps.data.categories.delete(id)
+      return { deleted: true as const }
+    }
+    case 'categories:reorder': {
+      const { items } = input as ParsedInput<'categories:reorder'>
+      await deps.data.categories.reorder(items)
+      return { reordered: true as const }
+    }
+    case 'scanner:status':
+      return deps.data.scanner.getStatus()
+    case 'scanner:start': {
+      const { incremental, roots } = input as ParsedInput<'scanner:start'>
+      return deps.data.scanner.start({ incremental, roots })
+    }
+    case 'scanner:stop':
+      return deps.data.scanner.stop()
+    case 'scanner:detect-roots':
+      return deps.data.scanner.detectRoots()
+  }
+}
+
+async function runCategoryAction<T>(action: () => Promise<T>): Promise<T> {
+  try {
+    return await action()
+  } catch (error) {
+    if (error instanceof Error && /UNIQUE constraint failed: categories\.name/.test(error.message)) {
+      throw new Error('分类名称已存在')
+    }
+    throw error
+  }
+}
+
+/**
+ * 统一契约通道：入参/出参均按契约表校验后才送达实现。
+ * 校验失败或实现抛错时 invoke 端收到 rejected Promise。
+ */
+export function registerContractHandlers(deps: IpcDeps): void {
+  ipcMain.handle(CONTRACT_CALL, async (_event, channel: unknown, input: unknown) => {
+    if (typeof channel !== 'string' || !isKnownChannel(channel)) {
+      throw new Error(`未知通道: ${String(channel)}`)
+    }
+    const contract = channels[channel]
+    const parsedInput = contract.input.safeParse(input)
+    if (!parsedInput.success) {
+      throw new Error(`通道 ${channel} 入参非法: ${z.prettifyError(parsedInput.error)}`)
+    }
+    const result = await run(deps, channel, parsedInput.data)
+    const parsedOutput = contract.output.safeParse(result)
+    if (!parsedOutput.success) {
+      deps.log(
+        `[ipc] 通道 ${channel} 出参不符合契约: ${z.prettifyError(parsedOutput.error)}`
+      )
+      throw new Error(`通道 ${channel} 出参不符合契约`)
+    }
+    return parsedOutput.data
+  })
+}

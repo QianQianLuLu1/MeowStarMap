@@ -1,0 +1,5144 @@
+{
+  "appShell": {
+    "categoriesSummary": "",
+    "detailPosition": "",
+    "duplicatesHint": "",
+    "editorMode": "",
+    "favoritesSummary": "",
+    "feedbackButton": "",
+    "gallerySummary": "",
+    "imagesVideosSummary": "",
+    "ready": "",
+    "recycleBinHint": "",
+    "recycleBinSummary": "",
+    "selectedCount": "",
+    "settingsHint": "",
+    "storageUsage": "",
+    "viewStatus": {
+      "categories": "",
+      "detail": "",
+      "duplicates": "",
+      "editor": "",
+      "favorites": "",
+      "resonanceRecords": "Resonancia",
+      "syncGallery": "Galería sincronizada",
+      "gallery": "",
+      "launcherCache": "",
+      "recycleBin": "",
+      "settings": "",
+      "syncService": "Servicio de sincronización",
+      "syncInspiration": "Biblioteca de inspiración"
+    }
+  },
+  "categories": {
+    "iconLabel": {
+      "calendar": "Fecha",
+      "camera": "Cámara",
+      "folder": "Carpeta",
+      "heart": "Me gusta",
+      "image": "Imagen",
+      "location": "Ubicación",
+      "palette": "Paleta",
+      "sparkles": "Destacado",
+      "star": "Favorito",
+      "tag": "Etiqueta",
+      "user": "Persona",
+      "video": "Video"
+    },
+    "page": {
+      "title": "",
+      "assign": {
+        "emptyMedia": "",
+        "failedToast": "",
+        "nextPage": "",
+        "noMatch": "",
+        "pageRange": "",
+        "prevPage": "",
+        "searchPlaceholder": "",
+        "subtitle": "",
+        "successToast": "",
+        "title": ""
+      },
+      "create": {
+        "colorTitle": "",
+        "failedToast": "",
+        "namePlaceholder": "",
+        "noParent": "",
+        "submit": "",
+        "successToast": "",
+        "title": ""
+      },
+      "delete": {
+        "confirmMessage": "",
+        "confirmTitle": "",
+        "failedToast": "",
+        "successToast": ""
+      },
+      "list": {
+        "assignMedia": "",
+        "collapse": "",
+        "dragHint": "",
+        "edit": "",
+        "expand": "",
+        "hierarchyFailedToast": "",
+        "hierarchySuccessToast": "",
+        "iconTitle": "",
+        "invalidDragToast": "",
+        "itemCount": "",
+        "moveDown": "",
+        "moveUp": "",
+        "reorderFailedToast": "",
+        "subCategoryCount": "",
+        "systemDragDisabled": "",
+        "systemTag": "",
+        "title": ""
+      },
+      "scene": {
+        "clearFilter": "",
+        "multiSelectHint": "",
+        "selectAll": "",
+        "tip": "",
+        "title": "",
+        "unselectAll": ""
+      },
+      "sceneTime": {
+        "analyzeButton": "",
+        "analyzedToast": "",
+        "analyzingButton": "",
+        "analyzeFailedToast": "",
+        "clearFilter": "",
+        "multiSelectHint": "",
+        "selectAll": "",
+        "subtitle": "",
+        "tip": "",
+        "title": "",
+        "unselectAll": ""
+      },
+      "update": {
+        "failedToast": "",
+        "successToast": ""
+      }
+    },
+    "system": {
+      "people": "",
+      "location": "",
+      "scene": "",
+      "screenshot": "",
+      "recording": "",
+      "recent": "",
+      "favorite": ""
+    }
+  },
+  "common": {
+    "all": "Todo",
+    "apply": "Aplicar",
+    "back": "Atrás",
+    "cancel": "Cancelar",
+    "clear": "Borrar",
+    "close": "Cerrar",
+    "contextMenu": {
+      "ariaLabel": "Menú contextual",
+      "submenuAriaLabel": "Submenú {{label}}"
+    },
+    "copy": "Copiar",
+    "default": "Predeterminado",
+    "delete": "Eliminar",
+    "error": "Error",
+    "export": "Exportar",
+    "failed": "Falló",
+    "feedbackDialog": {
+      "attachLogsLabel": "Incluir registros recientes (recomendado, ayuda a diagnosticar el problema)",
+      "attachSystemInfoLabel": "Incluir información del sistema (versión, SO, hardware)",
+      "attachmentsLabel": "Adjuntos",
+      "closeAriaLabel": "Cerrar",
+      "contactLabel": "Contacto",
+      "copyFailed": "Copia fallida, seleccione el texto manualmente",
+      "copySuccess": "{{label}} copiado al portapapeles",
+      "descriptionLabel": "Descripción del problema",
+      "descriptionPlaceholder": "Describa brevemente el problema encontrado (opcional)...",
+      "exportButton": "Exportar paquete de diagnóstico",
+      "exportFailed": "Exportación fallida",
+      "exportHint": "El paquete de diagnóstico contiene registros, archivos de fallos e información del sistema. Tras la exportación, puede enviarlo al desarrollador a través de los métodos de contacto a continuación.",
+      "exportSuccess": "Paquete de diagnóstico exportado: {{path}}. Por favor envíelo al desarrollador a través de los métodos de contacto a continuación",
+      "exporting": "Exportando...",
+      "githubCopyHint": "Haga clic para copiar el enlace",
+      "githubLabel": "GitHub Issues",
+      "githubName": "Enlace de GitHub Issues",
+      "githubValue": "https://github.com/QianQianLuLu1/MeowStarMap/issues",
+      "qqGroupCopyHint": "Haga clic para copiar el número de grupo",
+      "qqGroupLabel": "Grupo QQ",
+      "qqGroupName": "Número de grupo QQ",
+      "qqGroupValue": "QQ Group: 635492596",
+      "title": "Comentarios"
+    },
+    "import": "Importar",
+    "invertSelection": "Invertir selección",
+    "loading": "Cargando...",
+    "move": "Mover",
+    "no": "No",
+    "ok": "Aceptar",
+    "processing": "Procesando...",
+    "propertiesDialog": {
+      "basic": {
+        "createdAt": "Creado",
+        "modifiedAt": "Modificado",
+        "name": "Nombre",
+        "path": "Ruta",
+        "resolution": "Resolución",
+        "size": "Tamaño",
+        "type": "Tipo",
+        "typeImage": "Imagen",
+        "typeVideo": "Vídeo"
+      },
+      "copied": "Copiado",
+      "copyAll": "Copiar todo",
+      "copyAllTitle": "Copiar todas las propiedades",
+      "copySection": {
+        "aperture": "Apertura",
+        "cameraModel": "Modelo de cámara",
+        "dateTaken": "Fecha de captura",
+        "fileInfo": "=== Info del archivo ===",
+        "focalLength": "Distancia focal",
+        "lens": "Lente",
+        "originalSize": "Tamaño original",
+        "shootingParams": "=== Parámetros de captura ===",
+        "shutter": "Velocidad de obturación"
+      },
+      "openLocation": "Ubicación",
+      "openLocationTitle": "Mostrar en el explorador",
+      "title": "Propiedades del archivo"
+    },
+    "refresh": "Actualizar",
+    "rename": "Cambiar nombre",
+    "reset": "Restablecer",
+    "restore": "Restaurar",
+    "retry": "Reintentar",
+    "save": "Guardar",
+    "search": "Buscar",
+    "select": "Seleccionar",
+    "selectAll": "Seleccionar todo",
+    "shareCodeDecoder": {
+      "apiUnavailable": "API no disponible",
+      "closeAriaLabel": "Cerrar",
+      "decodeButton": "Decodificar",
+      "decodeSuccess": "Decodificación exitosa",
+      "decoding": "Decodificando...",
+      "descriptions": {
+        "clothDiy": "Los códigos de teñido se pueden obtener de la función de teñido del juego. La decodificación por red requiere conexión al servidor del juego; sin conexión, solo se pueden extraer la marca de tiempo y el UID.",
+        "homeBuild": "Los códigos de construcción de casa se pueden obtener de la función de construcción del juego. La decodificación por red requiere conexión al servidor del juego.",
+        "mediaEncrypt": "Cifra el JSON de parámetros de cámara en texto cifrado (formato Base64). Útil para probar el flujo de descifrado o crear parámetros personalizados."
+      },
+      "encryptButton": "Cifrar",
+      "encryptSuccess": "Cifrado exitoso",
+      "operationFailed": "Operación fallida",
+      "placeholders": {
+        "clothDiy": "Pegue el código de teñido del juego...",
+        "homeBuild": "Pegue el código de construcción de casa del juego...",
+        "mediaEncrypt": "Pegue el JSON de parámetros de cámara..."
+      },
+      "result": {
+        "encryptedResult": "Resultado cifrado (Base64)",
+        "networkData": "Datos de red",
+        "networkUnavailable": "Decodificación por red no disponible (puede requerir Internet)",
+        "serverId": "ID del servidor",
+        "timestamp": "Marca de tiempo",
+        "clothesEmpty": "Este código para compartir no contiene datos de ropa",
+        "featureRaw": "Estilo {{value}}",
+        "outfitTitle": "Ropa equipada",
+        "parseFailed": "No se pudieron analizar los datos estructurados; despliega para ver los datos de red originales",
+        "poseId": "ID de pose",
+        "rawDataSummary": "Datos de red originales",
+        "speciesRaw": "Serie {{value}}",
+        "stateRaw": "Estado {{value}}",
+        "uidHex": "UID (hex)"
+      },
+      "tabs": {
+        "clothDiy": "Código de teñido",
+        "homeBuild": "Código de construcción de casa",
+        "mediaEncrypt": "Cifrado de parámetros de cámara"
+      },
+      "title": "Herramientas de código de compartir",
+      "unknownError": "Error desconocido"
+    },
+    "success": "Éxito",
+    "warning": "Advertencia",
+    "yes": "Sí",
+    "confirm": "",
+    "copied": "",
+    "corruptedBadge": {
+      "label": "",
+      "labelSm": "",
+      "title": "",
+      "titleWithReason": ""
+    },
+    "loadFailed": "",
+    "missingBadge": {
+      "label": "",
+      "labelSm": ""
+    }
+  },
+  "detail": {
+    "actions": {
+      "backToGallery": "",
+      "deleteConfirmMessage": "",
+      "deleteFailed": "",
+      "deleteTitle": "",
+      "edit": "",
+      "operationFailed": "",
+      "ratingAria": "",
+      "ratingFailed": "",
+      "saveAs": "",
+      "saveAsFailed": "",
+      "saveAsSuccess": "",
+      "tags": ""
+    },
+    "editorMetadata": {
+      "exportedAt": "",
+      "filter": "",
+      "intensity": "",
+      "loading": "",
+      "lut": "",
+      "restore": "",
+      "restoreTooltip": "",
+      "title": "",
+      "watermark": "",
+      "yes": ""
+    },
+    "emptyTitle": "",
+    "exif": {
+      "gps": "",
+      "title": "",
+      "viewOnMap": "",
+      "aperture": "",
+      "cameraModel": "",
+      "copied": "",
+      "copyAriaLabel": "",
+      "copyFullTitle": "",
+      "copyLabel": "",
+      "emptyText": "",
+      "errorPrefix": "",
+      "focalLength": "",
+      "lens": "",
+      "dateTaken": "",
+      "loadingText": "",
+      "originalSize": "",
+      "panelTitle": "",
+      "shutter": "",
+      "gamePhotoEmpty": ""
+    },
+    "fields": {
+      "favorite": "",
+      "favorited": "",
+      "notFavorited": "",
+      "sceneTime": "",
+      "type": ""
+    },
+    "missing": {
+      "removeFailed": "",
+      "removeFromLibrary": "",
+      "removeSuccess": "",
+      "warningText": ""
+    },
+    "outfit": {
+      "add": "",
+      "clearFailed": "",
+      "edit": "",
+      "emptyValue": "",
+      "inputPlaceholder": "",
+      "maxLengthError": "",
+      "saveFailed": "",
+      "selectPresetPlaceholder": "",
+      "title": ""
+    },
+    "video": {
+      "codec": "",
+      "duration": "",
+      "frameRate": "",
+      "title": ""
+    },
+    "zoomable": {
+      "ariaLabel": "",
+      "resetButton": "",
+      "resetZoom": ""
+    },
+    "dressing": {
+      "copyHeader": "",
+      "emptyText": "",
+      "eureka": {
+        "label": ""
+      },
+      "loadingText": "",
+      "title": ""
+    },
+    "interaction": {
+      "carrier": {
+        "label": ""
+      },
+      "copyHeader": "",
+      "emptyText": "",
+      "format": {
+        "location": "",
+        "rotation": "",
+        "scale": ""
+      },
+      "loadingText": "",
+      "mount": {
+        "label": ""
+      },
+      "none": "",
+      "object": {
+        "label": ""
+      },
+      "title": ""
+    },
+    "nikki": {
+      "copyHeader": "",
+      "emptyText": "",
+      "giantState": {
+        "label": "",
+        "off": "",
+        "on": ""
+      },
+      "hidden": {
+        "label": "",
+        "off": "",
+        "on": ""
+      },
+      "loadingText": "",
+      "location": {
+        "label": ""
+      },
+      "rotation": {
+        "label": ""
+      },
+      "scale": {
+        "label": ""
+      },
+      "title": ""
+    },
+    "photography": {
+      "copyHeader": "",
+      "date": {
+        "dayValue": "",
+        "label": ""
+      },
+      "edit": {
+        "edited": "",
+        "editedWithDetails": "",
+        "label": "",
+        "notEdited": "",
+        "sticker": "",
+        "text": ""
+      },
+      "emptyText": "",
+      "loadingText": "",
+      "location": {
+        "label": ""
+      },
+      "photoWall": {
+        "joinedValue": "",
+        "label": "",
+        "notJoined": ""
+      },
+      "task": {
+        "interactiveFallback": "",
+        "label": "",
+        "none": "",
+        "puzzleFallback": "",
+        "risk": ""
+      },
+      "time": {
+        "label": ""
+      },
+      "title": "",
+      "weather": {
+        "label": "",
+        "typeValue": ""
+      },
+      "photoMode": {
+        "label": "Modo de cámara",
+        "typeValue": "Tipo {{type}}"
+      },
+      "windIntensity": {
+        "label": "Intensidad del viento",
+        "typeValue": "Tipo {{type}}"
+      },
+      "windDirection": {
+        "label": "Dirección del viento",
+        "typeValue": "Tipo {{type}}"
+      }
+    },
+    "multiPlayer": {
+      "title": "Información multijugador",
+      "anotherPose": "Pose del otro jugador",
+      "poseTime": "Progreso",
+      "copyHeader": "=== Información multijugador ==="
+    }
+  },
+  "dialog": {
+    "exportFormat": "Conversión de formato",
+    "exportLivePhoto": "Exportar Live Photo",
+    "exportSpeed": "Exportar video con velocidad ajustada",
+    "exportTrim": "Exportar video recortado",
+    "sameFormat": "El formato objetivo es el mismo que el formato original",
+    "selectDirUnsupported": "La selección de directorio no es compatible en este entorno",
+    "trimTooShort": "Rango de recorte demasiado corto, ajuste las horas de inicio/fin"
+  },
+  "duplicates": {
+    "strategy": {
+      "bestQuality": "",
+      "favorited": "",
+      "largest": "",
+      "newest": "",
+      "smallest": ""
+    },
+    "threshold": {
+      "default": "",
+      "defaultHint": "",
+      "loose": "",
+      "looseHint": "",
+      "veryLoose": "",
+      "veryLooseHint": "",
+      "veryStrict": "",
+      "veryStrictHint": ""
+    },
+    "task": {
+      "calculateEta": "",
+      "cancel": "",
+      "cancelAria": "",
+      "cancelFailed": "",
+      "cancelRequested": "",
+      "cancelUnsupported": "",
+      "cancelled": "",
+      "cancelling": "",
+      "exactCancelled": "",
+      "remainingTime": "",
+      "similarCancelled": ""
+    },
+    "ariaCollapse": "",
+    "ariaCollapseBtn": "",
+    "ariaExpand": "",
+    "ariaExpandBtn": "",
+    "ariaGroupToggle": "",
+    "backToGallery": "",
+    "confirmMessage": "",
+    "confirmTitle": "",
+    "emptyExact": "",
+    "emptySimilarCompared": "",
+    "emptySimilarNoPhash": "",
+    "exactDesc": "",
+    "favoriteTooltip": "",
+    "foundGroups": "",
+    "groupExact": "",
+    "groupImageTag": "",
+    "groupReleasable": "",
+    "groupSelected": "",
+    "groupSimilar": "",
+    "groupSingleSize": "",
+    "groupVideoTag": "",
+    "loadingExact": "",
+    "loadingHintExact": "",
+    "loadingHintSimilar": "",
+    "loadingSimilar": "",
+    "markButton": "",
+    "markCompleted": "",
+    "markFailed": "",
+    "markNoGroups": "",
+    "markingButton": "",
+    "modeExact": "",
+    "modeLabel": "",
+    "modeSimilar": "",
+    "moveToTrash": "",
+    "noDuplicates": "",
+    "noFilesSelected": "",
+    "noSimilar": "",
+    "phashAllDone": "",
+    "phashButton": "",
+    "phashCalculating": "",
+    "phashCompleted": "",
+    "phashFailed": "",
+    "phashRecalcNow": "",
+    "pleaseSelect": "",
+    "ratingTooltip": "",
+    "recommendKeep": "",
+    "recommendTooltip": "",
+    "rescan": "",
+    "scanFailed": "",
+    "selectedToDelete": "",
+    "similarDesc": "",
+    "strategyAll": "",
+    "strategyApplied": "",
+    "strategyTooltipBest": "",
+    "strategyTooltipFavorited": "",
+    "strategyTooltipGroupBest": "",
+    "strategyTooltipGroupFavorited": "",
+    "strategyTooltipGroupLargest": "",
+    "strategyTooltipGroupNewest": "",
+    "strategyTooltipLargest": "",
+    "strategyTooltipNewest": "",
+    "subtitleExact": "",
+    "subtitleFailed": "",
+    "subtitleMeta": "",
+    "subtitleScanningExact": "",
+    "subtitleScanningSimilar": "",
+    "subtitleSimilar": "",
+    "subtitleSimilarMeta": "",
+    "thresholdGroupLabel": "",
+    "thresholdLabel": "",
+    "titleExact": "",
+    "titleSimilar": "",
+    "toolbarLabel": "",
+    "typeExact": "",
+    "typeSimilar": "",
+    "unsupported": "",
+    "unsupportedDelete": "",
+    "unsupportedExact": "",
+    "unsupportedMark": "",
+    "unsupportedPhash": "",
+    "unsupportedSimilar": "",
+    "videoBadge": ""
+  },
+  "editor": {
+    "basic": {
+      "blacks": "Negros",
+      "brightness": "Brillo",
+      "clarity": "Claridad",
+      "contrast": "Contraste",
+      "dehaze": "Eliminar niebla",
+      "denoise": "Reducción de ruido",
+      "highlights": "Luces altas",
+      "saturation": "Saturación",
+      "shadows": "Sombras",
+      "sharpen": "Nitidez",
+      "temperature": "Temperatura",
+      "tint": "Matiz",
+      "vibrance": "Saturación natural",
+      "whites": "Blancos"
+    },
+    "batchApply": {
+      "calculating": "",
+      "cancelAria": "",
+      "cancelRequested": "",
+      "cancelledMessage": "",
+      "cancelledToast": "",
+      "completedAll": "",
+      "completedToast": "",
+      "completedWithFailures": "",
+      "confirmMessage": "",
+      "confirmStart": "",
+      "confirmTitle": "",
+      "failedCount": "",
+      "invalidPathError": "",
+      "loadFailedError": "",
+      "noSelectionError": "",
+      "preparing": "",
+      "processingHint": "",
+      "processingLabel": "",
+      "remainingLabel": "",
+      "throughputSuffix": "",
+      "title": ""
+    },
+    "compare": {
+      "edited": "Editado",
+      "loading": "Cargando...",
+      "original": "Original"
+    },
+    "hsl": {
+      "balance": "Balance",
+      "blue": "Azul",
+      "bluePurple": "Azul-púrpura",
+      "cyan": "Cian",
+      "green": "Verde",
+      "highlights": "Luces altas",
+      "hue": "Matiz",
+      "lightness": "Luminosidad",
+      "magenta": "Magenta",
+      "orange": "Naranja",
+      "purple": "Púrpura",
+      "red": "Rojo",
+      "saturation": "Saturación",
+      "shadows": "Sombras",
+      "skin": "Piel",
+      "warm": "Cálido",
+      "yellow": "Amarillo",
+      "yellowGreen": "Amarillo-verde"
+    },
+    "metadata": {
+      "batchExported": "",
+      "batchExportedWithFailures": "",
+      "exportFailed": "",
+      "exported": "",
+      "restoreFailed": "",
+      "restored": "",
+      "unavailable": ""
+    },
+    "page": {
+      "clipboardEmpty": "",
+      "customPresetDefault": "",
+      "editedFileSuffix": "",
+      "exportFailed": "",
+      "imageLoadFailed": "",
+      "importedPresetDefault": "",
+      "paramsCopied": "",
+      "paramsPasted": "",
+      "pasteFailed": "",
+      "presetExportFailed": "",
+      "presetExportSuccess": "",
+      "presetExportUnsupported": "",
+      "presetImportFailed": "",
+      "presetImportSuccess": "",
+      "presetImportUnsupported": "",
+      "presetSaveFailed": "",
+      "presetSaveSuccess": "",
+      "presetSaveUnsupported": ""
+    },
+    "recover": {
+      "discard": "Descartar",
+      "discarded": "Ediciones en caché descartadas",
+      "download": "Descargar localmente",
+      "downloadSuffix": "",
+      "downloaded": "Ediciones descargadas",
+      "message": "El último guardado falló, las ediciones se han almacenado en caché ({{fileName}}, {{time}}). ¿Descargar localmente?",
+      "storeFailed": "Guardado fallido, las ediciones son demasiado grandes para la caché, vuelva a editar y guardar",
+      "stored": "Guardado fallido, ediciones almacenadas en caché, se pueden descargar la próxima vez que entre al editor",
+      "title": "Recuperar ediciones no guardadas"
+    },
+    "shortcuts": {
+      "desc": {
+        "compareOriginal": "",
+        "copyParams": "",
+        "fullscreenToggle": "",
+        "pasteParams": "",
+        "redo": "",
+        "save": "",
+        "saveAs": "",
+        "togglePanel": "",
+        "undo": ""
+      },
+      "title": ""
+    },
+    "tabs": {
+      "basic": "Básico",
+      "collapsePanel": "Colapsar panel",
+      "curves": "Curvas",
+      "expandPanel": "Expandir panel",
+      "filters": "Filtros",
+      "hsl": "HSL",
+      "lut": "LUT",
+      "split": "Dividido",
+      "watermark": "Marca de agua"
+    },
+    "toolbar": {
+      "applyToSelected": "Aplicar a seleccionados ({{count}})",
+      "applyToSelectedAria": "Aplicar a {{count}} imágenes seleccionadas",
+      "applyToSelectedTooltip": "Aplicar ajustes/filtros/marca de agua actuales a {{count}} imágenes seleccionadas",
+      "applying": "Aplicando...",
+      "back": "Volver",
+      "compare": "Comparar",
+      "compareHold": "Mantener para comparar original",
+      "copyParams": "Copiar parámetros",
+      "exportWithMetadata": "",
+      "exportWithMetadataTooltip": "",
+      "exportingWithMetadata": "",
+      "fullscreenEnter": "Edición en pantalla completa (F11)",
+      "fullscreenEnterAria": "Edición en pantalla completa",
+      "fullscreenExit": "Salir de pantalla completa (F11)",
+      "fullscreenExitAria": "Salir de pantalla completa",
+      "pasteParams": "Pegar parámetros",
+      "redo": "Rehacer",
+      "reset": "Restablecer",
+      "save": "Guardar",
+      "saveAs": "Guardar como",
+      "saving": "Guardando...",
+      "shortcuts": "Atajos de teclado (?)",
+      "splitCompare": "Comparación dividida",
+      "splitCompareAria": "Comparación dividida",
+      "splitCompareTooltip": "Alternar modo de comparación dividida (izquierda: original, derecha: editado)",
+      "undo": "Deshacer"
+    },
+    "colorWheel": {
+      "ariaLabel": ""
+    },
+    "histogram": {
+      "ariaLabel": "",
+      "error": ""
+    },
+    "lut": {
+      "clear": "",
+      "deleteAria": "",
+      "deleteTitle": "",
+      "import": ""
+    },
+    "toneCurve": {
+      "ariaLabel": "",
+      "channelB": "",
+      "channelG": "",
+      "channelR": "",
+      "channelRgb": "",
+      "curveLabel": "",
+      "inputOutput": "",
+      "reset": ""
+    }
+  },
+  "gallery": {
+    "fullscreen": {
+      "ariaLabel": "",
+      "closeTitle": "",
+      "deleteConfirmMessage": "",
+      "favoriteTitle": "",
+      "hideInfoTitle": "",
+      "infoPanelCloseAria": "",
+      "infoPanelTitle": "",
+      "intervalOption": "",
+      "intervalTitle": "",
+      "nextAriaLabel": "",
+      "prevAriaLabel": "",
+      "saveAsFailed": "",
+      "saveAsTitle": "",
+      "showInfoTitle": "",
+      "slideshowMinImages": "",
+      "slideshowPauseAria": "",
+      "slideshowPauseTitle": "",
+      "slideshowPlayAria": "",
+      "slideshowPlayTitle": "",
+      "title": "",
+      "unfavoriteTitle": ""
+    },
+    "import": {
+      "browse": "",
+      "categorize": {
+        "byDate": {
+          "desc": "",
+          "label": ""
+        },
+        "byMonth": {
+          "desc": "",
+          "label": ""
+        },
+        "flat": {
+          "desc": "",
+          "label": ""
+        }
+      },
+      "categorizeLabel": "",
+      "conflict": {
+        "overwrite": {
+          "desc": "",
+          "label": ""
+        },
+        "rename": {
+          "desc": "",
+          "label": ""
+        },
+        "skip": {
+          "desc": "",
+          "label": ""
+        }
+      },
+      "conflictLabel": "",
+      "deselectAll": "",
+      "errors": {
+        "importFailed": "",
+        "loadFailed": "",
+        "readSourceFailed": ""
+      },
+      "finish": "",
+      "imagesCount": "",
+      "importing": "",
+      "naming": {
+        "date": {
+          "desc": "",
+          "label": ""
+        },
+        "keep": {
+          "desc": "",
+          "label": ""
+        },
+        "seq": {
+          "desc": "",
+          "label": ""
+        }
+      },
+      "namingRuleLabel": "",
+      "nextStep": "",
+      "prevStep": "",
+      "progressLabel": "",
+      "resultImported": "",
+      "resultSkipped": "",
+      "scanHint": "",
+      "scanResult": "",
+      "scanSummary": "",
+      "scanning": "",
+      "selectionSummary": "",
+      "sourceDirLabel": "",
+      "sourceDirPlaceholder": "",
+      "startImport": "",
+      "step1": "",
+      "step2": "",
+      "step3": "",
+      "summaryDiskSpace": "",
+      "summaryFiles": "",
+      "summaryFilesValue": "",
+      "targetDirLabel": "",
+      "targetDirPlaceholder": "",
+      "title": "",
+      "videosCount": "",
+      "indexingHint": ""
+    },
+    "slideshow": {
+      "ariaLabel": "",
+      "exitAriaLabel": "",
+      "exitTitle": "",
+      "intervalLabel": "",
+      "intervalPreset": {
+        "10s": "",
+        "1s": "",
+        "3s": "",
+        "5s": ""
+      },
+      "loopLabel": "",
+      "nextTitle": "",
+      "orderLabel": "",
+      "orderPreset": {
+        "sequence": "",
+        "shuffle": ""
+      },
+      "pauseAriaLabel": "",
+      "pauseTitle": "",
+      "playAriaLabel": "",
+      "playTitle": "",
+      "prevTitle": "",
+      "progress": "",
+      "settingsAriaLabel": "",
+      "settingsCloseAriaLabel": "",
+      "settingsPanelTitle": "",
+      "settingsTitle": "",
+      "shortcutsHint": "",
+      "shuffleBadge": "",
+      "skipVideoLabel": "",
+      "title": "",
+      "transitionLabel": "",
+      "transitionPreset": {
+        "fade": "",
+        "none": "",
+        "slide": ""
+      }
+    },
+    "smartGroup": {
+      "dimensionDesc": {
+        "albumType": "",
+        "fileType": "",
+        "outfit": "",
+        "sceneCategory": "",
+        "sceneTime": ""
+      },
+      "emptyHint": "",
+      "fileType": {
+        "image": "",
+        "video": ""
+      }
+    },
+    "toolbar": {
+      "cleanupCorrupted": "",
+      "cleanupCorruptedTitle": "",
+      "corruptedOnly": "",
+      "corruptedOnlyTitle": "",
+      "dateLabel": "",
+      "dateRange": {
+        "clear": "",
+        "endLabel": "",
+        "startLabel": ""
+      },
+      "filterType": {
+        "all": "",
+        "image": "",
+        "video": ""
+      },
+      "importTitle": "",
+      "missingOnly": "",
+      "missingOnlyTitle": "",
+      "rating": {
+        "all": "",
+        "label": "",
+        "star1Plus": "",
+        "star2Plus": "",
+        "star3Plus": "",
+        "star4Plus": "",
+        "star5": "",
+        "starNPlus": ""
+      },
+      "searchPlaceholder": "",
+      "shareTitle": "",
+      "sortBy": {
+        "date": "",
+        "name": "",
+        "rating": "",
+        "resolution": "",
+        "size": ""
+      },
+      "viewMode": {
+        "eventTimeline": "",
+        "grid": "",
+        "list": "",
+        "masonry": "",
+        "timeline": ""
+      },
+      "exitMultiSelect": "",
+      "multiSelect": ""
+    },
+    "contextMenu": {
+      "copyTo": "",
+      "delete": "",
+      "deletePermanent": "",
+      "edit": "",
+      "export": "Exportar",
+      "favorite": "",
+      "moveTo": "",
+      "open": "",
+      "openLocation": "",
+      "properties": "",
+      "rename": "",
+      "saveAs": "",
+      "selectAllInCategory": "",
+      "share": "",
+      "shareToQQ": "",
+      "shareToVivo": "",
+      "shareToWechat": "",
+      "unfavorite": ""
+    },
+    "eventTimeline": {
+      "ariaLabel": "",
+      "emptyHint": "",
+      "itemCount": "",
+      "unknownPeriodDesc": "",
+      "unknownPeriodName": "",
+      "versionBadge": ""
+    },
+    "masonry": {
+      "ariaLabel": ""
+    },
+    "renameDialog": {
+      "cancel": "",
+      "confirm": "",
+      "emptyError": "",
+      "invalidCharsError": "",
+      "title": ""
+    },
+    "tagManager": {
+      "addButton": "",
+      "commonTags": "",
+      "duplicateToast": "",
+      "emptyHint": "",
+      "inputPlaceholder": "",
+      "presetTags": {
+        "battle": "",
+        "drama": "",
+        "equipment": "",
+        "explore": "",
+        "landscape": "",
+        "people": "",
+        "screenshot": ""
+      },
+      "title": ""
+    },
+    "timeline": {
+      "ariaLabel": "",
+      "itemCount": ""
+    },
+    "virtualGrid": {
+      "ariaLabel": "",
+      "deleteAria": "",
+      "deleteTitle": "",
+      "editAria": "",
+      "editTitle": "",
+      "favoriteAria": "",
+      "favoriteTitle": "",
+      "loadingMore": "Cargando…",
+      "noMore": "No hay más elementos",
+      "unfavoriteAria": "",
+      "unfavoriteTitle": ""
+    },
+    "watermarkDialog": {
+      "cancel": "",
+      "cancelTask": "",
+      "closeAria": "",
+      "computing": "",
+      "processing": "",
+      "processingHint": "",
+      "remaining": "",
+      "startAdd": "",
+      "title": ""
+    },
+    "search": {
+      "log": {
+        "indexNotReadyFallback": ""
+      }
+    },
+    "media": {
+      "log": {
+        "refreshNullFailed": ""
+      }
+    }
+  },
+  "group": {
+    "albumType": "Tipo de álbum",
+    "all": "Todo",
+    "fileType": "Tipo de archivo",
+    "none": "Sin agrupación",
+    "other": "Otro",
+    "outfit": "Atuendo",
+    "sceneCategory": "Escena",
+    "sceneTime": "Momento del día",
+    "title": "Grupo inteligente",
+    "log": {
+      "loadCountsFailed": ""
+    }
+  },
+  "logAction": {
+    "backupDeleted": "Copia de seguridad eliminada",
+    "backupFailed": "Copia de seguridad fallida",
+    "backupSuccess": "Copia de seguridad creada con éxito",
+    "backupSuccessWithProfile": "Copia de seguridad creada con éxito (perfil {{name}})",
+    "cleanFailed": "Limpieza fallida",
+    "cleanMissingError": "Limpieza de registros perdidos fallida",
+    "cleanMissingFailed": "Limpieza fallida",
+    "cleanMissingSuccess": "{{count}} registros perdidos limpiados",
+    "cleanSuccess": "{{count}} archivos limpiados, {{size}} liberados",
+    "clearData": "Datos locales borrados",
+    "clearDataFailed": "Borrado de datos fallido",
+    "clearFailed": "Borrado fallido",
+    "clearSuccess": "Registros borrados",
+    "compactModeOff": "Modo compacto desactivado",
+    "compactModeOn": "Modo compacto activado",
+    "copyFailed": "Copia fallida, seleccione el texto manualmente para copiar",
+    "copySuccess": "Copiado al portapapeles",
+    "deleteFailed": "Eliminación fallida",
+    "enforceEvicted": "LRU expulsó {{count}} miniaturas menos usadas",
+    "enforceFailed": "Verificación fallida",
+    "enforceNoop": "Caché bajo límite, no se necesita expulsión",
+    "exportFailed": "Exportación fallida",
+    "exportSuccess": "Registros exportados: {{path}}",
+    "fontSizeSet": "Tamaño de fuente ajustado a {{label}}",
+    "incrementalOff": "Escaneo incremental desactivado",
+    "incrementalOn": "Escaneo incremental activado",
+    "limitSet": "Límite ajustado a {{gb}}GB",
+    "limitSetEvicted": "Límite ajustado a {{gb}}GB, LRU expulsó {{count}} archivos",
+    "limitSetFailed": "Configuración fallida",
+    "loadStatsFailed": "Fallo al cargar estadísticas de caché",
+    "openDirFailed": "Fallo al abrir directorio",
+    "qqCopied": "Número de grupo QQ copiado al portapapeles",
+    "qqCopyFailed": "Copia fallida, seleccione el número de grupo manualmente para copiar",
+    "reduceMotionOff": "Reducir movimiento desactivado",
+    "reduceMotionOn": "Reducir movimiento activado",
+    "restoreFailed": "Restauración fallida",
+    "restoreSuccess": "Restauración exitosa, reinicie la app",
+    "sceneAnalyzeFailed": "Análisis fallido",
+    "sceneAnalyzed": "Tiempo de escena analizado para {{count}} imágenes",
+    "settingFailed": "Configuración fallida",
+    "themeChanged": "Tema cambiado",
+    "glassEffectSet": "Efecto de vidrio cambiado a {{label}}"
+  },
+  "nav": {
+    "allProfiles": "Todos los perfiles",
+    "alreadyAtTop": "Ya en el nivel superior",
+    "backToTop": "Atrás",
+    "categories": "Categorías",
+    "collapse": "Contraer",
+    "duplicates": "Duplicados",
+    "expand": "Expandir",
+    "favorites": "Favoritos",
+    "gallery": "Galería",
+    "images": "Imágenes",
+    "launcherCache": "Caché del launcher",
+    "menu": "Menú",
+    "recycleBin": "Papelera de reciclaje",
+    "resonanceRecords": "Resonancia",
+    "syncGallery": "Galería sincronizada",
+    "syncService": "Servicio de sincronización",
+    "settings": "Configuración",
+    "smartGroup": "Grupo inteligente",
+    "storage": "Almacenamiento",
+    "switchProfile": "Cambiar perfil",
+    "videos": "Videos",
+    "screenshots": "Capturas"
+  },
+  "outfit": {
+    "collectedHint": "Atuendos con fotos en la base de datos",
+    "collectedLabel": "Atuendos recogidos",
+    "collectedSection": "Atuendos recogidos ({{count}})",
+    "count": "{{count}} elementos",
+    "customSection": "Atuendos personalizados ({{count}})",
+    "emptyHint": "Sin datos de atuendos, etiquete atuendos para fotos en la página de detalles",
+    "filtered": "Fotos filtradas de \"{{outfit}}\"",
+    "latestShot": "Última toma",
+    "loadFailed": "Carga fallida",
+    "loadStatsFailed": "Error al cargar estadísticas de atuendos",
+    "loading": "Cargando estadísticas de atuendos…",
+    "locked": "Bloqueado",
+    "noData": "Sin datos aún",
+    "photosCount": "{{count}} fotos",
+    "presetTotalHint": "Biblioteca de atuendos preestablecidos integrada",
+    "presetTotalLabel": "Total de atuendos preestablecidos",
+    "progressLabel": "Progreso de recolección",
+    "progressValue": "{{collected}} / {{total}}",
+    "refresh": "Actualizar",
+    "refreshStats": "Recontar",
+    "summary": "Recogidos {{collected}} atuendos · Preestablecidos {{presets}} atuendos · Progreso de recolección {{progress}}%",
+    "title": "Galería de atuendos",
+    "topOutfitLabel": "Atuendo más completo",
+    "uncollectedHint": "Aún no se han recogido fotos de \"{{outfit}}\"",
+    "uncollectedSection": "Atuendos no recogidos ({{count}})",
+    "unsupported": "Galería de atuendos no admitida en el entorno actual",
+    "viewOutfitPhotos": "Ver todas las fotos de \"{{outfit}}\"",
+    "presets": {
+      "amberCharm": "",
+      "ancientElegance": "",
+      "auroraPhantom": "",
+      "brilliantGalaxy": "",
+      "butterflyEffect": "",
+      "campusDays": "",
+      "cherryBlossomLover": "",
+      "cloudSinger": "",
+      "cloudWalk": "",
+      "crystalOath": "",
+      "desertRose": "",
+      "emeraldOath": "",
+      "fairyTale": "",
+      "firstKiss": "",
+      "floralGirl": "",
+      "futureTech": "",
+      "glazeDream": "",
+      "islandHoliday": "",
+      "moonlightSonata": "",
+      "morningLight": "",
+      "newYearSplendor": "",
+      "nightPoem": "",
+      "oceanMystery": "",
+      "roseGarden": "",
+      "roseKnight": "",
+      "seaOfStars": "",
+      "snowElf": "",
+      "snowlandTrain": "",
+      "springWaltz": "",
+      "stardustMagic": "",
+      "summerBreeze": "",
+      "urbanBeauty": "",
+      "wisteriaWhisper": "",
+      "winterSnow": "",
+      "autumnLeaves": ""
+    }
+  },
+  "profile": {
+    "defaultProfile": "Perfil predeterminado",
+    "transferToProfile": "Transferir al perfil"
+  },
+  "profileAction": {
+    "createFailed": "Creación fallida",
+    "created": "Perfil creado",
+    "defaultCannotDelete": "El perfil predeterminado no se puede eliminar",
+    "deleteConfirm": "¿Eliminar perfil {{uid}}? Los archivos de este perfil se moverán al perfil predeterminado.",
+    "deleteFailed": "Eliminación fallida",
+    "deleted": "Perfil eliminado",
+    "nicknameRequired": "El apodo no puede estar vacío",
+    "nicknameUpdated": "Apodo actualizado",
+    "switchFailed": "Cambio fallido",
+    "switched": "Perfil cambiado",
+    "uidExists": "Este UID ya existe",
+    "uidInvalid": "UID solo permite letras y números",
+    "uidRequired": "Por favor, introduzca un UID",
+    "unsupported": "La gestión de perfiles no es compatible en este entorno",
+    "updateFailed": "Actualización fallida"
+  },
+  "recycleBin": {
+    "assetEmptyConfirm": "Los {{count}} archivo(s) de la papelera se eliminarán permanentemente.\nLos archivos se eliminan directamente del disco sin pasar por la papelera del sistema; ni esta aplicación ni Windows podrán recuperarlos.\n¿Vaciar la papelera?",
+    "assetPermanentConfirm": "Los {{count}} archivo(s) seleccionados se eliminarán permanentemente.\nLos archivos se eliminan directamente del disco sin pasar por la papelera del sistema; ni esta aplicación ni Windows podrán recuperarlos.\n¿Eliminarlos?",
+    "backToGallery": "Volver a la galería",
+    "clearSelection": "Borrar selección",
+    "confirmEmpty": "Vaciar",
+    "deleteFailed": "Eliminación fallida",
+    "empty": "Vaciar papelera de reciclaje",
+    "emptyConfirm": "Se eliminarán permanentemente los {{count}} elementos de la papelera.\nLos archivos se moverán primero a la papelera del sistema, después no se podrán restaurar desde esta app.\n¿Seguro que desea vaciar?",
+    "emptyConfirmTitle": "Vaciar papelera",
+    "emptyFailed": "Vaciado fallido",
+    "emptySuccess": "Papelera vaciada",
+    "emptyTitle": "La papelera de reciclaje está vacía",
+    "itemLabel": "Elemento de papelera {{name}}",
+    "permanentConfirm": "Se eliminarán permanentemente los {{count}} elementos seleccionados.\nLos archivos se moverán primero a la papelera del sistema, después no se podrán restaurar desde esta app.\n¿Seguro que desea eliminar?",
+    "permanentConfirmTitle": "Eliminar permanentemente",
+    "permanentDelete": "Eliminar permanentemente",
+    "permanentDeleteSuccess": "{{count}} elemento(s) eliminado(s) permanentemente",
+    "permanentDeleteSelected": "Eliminar selección permanentemente",
+    "permanentHint": "Los archivos se moverán a la papelera del sistema tras el eliminado permanente",
+    "restore": "Restaurar",
+    "restoreFailed": "Restauración fallida",
+    "restoreSelected": "Restaurar selección",
+    "retryDelete": "Reintentar eliminación",
+    "retryEmpty": "Reintentar vaciado",
+    "retryRestore": "Reintentar restauración",
+    "selectToDelete": "Seleccione elementos para eliminar",
+    "selectToRestore": "Seleccione elementos para restaurar",
+    "selectedCount": "{{count}} elementos seleccionados",
+    "summary": "{{count}} elementos · {{size}} en total",
+    "summaryWithHint": "{{count}} elementos · {{size}} en total · Los archivos se moverán a la papelera del sistema tras el eliminado permanente",
+    "title": "Papelera de reciclaje",
+    "toolbarLabel": "Operaciones de papelera",
+    "videoBadge": "Video",
+    "emptyForce": "",
+    "emptyForceConfirm": "",
+    "emptyForceConfirmTitle": ""
+  },
+  "sceneLabel": {
+    "location": "Ubicación",
+    "other": "Otro",
+    "portrait": "Retrato",
+    "recording": "Grabación",
+    "scene": "Escena",
+    "screenshot": "Captura de pantalla",
+    "unknown": "Desconocido"
+  },
+  "settings": {
+    "about": {
+      "alias": "(mismo nombre en todas las plataformas)",
+      "appName": "Nombre de la app",
+      "appValue": "Meow Star Map",
+      "authorLabel": "Autor: QianLu",
+      "bilibili": "Bilibili",
+      "buildTools": "Cadena de herramientas de construcción",
+      "checkUpdate": "Buscar actualizaciones",
+      "checkUpdateHint": "Abre el repositorio de GitHub en el navegador; descargue la última versión manualmente",
+      "contactDesc": "Repositorio de GitHub, grupo de QQ y redes sociales",
+      "contactTitle": "Contacto",
+      "copyGroup": "Copiar número de grupo",
+      "copyright": "© 2026 QianLu. All rights reserved.",
+      "devCredit": "Desarrollador: 纖璐不會玩攝影",
+      "developer": "Desarrollador",
+      "douyin": "Douyin",
+      "githubRepo": "Repositorio de GitHub",
+      "licenseApache": "• Apache-2.0: Uso libre; debe retain el copyright y la concesión de patente",
+      "licenseDesc": "Dependencias e información de licencia",
+      "licenseGpl": "• GPL-3.0: El código que lo usa o modifica también debe ser de código abierto",
+      "licenseMit": "• MIT: Uso, modificación y distribución libre; debe retain el aviso de copyright",
+      "licenseNote": "Notas de licencia",
+      "upstreamCopyright": "Copyright (c) 2025 Ran",
+      "upstreamCopyrightNote": "El aviso de copyright MIT y el texto completo de la licencia del proyecto upstream nikki_albums se conservan literalmente en THIRD_PARTY_NOTICES, incluido con la aplicación.",
+      "licenseTitle": "Agradecimientos y licencia",
+      "open": "Abrir",
+      "projectIntro": "Este software está construido sobre los proyectos de código abierto anteriores. Gracias a todos los contribuidores de la comunidad open-source. El software mismo es de código abierto bajo licencia MIT; libre uso, modificación y distribución.",
+      "qqGroup": "Grupo de QQ",
+      "repo": "Repositorio",
+      "repoLabel": "Repositorio:",
+      "runtimeDeps": "Dependencias de tiempo de ejecución",
+      "socialMedia": "Redes sociales del desarrollador",
+      "techStack": "Stack tecnológico",
+      "version": "Versión",
+      "versionLabel": "Versión: v{{version}}",
+      "xiaohongshu": "Xiaohongshu",
+      "depDesc": {
+        "autoAnimate": "",
+        "betterSqlite3": "",
+        "electron": "",
+        "exifr": "",
+        "ffmpegStatic": "",
+        "ffprobeStatic": "",
+        "fluentFfmpeg": "",
+        "motion": "",
+        "react": "",
+        "reactDom": "",
+        "sharp": "",
+        "zustand": "",
+        "gongeouNikkiTracker": "The local features of the \"Resonance\" section — resonance (wish) records, wardrobe, data import, and personal statistics — partially reuse and adapt the offline-capable source code from the open-source project gongeo.us-nikki-tracker（https://github.com/dastrokes/gongeo.us-nikki-tracker）by dastrokes, licensed under the MIT License, with the original author’s permission. Special thanks.",
+        "nikkiAlbums": "Análisis de parámetros de cámara y miniaturas de poses: la canalización de datos de referencia (nuan5_database) y los recursos de imágenes CDN se reutilizan del proyecto de código abierto nikki_albums (https://github.com/RanAxro/nikki_albums) (autor: RanAxro, licencia MIT), con permiso del autor (nikki_albums#20). Las imágenes se cargan bajo demanda y se almacenan en caché local unos 7 días; las solicitudes llevan un identificador de origen versionado; sin redistribución. El enfoque de descifrado y las estructuras de datos también provienen de este proyecto. Con agradecimiento.",
+        "leaflet": "Biblioteca de renderizado de mapas de teselas para el mapa mundial (https://leafletjs.com), licencia BSD-2-Clause. Copyright (c) 2010-2023 Vladimir Agafonkin, (c) 2010-2011 CloudMade, conservado mediante el encabezado @preserve del código fuente y este aviso. Gracias.",
+        "protobufjs": "Decodificación protobuf Nuan5Config de los datos de referencia v1.db (https://github.com/protobufjs/protobuf.js), licencia Apache-2.0, Copyright (c) 2016 Daniel Wirtz. Gracias."
+      },
+      "toolDesc": {
+        "electronBuilder": "",
+        "eslint": "",
+        "tailwindCss": "",
+        "typeScript": "",
+        "vite": "",
+        "vitest": ""
+      },
+      "updateTitle": "Actualización",
+      "updateNetworkBusy": "La red está ocupada. Haga clic en Aceptar para abrir el sitio web.",
+      "updateSourceUnavailable": "No se pudo obtener la información de actualización. Haga clic en Aceptar para abrir el sitio web.",
+      "updateInstallerLaunchFailed": "No se pudo iniciar el instalador. Reinténtelo o ejecútelo manualmente.",
+      "updateNoNewVersion": "Ya tiene la última versión",
+      "depDescTodo": {
+        "gongeous": "(This acknowledgment entry is a placeholder in English, pending translation)"
+      }
+    },
+    "backup": {
+      "archiveTag": "Perfil: {{name}}",
+      "create": "Copia de seguridad ahora",
+      "creating": "Copiando…",
+      "delete": "Eliminar",
+      "empty": "Sin registros de copias",
+      "emptyHint": "Haga clic en \"Copia de seguridad ahora\" para crear la primera copia",
+      "hint": "La app verifica copias al iniciar (solo si la última copia tiene más de 7 días), conserva las 5 más recientes, limpia automáticamente las más antiguas. La restauración sobrescribe la base de datos actual; requiere reinicio. La copia por perfil solo añade un sufijo UID al nombre del archivo para identificación; el contenido sigue siendo la base de datos completa (restaurar no pierde datos de otros perfiles).",
+      "loading": "Cargando…",
+      "modifyDir": "Cambiar directorio",
+      "openDir": "Abrir directorio",
+      "records": "Registros de copias (más recientes primero)",
+      "refresh": "Actualizar",
+      "restartLater": "Reiniciar más tarde manualmente",
+      "restartNow": "Reiniciar ahora",
+      "restartTitle": "Reiniciar app",
+      "restore": "Restaurar",
+      "restoreConfirm": "¿Restaurar desde esta copia? Esta acción sobrescribirá todos los datos de la base de datos actual; reinicie la app después de restaurar para que surta efecto.",
+      "restoreTitle": "Restaurar base de datos",
+      "storageLocation": "Ubicación de almacenamiento de copias",
+      "total": "{{count}} copias",
+      "wholeDb": "Copia de base de datos completa",
+      "log": {
+        "loadBackupsFailed": ""
+      }
+    },
+    "cache": {
+      "cacheLimit": "Límite de caché",
+      "cacheLocation": "Ubicación de caché de miniaturas",
+      "cleanAll": "Limpiar todo",
+      "cleanConfirm": "¿Limpiar todas las {{count}} cachés de miniaturas?\n({{size}} en uso, las imágenes limpiadas se regenerarán al acceder)",
+      "cleanTitle": "Limpiar todas las miniaturas",
+      "confirmClean": "Confirmar limpieza",
+      "currentUsage": "Uso actual",
+      "enforceLru": "Ejecutar verificación LRU ahora",
+      "fileCount": "{{count}} archivos",
+      "hint": "Consejo: Después de limpiar, acceder a las imágenes limpiadas regenerará automáticamente las miniaturas. La expulsión LRU no afecta las imágenes originales, solo la caché.",
+      "limit": "Límite",
+      "lruHint": "Expulsión LRU automática al exceder",
+      "modifyDir": "Cambiar directorio",
+      "noData": "Sin datos",
+      "openDir": "Abrir directorio",
+      "refreshStats": "Actualizar estadísticas",
+      "usage": "Tasa de uso",
+      "strategyTitle": "",
+      "strategyDesc": "",
+      "invalidLimit": "",
+      "customLimitHint": ""
+    },
+    "clear": {
+      "cleanMissing": "Limpiar registros perdidos",
+      "cleaning": "Limpiando...",
+      "clearConfirm": "¿Borrar todos los datos locales? Esta acción eliminará registros de base de datos, historial de escaneo, etiquetas y configuraciones, pero no afectará los archivos multimedia originales.",
+      "clearLocal": "Borrar datos locales",
+      "clearTitle": "Borrar datos locales",
+      "missingConfirm": "¿Borrar todos los registros marcados como \"perdido\"? Esta acción solo elimina el índice de la base de datos, no afecta otros archivos normales y es irreversible.",
+      "missingConfirmTitle": "Limpiar registros perdidos",
+      "missingDesc": "Si al escanear se detecta que un archivo fue eliminado externamente (no encontrado en dos escaneos consecutivos), se marca como \"perdido\". Haga clic abajo para borrar todos los registros perdidos a la vez; solo se elimina el índice de la base de datos, los archivos normales no se ven afectados.",
+      "missingTitle": "Limpiar registros perdidos"
+    },
+    "crash": {
+      "clear": "Borrar registros",
+      "clearConfirm": "¿Borrar todos los archivos de volcado de fallos? Esta acción eliminará permanentemente todos los registros de fallos, no se puede recuperar.",
+      "clearDisabled": "Sin registros de fallos para borrar",
+      "clearTitle": "Borrar registros de fallos",
+      "clearing": "Borrando…",
+      "crashFiles": "Archivos de fallo",
+      "crashReason": "Razón del fallo",
+      "desc": "Recopila automáticamente archivos de volcado de fallos de proceso, útil para feedback y solución de problemas",
+      "empty": "Sin registros de fallos",
+      "emptyLoading": "Sin registros de fallos, cargando…",
+      "emptyStable": "Sin registros de fallos, el software funciona de forma estable",
+      "hint": "Los archivos de volcado de fallos son generados automáticamente por Electron crashpad, conserva los 10 más recientes, limpieza automática después de 30 días. Solo registra información de fallos de proceso, sin datos de privacidad del usuario.",
+      "listCount": "{{count}} registros",
+      "listTitle": "Registros de fallos (más recientes primero)",
+      "oldest": "Registro más antiguo",
+      "openDir": "Abrir directorio",
+      "processMain": "Proceso principal",
+      "processOther": "Otro",
+      "processRenderer": "Proceso de renderizado",
+      "refresh": "Actualizar",
+      "size": "Tamaño",
+      "storageLocation": "Ubicación de almacenamiento de archivos de fallo",
+      "storageUsage": "Uso de espacio",
+      "title": "Informes de fallos",
+      "topFrame": "Marco de pila superior",
+      "userDataPath": "userData/crashes/"
+    },
+    "display": {
+      "compactMode": "Modo compacto",
+      "compactModeDesc": "Reducir el relleno de tarjetas y el espaciado de elementos para mostrar más contenido por pantalla",
+      "fontSize": "Tamaño de fuente",
+      "fontSizeHint": "Ajustar el tamaño del texto de la interfaz, afecta a todas las páginas y diálogos",
+      "fontSizeLarge": "Grande",
+      "fontSizeNormal": "Normal",
+      "fontSizeSmall": "Pequeño",
+      "fontSizeXLarge": "Muy grande",
+      "reduceMotion": "Reducir movimiento",
+      "reduceMotionDesc": "Desactivar transiciones y efectos de hover para mejorar la respuesta en dispositivos de bajo rendimiento",
+      "glassEffect": "Efecto de vidrio",
+      "ambientGrain": "Textura granulada",
+      "ambientGrainDesc": "Grano sutil en el fondo para más textura (inactivo en modo ligero)",
+      "ambientShapes": "Formas flotantes",
+      "ambientShapesDesc": "Formas geométricas que derivan lentamente y añaden profundidad (inactivo en modo ligero)",
+      "glassEffectHint": "«Flujo pronunciado» añade destellos ambientales y mayor saturación detrás de las tarjetas de cristal; «Sutil» oculta los destellos y reduce la saturación, con menor coste de rendimiento.",
+      "glassEffectLite": "Sutil",
+      "glassEffectRich": "Flujo pronunciado"
+    },
+    "export": {
+      "clearDir": "Borrar",
+      "defaultDir": "Ruta de exportación predeterminada",
+      "defaultDirHint": "Una vez configurado, la exportación por lotes se puede realizar con un clic a esta ruta, sin necesidad de elegir directorio cada vez",
+      "defaultDirPlaceholder": "No configurado (el directorio de destino se preguntará al exportar)",
+      "description": "Ruta de exportación predeterminada y reglas de nomenclatura inteligente",
+      "namingPattern": "Regla de nomenclatura de exportación",
+      "namingPatternEmpty": "Dejar vacío para usar el nombre de archivo original; añadir automáticamente número de secuencia en conflicto de nombres",
+      "namingPatternHint": "Variables: {date} fecha actual · {album_type} tipo de álbum · {uid} UID de perfil · {original_name} nombre de archivo original · {sequence} número de secuencia",
+      "namingPatternPlaceholder": "ej.: {date}_{album_type}_{original_name}",
+      "preview": "Vista previa",
+      "previewEmpty": "nombre_archivo_original.extensión",
+      "selectDir": "Seleccionar",
+      "title": "Flujo de exportación",
+      "previewAlbumType": "",
+      "previewExtension": ""
+    },
+    "fileops": {
+      "batchThreshold": "Umbral de operación por lotes",
+      "batchThresholdDesc": "Mostrar confirmación secundaria cuando los archivos seleccionados excedan este número",
+      "deleteConfirm": "Confirmar antes de eliminar",
+      "deleteConfirmDesc": "Mostrar diálogo de confirmación al eliminar archivos para evitar eliminaciones accidentales",
+      "description": "Confirmación de eliminación, umbral de operaciones por lotes y otras preferencias",
+      "permanentDoubleConfirm": "Doble confirmación para eliminación permanente",
+      "permanentDoubleConfirmDesc": "Mostrar confirmación nuevamente al usar Shift+Delete para eliminación permanente",
+      "preferSoftDelete": "Preferir eliminación suave",
+      "preferSoftDeleteDesc": "Mover a la papelera de reciclaje por defecto, recuperable desde la papelera",
+      "thresholdCount": "Cantidad de umbral",
+      "title": "Operaciones de archivo"
+    },
+    "groups": {
+      "about": "Acerca de",
+      "appearance": "Apariencia",
+      "data": "Gestión de datos",
+      "diagnostics": "Registros y diagnósticos",
+      "general": "General",
+      "plugins": "Extensiones",
+      "profile": "Perfiles",
+      "scan": "Escanear",
+      "tools": "Herramientas",
+      "toolsPlugins": "Herramientas y extensiones"
+    },
+    "language": {
+      "auto": "Seguir sistema",
+      "description": "Cambiar el idioma de visualización de la interfaz",
+      "restartHint": "Algunos textos pueden requerir reiniciar la aplicación para actualizarse completamente",
+      "title": "Idioma",
+      "loading": ""
+    },
+    "logs": {
+      "aggregateTooltip": "Cambiar a vista agregada (mismos errores combinados)",
+      "clear": "Borrar registros",
+      "clearConfirm": "¿Borrar todos los registros históricos? Esta acción eliminará permanentemente todos los registros de fallos y archivos de registro, no se puede recuperar.",
+      "clearDisabled": "Sin registros para borrar",
+      "clearTitle": "Borrar registros",
+      "clearing": "Borrando…",
+      "copy": "Copiar",
+      "copySample": "Copiar muestra",
+      "dayTooltip": "{{date}}: {{count}} fallos",
+      "desc": "Registra automáticamente excepciones de ejecución del software, útil para feedback y solución de problemas",
+      "empty": "Sin registros de fallos",
+      "emptyHint": "Las excepciones durante la ejecución del software se registran automáticamente aquí",
+      "expandFault": "Expandir detalles de fallo: {{summary}}",
+      "expandSample": "Expandir detalles de agregación: {{summary}}",
+      "export": "Exportar registros",
+      "exportDisabled": "Sin registros para exportar",
+      "exporting": "Exportando…",
+      "faultId": "ID de fallo: {{id}}",
+      "faultTotal": "Fallos totales",
+      "firstSeen": "Primero: {{time}}",
+      "fullLog": "Contenido completo del registro",
+      "hint": "Los registros rotan automáticamente por fecha, límite total de 2GB, limpieza automática después de 90 días. Solo registra información de ejecución del software, sin datos de privacidad del usuario.",
+      "lastSeen": "Último: {{time}}",
+      "listAggregate": "Agregación de fallos (por recuento descendente)",
+      "listCount": "{{count}} entradas",
+      "listCountWithGroup": "{{count}} entradas · {{groups}} grupos",
+      "listTimeline": "Registros de fallos (más recientes primero)",
+      "logFiles": "Archivos de registro",
+      "notInit": "No inicializado",
+      "occurrenceCount": "Ocurrencias: {{count}}",
+      "openDir": "Abrir directorio",
+      "refresh": "Actualizar",
+      "sampleDetail": "Detalles de muestra (más reciente)",
+      "sourceFile": "Archivo fuente: {{file}}",
+      "storageLocation": "Ubicación de almacenamiento de registros",
+      "storageUsage": "Uso de espacio",
+      "switchAggregate": "Agregado",
+      "switchTimeline": "Cronológico",
+      "timelineTooltip": "Cambiar a vista cronológica",
+      "title": "Gestión de registros",
+      "totalLabel": "Total: {{count}}",
+      "trendTitle": "Tendencia de errores (últimos 14 días)",
+      "trendTotal": "{{count}} entradas"
+    },
+    "plugin": {
+      "checkUpdate": "",
+      "description": "",
+      "detail": "",
+      "detailTitle": "",
+      "disable": "",
+      "disabled": "",
+      "empty": "",
+      "enable": "",
+      "enabled": "",
+      "fieldActivationPoints": "",
+      "fieldActive": "",
+      "fieldAuthor": "",
+      "fieldDescription": "",
+      "fieldError": "",
+      "fieldExtensionPoints": "",
+      "fieldLicense": "",
+      "fieldMain": "",
+      "fieldPermissions": "",
+      "fieldVersion": "",
+      "install": "",
+      "installHint": "",
+      "installPlaceholder": "",
+      "installTitle": "",
+      "installed": "",
+      "noUpdate": "",
+      "notAvailable": "",
+      "statusDisabled": "",
+      "statusEnabled": "",
+      "statusError": "",
+      "storagePath": "",
+      "storagePathDesc": "",
+      "uninstall": "",
+      "uninstallConfirm": "",
+      "uninstallTitle": "",
+      "uninstalled": "",
+      "update": "",
+      "updateConfirm": "",
+      "updateTitle": "",
+      "updated": ""
+    },
+    "profile": {
+      "add": "Añadir",
+      "addProfile": "Añadir perfil",
+      "cancel": "Cancelar",
+      "deleteProfile": "Eliminar perfil",
+      "editNickname": "Editar apodo",
+      "empty": "Sin perfiles",
+      "images": "Imágenes",
+      "list": "Lista de perfiles",
+      "loading": "Cargando…",
+      "nicknamePlaceholder": "Apodo (opcional)",
+      "noData": "Sin datos",
+      "outfitTop": "Preferencias de atuendo Top 5",
+      "photos": "{{count}} fotos",
+      "photosWithPercent": "{{count}} fotos ({{percent}}%)",
+      "save": "Guardar",
+      "sceneTop": "Preferencias de escena Top 5",
+      "shotRange": "Rango de tiempo de disparo:",
+      "stats": "Estadísticas de disparo ({{name}})",
+      "storageUsage": "Uso de almacenamiento",
+      "switchTo": "Cambiar a este perfil",
+      "timeTop": "Preferencias de tiempo",
+      "totalFiles": "Archivos totales",
+      "uidPlaceholder": "UID (8-12 dígitos)",
+      "videos": "Videos",
+      "virtualBadge": "Sin medios (virtual)",
+      "cleanupVirtual": "Limpiar perfiles virtuales",
+      "cleanupVirtualConfirm": "¿Limpiar {{count}} perfiles virtuales sin medios? Se registraron automáticamente durante el escaneo, pero no tienen archivos multimedia reales.",
+      "noVirtual": "No hay perfiles virtuales que limpiar",
+      "cleanupDone": "Se limpiaron {{count}} perfiles virtuales",
+      "cleanupPartial": "Limpieza finalizada, pero falló la eliminación de {{failed}} perfiles virtuales"
+    },
+    "scan": {
+      "analyzeNow": "Analizar ahora",
+      "analyzing": "Analizando…",
+      "incremental": "Escaneo incremental",
+      "sceneTimeDesc": "Reconocimiento automático de día/noche/amanecer/atardecer basado en histograma de brillo de imagen",
+      "sceneTimeTitle": "Análisis de tiempo de escena",
+      "addPath": "Añadir directorio del juego",
+      "adding": "Añadiendo…",
+      "emptyPaths": "No hay directorios de juego personalizados configurados; el escáner buscará automáticamente archivos característicos del juego",
+      "pathAdded": "Directorio del juego añadido",
+      "pathExists": "Este directorio ya existe",
+      "pathLimit": "Máximo {{max}} directorios de juego",
+      "pathRemove": "Quitar",
+      "pathRemoved": "Directorio del juego eliminado",
+      "pathsDescription": "Especifica manualmente el directorio de instalación del juego (o la carpeta del álbum GamePlayPhotos); al escanear se buscarán primero estas rutas. Si la búsqueda automática falla, puedes especificar aquí un directorio como alternativa.",
+      "importRootsTitle": "Directorios especificados",
+      "importRootsDescription": "Los directorios registrados mediante \"Escaneo de directorio especificado\" pueden desregistrarse aquí",
+      "importRootsEmpty": "Aún no hay directorios especificados registrados",
+      "importRootsLoading": "Cargando…",
+      "importRootsRemove": "Quitar este directorio especificado",
+      "importRootsManageHint": "Los directorios registrados mediante \"Escaneo de directorio especificado\" se gestionan en \"Directorios especificados\"",
+      "importRootsConfirmTitle": "Quitar directorio especificado",
+      "importRootsConfirmBody": "Se eliminará el registro del directorio \"{{path}}\". ¿Borrar también sus registros de índice de medios?",
+      "importRootsConfirmClearRecords": "Borrar también los registros de índice de medios de este directorio (mover a la papelera, recuperable)",
+      "importRootsClearRecordsHint": "Nota: si lo marcas, los medios se mueven a la papelera (recuperable); si no, los registros se conservan pero dejarán de mostrarse en \"Galería\" y \"Caché\" (los datos del directorio cerrado siguen en la biblioteca y pueden restaurarse volviendo a escanear).",
+      "importRootsConfirmCancel": "Cancelar",
+      "importRootsConfirmRemove": "Confirmar eliminación",
+      "importRootsRemoving": "Quitando…",
+      "importRootsRemovedOnly": "Fuera de gestión",
+      "importRootsRemovedWithCleared": "Fuera de gestión y se borraron {{count}} registros de medios",
+      "importRootsClearFailed": "Se quitó de la gestión, pero no se pudieron borrar los registros de índice de medios de este directorio; los registros permanecen en la biblioteca",
+      "importRootsRemoveFailed": "Error al quitar el directorio especificado",
+      "importRootsLoadFailed": "Error al cargar los directorios especificados",
+      "importRootsAdd": "Añadir directorio",
+      "importRootsAddScanning": "Escaneando el directorio especificado…",
+      "importRootsAddSuccess": "Directorio añadido: {{path}}",
+      "importRootsAddFailed": "Error al escanear el directorio: {{reason}}",
+      "gameRootsDescription": "Lista todos los directorios de instalación del juego detectados en este equipo; marca los que participarán en el escaneo. Si hay varios, se selecciona por defecto el modificado más recientemente que contenga el álbum oficial.",
+      "gameRootsLoading": "Detectando directorios del juego…",
+      "gameRootsEmpty": "No se detectó ningún directorio de instalación del juego. Añádelo manualmente en \"Directorios del juego\" o usa el escaneo manual alternativo de abajo.",
+      "gameRootsLoadFailed": "Error al detectar directorios del juego: {{reason}}",
+      "gameRootsRetry": "Reintentar",
+      "gameRootsSaved": "Selección de directorios de escaneo guardada",
+      "hasGamePlayPhotos": "Con álbum oficial",
+      "noGamePlayPhotos": "Álbum oficial no detectado",
+      "sourceCustom": "Añadido manualmente",
+      "sourceOfficial": "Launcher oficial",
+      "sourceSteam": "Steam",
+      "sourceEpic": "Epic",
+      "fallbackDescription": "Si la ubicación automática falla, puedes elegir un directorio manualmente y escanearlo de inmediato; el directorio elegido se guarda automáticamente y se escaneará primero en el próximo inicio (admite varios).",
+      "fallbackPickGameRoot": "Elegir directorio raíz de instalación del juego",
+      "fallbackPickAlbumDir": "Elegir directamente la carpeta GamePlayPhotos",
+      "fallbackRootNoAlbum": "No se detectó el álbum oficial (GamePlayPhotos) en este directorio. Confirma que elegiste un directorio raíz de instalación del juego que contenga X6Game",
+      "fallbackScanSuccess": "Escaneo completado, {{count}} archivos multimedia encontrados",
+      "fallbackScanFailed": "Error de escaneo: {{reason}}",
+      "fallbackScanHint": "Puedes usar \"Elegir directamente la carpeta GamePlayPhotos\" o exportar los registros en \"Diagnóstico de escaneo\" y enviarnos tus comentarios.",
+      "fallbackHint": "Alternativa de primer nivel: elige el directorio raíz de instalación que contenga X6Game (el programa añade GamePlayPhotos automáticamente); alternativa de segundo nivel: elige directamente la carpeta GamePlayPhotos. Si se avisa de permisos insuficientes (E003), haz clic en \"Reiniciar como administrador\".",
+      "relaunchAsAdmin": "Reiniciar como administrador",
+      "elevating": "Reiniciando como administrador…",
+      "elevateFailed": "Error al reiniciar con permisos elevados: {{reason}}"
+    },
+    "referenceData": {
+      "description": "Las miniaturas de iluminación, filtros y poses provienen de datos de referencia externos (nikki_albums, licencia MIT). Las imágenes se cargan bajo demanda y se almacenan en caché localmente unos 7 días. Los dos campos siguientes son para que indiques tus propias direcciones de aceleración/espejo; la aplicación no incluye ni aloja ningún nodo de aceleración.",
+      "imageMirrorHint": "Déjalo vacío para usar la dirección original. Solo sustituye el punto de acceso de los recursos de imagen autorizados; el ámbito de autorización no cambia.",
+      "imageMirrorLabel": "Acelerador de imágenes",
+      "manifestMirrorHint": "Déjalo vacío para usar el sitio oficial original.",
+      "manifestMirrorLabel": "Espejo de datos de referencia",
+      "save": "Guardar",
+      "saved": "Guardado",
+      "imageSourceLabel": "Fuente de las imágenes",
+      "imageSourceNotice": "Las imágenes de entidades proceden de gongeo.us mediante enlaces directos bajo demanda; el enlace a la fuente está abajo.",
+      "trademarkNotice": "Todos los assets, nombres y marcas del juego Infinity Nikki pertenecen a Infold y a los respectivos titulares de derechos.",
+      "usageNotice": "Estos assets de imagen de terceros se muestran bajo demanda solo dentro de esta aplicación y no se usan para entrenamiento de IA ni para ningún fin comercial. Esta restricción no se aplica al código fuente propio del proyecto, publicado bajo licencia MIT.",
+      "remoteImagesEnabledLabel": "Activar imágenes de referencia externas",
+      "remoteImagesEnabledHint": "Si se desactiva, no se carga ninguna imagen de referencia externa (miniaturas o teselas de mapa). Puede reactivarse en cualquier momento.",
+      "autoUpdateLabel": "Comprobar actualizaciones de datos de referencia al iniciar",
+      "autoUpdateHint": "Si se desactiva, la comprobación solo se realiza al actualizar manualmente.",
+      "refreshLabel": "Buscar actualizaciones",
+      "refreshSuccess": "Datos de referencia actualizados",
+      "refreshFailed": "Error al actualizar los datos de referencia. Inténtelo más tarde"
+    },
+    "sections": {
+      "referenceData": "Datos de referencia externos",
+      "aboutContact": "Contacto",
+      "aboutInfo": "Información de la aplicación",
+      "aboutLicense": "Agradecimientos y licencia de código abierto",
+      "dataBackup": "Copia de seguridad de base de datos",
+      "dataCache": "Gestión de caché",
+      "dataClear": "Borrar datos",
+      "diagnosticsCrash": "Informes de fallos",
+      "diagnosticsLogs": "Gestión de registros",
+      "display": "Fuente y visualización",
+      "exportWorkflow": "Flujo de exportación",
+      "fileops": "Operaciones de archivo",
+      "language": "Idioma",
+      "pluginManage": "Gestión de extensiones",
+      "profileManage": "Gestión de perfiles",
+      "scanOptions": "Opciones de escaneo",
+      "shareCode": "Herramientas de código compartido",
+      "startup": "Comportamiento de inicio",
+      "theme": "Tema",
+      "scanPaths": "Directorios del juego",
+      "importRoots": "Directorios designados",
+      "scanDiagnostic": "扫描链路诊断",
+      "gameRoots": "Directorios del juego detectados",
+      "scanFallback": "Escaneo manual de respaldo",
+      "themeDisplay": "Tema y visualización",
+      "scanDirectories": "Directorios de escaneo",
+      "cacheCleanup": "Caché y limpieza",
+      "aboutOverview": "Información de la aplicación y contacto",
+      "diagnosticsGpu": "Estado de GPU"
+    },
+    "startup": {
+      "autoScan": "Escaneo automático al iniciar",
+      "autoScanDesc": "Cuando está activado, la aplicación escaneará automáticamente las rutas del juego en busca de nuevos archivos multimedia al iniciar.",
+      "hardwareAcceleration": "Aceleración de hardware de GPU",
+      "hardwareAccelerationDesc": "Al desactivarla se usa renderizado por software para evitar fallos de inicio en algunas tarjetas gráficas. Requiere reiniciar para aplicar.",
+      "hardwareAccelerationRestartHint": "La configuración de aceleración de hardware de GPU se guardó. Reinicia la aplicación para aplicarla. ¿Reiniciar ahora?",
+      "restartNow": "Reiniciar ahora",
+      "restartLater": "Más tarde",
+      "description": "Configuración de comportamiento automático al iniciar la aplicación",
+      "title": "Comportamiento de inicio",
+      "discreteGpu": "Preferir GPU dedicada",
+      "discreteGpuDesc": "En equipos con varias GPU, la GPU dedicada de alto rendimiento se encarga del renderizado de la interfaz y las imágenes (surte efecto tras reiniciar)",
+      "discreteGpuRestartHint": "La preferencia de GPU dedicada se ha guardado y surte efecto tras reiniciar. ¿Reiniciar ahora?",
+      "launchAtLogin": "Iniciar al iniciar sesión",
+      "launchAtLoginDesc": "Iniciar la aplicación automáticamente al iniciar sesión en Windows."
+    },
+    "theme": {
+      "desc": "Surte efecto inmediatamente; la preferencia de tema se guarda automáticamente en la configuración local.",
+      "label": "Tema de interfaz"
+    },
+    "title": "Configuración",
+    "tools": {
+      "shareCode": {
+        "decoder": "Decodificador de código compartido",
+        "decoderDesc": "Decodifica códigos compartidos de tinte del juego, códigos de construcción del hogar, o cifra parámetros de cámara. Soporta la extracción de metadatos como marcas de tiempo, UID e ID del servidor.",
+        "openTool": "Abrir herramienta"
+      }
+    },
+    "navigation": {
+      "ariaLabel": ""
+    },
+    "plugins": {
+      "error": {
+        "unavailable": ""
+      }
+    },
+    "gpu": {
+      "title": "Estado de GPU",
+      "desc": "Instantánea en vivo de aceleración por hardware, GPU activa y preferencia de GPU dedicada (diagnóstico de solo lectura)",
+      "refresh": "Actualizar",
+      "hwAccel": "Aceleración por hardware",
+      "hwOn": "Activada",
+      "hwOff": "Desactivada",
+      "reason": {
+        "default": "Activada por defecto",
+        "userDisabled": "Desactivada por el usuario",
+        "crashFallback": "Retroceso automático por fallo",
+        "retryAfterUpdate": "Reintento automático tras actualizar"
+      },
+      "activeGpu": "GPU activa",
+      "gpuCount": "GPU detectadas",
+      "featureStatus": "Estado de funciones clave",
+      "fallback": "Estado del retroceso por fallo",
+      "fallbackActive": "Activo",
+      "fallbackInactive": "Inactivo",
+      "discrete": "Preferencia de GPU dedicada",
+      "discreteOn": "GPU dedicada de alto rendimiento",
+      "discreteOff": "Seguir al sistema",
+      "registry": {
+        "set": "Escrito en el registro",
+        "removed": "Eliminado del registro",
+        "kept-foreign": "Ajuste externo conservado",
+        "skipped-dev": "Omitido en modo desarrollo",
+        "skipped-platform": "Omitido en no Windows",
+        "noop": "Sin operación"
+      },
+      "unavailable": "No disponible",
+      "loadFailed": "No se pudo leer el estado de GPU",
+      "hint": "La preferencia se aplica mediante la configuración de gráficos de Windows (registro GpuPreference) y surte efecto tras reiniciar; tras actualizar la app, el retroceso por fallo reintenta automáticamente una vez la aceleración por hardware."
+    }
+  },
+  "share": {
+    "guide": {
+      "channels": {
+        "qq": "QQ",
+        "vivo": "vivo Office Suite",
+        "wechat": "WeChat"
+      },
+      "failed": "Error al compartir",
+      "guides": {
+        "qq": {
+          "notInstalled": "QQ no detectado\nArchivos copiados al portapapeles, abra manualmente la aplicación y pegue",
+          "notRunning": "✅ Archivos copiados al portapapeles\nQQ no está en ejecución, haga clic en el botón de abajo para iniciarlo y pegar",
+          "running": "✅ Archivos copiados al portapapeles\nAbra la ventana de chat de QQ, presione Ctrl+V para pegar y enviar"
+        },
+        "vivo": {
+          "notInstalled": "vivo Office Suite no detectado\nArchivos copiados al portapapeles, abra manualmente la aplicación y pegue",
+          "notRunning": "✅ Archivos copiados al portapapeles\nvivo Office Suite no está en ejecución, haga clic en el botón de abajo para iniciarlo y pegar",
+          "running": "✅ Archivos copiados al portapapeles\nAbra vivo Office Suite, presione Ctrl+V para pegar y sincronizar con el teléfono"
+        },
+        "wechat": {
+          "notInstalled": "WeChat no detectado\nArchivos copiados al portapapeles, abra manualmente la aplicación y pegue",
+          "notRunning": "✅ Archivos copiados al portapapeles\nWeChat no está en ejecución, haga clic en el botón de abajo para iniciarlo y pegar",
+          "running": "✅ Archivos copiados al portapapeles\nAbra la ventana de chat de WeChat, presione Ctrl+V para pegar y enviar"
+        }
+      },
+      "known": "Entendido",
+      "launchFailed": "Error al iniciar",
+      "launchSuccess": "Iniciado, espere a que se cargue la ventana y luego pegue",
+      "launching": "Iniciando...",
+      "open": "Abrir {{name}}",
+      "shareTo": "Compartir a {{name}}",
+      "skipped": "({{count}} archivos inaccesibles omitidos)"
+    },
+    "menu": {
+      "label": "Compartir",
+      "toQQ": "Compartir a QQ",
+      "toVivo": "Compartir a vivo Office Suite",
+      "toWechat": "Compartir a WeChat"
+    },
+    "wifi": {
+      "accessUrl": "Acceda a la siguiente URL desde el navegador de su teléfono",
+      "copyPin": "Copiar PIN",
+      "copyPinFailed": "Copia fallida, anote manualmente",
+      "copyUrl": "Copiar URL",
+      "copyUrlFailed": "Copia fallida, seleccione y copie la URL manualmente",
+      "fileCount": "Archivos",
+      "noFiles": "Seleccione primero los archivos para compartir",
+      "pin": "PIN de acceso",
+      "pinCopied": "PIN copiado",
+      "port": "Puerto",
+      "remainTime": "Tiempo restante",
+      "restart": "Reiniciar servicio",
+      "restartButton": "Reiniciar",
+      "restartTitle": "Reiniciar servicio (cambiar puerto)",
+      "startFailed": "Error al iniciar",
+      "started": "Servicio de compartir iniciado, puerto {{port}}",
+      "starting": "Iniciando servicio de compartir...",
+      "stop": "Detener compartir",
+      "stopFailed": "Error al detener",
+      "stopped": "Servicio de compartir detenido",
+      "timeoutClosed": "Servicio de compartir cerrado automáticamente por timeout",
+      "tips": {
+        "firewall": "· Si el firewall lo bloquea al primer inicio, permita Node",
+        "lanOnly": "· Servicio solo en LAN, no expuesto al público",
+        "pinAuth": "· PIN requerido para el primer acceso desde el teléfono",
+        "sameWifi": "· Asegúrese de que el teléfono y la computadora estén en el mismo WiFi",
+        "timeout": "· Se cierra automáticamente por timeout, o detener manualmente"
+      },
+      "title": "Compartir por WLAN LAN",
+      "unsupported": "Compartir WiFi no admitido en este entorno",
+      "urlCopied": "URL copiada al portapapeles"
+    },
+    "message": {
+      "allInaccessible": "",
+      "copiedToClipboard": "",
+      "copiedWithSkipped": "",
+      "copyFailed": "",
+      "exeNotExist": "",
+      "launched": "",
+      "launchFailed": "",
+      "noFilesSelected": "",
+      "notInstalled": "",
+      "unsupportedPlatform": ""
+    },
+    "log": {
+      "copiedToClipboard": "",
+      "copyFailed": "",
+      "detectInstallPathFailed": "",
+      "launchFailed": "",
+      "launched": ""
+    }
+  },
+  "timeLabel": {
+    "dawn": "Amanecer",
+    "day": "Día",
+    "dusk": "Atardecer",
+    "night": "Noche",
+    "unknown": "Desconocido"
+  },
+  "titleBar": {
+    "appTitle": "Meow Star Map"
+  },
+  "toast": {
+    "autoScanOff": "Escaneo automático al iniciar desactivado",
+    "autoScanOn": "Escaneo automático al iniciar activado",
+    "gpuOn": "Aceleración de hardware de GPU activada (se aplica tras reiniciar)",
+    "gpuOff": "Aceleración de hardware de GPU desactivada (se aplica tras reiniciar)",
+    "batchThresholdOff": "Umbral de operación por lotes desactivado",
+    "batchThresholdOn": "Umbral de operación por lotes activado",
+    "batchThresholdSet": "Umbral de operación por lotes establecido en {{count}}",
+    "defaultDirCleared": "Ruta de exportación predeterminada borrada",
+    "defaultDirSet": "Ruta de exportación predeterminada establecida en {{dir}}",
+    "deleteConfirmOff": "Confirmación antes de eliminar desactivada",
+    "deleteConfirmOn": "Confirmación antes de eliminar activada",
+    "invalidIds": "Los IDs de archivo seleccionados no son válidos",
+    "languageChanged": "Idioma cambiado a {{lang}}",
+    "noSelectionTransfer": "No se seleccionaron archivos para transferir",
+    "permanentDoubleConfirmOff": "Doble confirmación para eliminación permanente desactivada",
+    "permanentDoubleConfirmOn": "Doble confirmación para eliminación permanente activada",
+    "preferSoftDeleteOff": "Preferencia de eliminación suave desactivada",
+    "preferSoftDeleteOn": "Preferencia de eliminación suave activada",
+    "transferError": "Error en la transferencia entre perfiles",
+    "transferFailed": "Transferencia fallida",
+    "transferSuccess": "Transferencia exitosa",
+    "transferUnsupported": "La transferencia entre perfiles no es compatible en este entorno",
+    "batchExportFailed": "Error al exportar en lote",
+    "batchMoveFailed": "",
+    "batchRenameFailed": "",
+    "batchRenameUnsupported": "",
+    "cancelFailed": "",
+    "cancelRequested": "",
+    "cancelUnsupported": "",
+    "copyFailed": "",
+    "copyUnsupported": "",
+    "decodeFailed": "",
+    "deleteFailed": "",
+    "deleteFileTitle": "",
+    "deleteUnsupported": "",
+    "exportFailed": "Error al exportar",
+    "exportUnsupported": "La exportación no es compatible con este entorno",
+    "favorite": "",
+    "favoriteFailed": "",
+    "fileProperties": {
+      "resolutionDash": "",
+      "template": "",
+      "typeImage": "",
+      "typeVideo": ""
+    },
+    "imageLoadFailed": "",
+    "ipcCallFailed": "",
+    "mediaLoadFailed": "",
+    "moveFailed": "",
+    "moveToRecycleConfirm": "",
+    "moveUnsupported": "",
+    "noCancellableTask": "",
+    "noDefaultExportDir": "No hay carpeta de exportación predeterminada. Configúrela primero en Ajustes",
+    "noWatermarkSelection": "",
+    "permanentDeleteConfirm": "",
+    "permanentDeleteTitle": "",
+    "previewRenderFailed": "",
+    "renameFailed": "",
+    "renameUnsupported": "",
+    "saveAsFailed": "",
+    "saveAsUnsupported": "",
+    "undo": {
+      "failed": "",
+      "favorite": "",
+      "move": "",
+      "moveToRecycle": "",
+      "none": "",
+      "permanentDelete": "",
+      "rename": "",
+      "undone": "",
+      "unfavorite": "",
+      "conflictPrompt": ""
+    },
+    "undoUnsupported": "",
+    "unfavorite": "",
+    "unknownError": "",
+    "watermarkCancelled": "",
+    "watermarkFailed": "",
+    "watermarkNotConfigured": "",
+    "watermarkUnsupported": "",
+    "scanFailed": "",
+    "scanNoGameDir": "",
+    "manualPathHint": "",
+    "manualPathHintMessage": "",
+    "scanCompletedNoGameShots": "Scan finished: no in-game screenshots found. If your screenshot folder was not detected, use \"Scan specific folder\" in the scan menu",
+    "scanFoundButGalleryEmpty": "Scan finished: {{count}} files found, but none are in-game screenshots (launcher images were saved to the \"Cache\" tab). If your screenshot folder was not detected, use \"Scan specific folder\" in the scan menu",
+    "batchDelete": {
+      "allSucceeded": "",
+      "missingFile": "",
+      "partial": ""
+    },
+    "backup": {
+      "restored": ""
+    },
+    "scanInterrupted": "",
+    "imageProcessorCanvasFailed": "",
+    "imageProcessorLoadFailed": "Error al cargar la imagen: {{src}}",
+    "syncEnabled": "Servicio de sincronización activado",
+    "syncDisabled": "Servicio de sincronización desactivado",
+    "gpuDiscreteOn": "GPU dedicada preferida (surte efecto tras reiniciar)",
+    "gpuDiscreteOff": "Cambiado a la selección de GPU del sistema (surte efecto tras reiniciar)",
+    "launchAtLoginOn": "Inicio automático activado",
+    "launchAtLoginOff": "Inicio automático desactivado",
+    "launchAtLoginDevSkipped": "El modo desarrollo no modifica el elemento de inicio del sistema; el ajuste se ha guardado",
+    "launchAtLoginSaveFailed": "No se pudo guardar el ajuste de inicio automático, inténtelo de nuevo"
+  },
+  "video": {
+    "applyEdit": "",
+    "backToDetail": "Volver a detalles",
+    "color": "",
+    "colorDesc": "",
+    "colorNoPreview": "",
+    "confirmExport": "¿Convertir video a formato {{format}}? Re-codificación requerida, toma tiempo.",
+    "confirmLivePhoto": "¿Exportar video como Apple Live Photo (archivos emparejados JPG + MOV)? La codificación toma tiempo, los archivos serán reconocidos como Live Photo en iPhone.",
+    "confirmSpeed": "¿Exportar nuevo video a velocidad {{speed}}x? Duración estimada {{duration}}",
+    "confirmTrim": "¿Exportar rango de recorte {{start}} - {{end}} (duración {{duration}}) como nuevo archivo de video?",
+    "customSpeed": "Velocidad personalizada",
+    "editFailed": "",
+    "editSuccess": "",
+    "editorUnsupported": "",
+    "endLabel": "Fin",
+    "endLtStart": "La hora de fin no puede ser menor o igual que la hora de inicio",
+    "estimatedDuration": "Duración estimada",
+    "exportDesc": "Convertir el video actual a otro formato. La conversión requiere re-codificación, el tiempo depende de la duración del video. GIF pierde audio.",
+    "exportFormats": {
+      "avi": "Sin pérdida pero grande",
+      "gif": "Animado, sin audio",
+      "mov": "Apple QuickTime",
+      "mp4": "Mejor compatibilidad general",
+      "webm": "Adaptado a web, tamaño pequeño"
+    },
+    "exportMode": "Exportar",
+    "exportVideo": "Exportar video",
+    "fastMotionLabel": "4.0x Rápido",
+    "formatConvert": "Formato",
+    "gifWarning": "El formato GIF solo preserva fotogramas del video, el audio se descartará; la resolución y la tasa de fotogramas se reducen para controlar el tamaño del archivo.",
+    "jumpToEnd": "Ir al final",
+    "jumpToStart": "Ir al inicio",
+    "livePhoto": {
+      "button": "Exportar Live Photo",
+      "desc": "Genera archivos emparejados JPG (portada) + MOV (movimiento), reconocibles como Live Photo en iPhone.",
+      "limitation": "Limitación conocida: JPG no incluye Apple MakerNote ContentIdentifier; la sincronización de iCloud puede perder el emparejamiento, la importación local funciona normalmente.",
+      "title": "Exportar como Live Photo"
+    },
+    "notes": {
+      "noModifyOriginal": "La exportación genera nuevos archivos, el video original no se modifica",
+      "reencode": "El ajuste de velocidad requiere re-codificación, toma más tiempo",
+      "streamCopy": "El recorte usa copia de flujo (mismo códec), rápido",
+      "supportedFormats": "Soporta mp4/mov/avi/mkv/webm/wmv"
+    },
+    "notesTitle": "Notas",
+    "originalFormat": "Formato original",
+    "originalSpeedLabel": "1.0x Original",
+    "outputDuration": "Duración de salida",
+    "playPause": "Reproducir/Pausar",
+    "previewSpeed": "Velocidad de vista previa",
+    "processing": "Procesando...",
+    "readMetadataFailed": "Error al leer metadatos del video",
+    "resetColor": "",
+    "selectDirAndExport": "Seleccionar directorio y exportar",
+    "selectedRange": "Rango seleccionado",
+    "setToCurrent": "Establecer en posición actual",
+    "slowMotionLabel": "0.25x Lento",
+    "speed": "Velocidad",
+    "speedChange": "Cambio de velocidad",
+    "speedDesc": "Seleccionar velocidad objetivo (0.25x - 4.0x). El ajuste de velocidad requiere re-codificación, toma más tiempo. La vista previa muestra el efecto en tiempo real.",
+    "speedFast": "Rápido {{n}}x",
+    "speedOriginal": "Original",
+    "speedSlow": "Lento {{n}}x",
+    "startGtEnd": "La hora de inicio no puede ser mayor o igual que la hora de fin",
+    "startLabel": "Inicio",
+    "targetFormat": "Formato objetivo",
+    "trim": "Recortar",
+    "trimDesc": "Arrastre los deslizadores o haga clic en botones durante la reproducción para ajustar el inicio/fin. El recorte produce un nuevo archivo sin modificar el video original.",
+    "trimmedDuration": "Duración recortada",
+    "unknown": "Desconocido",
+    "unknownCodec": "Códec desconocido",
+    "watermark": "",
+    "watermarkDesc": ""
+  },
+  "enums": {
+    "aperture": {
+      "1": "",
+      "2": "",
+      "3": "",
+      "4": "",
+      "5": "",
+      "6": "",
+      "7": "",
+      "8": "",
+      "9": "",
+      "10": "",
+      "11": "",
+      "12": "",
+      "13": "",
+      "14": "",
+      "15": "",
+      "neg1": ""
+    },
+    "clothState": {
+      "0": "",
+      "1": "",
+      "2": "",
+      "3": "",
+      "4": "",
+      "5": "",
+      "9": ""
+    },
+    "clothType": {
+      "0": "",
+      "10": "",
+      "20": "",
+      "30": "",
+      "41": "",
+      "50": "",
+      "60": "",
+      "71": "",
+      "72": "",
+      "73": "",
+      "74": "",
+      "75": "",
+      "76": "",
+      "77": "",
+      "78": "",
+      "79": "",
+      "80": "",
+      "81": "",
+      "82": "",
+      "83": "",
+      "84": "",
+      "85": "",
+      "86": "",
+      "90": "",
+      "92": "",
+      "93": "",
+      "94": "",
+      "95": "",
+      "96": "",
+      "97": "",
+      "unknown": ""
+    },
+    "colorPalette": {
+      "0": "",
+      "1": "",
+      "2": "",
+      "3": "",
+      "4": "",
+      "5": "",
+      "6": "",
+      "7": "",
+      "8": "",
+      "9": "",
+      "10": "",
+      "11": "",
+      "12": "",
+      "13": "",
+      "14": "",
+      "15": "",
+      "16": "",
+      "17": "",
+      "18": ""
+    },
+    "colorSwatch": {
+      "0": "",
+      "1": "",
+      "2": "",
+      "3": "",
+      "4": "",
+      "5": "",
+      "6": "",
+      "7": "",
+      "8": ""
+    },
+    "eurekaAttachment": {
+      "0": "",
+      "1": "",
+      "2": "",
+      "3": ""
+    },
+    "eurekaColor": {
+      "0": "",
+      "1": "",
+      "2": "",
+      "3": "",
+      "4": "",
+      "5": "",
+      "6": "",
+      "7": "",
+      "8": "",
+      "9": ""
+    },
+    "expedition": {
+      "101020301": "",
+      "101020302": "",
+      "101020303": "",
+      "101020304": "",
+      "101020305": "",
+      "101020306": "",
+      "101020307": "",
+      "101020308": ""
+    },
+    "filter": {
+      "Fresh_001": "",
+      "Fresh_002": "",
+      "Fresh_003": "",
+      "Fresh_004": "",
+      "Fresh_005": "",
+      "None": "",
+      "Vibe_001": "",
+      "Vibe_002": "",
+      "Vibe_003": "",
+      "Vibe_004": "",
+      "Vibe_005": "",
+      "Vibe_009": "",
+      "Weather_001": "",
+      "Weather_002": "",
+      "Weather_003": "",
+      "Weather_004": ""
+    },
+    "framedMoment": {
+      "0": ""
+    },
+    "interactive": {
+      "206001": "",
+      "261003": "",
+      "42031201": "",
+      "42031202": "",
+      "42031203": ""
+    },
+    "light": {
+      "DirectionLight_B": "",
+      "DirectionLight_L": "",
+      "DirectionLight_R": "",
+      "DirectionLight_T": "",
+      "HueEdgeLight_001_L": "",
+      "HueEdgeLight_001_R": "",
+      "HueEdgeLight_002_L": "",
+      "HueEdgeLight_002_R": "",
+      "HueEdgeLight_003_L": "",
+      "HueEdgeLight_003_R": "",
+      "HueEdgeLight_004_L": "",
+      "HueEdgeLight_004_R": "",
+      "None": "",
+      "VibeLight_001": "",
+      "VibeLight_002": "",
+      "VibeLight_003": "",
+      "VibeLight_004": ""
+    },
+    "poseId": {
+      "0": ""
+    },
+    "puzzle": {
+      "30": "",
+      "31": "",
+      "neg1": ""
+    },
+    "weather": {
+      "0": "",
+      "2": "",
+      "4": "",
+      "7": "",
+      "neg1": ""
+    },
+    "photoMode": {
+      "0": "Foto normal",
+      "1": "Momento capturado",
+      "2": "Foto en pareja",
+      "3": "Captura de pantalla"
+    },
+    "windIntensity": {
+      "0": "Sin viento",
+      "1": "Viento suave",
+      "2": "Viento moderado",
+      "3": "Viento fuerte",
+      "4": "Viento muy fuerte",
+      "neg1": "Desconocido"
+    },
+    "windDirection": {
+      "0": "Este",
+      "1": "Sur",
+      "2": "Oeste",
+      "3": "Norte",
+      "4": "Sureste",
+      "5": "Suroeste",
+      "6": "Noreste",
+      "7": "Noroeste",
+      "8": "Ninguno",
+      "neg1": "Desconocido"
+    }
+  },
+  "filter": {
+    "applyPresetAria": "",
+    "category": {
+      "all": "",
+      "artistic": "",
+      "cinematic": "",
+      "custom": "",
+      "natural": "",
+      "vintage": ""
+    },
+    "preset": {
+      "natural-1": "",
+      "natural-2": "",
+      "natural-3": "",
+      "natural-4": "",
+      "natural-5": "",
+      "vintage-1": "",
+      "vintage-2": "",
+      "vintage-3": "",
+      "vintage-4": "",
+      "vintage-5": "",
+      "artistic-1": "",
+      "artistic-2": "",
+      "artistic-3": "",
+      "artistic-4": "",
+      "artistic-5": "",
+      "cinematic-1": "",
+      "cinematic-2": "",
+      "cinematic-3": "",
+      "cinematic-4": "",
+      "cinematic-5": ""
+    },
+    "deleteCustomAria": "",
+    "exportAria": "",
+    "exportJson": "",
+    "generatingPreview": "",
+    "importAria": "",
+    "importJson": "",
+    "intensity": "",
+    "namePlaceholder": "",
+    "save": "",
+    "saveCurrentAria": "",
+    "saving": ""
+  },
+  "locations": {
+    "Miraland": "",
+    "HeartcraftKingdom": "",
+    "Wishfield": "",
+    "MemorialMountains": "",
+    "OldFlorawishMemorial": "",
+    "StylistGuildMemorial": "",
+    "Florawish": "",
+    "DreamwovenRuins": "",
+    "FortuneFalls": "",
+    "GreatWishtreeSquare": "",
+    "LakesideDistrict": "",
+    "OutskirtsForest": "",
+    "BreezyMeadow": "",
+    "AbandonedFanaticWisherCamp": "",
+    "BreezyMeadowActivityArea": "",
+    "BugSongHills": "",
+    "CiciaHighlands": "",
+    "HeartcraftKingdomOutpost": "",
+    "LakesideHill": "",
+    "MeadowWharf": "",
+    "QueenPalaceRuins": "",
+    "RelicHill": "",
+    "SleepyFishHills": "",
+    "SwanGazebo": "",
+    "Stoneville": "",
+    "DyeWorkshop": "",
+    "FlowerFieldsResidence": "",
+    "RockfallValley": "",
+    "StonevilleMarket": "",
+    "AbandonedDistrict": "",
+    "ChooChooStation": "",
+    "GoldenFields": "",
+    "MarketOfMirth": "",
+    "Prosperville": "",
+    "RippleEstate": "",
+    "StellarFishingGround": "",
+    "Stonecrown": "",
+    "WindriderMill": "",
+    "WishingWoods": "",
+    "BrookwoodForest": "",
+    "CavernOfWishes": "",
+    "FallenWishHighlands": "",
+    "GrandTreeValley": "",
+    "SacredMountains": "",
+    "ValleyOfBlossoms": "",
+    "FireworkIsles": "",
+    "ClearheartLake": "",
+    "CrescentMoonRuins": "",
+    "FlamingForest": "",
+    "RelicIsles": "",
+    "SongbreezeHighland": "",
+    "SparkheartIsland": "",
+    "SerenityIsland": "",
+    "OldRuins": "",
+    "Soakville": "",
+    "SoakvilleOutskirts": "",
+    "Steamville": "",
+    "DanqingIsland": "",
+    "BackMountain": "",
+    "BambooGrove": "",
+    "Inkville": "",
+    "InkwashStream": "",
+    "LoongPagoda": "",
+    "LoongPeak": "",
+    "ReedblossomShore": "",
+    "DanqingRealm": "",
+    "GreenBambooGrove": "",
+    "InkPool": "",
+    "InkshorePlain": "",
+    "WildfieldWaterside": "",
+    "TerraAlliance": "",
+    "Itzaland": "",
+    "ItzalandCanyon": "",
+    "ElderwoodForest": "",
+    "BehemothObservationSite": "",
+    "Coliseum": "",
+    "ElderwoodShade": "",
+    "ElderwoodWharf": "",
+    "ForestOfSlumber": "",
+    "ForgottenStreet": "",
+    "GiantVineForest": "",
+    "LeafRiver": "",
+    "MothershroomWoods": "",
+    "ParkyaCraterLake": "",
+    "Pottsville": "",
+    "RockvilleRuins": "",
+    "ShellIsland": "",
+    "Shroomville": "",
+    "SnailRanch": "",
+    "SpiraWaterfall": "",
+    "TitanGraveyard": "",
+    "TitansOutpostRuins": "",
+    "Spira": "",
+    "Spira1F": "",
+    "Spira2F": "",
+    "Spira3F": "",
+    "SpiraShelldome": "",
+    "Boneyard": "",
+    "BluePools": "",
+    "Cultivarium": "",
+    "DragonRuins": "",
+    "DragonrestFlowerfield": "",
+    "GlimmeringLake": "",
+    "GreatLumieville": "",
+    "HealingGround": "",
+    "HollowbreathPassage": "",
+    "LonestoneShore": "",
+    "SoulSpring": "",
+    "WanxiangRealm": "",
+    "CaiYeMarket": "",
+    "CaiYeOutskirts": "",
+    "DazzlebloomMeadow": "",
+    "DeepValleySpring": "",
+    "JiuhuaPavilion": "",
+    "JiuhuaPenitentiary": "",
+    "ValleyPath": "",
+    "WhereWoodEchoes": "",
+    "EmpireOfLight": "",
+    "StarhailFederation": "",
+    "LinlangEmpire": "",
+    "TwinmoonKingdom": "",
+    "WhalePort": "",
+    "Umbraso": "",
+    "SeaOfStars": "",
+    "Crystalvale": "",
+    "DreamStarIsles": "",
+    "Starshore": "",
+    "UnboundWharf": "",
+    "Home": "",
+    "DockArea": ""
+  },
+  "sceneCategory": {
+    "collage": "",
+    "other": "",
+    "screenshot": "",
+    "thumbnail": "",
+    "travelJournal": "",
+    "worldTour": ""
+  },
+  "sceneTime": {
+    "dawn": "",
+    "dawnDesc": "",
+    "day": "",
+    "dayDesc": "",
+    "dusk": "",
+    "duskDesc": "",
+    "night": "",
+    "nightDesc": "",
+    "unknown": "",
+    "unknownDesc": ""
+  },
+  "faultTypes": {
+    "uncaughtException": "",
+    "unhandledRejection": "",
+    "rendererCrash": "",
+    "rendererError": "",
+    "ipcError": "",
+    "manual": "",
+    "rendererComponent": "",
+    "rendererPromise": "",
+    "rendererResource": "",
+    "exitDiagnosis": "",
+    "workerCrash": "",
+    "workerRestart": "",
+    "databaseCorruption": "",
+    "databaseRestore": "",
+    "indexingTimeout": "",
+    "renderer-not-ready": "",
+    "schedulerStuckPaused": "",
+    "navigation-blocked": ""
+  },
+  "lut": {
+    "builtin": {
+      "identity": "",
+      "tealOrange": "",
+      "warmVintage": "",
+      "coolDrama": "",
+      "highContrast": ""
+    },
+    "log": {
+      "persistFailed": ""
+    }
+  },
+  "watermark": {
+    "blendMode": {
+      "multiply": "",
+      "normal": "",
+      "overlay": "",
+      "screen": "",
+      "softLight": ""
+    },
+    "bold": "",
+    "boldOff": "",
+    "color": "",
+    "deleteTemplateAria": "",
+    "deleteText": "",
+    "font": "",
+    "fontMicrosoftYaHei": "",
+    "fontMonospace": "",
+    "fontSansSerif": "",
+    "fontSerif": "",
+    "height": "",
+    "horizontalSpacing": "",
+    "imageMode": "",
+    "imagePreviewAlt": "",
+    "imageSelectButton": "",
+    "imageSelectPlaceholder": "",
+    "imageWatermark": "",
+    "italic": "",
+    "italicOff": "",
+    "margin": "",
+    "opacity": "",
+    "pluginTemplateImage": "",
+    "pluginTemplateText": "",
+    "pluginTemplates": "",
+    "position": "",
+    "positionBottomCenter": "",
+    "positionBottomLeft": "",
+    "positionBottomRight": "",
+    "positionCenter": "",
+    "positionCenterLeft": "",
+    "positionCenterRight": "",
+    "positionTopCenter": "",
+    "positionTopLeft": "",
+    "positionTopRight": "",
+    "presetAria": "",
+    "presets": "",
+    "rotation": "",
+    "saveTemplateAria": "",
+    "size": "",
+    "stylePresetCopyright": "",
+    "stylePresetCopyrightDesc": "",
+    "stylePresetDateLabel": "",
+    "stylePresetDateLabelDesc": "",
+    "stylePresetPolaroid": "",
+    "stylePresetPolaroidDesc": "",
+    "stylePresetSignature": "",
+    "stylePresetSignatureDesc": "",
+    "templateNamePlaceholder": "",
+    "templates": "",
+    "text": "",
+    "textMode": "",
+    "textPlaceholder": "",
+    "tileMode": "",
+    "underline": "",
+    "underlineOff": "",
+    "verticalSpacing": "",
+    "width": "",
+    "log": {
+      "saveTemplateFailed": "",
+      "deleteTemplateFailed": ""
+    }
+  },
+  "camera": {
+    "aperture": "",
+    "bloomIntensity": "",
+    "bloomThreshold": "",
+    "brightness": "",
+    "cameraInfo": "",
+    "cameraLoc": "",
+    "cameraPitch": "",
+    "cameraYaw": "",
+    "comparison": "",
+    "contrast": "",
+    "copyCode": "",
+    "empty": "",
+    "errorPrefix": "",
+    "exposure": "",
+    "filter": "",
+    "framedMoment": "",
+    "highlights": "",
+    "hidden": "",
+    "light": "",
+    "loading": "",
+    "momoHidden": "",
+    "nikkiPoseAction": "Pose de Nikki",
+    "playingPercent": "Progreso de la pose",
+    "momoPose": "Pose de Momo",
+    "momoPoseTime": "Progreso de la pose de Momo",
+    "momoAdjust": "Ajuste de posición de Momo (Izquierda/Adelante/Altura)",
+    "momoRotate": "Girar a Momo",
+    "autoGroundSnap": "Ajuste automático al suelo",
+    "floatingEffect": "Efecto de flotación",
+    "poseWithNikki": "Pose con Nikki",
+    "notHidden": "",
+    "optic": "",
+    "pose": "",
+    "rawParams": "",
+    "scene": "",
+    "sectionAdjust": "",
+    "shadows": "",
+    "softIntensity": "",
+    "unknown": "",
+    "vibrance": "",
+    "yes": "",
+    "no": "",
+    "saturation": "",
+    "zoom": "",
+    "focalLength": "",
+    "lensRotation": "",
+    "portraitMode": "",
+    "copyHeader": "",
+    "copyEnvHeader": "",
+    "copyErrorHeader": "",
+    "copyFaultId": "",
+    "copyTime": "",
+    "copyType": "",
+    "copySummary": "",
+    "copyAppVersion": "",
+    "copyElectron": "",
+    "copyNode": "",
+    "copyPlatform": "",
+    "copyPidUptime": ""
+  },
+  "batch": {
+    "actions": {
+      "ariaLabel": "",
+      "categorize": "",
+      "clearSelection": "",
+      "delete": "",
+      "export": "Exportar",
+      "exportSelectDir": "Exportar a una carpeta elegida",
+      "exportToDefault": "Exportar a la predeterminada",
+      "exportToDefaultHint": "Exportar con un clic a la carpeta predeterminada (renombrado automático según la regla de nombres)",
+      "invertSelection": "",
+      "move": "",
+      "rename": "",
+      "renameAria": "",
+      "renameHint": "",
+      "selectedCount": "",
+      "share": "",
+      "shareClipboardTitle": "",
+      "transferToProfile": "",
+      "transferToProfileHint": "",
+      "watermark": "",
+      "wifiShare": "",
+      "wifiShareHint": "",
+      "selectAll": "",
+      "deselectAll": ""
+    },
+    "rename": {
+      "cancel": "",
+      "confirmButton": "",
+      "description": "",
+      "emptyError": "",
+      "examplePlaceholder": "",
+      "invalidError": "",
+      "moreFiles": "",
+      "previewLabel": "",
+      "previewError": "",
+      "templateLabel": "",
+      "title": "",
+      "varClickHint": "",
+      "varDate": "",
+      "varDateDesc": "",
+      "varOriginal": "",
+      "varOriginalDesc": "",
+      "varOutfit": "",
+      "varOutfitDesc": "",
+      "varScene": "",
+      "varSceneDesc": "",
+      "varSeq": "",
+      "varSeqDesc": "",
+      "varTime": "",
+      "varTimeDesc": ""
+    }
+  },
+  "galleryPage": {
+    "cleanupCorruptedConfirm": "",
+    "cleanupCorruptedCount": "",
+    "cleanupCorruptedFailed": "",
+    "cleanupCorruptedTitle": "",
+    "emptySubtitle": "",
+    "emptySubtitleScanned": "Scan finished, but no in-game screenshots were found. Try \"Scan specific folder\" in the scan menu, or check the \"Cache\" tab for launcher images",
+    "emptyTitle": "",
+    "batchDeleteConfirm": "",
+    "batchDeleteTitle": "",
+    "confirmCancel": "",
+    "confirmOK": "",
+    "openLocationFailed": "",
+    "noPlayableMedia": "",
+    "selectShareFirst": "",
+    "selectShareFilesFirst": "",
+    "shareUnavailable": "",
+    "showDuplicates": "",
+    "showDuplicatesChecked": "",
+    "showDuplicatesOff": "",
+    "showDuplicatesOn": "",
+    "smartGroup": "",
+    "smartGroupToggle": ""
+  },
+  "diagnostics": {
+    "logs": {
+      "clearAllHint": "",
+      "copyAppVersion": "",
+      "copyElectron": "",
+      "copyEnvInfoTitle": "",
+      "copyErrorDetailTitle": "",
+      "copyFaultId": "",
+      "copyNode": "",
+      "copyPid": "",
+      "copyPlatform": "",
+      "copySummary": "",
+      "copyTime": "",
+      "copyType": "",
+      "exportAllHint": "",
+      "refreshAria": "",
+      "refreshHint": "",
+      "sampleId": "",
+      "unknown": "",
+      "loadFailed": "",
+      "loadCrashesFailed": ""
+    },
+    "crash": {
+      "clearAllHint": "",
+      "refreshAria": "",
+      "refreshHint": "",
+      "processType": {
+        "main": "",
+        "renderer": "",
+        "gpu": "",
+        "utility": "",
+        "plugin": "",
+        "unknown": ""
+      }
+    },
+    "scan": {
+      "title": "Diagnóstico de escaneo",
+      "legendOk": "Éxito",
+      "legendPathMissing": "Ruta inexistente",
+      "legendPermission": "Permisos insuficientes",
+      "legendEmpty": "Directorio vacío",
+      "legendInfo": "Info",
+      "emptyHint": "Tras ejecutar un escaneo, aquí se mostrará la línea de tiempo de diagnóstico completa desde \"Inicio del escaneo\" hasta \"Escaneo de archivos\".",
+      "autoRefresh": "Actualización automática",
+      "refresh": "Actualizar",
+      "copy": "Copiar",
+      "clear": "Limpiar",
+      "export": "Exportar registro de diagnóstico",
+      "exportAll": "Exportar todos los registros (zip)",
+      "exportedTo": "Exportado a {{path}}",
+      "exportFailed": "Error de exportación: {{reason}}",
+      "errorCodeHint": "Los códigos E001–E005 corresponden a ubicación fallida/subdirectorio inexistente/permisos insuficientes/sin UID/error de lectura. Los registros exportados pueden adjuntarse al ticket"
+    },
+    "gpu": {
+      "refreshAria": "Actualizar estado de GPU"
+    }
+  },
+  "errorFallback": {
+    "componentStack": "",
+    "copied": "",
+    "copyError": "",
+    "errorMessage": "",
+    "errorStack": "",
+    "hideDetail": "",
+    "openLogDir": "",
+    "reload": "",
+    "showDetail": "",
+    "subtitle": "",
+    "title": "",
+    "routeTitle": "",
+    "routeRetry": "",
+    "zoneTitle": "",
+    "zoneRetry": "",
+    "zoneDegraded": "",
+    "ipcFailed": ""
+  },
+  "infoPanel": {
+    "copied": "",
+    "copyAriaLabel": "",
+    "copyDefault": "",
+    "copyTitle": "",
+    "emptyDefault": "",
+    "errorPrefixDefault": "",
+    "loadingDefault": "",
+    "paramNotContained": "Este archivo no contiene el parámetro solicitado"
+  },
+  "taskProgress": {
+    "calculating": "",
+    "cancel": "",
+    "phase": {
+      "cancelled": "",
+      "done": "",
+      "error": "",
+      "finalizing": "",
+      "preparing": "",
+      "processing": ""
+    },
+    "remaining": ""
+  },
+  "albumTypes": {
+    "screenshot": "",
+    "nikkiphotos_highquality": "",
+    "nikkiphotos_lowquality": "",
+    "videos": "",
+    "magazinephotos": "",
+    "clockinphoto": "",
+    "cloudphotos": "",
+    "cloudphotos_lowquality": "",
+    "collage": "",
+    "highquality": "",
+    "lowquality": "",
+    "collagephoto": "",
+    "customavatar": "",
+    "customcard": "",
+    "customhomeboardphoto": "",
+    "hometemplate": "",
+    "plantdyeing": "",
+    "diy": "",
+    "xsdkqrcode": "",
+    "mallpic": "",
+    "video": "",
+    "movies": "",
+    "profilephoto": "",
+    "posephoto": "",
+    "groupphoto": "",
+    "storyphoto": "",
+    "landscapephoto": "",
+    "selfiephoto": "",
+    "autophoto": "",
+    "photostudio": "",
+    "photoframe": "",
+    "adventurephoto": "",
+    "diaryphoto": "",
+    "activityphoto": "",
+    "eventphoto": "",
+    "festivalphoto": "",
+    "missionphoto": "",
+    "videoclip": "",
+    "custom": "",
+    "unknown": ""
+  },
+  "main": {
+    "dialog": {
+      "instanceRunning": {
+        "title": "",
+        "message": "",
+        "detail": "",
+        "cleanupButton": "",
+        "manualButton": "",
+        "exitButton": ""
+      },
+      "cleanupFailed": {
+        "title": "",
+        "message": "",
+        "detail": "",
+        "openTaskManager": ""
+      },
+      "startupFailed": {
+        "title": "",
+        "message": "",
+        "detail": "",
+        "openLogDir": ""
+      },
+      "validation": {
+        "messageRequired": ""
+      },
+      "defaultOk": ""
+    },
+    "error": {
+      "mainWindowNotInit": "",
+      "updaterNotInit": "El actualizador automático no está inicializado (se omite de forma predeterminada en versiones de desarrollo)",
+      "updateInstallerNotReady": "El instalador de actualización no está listo. Vuelve a descargar la actualización.",
+      "databaseNotInit": ""
+    },
+    "favorites": {
+      "alreadyExists": "",
+      "notFound": ""
+    },
+    "editor": {
+      "dialog": {
+        "filterPresetName": ""
+      },
+      "error": {
+        "userCanceledSave": "",
+        "userCanceledSelect": "",
+        "userCanceledExportDir": "",
+        "jsonParseFailed": "",
+        "presetFormatInvalid": "",
+        "onlyIndexedPath": "",
+        "emptyImageData": ""
+      },
+      "validation": {
+        "nameRequired": "",
+        "nameMaxLength": "",
+        "categoryRequired": "",
+        "categoryMaxLength": "",
+        "dataUrlRequired": "",
+        "dataUrlMaxLength": "",
+        "fileNameInvalid": ""
+      },
+      "log": {
+        "cleanupSnapshotsDone": "",
+        "cleanupSnapshotsFailed": "",
+        "backupSizeMismatch": "",
+        "backupFailed": "",
+        "backupSizeChanged": "",
+        "restoredFromBackup": "",
+        "restoreFailed": "",
+        "recordHistoryFailed": "",
+        "directWriteNoReencode": "",
+        "transcode": ""
+      }
+    },
+    "plugin": {
+      "error": {
+        "notFound": "",
+        "filePathInvalid": "",
+        "filePathsInvalid": "",
+        "targetDirInvalid": "",
+        "fileNameInvalid": "",
+        "sqlInvalid": "",
+        "selectOnly": "",
+        "tableNotInWhitelist": "",
+        "configInvalid": "",
+        "taskIdInvalid": "",
+        "currentTotalInvalid": "",
+        "notInitialized": "",
+        "noSpecifiers": ""
+      },
+      "dialog": {
+        "installConfirmTitle": "",
+        "installConfirmMessage": "",
+        "installConfirmDetail": "",
+        "install": ""
+      }
+    },
+    "media": {
+      "dialog": {
+        "cancel": "",
+        "confirmDelete": "",
+        "confirmEmpty": "",
+        "permanentDeleteTitle": "",
+        "permanentDeleteMessage": "",
+        "permanentDeleteDetail": "",
+        "emptyRecycleBinTitle": "",
+        "emptyRecycleBinMessage": ""
+      },
+      "error": {
+        "userCanceled": "",
+        "missingNotFound": "",
+        "corruptedNotFound": ""
+      },
+      "message": {
+        "softDeleted": "",
+        "restored": "",
+        "permanentDeleted": "",
+        "permanentDeletePartial": "",
+        "recycleBinEmpty": "",
+        "recycleBinEmptied": "",
+        "cleanedMissing": "",
+        "missingRemoved": "",
+        "cleanedCorrupted": "",
+        "corruptedRemoved": "",
+        "nothingToAnalyze": "",
+        "sceneTimeAnalyzed": "",
+        "permanentDeletePartialForce": ""
+      },
+      "log": {
+        "recycleBinMoveFailed": "",
+        "recycleBinMoveOmitted": "",
+        "recycleBinRemoveFailed": ""
+      },
+      "validation": {
+        "tagsMax": "",
+        "notesMaxLength": "",
+        "outfitMaxLength": ""
+      }
+    },
+    "validator": {
+      "pathRequired": "",
+      "pathMaxLength": "",
+      "pathArrayRequired": "La matriz de rutas no puede estar vacía",
+      "pathArrayMaxLength": "",
+      "mediaIdPositive": "",
+      "mediaIdsRequired": "",
+      "mediaIdsMaxLength": "",
+      "ratingRange": "",
+      "idPositive": "",
+      "stringRequired": "",
+      "stringMaxLength": "",
+      "stringControlChars": "",
+      "uidRequired": "",
+      "uidMaxLength": "",
+      "uidAlphanumeric": "",
+      "urlRequired": "",
+      "urlMaxLength": "",
+      "urlInvalid": "",
+      "urlHttpOnly": "",
+      "backupFilenameInvalid": "",
+      "limitBytesPositive": "",
+      "pathNotAllowed": "Path is not in the whitelist, {{op}} operation is forbidden",
+      "opWrite": "write",
+      "opRead": "read",
+      "paramValidationFailed": "",
+      "log": {
+        "handlerUncaught": ""
+      },
+      "arrayStringRequired": "",
+      "ipcPathArrayMaxLength": "",
+      "pathStringLength": "",
+      "pathMustAbsolute": "",
+      "numberFinite": "",
+      "numberRange": "",
+      "intRequired": "",
+      "stringTypeRequired": "",
+      "stringLengthRange": "",
+      "mediaIdsArrayRequired": "",
+      "mediaIdsNotEmpty": "",
+      "tagNameStringRequired": "",
+      "tagNameLength": "",
+      "tagNameControlChars": "",
+      "urlLength": "",
+      "protocolNotAllowed": "",
+      "urlInvalidLiteral": "",
+      "presetObjectRequired": "",
+      "presetNameRequired": "",
+      "presetCategoryRequired": "",
+      "presetParamsRequired": ""
+    },
+    "db": {
+      "recovery": {
+        "openFailed": "",
+        "integrityCheckFailed": "",
+        "dbHandleNull": "",
+        "reopenFailed": ""
+      },
+      "log": {
+        "lockRetrySucceeded": "",
+        "openFailedTryingBackup": "",
+        "autoRecoveryFailed": "",
+        "autoVacuumFailed": "",
+        "pragmaOptimizeFailed": "",
+        "integrityCheckFault": "",
+        "writeCleanExitMarkerFailed": "",
+        "closeCorruptedFailed": "",
+        "restoreFailedReverted": "",
+        "reopenAfterRestoreFailFailed": "",
+        "reopenAfterRestoreFailed": "",
+        "autoRestored": "",
+        "corruptDbRenamed": "",
+        "corruptDbCopied": "",
+        "corruptDbBackupFailed": "",
+        "recoveryListenerFailed": "",
+        "preMigrationBackupCreated": "",
+        "preMigrationBackupFailed": "",
+        "migrationFailedTxRolledBack": "",
+        "migrationFailedNoBackup": "",
+        "operationHistoryCleanupFailed": "",
+        "indexExistsIgnored": "",
+        "v3IndexExistsIgnored": "",
+        "fts5Unavailable": "",
+        "v3MigrationDone": "",
+        "v3MigrationFailed": "",
+        "backfillApplied": "",
+        "backfillFailed": "",
+        "systemCategoryKeyMigrationFailed": "",
+        "sceneCategoryMigrated": "",
+        "sceneCategoryMigrationFailed": "",
+        "settingTypeMismatch": "",
+        "exitOptimizeFailed": "",
+        "walCheckpointFailed": "",
+        "importRootsGalleryFailed": "",
+        "importRootsCacheFailed": "",
+        "fts5QueryFallback": ""
+      },
+      "error": {
+        "lockedByOtherProgram": "",
+        "openFailedAfterRecovery": "",
+        "initFailedNullHandle": "",
+        "migrationFailedRolledBack": "",
+        "migrationRolledBackToBackup": "",
+        "rollbackToBackupFailed": "",
+        "indexCreationFailed": "",
+        "v3IndexCreationFailed": "",
+        "addColumnFailed": "",
+        "abiIncompatible": "",
+        "permissionDenied": "",
+        "diskFull": "",
+        "databaseCorrupted": "",
+        "unknown": ""
+      }
+    },
+    "file": {
+      "action": {
+        "copy": "",
+        "move": "",
+        "rename": "",
+        "export": "Exportar"
+      },
+      "error": {
+        "busy": "",
+        "permission": "",
+        "generic": "",
+        "invalidChars": "",
+        "pathReference": "",
+        "invalidSeparator": "",
+        "targetExists": "",
+        "invalidName": "",
+        "fileTooLarge": "",
+        "noOutputDir": "",
+        "noDefaultExportDir": "No hay carpeta de exportación predeterminada. Configúrela primero en Ajustes",
+        "noFilesToExport": "No se han seleccionado archivos para exportar"
+      },
+      "message": {
+        "movedToRecycleBin": "",
+        "deleteFailed": "",
+        "copied": "",
+        "moved": "",
+        "renameSuccess": "",
+        "batchRenameAllSuccess": "",
+        "batchRenamePartial": "",
+        "exported": "{{count}} archivos exportados",
+        "exportedWithFailures": "Exportación parcial: {{success}} correctos, {{failed}} fallidos",
+        "saveAsSuccess": "",
+        "saveAsFailed": "",
+        "deletePermanentPartial": "",
+        "deletedPermanent": "",
+        "saveSuccess": "",
+        "saveFailed": "",
+        "notDirectory": "",
+        "cannotAccessDir": "",
+        "insufficientDiskSpace": "",
+        "targetExists": "",
+        "importComplete": "",
+        "editedImageFileName": ""
+      },
+      "log": {
+        "exifReadFailed": "",
+        "dbSyncFailed": "",
+        "pendingRenamesRecordFailed": "",
+        "exportMetadataFallback": "",
+        "exportItemFailed": "[File] Error al exportar un archivo:"
+      },
+      "validation": {
+        "operationsRequired": "",
+        "operationsMax": ""
+      },
+      "dialog": {
+        "permanentDeleteTitle": "",
+        "permanentDeleteMessage": "",
+        "permanentDeleteDetail": ""
+      }
+    },
+    "gameEvents": {
+      "versionDescription": ""
+    },
+    "decryption": {
+      "error": {
+        "abiMismatch": "",
+        "step1Failed": "",
+        "cameraParamsNotFound": "",
+        "step3Failed": "",
+        "cameraParamsInvalid": "",
+        "fileTooLarge": "",
+        "fileUnreadable": "",
+        "uidMissing": "",
+        "cameraKeyFailed": "",
+        "unknown": "",
+        "encryptFailed": "",
+        "invalidClothDiyCode": "",
+        "networkDecodeFailed": "",
+        "networkTimeout": "Tiempo de espera de decodificación de red agotado (degradado; otros campos disponibles)",
+        "networkUnavailable": "Decodificación por red no disponible (puede requerir Internet)",
+        "invalidHomeBuildCode": "",
+        "ffiNotInit": "",
+        "findNoEndFlagHint": "",
+        "uidRequired": "",
+        "dllNotInit": "",
+        "initSendFailed": "",
+        "workerReadyTimeout": "",
+        "workerStartFailed": "",
+        "decodeTimeout": "",
+        "autoRestarted": "",
+        "workerDisposed": ""
+      },
+      "log": {
+        "mapHint": "",
+        "noCameraParams": "",
+        "unexpectedError": "",
+        "dllResolveFailed": "",
+        "initSendFailed": "",
+        "readyTimeout": "",
+        "decodeTimeout": "",
+        "requestSendFailed": "",
+        "restartExhausted": "",
+        "restarting": "",
+        "restarted": "",
+        "restartFailed": "",
+        "crashListenerFailed": ""
+      }
+    },
+    "lifecycle": {
+      "log": {
+        "crashReporterStarted": "",
+        "crashReporterFailed": "",
+        "backupInitFailed": "",
+        "themeCleanupFailed": "",
+        "selfCheckFailed": "",
+        "unknownReason": "",
+        "crashCleanFailed": "",
+        "forceExitReasonWal": "",
+        "forceExitReasonDefault": "",
+        "startupFailed": ""
+      }
+    },
+    "autoUpdate": {
+      "log": {
+        "devSkip": "",
+        "updateError": "",
+        "initialized": "",
+        "checkFailed": "",
+        "downloadFailed": ""
+      }
+    },
+    "log": {
+      "dialog": {
+        "filterZipName": ""
+      },
+      "error": {
+        "listFaultsFailed": "",
+        "getFaultDetailFailed": "",
+        "getStatsFailed": "",
+        "userCanceledSave": "",
+        "clearFailed": "",
+        "reportRendererFailed": ""
+      },
+      "log": {
+        "listFaultsFailed": "",
+        "getFaultDetailFailed": "",
+        "clearedAll": "",
+        "reportRendererFailed": ""
+      }
+    },
+    "cleanup": {
+      "log": {
+        "exitDiagnosisSummary": ""
+      }
+    },
+    "gpu": {
+      "log": {
+        "processCrashFallback": ""
+      }
+    },
+    "rendererBridge": {
+      "log": {
+        "sendFailed": ""
+      }
+    },
+    "rendererProtocol": {
+      "error": {
+        "calledBeforeReady": ""
+      }
+    },
+    "setDir": {
+      "message": {
+        "resetToDefault": "",
+        "unified": "",
+        "unifiedReset": ""
+      },
+      "error": {
+        "resetFailed": ""
+      }
+    },
+    "disk": {
+      "error": {
+        "insufficient": ""
+      },
+      "keyword": {
+        "insufficient": ""
+      }
+    },
+    "fileUtils": {
+      "error": {
+        "invalidDataUrl": ""
+      }
+    },
+    "backup": {
+      "log": {
+        "createIpcFailed": "",
+        "listFailed": "",
+        "restoreIpcFailed": "",
+        "startupAutoBackupFailed": "",
+        "skipAutoBackup": "",
+        "runningStartupAutoBackup": "",
+        "createSuccess": "",
+        "createFailed": "",
+        "restoreToFailed": "",
+        "restoredToDb": "",
+        "restoreSuccessRelaunching": "",
+        "relaunchFailed": "",
+        "restoreFailed": "",
+        "relaunchAfterFailureFailed": "",
+        "repairFlagWritten": "",
+        "repairFlagWriteFailed": "",
+        "deleted": "",
+        "deleteFailed": "",
+        "prunedOld": ""
+      },
+      "error": {
+        "createFailed": "",
+        "listFailed": "",
+        "restoreFailed": "",
+        "deleteFailed": "",
+        "dbUnavailable": "",
+        "noBackupToRestore": "",
+        "restoreFailedPlain": "",
+        "backupNotExist": "",
+        "backupCorrupted": "",
+        "restoreFailedRelaunch": "",
+        "pathTraversalDenied": ""
+      },
+      "message": {
+        "restoredFrom": "",
+        "restoredButRelaunchFailed": "",
+        "restoredRelaunching": ""
+      }
+    },
+    "cache": {
+      "log": {
+        "getStatsFailed": "",
+        "cleanFailed": "",
+        "setLimitFailed": "",
+        "enforceLimitFailed": ""
+      },
+      "error": {
+        "getStatsFailed": "",
+        "cleanFailed": "",
+        "setLimitFailed": "",
+        "enforceLimitFailed": ""
+      }
+    },
+    "category": {
+      "error": {
+        "noUpdatableFields": "",
+        "systemCategoryUndeletable": "",
+        "ordersRequired": "",
+        "ordersMax": ""
+      }
+    },
+    "crash": {
+      "log": {
+        "listFailed": "",
+        "clearedAll": ""
+      },
+      "error": {
+        "listFailed": "",
+        "getStatsFailed": "",
+        "clearFailed": "",
+        "openDirFailed": ""
+      },
+      "message": {
+        "nativeCrash": "",
+        "unknownFormat": "",
+        "opened": ""
+      }
+    },
+    "data": {
+      "dialog": {
+        "cancel": "",
+        "confirmClear": "",
+        "clearTitle": "",
+        "clearMessage": "",
+        "clearDetail": ""
+      },
+      "message": {
+        "cleared": ""
+      }
+    },
+    "decrypt": {
+      "validation": {
+        "albumTypeRequired": "",
+        "albumTypeMaxLength": "",
+        "jsonTextRequired": "",
+        "jsonTextMaxLength": "",
+        "codeStrRequired": "",
+        "codeStrMaxLength": "",
+        "idsRequired": "La lista de ID de ropa no puede estar vacía",
+        "idsBatchMaxLength": "Se pueden consultar como máximo {{max}} ID de ropa por llamada"
+      },
+      "log": {
+        "mediaWhitelistHit": "",
+        "resolveUidFailed": "",
+        "getKnownUidsFailed": ""
+      }
+    },
+    "duplicate": {
+      "message": {
+        "cancelled": "",
+        "markDone": ""
+      },
+      "progress": {
+        "hashDoneGrouping": "",
+        "hashing": "",
+        "done": ""
+      }
+    },
+    "exportPref": {
+      "validation": {
+        "namingMaxLength": "",
+        "namingNoSeparator": "",
+        "namingNoParentDir": ""
+      }
+    },
+    "import": {
+      "error": {
+        "registerRootOrScanFailed": "",
+        "importFailed": ""
+      },
+      "log": {
+        "registerRootOrScanFailed": "",
+        "importFailed": ""
+      }
+    },
+    "importRoot": {
+      "log": {
+        "removeFailed": "",
+        "clearRecordsFailed": ""
+      },
+      "error": {
+        "removeFailed": ""
+      }
+    },
+    "operationHistory": {
+      "validation": {
+        "operationTypeRequired": ""
+      }
+    },
+    "profile": {
+      "error": {
+        "uidExists": "",
+        "defaultUndeletable": "",
+        "targetNotFound": ""
+      },
+      "message": {
+        "transferred": ""
+      }
+    },
+    "scanner": {
+      "validation": {
+        "customPathsMax": ""
+      },
+      "log": {
+        "postScanThumbFailed": "",
+        "registerImportRootFailed": "",
+        "startFailed": "",
+        "skipRestoreReplay": "",
+        "markMigrationV1FailedRetry": "",
+        "repairV1Failed": "",
+        "markMigrationV2Failed": "",
+        "repairV2Failed": "",
+        "markMigrationV3Failed": "",
+        "repairV3Failed": "",
+        "markMigrationV4Failed": "",
+        "repairV4Failed": "",
+        "markMigrationV5Failed": "",
+        "repairV5Failed": "",
+        "integrityCheckFailed": "",
+        "heartbeatTimeout": "",
+        "bridgeReadyTimeout": "",
+        "bridgeRestarting": "",
+        "bridgeRestarted": "",
+        "scanTaskRestored": "",
+        "scanTaskRestoreFailed": "",
+        "bridgeRestartFailed": "",
+        "bridgeCrashListenerFailed": ""
+      },
+      "error": {
+        "validationFailed": "",
+        "pathCheckFailed": "",
+        "scanFailed": "",
+        "scanInProgress": "",
+        "dbPathNotInitialized": "",
+        "scanStartFailed": "",
+        "noMediaDirFound": "",
+        "gameDirNotFound": "",
+        "workerReadyTimeout": "",
+        "workerStartFailed": "",
+        "scanProcessExit": "",
+        "autoRestarted": "",
+        "duplicateScanStart": "",
+        "workerDisposed": ""
+      },
+      "message": {
+        "scanCancelled": ""
+      }
+    },
+    "searchIndex": {
+      "validation": {
+        "segmentsMax": ""
+      },
+      "error": {
+        "persistFailed": ""
+      },
+      "log": {
+        "importReadFailed": ""
+      }
+    },
+    "settings": {
+      "error": {
+        "customPathsNotArray": "",
+        "customPathsMax": "",
+        "customPathsEmptyItem": "",
+        "validationFailed": "",
+        "valueTooLarge": "",
+        "valueNotSerializable": "",
+        "hwAccelNotBoolean": "",
+        "securitySensitiveKey": "",
+        "unknownKey": "",
+        "gpuPreferenceInvalid": "gpu.discretePreference debe ser auto o high-performance",
+        "launchAtLoginNotBoolean": "launchAtLogin debe ser un valor booleano",
+        "manifestBaseUrlInvalid": "referenceData.manifestBaseUrl debe ser una URL http(s) pública (dejar vacío para usar el sitio oficial)",
+        "imageMirrorBaseUrlInvalid": "referenceData.imageMirrorBaseUrl debe ser una URL http(s) pública (dejar vacío para usar la dirección original)",
+        "referenceDataSwitchNotBoolean": "Los interruptores de datos de referencia externos deben ser valores booleanos",
+        "launchAtLoginSyncFailed": "No se pudo sincronizar el estado de inicio automático, inténtelo de nuevo o compruebe los permisos"
+      },
+      "validation": {
+        "keyRequired": "",
+        "keyMaxLength": ""
+      }
+    },
+    "share": {
+      "log": {
+        "detectAppFailed": "",
+        "launchAppFailed": "",
+        "rejectedNonLan": "",
+        "pinLocked": "",
+        "authSuccess": "",
+        "readFailed": ""
+      },
+      "error": {
+        "launchAppFailed": "",
+        "noFilesToShare": ""
+      },
+      "http": {
+        "serviceNotStarted": "",
+        "forbiddenNonLan": "",
+        "fileNotFound": "",
+        "pathNotFound": "",
+        "authTitle": "",
+        "authPrompt": "",
+        "authHint": "",
+        "pinPlaceholder": "",
+        "authSubmit": "",
+        "networkError": "",
+        "tooManyAttempts": "",
+        "locked": "",
+        "pinWrong": "",
+        "authSuccess": "",
+        "readFailed": ""
+      }
+    },
+    "shell": {
+      "error": {
+        "pathMustBeAbsolute": "",
+        "sensitiveDirForbidden": "",
+        "executableForbidden": "",
+        "openExternalFailed": "",
+        "openPathFailed": "",
+        "showItemFailed": ""
+      }
+    },
+    "similar": {
+      "message": {
+        "phashDone": ""
+      }
+    },
+    "task": {
+      "validation": {
+        "taskIdRequired": "",
+        "taskIdMaxLength": ""
+      },
+      "keyword": {
+        "canceled": "",
+        "alreadyRunning": ""
+      }
+    },
+    "video": {
+      "error": {
+        "endTimeAfterStart": ""
+      },
+      "log": {
+        "exportLivePhotoFailed": ""
+      },
+      "message": {
+        "editSuccess": ""
+      }
+    },
+    "watermark": {
+      "message": {
+        "cancelled": "",
+        "done": "",
+        "failed": ""
+      },
+      "progress": {
+        "applying": ""
+      },
+      "validation": {
+        "configRequired": "",
+        "configMaxLength": ""
+      }
+    },
+    "customDirs": {
+      "label": {
+        "backupFiles": "",
+        "thumbnailMetadata": "",
+        "logFiles": "",
+        "crashDump": ""
+      }
+    },
+    "desktopShortcut": {
+      "log": {
+        "noWritableDesktop": "",
+        "created": "",
+        "createFailedFallback": "",
+        "createdFallback": "",
+        "createFailedAll": ""
+      }
+    },
+    "app": {
+      "name": ""
+    },
+    "errorHandlers": {
+      "unknownPath": "",
+      "dialog": {
+        "errorTitle": "",
+        "errorBody": "",
+        "frequentErrorTitle": "",
+        "frequentErrorMessage": "",
+        "frequentErrorDetail": "",
+        "restartApp": "",
+        "continueUsing": ""
+      }
+    },
+    "mediaProtocol": {
+      "log": {
+        "missingPathParam": "",
+        "realpathFailed": "",
+        "denyNotWhitelisted": "",
+        "fileNotFoundOrNoPerm": "",
+        "handleRequestFailed": "",
+        "whitelistCheckFailed": ""
+      }
+    },
+    "recovery": {
+      "title": {
+        "dbRecovered": "",
+        "dbRecoveryFailed": "",
+        "dbPreserved": ""
+      },
+      "body": {
+        "sourceBackup": "",
+        "corruptedBackupPath": "",
+        "dbPreserved": ""
+      },
+      "worker": {
+        "title": {
+          "startupTimeout": "",
+          "restarted": "",
+          "restartExhausted": "",
+          "exited": ""
+        },
+        "body": {
+          "crashTime": "",
+          "exitCode": "",
+          "crashedAt": "",
+          "restartCount": "",
+          "startupTimeoutHint": "",
+          "restartedHint": "",
+          "exhaustedHint": ""
+        },
+        "state": {
+          "exhausted": "",
+          "continuable": ""
+        },
+        "label": {
+          "scanner": "",
+          "database": "",
+          "media": "",
+          "decryption": ""
+        }
+      },
+      "log": {
+        "repairFailed": "",
+        "showDialogFailed": ""
+      }
+    },
+    "window": {
+      "reason": {
+        "rendererNotReady": ""
+      },
+      "dialog": {
+        "diagTitle": "",
+        "rendererFailed": "",
+        "rendererFailedDetail": "",
+        "gotIt": "",
+        "crashTitle": "",
+        "crashMessage": "",
+        "crashDetail": "",
+        "reload": "",
+        "closeApp": ""
+      },
+      "log": {
+        "rendererCrashed": ""
+      }
+    },
+    "index": {
+      "log": {
+        "gpuFallbackActive": ""
+      },
+      "dialog": {
+        "startupFailedTitle": "",
+        "startupFailedMessage": "",
+        "startupFailedDetail": "",
+        "exit": ""
+      }
+    },
+    "startup": {
+      "log": {
+        "scanComplete": "",
+        "indexingTaskError": "",
+        "autoScanFailed": "",
+        "thumbnailAlreadyRunning": "",
+        "thumbnailBatchFailed": "",
+        "phashStartFailed": "",
+        "indexingFailed": "",
+        "sceneAnalysisNone": "",
+        "sceneAnalysisTimedOut": "El análisis del periodo de la escena agotó el tiempo de espera",
+        "sceneAnalysisFailed": "",
+        "orphanCleanupFailed": "",
+        "readPendingRenamesFailed": "",
+        "cleanupScanHistoryFailed": "",
+        "notifyScanInterruptedFailed": "",
+        "detectInterruptedFailed": "",
+        "clearRecoveryFlagsFailed": "",
+        "notifyBackupRestoredFailed": "",
+        "postRestorePhashFailed": "",
+        "postRestoreDuplicateFailed": ""
+      },
+      "error": {
+        "indexingTotalTimeout": ""
+      },
+      "index": {
+        "timeoutStopped": "",
+        "cancelled": "",
+        "preparing": "",
+        "analyzingSceneTime": "",
+        "finalizing": "",
+        "done": "",
+        "errorStopped": ""
+      }
+    },
+    "livephoto": {
+      "error": {
+        "invalidVideo": "",
+        "exportFailed": ""
+      },
+      "message": {
+        "exportSuccess": ""
+      }
+    },
+    "logService": {
+      "message": {
+        "opened": "",
+        "exported": "Paquete de diagnóstico exportado (registros, archivos de fallo, información del sistema)"
+      },
+      "error": {
+        "openDirFailed": "",
+        "zipRequired": "",
+        "emptyArchive": "",
+        "targetNotGenerated": "",
+        "noErrorOutput": "",
+        "tarStartFailed": "",
+        "packageFailed": ""
+      },
+      "log": {
+        "buildDiagnosticFailed": ""
+      }
+    },
+    "thumbnail": {
+      "log": {
+        "forkFailed": "",
+        "readyTimeout": "",
+        "handshakeFailed": "",
+        "markCorruptedCallbackFailed": "",
+        "clearCorruptedCallbackFailed": "",
+        "lowQualityFailed": "",
+        "highQualityFailed": "",
+        "decodeFailed": "",
+        "generateFailed": "",
+        "workerCallFailed": "",
+        "readCacheMetaFailed": "",
+        "cacheMetaCorrupted": "",
+        "deleteCorruptedMetaFailed": "",
+        "saveCacheMetaFailed": "",
+        "cleanTmpFailed": "",
+        "lruCleanFailed": ""
+      },
+      "error": {
+        "workerForkFailed": "",
+        "workerReadyTimeout": "",
+        "workerStartFailed": "",
+        "workerDisposed": "",
+        "sharpResizeFailed": "",
+        "ffmpegFrameTimeout": "",
+        "videoPathRequired": "",
+        "outputPathRequired": "",
+        "ffmpegEmptyOutput": ""
+      },
+      "kindVideo": "",
+      "kindImage": ""
+    },
+    "xmpMetadata": {
+      "log": {
+        "invalidStructure": "",
+        "parseEditorDataFailed": "",
+        "readInvalidStructure": "",
+        "deserializeFailed": "",
+        "readFailed": ""
+      }
+    },
+    "videoEditor": {
+      "log": {
+        "editStopReceived": "",
+        "readyTimeout": "",
+        "abnormalExit": "",
+        "batchTaskFailed": ""
+      },
+      "error": {
+        "inputPathRequired": "",
+        "outputPathRequired": "",
+        "unsupportedSpeed": "",
+        "cancelledByUser": "",
+        "taskCancelledSkipped": "",
+        "taskCancelled": "",
+        "exportFailed": "",
+        "workerReadyTimeout": "",
+        "workerStartFailed": "",
+        "workerAbnormalExit": "",
+        "taskInProgress": "",
+        "workerDisposed": "",
+        "appExiting": ""
+      },
+      "message": {
+        "progressStart": "",
+        "progressDone": "",
+        "exportSuccess": "",
+        "editCancelled": "",
+        "exportDone": "",
+        "batchCancelled": "",
+        "batchDoneAll": "",
+        "batchDonePartial": ""
+      }
+    },
+    "thumbnailPhash": {
+      "log": {
+        "phashFailed": "",
+        "duplicateMarkFailed": ""
+      }
+    },
+    "videoService": {
+      "log": {
+        "markingCorrupted": "",
+        "markCorruptedCallbackFailed": "",
+        "metadataReadFailed": "",
+        "exportTask": "",
+        "exportFailed": "",
+        "exportDecodeFailed": "",
+        "frameCaptureTask": "",
+        "frameCaptureFailed": "",
+        "frameCaptureDecodeFailed": "",
+        "trimTask": "",
+        "trimFailed": "",
+        "trimDecodeFailed": "",
+        "speedTask": "",
+        "speedFailed": "",
+        "speedDecodeFailed": ""
+      },
+      "error": {
+        "exportFailed": "",
+        "frameCaptureFailed": "",
+        "trimFailed": "",
+        "speedFailed": ""
+      },
+      "message": {
+        "exportSuccess": "",
+        "frameCaptureSuccess": "",
+        "trimSuccess": "",
+        "speedSuccess": ""
+      }
+    },
+    "mediaWorker": {
+      "progress": {
+        "markingDuplicates": ""
+      },
+      "error": {
+        "thumbnailAlreadyRunning": "",
+        "thumbnailStartFailed": "",
+        "phashAlreadyRunning": "",
+        "phashStartFailed": "",
+        "duplicateAlreadyRunning": "",
+        "duplicateStartFailed": "",
+        "similarAlreadyRunning": "",
+        "similarStartFailed": "",
+        "workerReadyTimeout": "",
+        "workerStartFailed": "",
+        "thumbnailProcessExit": "",
+        "phashProcessExit": "",
+        "duplicateProcessExit": "",
+        "similarProcessExit": "",
+        "autoRestarted": "",
+        "workerDisposed": ""
+      },
+      "message": {
+        "thumbnailCancelled": "",
+        "phashCancelled": "",
+        "duplicateCancelled": "",
+        "workerTaskCancelled": "",
+        "workerTaskDone": "",
+        "nothingToGenerate": "",
+        "nothingToPhash": "",
+        "nothingToDetect": "",
+        "batchGenerateFailed": "",
+        "phashBatchFailed": "",
+        "markFailed": ""
+      },
+      "log": {
+        "readyTimeout": "",
+        "restarting": "",
+        "restarted": "",
+        "thumbnailRestored": "",
+        "thumbnailRestoreFailed": "",
+        "phashRestored": "",
+        "phashRestoreFailed": "",
+        "duplicateRestored": "",
+        "duplicateRestoreFailed": "",
+        "similarRestored": "",
+        "similarRestoreFailed": "",
+        "restartFailed": "",
+        "crashListenerFailed": "",
+        "thumbnailBatchFailed": "",
+        "phashBatchFailed": "",
+        "duplicateMarkFailed": "",
+        "duplicateNoGroups": "",
+        "similarFindFailed": "",
+        "similarStartFailed": ""
+      }
+    },
+    "databaseWorker": {
+      "log": {
+        "restarting": "",
+        "restartedWithDb": "",
+        "restartedPendingOpen": "",
+        "restartFailed": "",
+        "crashListenerFailed": ""
+      },
+      "error": {
+        "bridgeDisposed": "",
+        "writeFailed": "",
+        "unknown": "",
+        "autoRestarted": "",
+        "handshakeAborted": "",
+        "requestsAborted": ""
+      }
+    },
+    "readStream": {
+      "log": {
+        "streamErrorDestroyed": ""
+      }
+    },
+    "scanLog": {
+      "error": {
+        "exportCanceled": "",
+        "exportFailed": ""
+      }
+    },
+    "resonance": {
+      "error": {
+        "recordExists": "El registro ya existe (misma banner, misma hora, mismo objeto)",
+        "recordNotFound": "Registro no encontrado o ya eliminado",
+        "importFileNotReadable": "El archivo de importación no existe o no se puede leer: {{path}}",
+        "importFileNotFile": "La ruta no es un archivo: {{path}}",
+        "importFileTooLarge": "El archivo de importación es demasiado grande ({{size}} bytes, supera el límite)",
+        "importFileReadFailed": "Error al leer el archivo de importación: {{reason}}",
+        "exportDirMissing": "El directorio de exportación no existe: {{path}}",
+        "exportNotJson": "La extensión del archivo de exportación debe ser .json: {{path}}",
+        "exportWriteFailed": "Error al escribir el archivo de exportación: {{reason}}"
+      },
+      "log": {
+        "exported": "Datos de resonancia exportados ({{count}} registros)"
+      }
+    },
+    "zip": {
+      "error": {
+        "sourceMissing": "",
+        "targetMissing": "",
+        "targetParentMissing": "",
+        "timeout": "",
+        "writeFailed": "",
+        "emptyArchive": "",
+        "targetNotGenerated": ""
+      }
+    },
+    "nikkisync": {
+      "photoDirSensitive": "No se pueden usar directorios sensibles del sistema como directorio de origen de fotos",
+      "photoDirMissing": "El directorio de origen de fotos no existe",
+      "photoDirNotDirectory": "Esta ruta no es un directorio",
+      "photoDirNotReadable": "El directorio de origen de fotos no se puede leer",
+      "photoDirBareRoot": "El directorio de origen de fotos no puede ser la raíz de una unidad o UNC"
+    },
+    "externalInstaller": {
+      "pathRequired": "Installer path is required",
+      "mustBeExe": "Installer must be an .exe file",
+      "notFound": "Installer file not found",
+      "invalidFile": "Installer path is not a valid file",
+      "mustBeAbsolute": "Installer path must be absolute",
+      "uncNotAllowed": "Network share paths are not allowed",
+      "symlinkNotAllowed": "Installer must not be a symbolic link",
+      "launchFailed": "No se pudo iniciar el instalador. Reinténtelo o ejecútelo manualmente."
+    },
+    "installManifest": {
+      "logWriteFailed": "[install-manifest] failed to write: {{target}}",
+      "logConstructFailed": "[install-manifest] failed to build/write install manifest (startup continues)"
+    },
+    "legacyMigration": {
+      "dialogTitle": "Legacy data migration incomplete",
+      "dialogMessage": "{{count}} legacy records failed to migrate; the rest were merged.",
+      "dialogDetail": "Report: {{report}}\nSend it to the developer for repair; legacy data was not deleted.",
+      "markerMissing": "[legacy-migration] marker present but old/new database missing, skipped",
+      "failed": "[legacy-migration] migration failed"
+    }
+  },
+  "appError": {
+    "canceled": "",
+    "database": "",
+    "fileSystem": "",
+    "internal": "",
+    "fallback": ""
+  },
+  "app": {
+    "log": {
+      "pluginBootstrapFailed": ""
+    }
+  },
+  "mock": {
+    "log": {
+      "skipInstall": ""
+    },
+    "feature": {
+      "fileScan": "",
+      "fileDelete": "",
+      "fileDeletePermanent": "",
+      "fileCopy": "",
+      "fileMove": "",
+      "fileRename": "",
+      "batchRename": "",
+      "fileExport": "",
+      "fileSaveAs": "",
+      "exportWithMetadata": "",
+      "batchExportWithMetadata": "",
+      "watermarkApply": "",
+      "videoExport": "",
+      "videoCaptureFrame": "",
+      "videoTrim": "",
+      "videoSpeed": "",
+      "livePhotoExport": "",
+      "videoEdit": "",
+      "videoEditBatch": "",
+      "clearDatabase": "",
+      "createBackup": "",
+      "restoreBackup": "",
+      "deleteBackup": "",
+      "appRelaunch": "",
+      "decryptFile": "",
+      "encryptCameraParams": "",
+      "decodeClothDiy": "",
+      "decodeHomeBuild": "",
+      "pluginDetail": "",
+      "pluginInstall": "",
+      "pluginUninstall": "",
+      "pluginToggle": "",
+      "wifiShare": "",
+      "resonanceAddRecord": "",
+      "resonanceUpdateRecord": "",
+      "resonanceDeleteRecord": "",
+      "resonanceReadImport": "",
+      "resonanceCommitImport": "",
+      "resonanceExport": "",
+      "resonanceUpdateWardrobe": "",
+      "resonanceClearAll": ""
+    },
+    "message": {
+      "browserDownloadTriggered": "",
+      "downloadFailed": "",
+      "openLocalPath": "",
+      "showInFolder": "",
+      "unsupportedShort": "",
+      "openDirectory": "",
+      "exportLogs": "",
+      "clearLogs": "",
+      "clearCrashReports": "",
+      "importPreview": "",
+      "importFiles": "",
+      "copyToClipboard": "",
+      "launchExternalApp": "",
+      "phashDone": "",
+      "duplicatesMarked": "",
+      "batchAnalysisUnsupported": "",
+      "softDeleted": "",
+      "restored": "",
+      "permanentDeleted": "",
+      "recycleBinCleared": "",
+      "noMissingFiles": "",
+      "noCorruptedFiles": "",
+      "exportFileUnsupported": "",
+      "importFileUnsupported": "",
+      "noRestartNeeded": "",
+      "videoMetadataUnsupported": ""
+    }
+  },
+  "scanProgress": {
+    "log": {
+      "getActiveFailed": "",
+      "stopFailed": ""
+    },
+    "stopping": "",
+    "scanning": "",
+    "foundFiles": ""
+  },
+  "plugins": {
+    "log": {
+      "facadeNotReady": "",
+      "registerActiveFailed": "",
+      "triggerInitFailed": "",
+      "bootstrapFailed": "",
+      "i18nInjectFailed": ""
+    }
+  },
+  "themes": {
+    "default": "",
+    "softPinkLuxury": ""
+  },
+  "globalErrorHandler": {
+    "log": {
+      "errorEventFailed": "",
+      "rejectionEventFailed": ""
+    }
+  },
+  "scanButton": {
+    "incrementalDesc": "",
+    "full": "",
+    "fullDesc": "",
+    "custom": "",
+    "customDesc": ""
+  },
+  "videoPlayer": {
+    "restoredTo": "",
+    "exitFullscreen": "",
+    "fullscreenPlayback": "",
+    "fullscreen": "",
+    "captureFrame": "",
+    "capture": ""
+  },
+  "searchService": {
+    "log": {
+      "noIpcFallback": "",
+      "schemaHashMismatch": "",
+      "importFailedFallback": "",
+      "initFailedFallback": "",
+      "rebuildFailed": "",
+      "persistDebouncedFailed": "",
+      "docCountMismatch": "",
+      "verifyFailed": ""
+    }
+  },
+  "mediaStore": {
+    "log": {
+      "persistFailed": "",
+      "noElectronApi": "",
+      "mediaListNull": "",
+      "filesEmpty": "",
+      "categoryListNull": "",
+      "categoriesEmpty": "",
+      "fetchError": "",
+      "loadMoreFailed": "",
+      "loadProfilesFailed": "",
+      "loadRecycleBinFailed": "",
+      "loadRecycleBinMoreFailed": ""
+    }
+  },
+  "operationHistory": {
+    "log": {
+      "dbWriteFailed": "",
+      "conflictCheckFailed": "",
+      "dbRemoveFailed": "",
+      "dbClearFailed": "",
+      "dbLoadFailed": ""
+    },
+    "error": {
+      "dbSaveFailedFull": "",
+      "handlerNotRegistered": "",
+      "recordCorrupted": ""
+    }
+  },
+  "updateDialog": {
+    "checking": "",
+    "downloading": "",
+    "downloadingVersion": "",
+    "ariaLabel": "",
+    "foundNewVersion": "",
+    "availablePrompt": "",
+    "later": "",
+    "downloadNow": "",
+    "downloadedTitle": "",
+    "downloadedPrompt": "",
+    "restartLater": "",
+    "installAndRestart": "",
+    "log": {
+      "downloadFailed": "",
+      "installFailed": "",
+      "openOfficialFailed": ""
+    }
+  },
+  "resonance": {
+    "brand": "Infinity Nikki",
+    "title": "Diario de resonancia Nikki",
+    "subtitle": "Registro de resonancia y asistente de atuendo Infinity Nikki · Próximamente",
+    "error": {
+      "importJsonParseFailed": "El archivo no es un JSON válido. Comprueba que el archivo exportado no esté dañado",
+      "importInvalidStructure": "La estructura del archivo no coincide con el formato de importación de resonancia (admite JSON exportado de gongeo.us)",
+      "importTooManyRecords": "El archivo contiene demasiados registros. Divídelo e importa de nuevo",
+      "invalidReason": {
+        "invalidShape": "Formato de registro no válido",
+        "invalidTimestamp": "Formato de hora no válido",
+        "invalidItemId": "Id de objeto no válido",
+        "invalidOutfitId": "Id de conjunto no válido",
+        "invalidEvoLevel": "Nivel de evolución no válido (se espera 0-4)"
+      }
+    },
+    "tab": {
+      "records": "Registros de resonancia",
+      "wardrobe": "Mi armario",
+      "import": "Importar datos",
+      "stats": "Estadísticas personales"
+    },
+    "records": {
+      "bannerLabel": "Banner",
+      "bannerType1": "Banner estándar",
+      "bannerType2": "Banner limitado",
+      "bannerType3": "Banner limitado 4★",
+      "addRecord": "Añadir registro",
+      "addTitle": "Añadir registro manualmente",
+      "editTimeTitle": "Editar hora del registro",
+      "itemLabel": "Objeto obtenido",
+      "timeLabel": "Obtenido el",
+      "selectItem": "Selecciona el objeto obtenido",
+      "fiveStarItems": "Piezas de conjunto 5★",
+      "fourStarItems": "Piezas de conjunto 4★",
+      "totalPulls": "Tiradas totales {{count}}",
+      "pity5Star": "{{count}} tiradas desde el último 5★",
+      "pity4Star": "{{count}} tiradas desde el último 4★",
+      "pullNo": "Tirada n.º {{n}}",
+      "editBadge": "Manual",
+      "listEmpty": "Aún no hay registros de resonancia",
+      "listEmptyHint": "Pulsa «Añadir registro» arriba a la derecha para añadir manualmente, o importa un archivo JSON exportado de gongeo.us en la página «Importar datos»",
+      "deleteTitle": "Eliminar registro",
+      "deleteMessage": "Esta acción no se puede deshacer.",
+      "invalidTime": "Formato de hora no válido. Elige de nuevo",
+      "invalidInput": "La entrada no pasó la validación. Revisa el formulario"
+    },
+    "wishlist": {
+      "add": "Añadir a la lista de deseos",
+      "remove": "Quitar de la lista de deseos",
+      "label": "Lista de deseos",
+      "added": "Añadido a la lista de deseos",
+      "removed": "Quitado de la lista de deseos",
+      "failed": "No se pudo actualizar la lista de deseos"
+    },
+    "toast": {
+      "added": "Añadido: {{name}}",
+      "updated": "Hora del registro actualizada",
+      "deleted": "Registro eliminado"
+    },
+    "wardrobe": {
+      "cat": {
+        "item": "Piezas",
+        "makeup": "Maquillaje",
+        "momo": "Momo",
+        "prop": "Accesorios",
+        "eurekaColor": "Colores eureka"
+      },
+      "searchPlaceholder": "Buscar por nombre",
+      "statusFilterLabel": "Estado de posesión",
+      "statusAll": "Todos los estados",
+      "statusOwned": "En posesión",
+      "statusMissing": "No en posesión",
+      "qualityFilterLabel": "Rareza",
+      "qualityAll": "Todas las rarezas",
+      "summaryOwned": "En posesión {{owned}} / {{total}}",
+      "looseSet": "Piezas sueltas (sin conjunto)",
+      "outfitStatus": {
+        "owned": "Completo",
+        "partial": "En progreso",
+        "missing": "Sin conseguir"
+      },
+      "quickOwned": "Marcar todo como poseído",
+      "quickMissing": "Quitar todo",
+      "inferButton": "Inferir de los registros",
+      "inferTitle": "Inferir el armario desde los registros de resonancia",
+      "inferMessage": "Se inferirán los objetos obtenidos a partir de los registros de resonancia y el progreso de banners: {{items}} piezas, {{makeups}} maquillajes, {{momo}} Momo, {{props}} accesorios.\n\nLa inferencia usa reglas conservadoras (progreso de banner limitado y umbrales de tiradas) y puede ser menor que la posesión real; los registros existentes no se modificarán. ¿Continuar?",
+      "inferResult": "{{count}} objetos marcados como poseídos",
+      "pearpalImportButton": "Importar desde el cuaderno Pearpal",
+      "pearpalImportDone": "{{count}} objetos marcados como obtenidos desde el cuaderno",
+      "pearpalImportNothing": "No se encontró la lista de conjuntos completados (suit_list) en el cuaderno",
+      "inferNothing": "Nada nuevo que inferir",
+      "inferBusy": "Infiriendo…",
+      "catalogUnavailable": "Error al cargar los datos del catálogo",
+      "catalogUnavailableHint": "Los archivos estáticos del catálogo faltan o están dañados. Reinstala o actualiza la aplicación",
+      "loading": "Cargando datos del catálogo…",
+      "empty": "No hay objetos coincidentes",
+      "emptyHint": "Prueba a ajustar la búsqueda o los filtros"
+    },
+    "import": {
+      "importSection": "Importar datos",
+      "pickFile": "Elegir archivo JSON",
+      "previewing": "Analizando archivo…",
+      "formatLegacy": "Formato antiguo",
+      "formatCurrent": "Formato actual",
+      "versionLabel": "Versión del archivo: {{version}}",
+      "versionUnknown": "Sin versión declarada",
+      "versionMismatchWarn": "El archivo declara una versión más reciente que la admitida; puede haber campos incompatibles. Puedes intentar una importación compatible o abandonar.",
+      "compatImport": "Intentar importación compatible",
+      "abandon": "Abandonar",
+      "sectionPulls": "Registros de tiradas",
+      "sectionEdits": "Registros manuales",
+      "sectionPearpal": "Diario Pearpal",
+      "sectionEvo": "Sustituciones de evolución",
+      "sectionWardrobe": "Posesiones del armario",
+      "countsAdded": "{{count}} por añadir",
+      "countsDuplicate": "{{count}} duplicados (omitidos)",
+      "countsInvalid": "{{count}} no válidos (omitidos)",
+      "invalidSamplesTitle": "Ejemplos de registros no válidos:",
+      "invalidMore": "…y {{count}} registros no válidos más omitidos",
+      "includeWardrobeLabel": "Importar también las posesiones del armario (sobrescritura completa)",
+      "commit": "Iniciar importación",
+      "cancelCommit": "Cancelar importación",
+      "cancelled": "Importación cancelada; los lotes ya escritos se conservan. Volver a importar es seguro",
+      "commitDone": "Importación terminada, {{count}} registros escritos",
+      "progressLabel": "{{current}} / {{total}}",
+      "exportSection": "Exportar datos",
+      "exportPulls": "Registros de tiradas",
+      "exportEdits": "Registros manuales",
+      "exportPearpal": "Diario Pearpal",
+      "exportEvo": "Sustituciones de evolución",
+      "exportWardrobe": "Posesiones del armario",
+      "exportWishlist": "Lista de deseos de gachapieres",
+      "includeWishlistLabel": "Importar también la lista de deseos (reemplazo total)",
+      "exportButton": "Exportar JSON",
+      "exportDone": "{{count}} registros exportados",
+      "exportNothing": "Nada que exportar. Selecciona contenido o introduce datos primero",
+      "dangerSection": "Zona de peligro",
+      "clearButton": "Borrar todos los datos de resonancia",
+      "clearTitle": "Borrar todos los datos de resonancia",
+      "clearMessage": "Se eliminarán permanentemente todos los registros de resonancia, el armario y los datos estadísticos. ¿Continuar?",
+      "clearDone": "Todos los datos de resonancia borrados",
+      "snapshotNote": "El catálogo y los percentiles incluidos son instantáneas estáticas y no se actualizan automáticamente",
+      "snapshotMeta": "El catálogo/percentiles incluidos son instantáneas estáticas (versión del juego {{version}} · catálogo generado el {{catalogDate}} · percentiles generados el {{percentileDate}}) y no se actualizan automáticamente"
+    },
+    "stats": {
+      "emptyTitle": "Aún no hay estadísticas",
+      "emptyHint": "Añade registros en «Registros de resonancia» o impórtalos en «Importar datos»",
+      "totalPulls": "Tiradas totales",
+      "total5Star": "Piezas 5★",
+      "total4Star": "Piezas 4★",
+      "avg5StarPulls": "Tiradas medias por 5★",
+      "banners5Star": "Tiradas en banners limitados",
+      "banners4Star": "Tiradas en banners 4★",
+      "outfits5Star": "Conjuntos 5★ obtenidos",
+      "outfits4Star": "Conjuntos 4★ obtenidos",
+      "luckTitle": "Análisis de suerte",
+      "luckTier": "Nivel {{tier}} / 6",
+      "luckSnapshotNote": "Los percentiles provienen de una instantánea estática de la comunidad (generada el {{date}}), no se actualizan automáticamente y son solo de referencia",
+      "distributionTitle": "Distribución de tiradas",
+      "dist5Star": "5★ (por tirada de obtención)",
+      "dist4Star": "4★ (por tirada de obtención)",
+      "activityTitle": "Actividad de tiradas (acumulada por banner)",
+      "rankingTitle": "Detalle por banner",
+      "ranking5Star": "Banners limitados (5★)",
+      "ranking4Star": "Banners limitados 4★",
+      "rankingEmpty": "Aún no hay datos de banners para analizar",
+      "colBanner": "Banner",
+      "colPulls": "Tiradas",
+      "colAvg": "Tiradas medias",
+      "colPercentile": "Percentil"
+    },
+    "gate": {
+      "title": "Diario de resonancia Nikki en pausa",
+      "notice": "Debido al tiempo de desarrollo limitado del autor, la sección «Diario de resonancia» de la aplicación queda en pausa. No obstante, quienes tengan capacidad pueden seguir actualizando esta sección mediante PR. También puedes visitar gongeo.us en tu navegador.",
+      "continue": "Continuar de todos modos",
+      "visit": "Abrir sitio web"
+    }
+  },
+  "syncGallery": {
+    "insight": {
+      "title": "Búsqueda de conjuntos/prendas y estadísticas",
+      "scope": "Ámbito de búsqueda",
+      "scopeSuits": "Conjuntos",
+      "scopeClothing": "Prendas",
+      "queryLabel": "Palabra clave",
+      "queryPlaceholder": "Nombre de conjunto o prenda",
+      "submit": "Buscar",
+      "searching": "Buscando…",
+      "searchIdle": "Escribe una palabra clave",
+      "searchEmpty": "Sin coincidencias",
+      "searchFailed": "Búsqueda fallida",
+      "photoCount": "Fotos: {{n}}",
+      "statsLoading": "Cargando estadísticas…",
+      "statsEmpty": "Aún sin estadísticas",
+      "statsFailed": "No se pudieron cargar las estadísticas",
+      "topSuits": "Conjuntos más usados",
+      "topClothing": "Prendas más usadas",
+      "backfillFailed": "No se pudieron cargar las fotos coincidentes; solo se muestran los resultados de texto"
+    },
+    "title": "Galería sincronizada",
+    "subtitle": "Recursos de la biblioteca NikkiSync integrada, sin afectar la galería local",
+    "loading": "Cargando galería sincronizada…",
+    "toolbar": {
+      "statusTip": "Estado del runtime de NikkiSync integrado",
+      "refresh": "Actualizar",
+      "scan": "Escanear álbum del juego",
+      "service": "Servicio de sincronización",
+      "inspiration": "Biblioteca de inspiración",
+      "status": {
+        "ready": "Listo",
+        "degraded": "Carpeta del juego no encontrada",
+        "off": "No iniciado"
+      },
+      "detail": "Detalles",
+      "about": "Acerca de NikkiSync"
+    },
+    "empty": {
+      "title": "Aún no hay recursos para explorar",
+      "linkHint": "No se encontraron los paquetes de NikkiSync. Ejecuta npm run link:nikkisync en la raíz del proyecto y reinicia la app",
+      "runtimeOff": "El servicio integrado no está iniciado: abre Servicio de sincronización en la barra de herramientas, activa allí el runtime de NikkiSync y vuelve a intentarlo",
+      "gameRootMissing": "No se encontró la carpeta de instalación de Infinity Nikki. Selecciónala manualmente en Ajustes y vuelve a escanear",
+      "noAssets": "El escaneo terminó sin fotos. Pulsa «Escanear álbum del juego» para reindexar",
+      "retry": "Recargar"
+    },
+    "error": {
+      "bridgeMissing": "No se encontró el runtime de NikkiSync. Ejecuta npm run link:nikkisync",
+      "loadFailed": "Error al cargar la galería sincronizada"
+    },
+    "drawer": {
+      "title": "Detalles del recurso",
+      "basic": "Información básica",
+      "fields": {
+        "assetId": "ID del recurso",
+        "type": "Tipo",
+        "state": "Estado",
+        "motion": "Marca LIVE",
+        "revision": "Revisión",
+        "gameVersion": "Versión del juego",
+        "resolution": "Resolución",
+        "size": "Tamaño de archivo",
+        "hash": "Hash del contenido",
+        "metadata": "Metadatos",
+        "gameVersionInferred": " (inferida)"
+      },
+      "upstreamTitle": "Metadatos de origen",
+      "upstreamFallback": "Metadatos de origen no disponibles; se muestra la decodificación local",
+      "upstream": {
+        "focalLength": "Distancia focal",
+        "aperture": "Apertura",
+        "exposure": "Exposición",
+        "dressingParts": "Piezas del atuendo"
+      }
+    },
+    "inspiration": {
+      "title": "Biblioteca de inspiración",
+      "hint": "Códigos, categorías, estado e imágenes de referencia sincronizados con el móvil",
+      "new": "Nuevo",
+      "titleLabel": "Título",
+      "notesLabel": "Notas",
+      "imageLabel": "Imagen de referencia",
+      "imageFailed": "Error al subir la imagen de referencia",
+      "save": "Guardar",
+      "cancel": "Cancelar",
+      "saveFailed": "Error al guardar",
+      "loadFailed": "Error al cargar",
+      "loading": "Cargando…",
+      "empty": "Aún no hay entradas de inspiración",
+      "edit": "Editar",
+      "delete": "Eliminar",
+      "loadMore": "Cargar más",
+      "loadMoreFailed": "Error al cargar más, haz clic para reintentar",
+      "searchPlaceholder": "Buscar títulos, notas, etiquetas…",
+      "categoryPlaceholder": "Filtrar por categoría",
+      "statusLabel": "Estado",
+      "statusAll": "Todos los estados",
+      "status": {
+        "self": "Conjunto propio",
+        "want": "Conjunto deseado",
+        "reproduced": "Recreado",
+        "tried": "Probado",
+        "archived": "Archivado"
+      },
+      "refresh": "Actualizar",
+      "countNote": "{{count}} elementos",
+      "tagsLabel": "Etiquetas",
+      "tagsPlaceholder": "Separadas por comas, p. ej.: tinte, conjunto",
+      "categoriesLabel": "Categorías",
+      "categoriesPlaceholder": "Separadas por comas, p. ej.: vestidos, abrigos",
+      "codeLabel": "Código para compartir",
+      "codeRecognized": "Código para compartir {{code}} detectado: haz clic para introducirlo",
+      "filterEmpty": "Ningún elemento coincide con los filtros"
+    }
+  },
+  "syncService": {
+    "page": {
+      "title": "Servicio de sincronización"
+    },
+    "service": {
+      "title": "Servicio de sincronización",
+      "description": "Permite que los clientes móviles de NikkiSync sincronicen esta biblioteca mediante una conexión cifrada en la red local"
+    },
+    "enable": "Activar servicio de sincronización",
+    "enableDesc": "Este PC funcionará como servidor de sincronización (HTTPS + WebSocket, puerto predeterminado 28080)",
+    "autoStart": "Activar automáticamente el servicio de sincronización al iniciar la aplicación",
+    "autoStartDesc": "Si está activado, el servicio de sincronización LAN se inicia cada vez que se abre la aplicación; de lo contrario, inícielo manualmente abajo.",
+    "status": {
+      "label": "Estado",
+      "running": "En ejecución",
+      "stopped": "Detenido",
+      "unavailable": "Componentes de sincronización no listos",
+      "address": "Dirección del servidor",
+      "serverId": "ID del servidor",
+      "tlsFingerprint": "Huella TLS",
+      "inspiration": "Sincronización de inspiración v1",
+      "inspirationOn": "Endpoint montado",
+      "copied": "Copiado"
+    },
+    "pairing": {
+      "title": "Vincular nuevo dispositivo",
+      "open": "Vincular nuevo dispositivo",
+      "hintRunning": "Escanea el código QR en tu móvil; caduca en 5 minutos",
+      "hintDisabled": "Activa el servicio de sincronización para vincular nuevos dispositivos",
+      "expiresIn": "Caduca en",
+      "refresh": "Regenerar",
+      "copyContent": "Copiar contenido de emparejamiento",
+      "loadFailed": "Error al generar el código QR de emparejamiento",
+      "retry": "Reintentar",
+      "altHosts": "Direcciones alternativas"
+    },
+    "devices": {
+      "title": "Dispositivos vinculados",
+      "empty": "No hay dispositivos vinculados",
+      "emptyHint": "Escanea el código QR de emparejamiento en tu móvil",
+      "lastSeen": "Última conexión",
+      "never": "Nunca conectado",
+      "revoke": "Revocar",
+      "revokeConfirmTitle": "Revocar dispositivo",
+      "revokeConfirmMessage": "Tras revocar, «{{name}}» ya no podrá sincronizar con esta biblioteca y deberá volver a emparejarse. ¿Revocar?",
+      "revokeConfirm": "Revocar dispositivo",
+      "revoked": "Dispositivo revocado"
+    },
+    "gallerySource": "Usar la biblioteca de recursos de NikkiSync como fuente de la galería",
+    "gallerySourceDesc": "Desactivado: se leen los media_files locales (predeterminado). Activado: la galería lee los assets del runtime de NikkiSync integrado, con activación implícita del runtime y un análisis",
+    "gallerySourceApplied": "Fuente de datos de la galería cambiada a {{source}}",
+    "metadata": {
+      "enable": "Analizar parámetros de atuendo y de fotografía",
+      "enableDesc": "Al terminar un análisis, el resolvedor aguas arriba de NikkiSync completa los parámetros de fotografía (distancia focal, apertura, exposición, intensidad del filtro, etc.) de la galería sincronizada. Se aplica tras reiniciar la aplicación.",
+      "disclosure": "Al activarlo, el UID de cada foto y el sobre de parámetros incrustado en la foto se envían al servicio de terceros nuan5.pro para obtener un resultado decodificado. La respuesta se escribe en la base de datos local de sincronización y también se entrega a los dispositivos vinculados a través de la red local. La búsqueda de atuendos y prendas sigue dependiendo del diccionario local; este interruptor no la cubre."
+    },
+    "startupStages": {
+      "label": "Fases de inicio",
+      "stage": {
+        "scanner": "Escáner",
+        "runtimeReady": "Runtime listo",
+        "lanListen": "Escucha LAN",
+        "cachedMetadata": "Actualización de metadatos en caché"
+      }
+    },
+    "consent": {
+      "title": "Aviso de resolución de parámetros en línea",
+      "endpoint": "Endpoint del servicio",
+      "policyVersion": "Versión de la política",
+      "fields": "Datos enviados",
+      "enable": "Consentir el envío de parámetros de las fotos",
+      "enableDesc": "No se envía nada a terceros hasta que consienta; tras consentir, los elementos anteriores se envían para obtener los resultados de resolución de atuendos y parámetros de cámara.",
+      "revokeNote": "Desactivarlo retira el consentimiento de inmediato y aborta las solicitudes en curso; los resultados ya escritos en la base de sincronización local no se ven afectados."
+    },
+    "diagnostics": {
+      "title": "Diagnóstico de conexión",
+      "bindAddress": "Dirección de enlace",
+      "port": "Puerto",
+      "secure": "Cifrado",
+      "secureOn": "HTTPS (TLS)",
+      "secureOff": "Sin escucha",
+      "tlsTail": "Huella TLS (últimos 8)",
+      "devices": "Dispositivos vinculados",
+      "altHosts": "Direcciones alternativas",
+      "lastError": "Último error",
+      "lastScan": "Último escaneo",
+      "lastScanObserved": "Observadas",
+      "lastScanAccepted": "Aceptadas",
+      "lastScanIgnored": "Ignoradas",
+      "lastScanCreated": "Creadas",
+      "lastScanUpdated": "Actualizadas",
+      "lastScanDeleted": "Eliminadas",
+      "lastScanErrors": "Errores"
+    },
+    "extraDirectories": {
+      "title": "Carpetas de fotos adicionales",
+      "scopeNote": "Añade carpetas de fotos al escáner de la biblioteca de sincronización; solo afecta a la biblioteca NikkiSync, no a las rutas de análisis de la galería local.",
+      "empty": "Sin carpetas adicionales",
+      "emptyHint": "Añade carpetas de fotos de otras ubicaciones para incluirlas en los análisis de sincronización",
+      "add": "Añadir carpeta",
+      "remove": "Quitar",
+      "confirmAdd": "Confirmar",
+      "cancelAdd": "Cancelar",
+      "rescan": "Volver a analizar",
+      "proposalSummary": "{{images}} fotos / {{videos}} vídeos detectados",
+      "addSpinning": "Añadir carpeta SpinningMomo",
+      "markSpinning": "Marcar como SpinningMomo",
+      "unmarkSpinning": "Desmarcar SpinningMomo",
+      "sourceSpinning": "SpinningMomo",
+      "sourceOther": "Otra fuente",
+      "sourceUpdated": "Origen de la carpeta actualizado",
+      "typedPlaceholder": "O escriba manualmente una ruta de directorio",
+      "inspectTyped": "Inspeccionar y añadir",
+      "selectionExpired": "La selección ha caducado. Vuelva a elegir la carpeta."
+    },
+    "syncAccounts": {
+      "title": "Cuentas sincronizadas",
+      "scopeNote": "Elige qué cuentas se sincronizan con el teléfono; si no dejas ninguna marcada, las fotos no se sincronizan.",
+      "all": "Sincronizar todas las cuentas",
+      "empty": "No hay grupos de cuentas",
+      "emptyHint": "Las cuentas aparecerán aquí por UID cuando la biblioteca sincronizada haya escaneado fotos",
+      "unknownUid": "Fotos sin UID reconocido",
+      "spinningMomo": "SpinningMomo",
+      "uidLabel": "UID {{uid}}",
+      "count": "{{count}} fotos",
+      "samples": "Miniaturas de ejemplo",
+      "save": "Guardar selección",
+      "saving": "Guardando…",
+      "saved": "Selección de cuentas guardada",
+      "saveFailed": "Error al guardar, inténtalo de nuevo",
+      "loadFailed": "Error al actualizar las cuentas",
+      "previewEmpty": "Sin ejemplos"
+    },
+    "organizer": {
+      "title": "Cola de organización",
+      "toggle": "Cola de organización (eliminación por lotes)",
+      "toggleDesc": "Al activarla, las solicitudes de eliminación enviadas desde el teléfono podrán aprobarse en este equipo; la eliminación requiere doble confirmación (teléfono y equipo) y los archivos se mueven a la Papelera de reciclaje de Windows (recuperables).",
+      "empty": "No hay solicitudes de eliminación pendientes",
+      "emptyHint": "Las solicitudes del teléfono aparecerán aquí",
+      "unavailable": "Cola de organización no disponible",
+      "unavailableHint": "Componentes de sincronización no listos; reintentando automáticamente",
+      "state": {
+        "preparing": "Preparando",
+        "pending": "Esperando aprobación del equipo",
+        "confirming": "Esperando comprobación del teléfono",
+        "queued": "En cola",
+        "checking": "Comprobando archivos",
+        "executing": "Moviendo a la papelera",
+        "recycled": "Movido a la papelera",
+        "failed": "Error",
+        "changed": "Archivos modificados",
+        "cancelled": "Cancelado",
+        "rejected": "Rechazado"
+      },
+      "filesCount": "{{count}} archivos",
+      "online": "Teléfono en línea",
+      "offline": "Teléfono sin conexión",
+      "approve": "Aprobar",
+      "reject": "Rechazar",
+      "approveAll": "Aprobar todo",
+      "confirmTitle": "Confirmar mover a la papelera",
+      "confirmBody": "Se moverán {{count}} archivos a la Papelera de reciclaje de Windows (recuperables desde la papelera). ¿Continuar?",
+      "confirmAction": "Mover a la papelera",
+      "cancel": "Cancelar"
+    },
+    "photoDirectories": {
+      "title": "Directorios de fotos",
+      "description": "Personaliza la carpeta raíz de fotos de la galería sincronizada (la raíz de instalación del juego o una carpeta superior); déjala vacía para detectarla automáticamente. Al guardar, la biblioteca de sincronización se reconstruye y se vuelve a escanear de inmediato, sin reiniciar.",
+      "currentLabel": "Directorio de fotos actual",
+      "defaultValue": "Predeterminado (detectar automáticamente la carpeta del juego)",
+      "inputPlaceholder": "Escriba o busque un directorio local",
+      "browse": "Examinar…",
+      "save": "Guardar",
+      "reset": "Restaurar predeterminado",
+      "saved": "Carpeta de fotos guardada y aplicada al instante.",
+      "savedDeferred": "Ajuste guardado, pero no se pudo aplicar de inmediato; surtirá efecto al reiniciar la aplicación.",
+      "applyFailedInstallRoot": "Esta carpeta no es una raíz de instalación válida del juego; se guardó pero no puede aplicarse. Elige la carpeta de instalación del juego o añade tu carpeta de fotos en «Carpetas de fotos adicionales».",
+      "notWritable": "El directorio no es escribible: la lectura y el análisis no se ven afectados, pero no se puede escribir en él",
+      "resetDone": "Carpeta de fotos restablecida por defecto y aplicada al instante.",
+      "restartTitle": "Reiniciar la aplicación",
+      "restartMessage": "El directorio de fotos surtirá efecto en el próximo inicio. ¿Reiniciar ahora?",
+      "restartNow": "Reiniciar ahora",
+      "restartLater": "Más tarde",
+      "invalidEmpty": "Escriba o seleccione primero una ruta de directorio",
+      "invalidAbsolute": "Escriba una ruta absoluta (p. ej., D:\\Photos)"
+    },
+    "pc": {
+      "title": "Compañero de PC",
+      "description": "Página de control local y galería de WeChat (NikkiSync PC original)",
+      "openDesktop": "Abrir página de control local",
+      "wechatStart": "Iniciar galería de WeChat",
+      "wechatStop": "Detener galería de WeChat",
+      "wechatStatus": "Estado de la galería de WeChat: {{state}}",
+      "unavailable": "Compañero de PC no disponible"
+    },
+    "shell": {
+      "title": "Funciones de shell de Windows",
+      "description": "Funciones de shell de PC upstream. Todas desactivadas por defecto; verifica la fuente antes de activarlas.",
+      "icon": {
+        "title": "Delta firmado del paquete de iconos",
+        "check": "Buscar actualizaciones",
+        "current": "Paquete de iconos actual"
+      },
+      "program": {
+        "title": "Actualización diferencial del programa",
+        "check": "Buscar actualizaciones",
+        "notes": "Notas de la versión"
+      },
+      "support": {
+        "title": "Diagnósticos anónimos",
+        "submit": "Enviar diagnósticos"
+      },
+      "network": {
+        "repair": "Reparar conflicto de red",
+        "hotspot": "Punto de acceso temporal"
+      },
+      "toggle": {
+        "iconUpdate": "Delta firmado del paquete de iconos",
+        "programUpdate": "Actualización diferencial del programa",
+        "tray": "Bandeja del sistema",
+        "support": "Diagnósticos anónimos",
+        "networkRepair": "Reparación de conflictos de red",
+        "hotspot": "Punto de acceso temporal"
+      },
+      "status": {
+        "disabled": "Desactivado",
+        "unavailable": "No disponible",
+        "confirmation-required": "Confirmación requerida",
+        "failed": "Fallido",
+        "submitted": "Enviado",
+        "invalid-receipt": "Recibo no válido",
+        "toggled": "Alternado",
+        "unsupported-action": "acción no compatible",
+        "staged": "Preparado",
+        "error": "Error"
+      },
+      "event": {
+        "checking": "Comprobando…",
+        "downloading": "Descargando…",
+        "staged": "Preparado",
+        "rolled-back": "Revertido"
+      }
+    }
+  },
+  "shareCard": {
+    "title": "Generar tarjeta de compartir",
+    "generate": "Generar tarjeta",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "savedCount": "{{count}} imagen(es) guardadas",
+    "progress": "Renderizando {{current}} / {{total}}…",
+    "missingIcons": "{{count}} icono(s) no disponible(s)",
+    "motionUnsupported": "Las tarjetas de fotos LIVE no están admitidas en esta fase",
+    "noParams": "No se leyeron parámetros de captura; se mostrarán guiones",
+    "errorGenerate": "Error al generar la tarjeta",
+    "errorCancelled": "Generación cancelada",
+    "errorSave": "Error al guardar la tarjeta",
+    "card": {
+      "brand": "",
+      "fallbackTitle": "",
+      "outfitHeading": "",
+      "parameterHeading": "",
+      "iconMissing": "",
+      "categoryBadge": "",
+      "noOutfit": "",
+      "footer": "",
+      "labelFocalLength": "",
+      "labelAperture": "",
+      "labelVignette": "",
+      "labelBloom": "",
+      "labelBloomRange": "",
+      "labelBrightness": "",
+      "labelExposure": "",
+      "labelContrast": "",
+      "labelSaturation": "",
+      "labelNaturalSaturation": "",
+      "labelHighlights": "",
+      "labelShadows": "",
+      "labelRotation": "",
+      "labelDepthOfField": "",
+      "labelAction": "",
+      "labelLighting": "",
+      "labelFilter": "",
+      "labelLocation": ""
+    }
+  },
+  "locationMap": {
+    "title": "Lugar de la foto",
+    "clickToView": "Haz clic para localizar en el mapa",
+    "loading": "Cargando mapa",
+    "outdatedVersion": "Las fotos de la versión 2.9 y anteriores no permiten ver el lugar de la foto",
+    "lackData": "Faltan datos",
+    "notReady": "Los datos de referencia aún no están listos",
+    "noTiles": "No hay datos del mapa",
+    "lackWorldMap": "El mapa no está disponible para este lugar",
+    "outsideBounds": "El punto de la foto está fuera de los límites del mapa"
+  },
+  "syncConsole": {
+    "nav": {
+      "connect": "Conexión del teléfono",
+      "settings": "Ajustes de sincronización",
+      "organizer": "Eliminados recientemente",
+      "inspiration": "Biblioteca de inspiración",
+      "about": "Acerca de"
+    },
+    "heading": {
+      "connect": {
+        "title": "Álbum Nikki",
+        "subtitle": "Empareja el teléfono, consulta las estadísticas de la biblioteca y el autodiagnóstico de conexión"
+      },
+      "settings": {
+        "title": "Ajustes de sincronización",
+        "subtitle": "Servicio, directorios, cuentas y capacidades del shell de Windows"
+      },
+      "organizer": {
+        "title": "Eliminados recientemente",
+        "subtitle": "Las solicitudes de eliminación del teléfono se mueven a la papelera tras aprobarse en este PC"
+      },
+      "inspiration": {
+        "title": "Biblioteca de inspiración",
+        "subtitle": "Recopila y gestiona inspiraciones de conjuntos, con filtros y códigos para compartir",
+        "cardTitle": "Biblioteca de inspiración de looks",
+        "cardDescription": "Guarda códigos de tinte, códigos de look e imágenes de referencia. Registra sin conexión en el móvil y sincroniza al conectar."
+      },
+      "about": {
+        "title": "Acerca de",
+        "subtitle": "Versiones, canales de descarga y fuentes de los proyectos upstream"
+      }
+    },
+    "connect": {
+      "stats": {
+        "label": "Resumen de la biblioteca",
+        "assetsUnit": "activos",
+        "devicesUnit": "dispositivos emparejados",
+        "caption": "Observado desde la biblioteca de sincronización; se actualiza con los escaneos y emparejamientos",
+        "unavailable": "Resumen de la biblioteca no disponible (componentes de sincronización no listos o fallo del canal)"
+      },
+      "firstRun": {
+        "hint": "Primer emparejamiento: escanea el código QR de abajo con la app móvil NikkiSync"
+      },
+      "android": {
+        "title": "Cliente Android",
+        "description": "Instala la app Android de NikkiSync en el teléfono y escanea para emparejar y sincronizar",
+        "paired": "Dispositivos ya emparejados",
+        "pairedHint": "Tras cambiar de teléfono o reinstalar, genera un nuevo código QR para emparejar",
+        "newQrNote": "Con el servicio en marcha puedes generar un nuevo código QR de emparejamiento en cualquier momento (válido 5 minutos)",
+        "newQr": "Generar nuevo código QR",
+        "download": "Descargar APK de Android",
+        "export": "Exportar paquete de diagnóstico",
+        "exportNote": "Si la conexión falla, exporta un paquete de diagnóstico y adjúntalo a tus comentarios",
+        "stepInstall": "Descarga e instala el paquete NikkiSync para Android",
+        "stepPair": "Escanea el código de emparejamiento del ordenador con la app",
+        "stepBrowse": "Explora y guarda originales en la misma Wi-Fi"
+      },
+      "guide": {
+        "title": "Guía de primer uso",
+        "summary": "Conecta el teléfono en tres pasos",
+        "step1Title": "Paso 1: instalar la app móvil",
+        "step1Body": "Descarga el instalador Android de NikkiSync desde Quark Drive o Baidu Netdisk e instálalo.",
+        "step2Title": "Paso 2: activar el servicio de sincronización y emparejar",
+        "step2Body": "Activa el servicio arriba y escanea el código QR de emparejamiento con el teléfono.",
+        "step3Title": "Paso 3: revisar la red y los ajustes de escaneo",
+        "step3Body": "Confirma que el permiso de red local está concedido y que los directorios de fotos y los ajustes de escaneo son los esperados.",
+        "quark": "Descarga en Quark Drive",
+        "baidu": "Descarga en Baidu Netdisk",
+        "openNetwork": "Ir a permisos de red",
+        "openScan": "Ir a ajustes de escaneo y resolución"
+      },
+      "privacyNote": "Las fotos y los parámetros solo viajan por la LAN entre este PC y los dispositivos emparejados, nunca por la nube; la resolución de parámetros en línea es opcional y pide un consentimiento aparte antes de activarse.",
+      "selfCheck": {
+        "title": "Autodiagnóstico de conexión",
+        "connectionTitle": "¿El teléfono no se conecta?",
+        "serviceLabel": "Estado del servicio",
+        "serviceUnavailable": "Componentes de sincronización no montados",
+        "serviceOnline": "Servicio en ejecución",
+        "serviceOffline": "Servicio detenido",
+        "connectionStep1": "Confirma que el teléfono y el PC están en la misma LAN y que el servicio de sincronización está activado.",
+        "connectionStep2": "Comprueba que el firewall de Windows permite esta app (usa «Comprobar permiso de conexión» abajo).",
+        "connectionStep3": "Si sigue fallando, exporta un paquete de diagnóstico y revisa el último error y la dirección de enlace.",
+        "openNetwork": "Comprobar permiso de conexión",
+        "metadataTitle": "¿No se leen los parámetros de las fotos?",
+        "metadataStep1": "Confirma que el directorio de fotos está incluido en el escaneo y que el escaneo ha terminado.",
+        "metadataStep2": "La resolución de parámetros en línea está desactivada por defecto; actívala en los ajustes de sincronización y acepta la divulgación.",
+        "metadataStep3": "La decodificación local está integrada en los componentes de sincronización; no requiere instalación adicional.",
+        "openScan": "Comprobar ajustes de escaneo y resolución"
+      },
+      "section": {
+        "title": "Conectar al móvil",
+        "networkHint": "El ordenador y el móvil deben estar en la misma Wi-Fi"
+      },
+      "wechat": {
+        "title": "Miniprograma de WeChat",
+        "description": "Escanea con WeChat para ver el álbum y guardar fotos y vídeos.",
+        "entrySummary": "¿Primera vez? Escanea el código del miniprograma con WeChat",
+        "entryAlt": "Código del miniprograma WeChat de Momo Camera",
+        "entryHint": "Abre primero el miniprograma con WeChat y luego escanea el código de conexión del ordenador generado abajo. La próxima vez ábrelo desde los miniprogramas recientes de WeChat.",
+        "platforms": "iPhone · Android",
+        "step1": "Escanea el código del miniprograma de arriba con WeChat",
+        "step2": "Escanea dentro del miniprograma para conectar al ordenador",
+        "step3": "Elige fotos y guarda los originales en el móvil",
+        "note": "Fotos y vídeos se guardan por separado · código válido 10 minutos"
+      }
+    },
+    "settings": {
+      "connection": {
+        "title": "Información de conexión",
+        "address": "Dirección de conexión",
+        "addressUnknown": "Servicio no ejecutándose"
+      },
+      "static": {
+        "albumUpdate": "Actualización del álbum",
+        "albumUpdateValue": "Las fotos nuevas se incorporan automáticamente",
+        "tray": "Tras cerrar la ventana",
+        "trayValue": "Sigue ejecutándose en la bandeja"
+      },
+      "startup": {
+        "title": "Preferencias de inicio",
+        "launchAtLogin": "Iniciar MeowStarMap al iniciar sesión",
+        "launchAtLoginDesc": "Inicia MeowStarMap automáticamente tras iniciar sesión en Windows; la activación automática del servicio de sincronización se controla aparte arriba."
+      },
+      "legal": {
+        "title": "Avisos legales",
+        "privacy": "Política de privacidad",
+        "terms": "Contrato de usuario",
+        "services": "Condiciones del servicio",
+        "unavailable": "Servicio de PC no listo; no se pueden abrir las condiciones por ahora"
+      },
+      "network": {
+        "title": "Permiso de red local",
+        "description": "Añade una regla de entrada del firewall de Windows para el servicio de sincronización y así el teléfono puede llegar a este PC.",
+        "disabled": "El interruptor «Reparación de conflictos de red» está apagado; actívalo para gestionar el permiso de red local.",
+        "enableJump": "Activar",
+        "unavailable": "No disponible en esta compilación: el proceso principal aún no tiene el canal de permiso de red.",
+        "authorize": "Permitir conexiones del teléfono",
+        "revoke": "Revocar la autorización de red de este servicio",
+        "note": "La autorización solo añade una regla de firewall para esta app; tras revocarla, el teléfono no podrá conectarse hasta que autorices de nuevo.",
+        "conflictTitle": "Comprobación de conflictos de red",
+        "conflictDesc": "Comprueba si reglas de firewall dejadas por otro software entran en conflicto con el servicio de sincronización y repáralas con un clic.",
+        "inspect": "Volver a comprobar",
+        "repair": "Comprobar y reparar con un clic",
+        "restore": "Deshacer la última reparación",
+        "conflictsFound": "Se encontraron {{count}} reglas en conflicto",
+        "noConflicts": "No se encontraron reglas en conflicto",
+        "conflictNote": "Las reglas originales se registran antes de reparar y pueden deshacerse en cualquier momento; solo se tratan los conflictos relacionados con esta app.",
+        "status": {
+          "authorized": "Permiso de red local añadido",
+          "revoked": "Autorización de red revocada",
+          "present": "La regla de firewall ya existe",
+          "absent": "Aún sin autorizar",
+          "disabled": "Función desactivada",
+          "elevation-declined": "Elevación de administrador cancelada",
+          "failed": "Operación fallida",
+          "ok": "Comprobación completada",
+          "repaired": "Reparación completada",
+          "restored": "Última reparación deshecha",
+          "nothing-to-restore": "No hay reparación que deshacer"
+        }
+      },
+      "hotspot": {
+        "title": "Punto de acceso temporal",
+        "description": "Cuando no hay LAN disponible, usa el punto de acceso móvil de Windows de este PC para conectar el teléfono temporalmente.",
+        "disabled": "El interruptor «Punto de acceso temporal» está apagado; actívalo para usar la red temporal.",
+        "unavailable": "No disponible en esta compilación: el proceso principal aún no tiene el canal de control del punto de acceso.",
+        "start": "Iniciar punto de acceso temporal",
+        "stop": "Finalizar red temporal",
+        "openSettings": "Abrir ajustes del sistema del punto de acceso",
+        "ssid": "Nombre del punto de acceso (SSID)",
+        "password": "Contraseña del punto de acceso",
+        "hide": "Ocultar",
+        "reveal": "Mostrar",
+        "note": "Solo los puntos de acceso iniciados por esta app pueden ser finalizados por ella; la contraseña está enmascarada por defecto: cuidado con las miradas indiscretas.",
+        "status": {
+          "started": "Punto de acceso iniciado",
+          "stopped": "Punto de acceso finalizado",
+          "unchanged": "Estado del punto de acceso sin cambios",
+          "disabled": "Función desactivada",
+          "failed": "Operación fallida"
+        }
+      }
+    },
+    "organizer": {
+      "batchResult": "{{approved}} elementos aprobados, {{skipped}} omitidos",
+      "openRecycleBin": "Abrir eliminados recientemente",
+      "batchFailed": "Falló la aprobación por lotes; inténtalo de nuevo"
+    },
+    "about": {
+      "version": {
+        "title": "Información de versión",
+        "tagline": "NikkiSync: el componente de sincronización del álbum Nikki (port upstream)",
+        "host": "Versión del host",
+        "aligned": "Versión upstream alineada",
+        "commit": "Commit alineado",
+        "author": "Autor upstream: ToStardust (Asistente de cámara Momo)",
+        "attribution": "Crédito del componente de decodificación de parámetros de fotos: RanAxro / Nikki Albums (nikki_albums)"
+      },
+      "download": {
+        "title": "Descargas y actualizaciones",
+        "networkHint": "Los enlaces siguientes apuntan a los canales de publicación upstream de NikkiSync; la descarga e instalación corren a cargo upstream.",
+        "cnb": "Compilación de prueba CNB",
+        "cnbNote": "Paquete de prueba Android compilado por la CI upstream (enlace APK directo).",
+        "quark": "Quark Drive",
+        "quarkNote": "Espejo de Quark Drive mantenido upstream, con el instalador Android.",
+        "baidu": "Baidu Netdisk",
+        "baiduNote": "Espejo de Baidu Netdisk mantenido upstream, con el instalador Android.",
+        "github": "GitHub Releases",
+        "githubNote": "Página de lanzamientos de GitHub upstream (compañero de PC y código fuente)."
+      },
+      "update": {
+        "unavailable": "Canal de actualización no disponible",
+        "started": "Comprobación de actualización iniciada",
+        "check": "Buscar actualizaciones",
+        "note": "Busca nuevas versiones mediante el canal de actualización integrado de la app host."
+      },
+      "feedback": {
+        "title": "Diagnóstico y comentarios",
+        "exportNote": "Exporta un zip de los registros de diagnóstico de esta app; adjuntarlo a los comentarios acelera la resolución.",
+        "support": "Enviar diagnóstico",
+        "supportNote": "Requiere activar antes «Envío anónimo de diagnóstico» en los ajustes de sincronización; esta compilación no tiene montado el canal de envío, por lo que el botón está desactivado."
+      },
+      "repos": {
+        "title": "Repositorios y fuentes de los proyectos",
+        "momo": "Asistente de cámara Momo · NikkiSync",
+        "nuannuanStudio": "Estudio fotográfico Nikki",
+        "nikkiAlbums": "RanAxro · Nikki Albums",
+        "meowStarMap": "MeowStarMap · Mapa estelar felino",
+        "nuan5": "NUAN5.PRO · Resolución de parámetros en línea",
+        "gongeo": "Registro de resonancia Nikki · gongeo.us",
+        "nikkiAlbumsNote": "Repositorio de origen del componente de decodificación de parámetros de fotos.",
+        "meowStarMapNote": "Repositorio de esta app: el host de la consola de sincronización.",
+        "nuan5Note": "Origen del endpoint de resolución de parámetros en línea.",
+        "gongeoNote": "Origen de los datos del registro de resonancia y del catálogo de ropa."
+      }
+    },
+    "statusBar": {
+      "unavailable": "No disponible en esta compilación",
+      "restartSuccess": "Servicio de sincronización reiniciado",
+      "restartFailed": "Falló el reinicio del servicio de sincronización",
+      "version": "Versión del host",
+      "aligned": "Alineado upstream",
+      "restart": "Reiniciar servicio de sincronización",
+      "export": "Exportar paquete de diagnóstico",
+      "exported": "Paquete de diagnóstico exportado: {{path}}",
+      "exportFailed": "Falló la exportación del paquete de diagnóstico",
+      "recoveryHint": "Servicio detenido. Los datos y registros de emparejamiento se conservan; reinicia el servicio para continuar."
+    },
+    "shell": {
+      "brandName": "Momo Camera",
+      "brandLatin": "Momo Camera",
+      "brandAlt": "Momo Camera",
+      "navAria": "Navegación principal",
+      "footerCompat": "Cliente Windows · compatible con miniprograma y app",
+      "footerDisclaimer": "Infinity Nikki · asistente fotográfico no oficial"
+    },
+    "status": {
+      "running": "Servicio de sincronización en ejecución",
+      "stopped": "Servicio de sincronización detenido",
+      "unavailable": "Componente de sincronización no disponible"
+    }
+  }
+}

@@ -1,0 +1,156 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { unzipSync } from 'fflate'
+import {
+  isSafeRelativePath,
+  validateManifest,
+  type PluginManifest
+} from '../../shared/plugin-kernel/manifest'
+import { MAX_PLUGIN_ENTRY_BYTES } from '../../shared/contracts/domains/plugins'
+import type { ExternalPluginStore } from './external-store'
+
+const MAX_ZIP_BYTES = 20 * 1024 * 1024
+const MAX_ENTRY_BYTES = 20 * 1024 * 1024
+const MAX_TOTAL_BYTES = 100 * 1024 * 1024
+const MAX_FILE_COUNT = 1000
+
+export interface InstallOptions {
+  /** 已占用的插件名（内置插件），禁止第三方复用 */
+  reservedNames: ReadonlySet<string>
+}
+
+/** 从 zip 包安装第三方插件：校验通过后落盘并写入注册表 */
+export function installFromZip(
+  zipPath: string,
+  store: ExternalPluginStore,
+  options: InstallOptions
+): PluginManifest {
+  const stat = fs.statSync(zipPath)
+  if (!stat.isFile()) throw new Error('所选路径不是文件')
+  if (stat.size > MAX_ZIP_BYTES) throw new Error('插件包超过 20MB 上限')
+
+  const files = readZip(fs.readFileSync(zipPath))
+  const names = Object.keys(files)
+  if (names.length === 0) throw new Error('插件包为空')
+  if (names.length > MAX_FILE_COUNT) throw new Error(`插件包文件数超过 ${MAX_FILE_COUNT} 上限`)
+
+  let total = 0
+  for (const name of names) {
+    if (!isSafeRelativePath(name)) throw new Error(`插件包含非法路径：${name}`)
+    const bytes = files[name]
+    if (!bytes) throw new Error(`插件包条目无法读取：${name}`)
+    const size = bytes.byteLength
+    if (size > MAX_ENTRY_BYTES) throw new Error(`插件包内文件过大：${name}`)
+    total += size
+  }
+  if (total > MAX_TOTAL_BYTES) throw new Error('插件包解压后超过 100MB 上限')
+
+  const manifestNames = names.filter(
+    (name) => name === 'manifest.json' || /^[^/]+\/manifest\.json$/.test(name)
+  )
+  const manifestPath = manifestNames[0]
+  if (!manifestPath) throw new Error('插件包缺少 manifest.json')
+  if (manifestNames.length > 1) throw new Error('插件包内存在多个 manifest.json')
+  const manifestBytes = files[manifestPath]
+  if (!manifestBytes) throw new Error('无法读取 manifest.json')
+
+  const base = manifestPath.slice(0, manifestPath.length - 'manifest.json'.length)
+  let manifest: PluginManifest
+  try {
+    manifest = validateManifest(JSON.parse(new TextDecoder().decode(manifestBytes)))
+  } catch (error) {
+    throw new Error(`manifest.json 无效：${errMessage(error)}`)
+  }
+
+  if (manifest.type !== 'renderer') {
+    throw new Error('当前版本仅支持渲染层插件（type: renderer）')
+  }
+  if (manifest.kind === 'core-ui') throw new Error('第三方插件不可声明为 core-ui')
+  if (options.reservedNames.has(manifest.name)) throw new Error(`插件名与内置插件冲突：${manifest.name}`)
+  if (store.get(manifest.name)) throw new Error(`插件已安装：${manifest.name}`)
+
+  const entryName = `${base}${manifest.entry}`
+  if (!files[entryName]) throw new Error(`插件包缺少入口文件：${manifest.entry}`)
+
+  const payload = new Map<string, Uint8Array>()
+  for (const name of names) {
+    if (name === manifestPath) continue
+    if (base && !name.startsWith(base)) throw new Error(`插件包根目录不唯一：${name}`)
+    const rel = name.slice(base.length)
+    if (!rel || !isSafeRelativePath(rel)) throw new Error(`插件包含非法路径：${name}`)
+    const bytes = files[name]
+    if (!bytes) throw new Error(`插件包条目无法读取：${name}`)
+    payload.set(rel, bytes)
+  }
+
+  fs.mkdirSync(store.rootDir, { recursive: true })
+  const staging = path.join(store.rootDir, `.installing-${randomUUID()}`)
+  const target = store.pluginDir(manifest.name)
+  try {
+    // 未注册的残留目录来自中断的安装：移开而不是删除，避免永久阻塞重装
+    if (fs.existsSync(target)) {
+      fs.renameSync(target, path.join(store.rootDir, `.orphan-${randomUUID()}`))
+    }
+    fs.mkdirSync(staging, { recursive: true })
+    for (const [rel, bytes] of payload) {
+      const dest = path.join(staging, ...rel.split('/'))
+      fs.mkdirSync(path.dirname(dest), { recursive: true })
+      fs.writeFileSync(dest, bytes)
+    }
+    fs.renameSync(staging, target)
+  } catch (error) {
+    fs.rmSync(staging, { recursive: true, force: true })
+    throw error
+  }
+
+  try {
+    store.add({ manifest, installedAt: new Date().toISOString() })
+  } catch (error) {
+    fs.rmSync(target, { recursive: true, force: true })
+    throw error
+  }
+  return manifest
+}
+
+/** 卸载第三方插件：先删目录再注销，删除失败则保留注册 */
+export function uninstallPlugin(store: ExternalPluginStore, name: string): void {
+  if (!store.get(name)) throw new Error(`插件未注册：${name}`)
+  fs.rmSync(store.pluginDir(name), { recursive: true, force: true })
+  store.remove(name)
+}
+
+/** 读取已注册插件入口源码（供渲染层执行） */
+export function readPluginEntry(store: ExternalPluginStore, name: string): string {
+  const manifest = store.get(name)
+  if (!manifest) throw new Error(`插件未注册：${name}`)
+  const file = path.join(store.pluginDir(name), ...manifest.entry.split('/'))
+  let stat: fs.Stats
+  try {
+    stat = fs.statSync(file)
+  } catch {
+    throw new Error(`插件入口缺失：${manifest.entry}`)
+  }
+  if (!stat.isFile()) throw new Error(`插件入口不是文件：${manifest.entry}`)
+  if (stat.size > MAX_PLUGIN_ENTRY_BYTES) throw new Error('插件入口超过 10MB 上限')
+  return fs.readFileSync(file, 'utf-8')
+}
+
+function readZip(buffer: Buffer): Record<string, Uint8Array> {
+  let raw: Record<string, Uint8Array>
+  try {
+    raw = unzipSync(new Uint8Array(buffer))
+  } catch (error) {
+    throw new Error(`插件包不是合法 zip：${errMessage(error)}`)
+  }
+  const files: Record<string, Uint8Array> = {}
+  for (const [name, bytes] of Object.entries(raw)) {
+    if (name.endsWith('/')) continue
+    files[name] = bytes
+  }
+  return files
+}
+
+function errMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}

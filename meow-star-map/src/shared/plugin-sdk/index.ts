@@ -1,0 +1,92 @@
+import type { ComponentType } from 'react'
+import { isKnownChannel, type ChannelInput, type ChannelName, type ChannelOutput } from '../contracts/index'
+import type { MediaFileDto } from '../contracts/domains/media'
+import type { PluginManifest } from '../plugin-kernel/manifest'
+import type { ThemeDefinition } from '../theme/registry'
+
+/** 外部插件经 MSM_HOST.sdk 使用：图库缩略图 / 原图的 media:// 地址 */
+export { photoUrl, thumbnailUrl, type ThumbnailQuality } from '../media/media-url'
+
+export interface PageContribution {
+  id: string
+  title: string
+  component: ComponentType
+  /** 页面自行铺满窗口（沉浸首屏类页面），壳层不再注入顶栏/侧边栏内边距 */
+  edgeToEdge?: boolean
+}
+
+/** 侧边栏叶子入口：点击打开对应页面 */
+export interface SidebarPageEntry {
+  pageId: string
+  label: string
+  order?: number
+}
+
+/** 侧边栏分组入口：展开显示子页面，如「设置 → 插件管理」 */
+export interface SidebarGroupEntry {
+  label: string
+  order?: number
+  children: SidebarPageEntry[]
+}
+
+export type SidebarEntryContribution = SidebarPageEntry | SidebarGroupEntry
+
+export function isSidebarGroup(entry: SidebarEntryContribution): entry is SidebarGroupEntry {
+  return 'children' in entry
+}
+
+/** 图库卡片密度：视图可按需响应（不支持则忽略） */
+export type GalleryDensity = 'sm' | 'md' | 'lg'
+
+/** 图库视图拿到的数据由宿主提供，视图只负责呈现与交互回调 */
+export interface GalleryViewProps {
+  files: MediaFileDto[]
+  onOpen(file: MediaFileDto): void
+  onToggleFavorite(file: MediaFileDto): void
+  /** 滚动接近底部时请求下一页 */
+  onLoadMore(): void
+  loadingMore: boolean
+  /** 卡片密度（用户可调） */
+  density?: GalleryDensity
+  /** 宿主批量选择模式；视图可选支持（内置网格已支持），不支持的视图忽略即可 */
+  selection?: {
+    enabled: boolean
+    selectedIds: number[]
+    onToggle(id: number): void
+  }
+}
+
+/** 图库布局策略贡献：grid 为内置默认，后续时间轴/瀑布流等可经插件注册 */
+export interface GalleryViewContribution {
+  id: string
+  label: string
+  component: ComponentType<GalleryViewProps>
+  order?: number
+}
+
+/** 契约调用的渲染层入口（窗口桥由 preload 注入） */
+export async function invoke<K extends ChannelName>(
+  channel: K,
+  input: ChannelInput<K>
+): Promise<ChannelOutput<K>> {
+  const bridge = window.msm
+  if (!bridge) throw new Error('主进程桥接不可用（preload 未注入）')
+  if (!isKnownChannel(channel)) throw new Error(`未知通道: ${String(channel)}`)
+  return (await bridge.call(channel, input)) as ChannelOutput<K>
+}
+
+export interface RendererPluginContext {
+  manifest: PluginManifest
+  registerPage(page: PageContribution): void
+  registerSidebarEntry(entry: SidebarEntryContribution): void
+  registerGalleryView(view: GalleryViewContribution): void
+  /** 注册主题：UI 插件必须同时适配日间与夜间；插件首次安装且用户未选过主题时默认继承 */
+  registerTheme(theme: ThemeDefinition): void
+  invoke: typeof invoke
+}
+
+export interface RendererPlugin {
+  manifest: PluginManifest
+  activate(ctx: RendererPluginContext): void | Promise<void>
+  deactivate?(): void
+}

@@ -1,155 +1,72 @@
-# ===== Dependencies =====
+# ===== 依赖 =====
 node_modules/
 .npm-cache/
 
-# ===== Build output =====
+# ===== 构建产物 =====
 dist/
 release/
-build1.out
-# Playwright 冒烟测试产物（截图/视频/诊断日志）
-test-results/
-playwright-report/
-release-v*/
-release-new/
-# 打包输出重定向兜底目录（release/ 被外部句柄占用时的替代落点，产物不入仓）
-release-pkg/
-# 打包旁路留存的解包残壳（内含 app.asar；实时防护句柄未释放时删不掉，但不入仓）
-/release-sync/
+release-*/
 out/
 build/
 build-output/
+dist-ssr/
+storybook-static/
+*.tsbuildinfo
 
-# ===== Debug temp files (root only) =====
-/media-handler.js
-/query-db-temp.cjs
-/index.html
-/__probe2.txt
-/__wtest.tmp
-
-# ===== Cache & temp =====
+# ===== 缓存与临时文件 =====
 .cache/
-.eslintcache
-.stylelintcache
-node_modules/.cache/
-.electron-cache/
-.electron-gyp/
 .vite/
+.vitest/
+.eslintcache
 *.tmp
-backup/
 *.bak
 *.swp
 *~
-# TypeScript 增量编译缓存，不入库
-tsconfig.tsbuildinfo
-*.tsbuildinfo
+*.local
 
-# ===== Logs =====
+# ===== 本地临时验证脚本（.tmp-* / *.tmp.* 等一次性取证文件，不入仓） =====
+.tmp-*
+*.tmp.*
+
+# ===== 日志 =====
 *.log
 *.err
 logs/
+NVIDIA Corporation/
 
-# ===== Runtime data =====
+# ===== 运行时数据（SQLite 数据库等，不入仓） =====
 *.db
 *.db-journal
 *.db-wal
 *.db-shm
+meow-star-map-admin/server/data/
 
-# ===== Package/share output =====
-.trae-html-share-packages/
+# ===== 环境变量（密钥不入仓；.env.example 可入仓） =====
+.env
+.env.*
+!.env.example
+
+# ===== 测试与覆盖率产物 =====
+coverage/
+test-results/
+playwright-report/
+
+# ===== 压缩包 =====
 *.zip
 
-# ===== Node runtime bundle =====
-node20/
-node20.zip
-
-# ===== Test & debug artifacts =====
-test_*.png
-test_*.py
-test-*.txt
-test-*.js
-poc-*.js
-test_screenshot.png
-test_preview.png
-test_preview.py
-test_run*.png
-test_debug.py
-
-# ===== Generated artifacts =====
-project-issues-fix-guide/
-Others/
-
-# ===== IDE config =====
+# ===== IDE / OS =====
 .idea/
 .vscode/
 *.code-workspace
-
-# ===== OS =====
 Thumbs.db
 Desktop.ini
 .DS_Store
 
-# ===== Env vars =====
-.env
-.env.local
-.env.*.local
-
-# ===== Vite preview build intermediary (local only，仅根目录产物；勿匹配 src/renderer/preview/ 源码) =====
-preview.html
-/preview/
-# build:preview 另会在工作区根落下 hashed worker bundle（阶段 3 登记的工装缺口）
-preview-worker-*.js
-
-# ===== Test temp files (tsconfck/vitest typecheck temp copies) =====
-vitest.config.ts.timestamp-*.mjs
-
-# ===== Typecheck-test backup dir =====
-dist__bak*/
-
-# ===== Local AI agent workspace (本地记忆与 Agent 状态，含隐私，不得入仓) =====
-.workbuddy*/
-.workbuddy-ai/
-
-# ===== Stale analysis/report leftovers (一次性分析产物，不入仓) =====
-pre-packaging-analysis.html
-
-# ===== Debug leftover test files =====
-**/__dbg*.test.ts
-
-# ===== Vite build temp intermediary =====
-vite.config.ts.timestamp-*.mjs
-
-# ===== Git rescue / worktree backups (本地恢复产物，不入仓) =====
-.git-backup-*/
-.git-rescue-*/
-.worktree-backup-*/
-
-# ===== Local code index (工具生成的本地索引) =====
-.codegraph/
+# ===== 本地 AI 工具工作区（含记忆/会话/隐私，不得入仓） =====
 .qoder/
-
-# ===== Local test/build debug artifacts (不入仓) =====
-.alltest.txt
-.lint.txt
-.tc.txt
-.tmp-*.txt
-.tmp-*.err
-.tmp-*.json
-.vitest-debug.txt
-vitest-result.txt
-
-# ===== Runtime user data (Chromium 运行时数据，不入仓) =====
-.verify-userdata/
-
-# ===== Service error logs (一次性诊断输出，不入仓) =====
-/svc-errors.txt
-
-# ===== Debug probe files (泛化，覆盖历史 __probe2.txt / __wtest.tmp) =====
-__*.tmp
-__probe*.txt
-
-# ===== AI Agent 本地工作区（各工具的隐藏目录，含记忆库/会话状态/隐私，不得入仓）=====
-.dsh-meow/
+.qoder-office-docx-locks/
 .dsh/
+.dsh-meow/
 .claude/
 .cursor/
 .windsurf/
@@ -165,73 +82,22 @@ __probe*.txt
 .augment/
 .junie/
 .qodo/
-
-# ===== 本地 AI 工具产物（不得入仓）=====
 .mimosa/
 .mimosa-feedback-report.md
-/scripts/mimosa-*.ps1
-/scripts/write-bridge-report.ps1
-/scripts/fix-harness-memory-path.ps1
 .trae/
 .review/
 .review_*.txt
 .codebuddy/
 .zcode/
+.workbuddy*/
+.workbuddy-ai/
+.codegraph/
 
-# ===== 测试覆盖率产物（不入仓）=====
-coverage/
-
-# ===== Storybook 静态构建产物（不入仓）=====
-storybook-static/
-
-# ===== 本地一次性恢复产物（不入仓）=====
-_safe_backup_*/
-/restore-root-files.ps1
-
-# ===== 损坏的旧仓库备份（不入仓，仅作历史恢复副本保留）=====
-.git.broken.bak/
-.git.bak/
-.git-corrupt*/
-
-# ===== 运行时缩略图缓存（dir-manager thumbnailCacheDir，应用生成，不入仓）=====
-/thumbnails/
-
-# ===== 调试期遗留副本（根目录孤儿测试文件，不入仓）=====
-/.orig-validator.test.ts
-
-# ===== Python 残留产物（历史原型脚本的字节码，不入仓）=====
-**/__pycache__/
-*.py[cod]
-.venv/
-venv/
-
-# ===== 归档文档与一次性运维脚本（历史方案留档，不入仓）=====
-/docs/archive/
-/scripts/archive/
-
-# ===== 二进制 Office 文档（与 md 版 CHANGELOG 重复，不入仓）=====
-/docs/*.docx
-
-# ===== 前端工具链缓存目录（不入仓）=====
-dist-ssr/
-.vitest/
-playwright/.cache/
-*.local
-
-# ===== 教程派生的大体积 HTML（约 30MB，由 md 版生成，不入仓）=====
-/docs/tutorial/用户使用教程.html
-
-# ===== K8 回收 helper 构建产物（由 npm run build:recycle-helper 生成，不入仓）=====
-/resources/nikkisync/*.exe
-
-# ===== 外部参考数据缓存（参考数据服务运行时缓存，生产落 userData；防开发态误写仓库根）=====
-/reference-data/
-
-# ===== NikkiSync PC 派生图标包（上游 EXE 抽取 / stage 生成，约 74 MiB，不入库）=====
-/resources/nikkisync/pc/clothing-icons/
-/resources/nikkisync/pc/photo-filter-icons/
-
-# ===== PowerShell 模块分析缓存（脚本以仓库目录作 HOME 时落下的残留目录，不入仓）=====
-/Microsoft/
-/installer/Microsoft/
-/installer/payload.zip.json
+# ===== legacy/ 冻结参考（旧项目历史产物，不入仓；legacy 最终会整体删除） =====
+legacy/preview.html
+legacy/preview-worker-*.js
+legacy/installer/Microsoft/
+legacy/installer/payload.zip.json
+legacy/resources/nikkisync/*.exe
+legacy/resources/nikkisync/pc/clothing-icons/
+legacy/resources/nikkisync/pc/photo-filter-icons/

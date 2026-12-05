@@ -1,0 +1,635 @@
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use sha2::{Digest, Sha256};
+
+use crate::legacy_identity as legacy_id;
+
+use super::*;
+
+static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
+static TEST_STATE_LOCK: Mutex<()> = Mutex::new(());
+
+fn temp_dir(label: &str) -> PathBuf {
+    let path = env::temp_dir().join(format!(
+        "meow-installer-test-{label}-{}-{}",
+        std::process::id(),
+        NEXT_TEMP.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir_all(&path).unwrap();
+    path
+}
+
+#[test]
+fn expected_exe_recognizes_a_generation_binary_name() {
+    let dir = temp_dir("legacy-exe");
+    fs::write(dir.join("无限暖暖相册管理工具.exe"), b"stub").unwrap();
+    let found = find_expected_app_exe(&dir).expect("应识别 A 代 exe");
+    assert_eq!(
+        found.file_name().unwrap().to_string_lossy(),
+        "无限暖暖相册管理工具.exe"
+    );
+}
+
+#[test]
+fn classify_accepts_known_generation_dir_without_registry_or_manifest() {
+    let root = temp_dir("known-dir");
+    let target = root.join("meow-star-map");
+    fs::create_dir_all(&target).unwrap();
+    fs::write(target.join("喵星图.exe"), b"stub").unwrap();
+    assert_eq!(
+        classify_install_target(&target, legacy_id::CURRENT_APP_ID, None),
+        InstallTargetState::Recognized
+    );
+}
+
+#[test]
+fn classify_still_rejects_unknown_non_empty_dir() {
+    let root = temp_dir("unknown-dir");
+    let target = root.join("someone-else");
+    fs::create_dir_all(&target).unwrap();
+    fs::write(target.join("喵星图.exe"), b"stub").unwrap();
+    assert_eq!(
+        classify_install_target(&target, legacy_id::CURRENT_APP_ID, None),
+        InstallTargetState::Rejected
+    );
+}
+
+#[test]
+fn launch_install_dir_prefers_explicit_long_option() {
+    let registry = Some(PathBuf::from(r"C:\old"));
+    let args = vec!["--install-dir=C:\\new".to_string()];
+    assert_eq!(
+        resolve_launch_install_dir(registry, &args),
+        Some(PathBuf::from(r"C:\new"))
+    );
+}
+
+#[test]
+fn launch_install_dir_accepts_nsis_d_option_case_insensitively() {
+    let registry = Some(PathBuf::from(r"C:\old"));
+    let args = vec!["/d=C:\\new".to_string()];
+    assert_eq!(
+        resolve_launch_install_dir(registry, &args),
+        Some(PathBuf::from(r"C:\new"))
+    );
+}
+
+#[test]
+fn launch_install_dir_falls_back_for_empty_or_invalid_explicit_value() {
+    let registry = Some(PathBuf::from(r"C:\old"));
+    assert_eq!(
+        resolve_launch_install_dir(registry.clone(), &["--install-dir=".to_string()]),
+        registry
+    );
+    assert_eq!(
+        resolve_launch_install_dir(registry.clone(), &["/D=C:\\bad?".to_string()]),
+        registry
+    );
+    assert_eq!(
+        resolve_launch_install_dir(registry.clone(), &["--install-dir=   ".to_string()]),
+        registry
+    );
+    assert_eq!(
+        resolve_launch_install_dir(
+            registry.clone(),
+            &["--install-dir=relative\\path".to_string()]
+        ),
+        registry
+    );
+    assert_eq!(
+        resolve_launch_install_dir(registry.clone(), &["/D=C:\\".to_string()]),
+        registry
+    );
+}
+
+#[test]
+fn launch_install_dir_uses_registry_without_override() {
+    let registry = Some(PathBuf::from(r"C:\old"));
+    assert_eq!(
+        resolve_launch_install_dir(registry, &[]),
+        Some(PathBuf::from(r"C:\old"))
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn child_output_is_drained_while_process_runs() {
+    let cancelled = Arc::new(AtomicBool::new(false));
+    let timer_flag = Arc::clone(&cancelled);
+    thread::spawn(move || {
+        thread::sleep(Duration::from_secs(3));
+        timer_flag.store(true, Ordering::SeqCst);
+    });
+    let mut child = hidden_command("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command"])
+        .arg("$out = 'O' * 140000 + '<STDOUT-END>'; $err = 'E' * 140000 + '<STDERR-END>'; [Console]::Out.Write($out); [Console]::Error.Write($err);")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+
+    let result = wait_for_child_output(&mut child, &|| cancelled.load(Ordering::SeqCst), || {});
+
+    assert!(
+        result.is_ok(),
+        "large child output blocked: {:?}",
+        result.as_ref().err()
+    );
+    let (status, output) = result.unwrap();
+    assert!(status.success());
+    assert!(output.contains("<STDOUT-END>"));
+    assert!(output.contains("<STDERR-END>"));
+    assert!(output.len() > 280_000);
+}
+
+#[cfg(windows)]
+#[test]
+fn cancellation_kills_and_reaps_long_running_child() {
+    let started = Instant::now();
+    let mut child = hidden_command("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command"])
+        .arg("Start-Sleep -Seconds 30")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+
+    let result = wait_for_child_output(
+        &mut child,
+        &|| started.elapsed() >= Duration::from_millis(100),
+        || {},
+    );
+
+    assert_eq!(result.unwrap_err(), "安装已取消");
+    assert!(matches!(child.try_wait(), Ok(Some(_))));
+}
+
+#[test]
+fn cancellation_before_install_is_consumed_without_starting() {
+    let _guard = TEST_STATE_LOCK.lock().unwrap();
+    reset_cancel();
+    request_cancel();
+
+    let err = begin_install().unwrap_err();
+
+    assert_eq!(err, "安装已取消");
+    assert!(!is_cancel_requested());
+}
+
+#[test]
+fn updated_flag_implies_silent_and_force_run_is_independent() {
+    let updated = vec!["--updated".to_string()];
+    let silent = vec!["--UPDATED".to_string()];
+    let force_run = vec!["--force-run".to_string()];
+    let interactive = vec!["--install-dir=C:\\MeowStarMap".to_string()];
+
+    assert!(is_silent_for_args(&updated));
+    assert!(is_silent_for_args(&silent));
+    assert!(!is_force_run_for_args(&updated));
+    assert!(!is_silent_for_args(&force_run));
+    assert!(is_force_run_for_args(&force_run));
+    assert!(!is_silent_for_args(&interactive));
+    assert!(!is_force_run_for_args(&interactive));
+}
+
+fn embedded_fixture(root: &Path) -> PathBuf {
+    let zip = b"zip";
+    let sha256 = format!("{:x}", Sha256::digest(zip));
+    let manifest =
+        format!(r#"{{"file":"payload.zip","format":"zip","size":3,"sha256":"{sha256}"}}"#);
+    let mut bytes = b"MZ".to_vec();
+    bytes.extend_from_slice(zip);
+    bytes.extend_from_slice(manifest.as_bytes());
+    let mut footer = [0u8; 24];
+    footer[..8].copy_from_slice(&(zip.len() as u64).to_le_bytes());
+    footer[8..16].copy_from_slice(&(manifest.len() as u64).to_le_bytes());
+    footer[16..].copy_from_slice(PAYLOAD_TRAILER_MAGIC);
+    bytes.extend_from_slice(&footer);
+    let exe = root.join("installer.exe");
+    fs::write(&exe, bytes).unwrap();
+    exe
+}
+
+#[test]
+fn embedded_payload_matches_manifest_and_cleans_temp_dir_on_drop() {
+    let root = temp_dir("embedded-payload");
+    let exe = embedded_fixture(&root);
+    let temp_root = root.join("temp");
+    fs::create_dir_all(&temp_root).unwrap();
+
+    let payload = extract_embedded_payload(&exe, &temp_root).unwrap();
+
+    assert_eq!(
+        payload.path.file_name().and_then(|name| name.to_str()),
+        Some("payload.zip")
+    );
+    let manifest_path = PathBuf::from(format!("{}.json", payload.path.display()));
+    let manifest = read_payload_manifest(&manifest_path).unwrap();
+    assert_eq!(validate_payload_manifest(&manifest, &payload.path), Ok(()));
+    let cleanup_dir = payload.path.parent().unwrap().to_path_buf();
+    drop(payload);
+    assert!(!cleanup_dir.exists());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn embedded_payload_failure_cleans_temp_dir() {
+    let root = temp_dir("embedded-payload-failure");
+    let temp_root = root.join("temp");
+    fs::create_dir_all(&temp_root).unwrap();
+    let manifest = br#"{"file":"payload.zip"}"#;
+    let mut footer = [0u8; 24];
+    footer[..8].copy_from_slice(&10u64.to_le_bytes());
+    footer[8..16].copy_from_slice(&(manifest.len() as u64).to_le_bytes());
+    footer[16..].copy_from_slice(PAYLOAD_TRAILER_MAGIC);
+    let mut bytes = b"MZ".to_vec();
+    bytes.extend_from_slice(manifest);
+    bytes.extend_from_slice(&footer);
+    let exe = root.join("installer.exe");
+    fs::write(&exe, bytes).unwrap();
+
+    assert!(extract_embedded_payload(&exe, &temp_root).is_none());
+    assert_eq!(fs::read_dir(&temp_root).unwrap().count(), 0);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn cancellation_is_ignored_after_the_commit_point() {
+    let _guard = TEST_STATE_LOCK.lock().unwrap();
+    reset_cancel();
+    request_cancel();
+    assert!(is_cancel_requested());
+
+    reset_cancel();
+    mark_commit_point();
+    request_cancel();
+    assert!(!is_cancel_requested());
+    assert!(is_commit_point());
+    reset_cancel();
+}
+
+#[test]
+fn stop_result_rejects_failed_or_still_running_processes() {
+    let mut steps = Vec::new();
+    assert!(verify_app_stopped(false, false, &mut steps).is_err());
+    assert!(verify_app_stopped(true, true, &mut steps).is_err());
+    assert!(verify_app_stopped(true, false, &mut steps).is_ok());
+    assert_eq!(steps, vec!["已结束正在运行的喵星图进程".to_string()]);
+}
+
+#[cfg(windows)]
+#[test]
+fn launch_probe_rejects_a_child_that_exits_early() {
+    let child = hidden_command("cmd")
+        .args(["/C", "exit", "7"])
+        .spawn()
+        .unwrap();
+    assert!(wait_for_successful_start(child, Duration::from_millis(500)).is_err());
+}
+
+#[test]
+fn registry_write_failure_is_an_install_failure() {
+    assert!(verify_registry_write(false, "DisplayName").is_err());
+    assert!(verify_registry_write(true, "DisplayName").is_ok());
+}
+
+#[test]
+fn uninstall_target_rejects_an_unowned_nonempty_directory() {
+    let root = temp_dir("uninstall-target");
+    let target = root.join("app");
+    fs::create_dir_all(&target).unwrap();
+    fs::write(target.join("unrelated.txt"), "keep").unwrap();
+
+    assert!(validate_uninstall_target(&target).is_err());
+    assert_eq!(
+        fs::read_to_string(target.join("unrelated.txt")).unwrap(),
+        "keep"
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn install_target_whitelist_requires_the_expected_application_executable() {
+    let root = temp_dir("wrong-exe");
+    let target = root.join("app");
+    fs::create_dir_all(&target).unwrap();
+    fs::write(target.join("Other.exe"), "MZ").unwrap();
+    fs::write(
+        target.join("install-manifest.json"),
+        r#"{"appId":"com.qianlu.meow-star-map"}"#,
+    )
+    .unwrap();
+
+    assert_eq!(
+        classify_install_target(&target, legacy_id::CURRENT_APP_ID, None),
+        InstallTargetState::Rejected
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn install_lock_excludes_concurrent_installers_and_releases_on_drop() {
+    let root = temp_dir("lock");
+    let target = root.join("app");
+    fs::create_dir_all(&target).unwrap();
+    let first = InstallLock::try_acquire(&target).unwrap();
+
+    assert!(InstallLock::try_acquire(&target).is_err());
+    drop(first);
+    let second = InstallLock::try_acquire(&target).unwrap();
+    drop(second);
+    assert!(!lock_path(&target).unwrap().exists());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn install_lock_recovers_a_stale_owner() {
+    let root = temp_dir("stale-lock");
+    let target = root.join("app");
+    fs::create_dir_all(&target).unwrap();
+    let path = lock_path(&target).unwrap();
+    let mut child = hidden_command("cmd")
+        .args(["/C", "exit", "0"])
+        .spawn()
+        .unwrap();
+    let stale_pid = child.id();
+    child.wait().unwrap();
+    fs::create_dir_all(&path).unwrap();
+    fs::write(path.join("owner"), format!("{stale_pid}-0")).unwrap();
+
+    let lock = InstallLock::try_acquire(&target).unwrap();
+    drop(lock);
+    assert!(!lock_path(&target).unwrap().exists());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn install_path_validation_accepts_unicode_and_rejects_windows_invalid_chars() {
+    assert!(is_sane_install_path(Path::new(r"C:\用户\喵星图")));
+    assert!(!is_sane_install_path(Path::new(r"C:\bad?")));
+    assert!(!is_sane_install_path(Path::new("C:\\bad\npath")));
+}
+
+#[test]
+fn payload_manifest_rejects_malformed_metadata_fields() {
+    let payload = PathBuf::from("payload.zip");
+    let mut manifest = serde_json::json!({
+        "file": "payload.zip",
+        "version": "2.5.7",
+        "format": "zip",
+        "size": 7,
+        "unpackedSize": 9,
+        "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    });
+    assert!(validate_payload_manifest(&manifest, &payload).is_ok());
+
+    manifest["size"] = serde_json::json!("7");
+    assert!(validate_payload_manifest(&manifest, &payload).is_err());
+    manifest["size"] = serde_json::json!(7);
+    manifest["file"] = serde_json::json!("other.zip");
+    assert!(validate_payload_manifest(&manifest, &payload).is_err());
+    manifest["file"] = serde_json::json!("payload.zip");
+    manifest["version"] = serde_json::json!("bad");
+    assert!(validate_payload_manifest(&manifest, &payload).is_err());
+    manifest["version"] = serde_json::json!("2.5.7");
+    manifest["format"] = serde_json::json!("tar");
+    assert!(validate_payload_manifest(&manifest, &payload).is_err());
+    manifest["format"] = serde_json::json!("zip");
+    manifest["sha256"] = serde_json::json!("abc");
+    assert!(validate_payload_manifest(&manifest, &payload).is_err());
+}
+
+#[test]
+fn payload_manifest_reader_rejects_oversized_files() {
+    let root = temp_dir("manifest-limit");
+    let manifest = root.join("payload.zip.json");
+    fs::write(
+        &manifest,
+        vec![b' '; (MAX_PAYLOAD_MANIFEST_SIZE + 1) as usize],
+    )
+    .unwrap();
+
+    assert!(read_payload_manifest(&manifest).is_err());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn payload_footer_rejects_overflow_and_oversized_manifest() {
+    assert!(parse_payload_footer(100, u64::MAX, 1).is_none());
+    assert!(parse_payload_footer(100, 1, u64::MAX).is_none());
+    assert!(parse_payload_footer(100, 1, MAX_PAYLOAD_MANIFEST_SIZE + 1).is_none());
+    assert!(parse_payload_footer(100, 1, 0).is_none());
+}
+
+#[test]
+fn payload_footer_returns_checked_zip_offset() {
+    assert_eq!(parse_payload_footer(100, 40, 20), Some(16));
+}
+
+#[test]
+fn payload_offset_rejects_overflow_without_panicking() {
+    let root = temp_dir("footer");
+    let exe = root.join("installer.exe");
+    let mut bytes = vec![0u8; 25];
+    bytes[17..25].copy_from_slice(PAYLOAD_TRAILER_MAGIC);
+    bytes[1..9].copy_from_slice(&u64::MAX.to_le_bytes());
+    bytes[9..17].copy_from_slice(&1u64.to_le_bytes());
+    fs::write(&exe, bytes).unwrap();
+
+    let result = std::panic::catch_unwind(|| payload_offset(&exe));
+    assert!(result.is_ok(), "malformed footer must not panic");
+    assert_eq!(result.unwrap(), None);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn install_target_whitelist_rejects_unowned_nonempty_directory() {
+    let root = temp_dir("target");
+    let target = root.join("app");
+    fs::create_dir_all(&target).unwrap();
+    fs::write(target.join("unrelated.txt"), "keep").unwrap();
+
+    assert_eq!(
+        classify_install_target(&target, "com.qianlu.meow-star-map", None),
+        InstallTargetState::Rejected
+    );
+    assert_eq!(
+        fs::read_to_string(target.join("unrelated.txt")).unwrap(),
+        "keep"
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn install_target_whitelist_accepts_empty_manifest_and_registry_directories() {
+    let root = temp_dir("target");
+    let empty = root.join("empty");
+    fs::create_dir_all(&empty).unwrap();
+    assert_eq!(
+        classify_install_target(&empty, "com.qianlu.meow-star-map", None),
+        InstallTargetState::Empty
+    );
+
+    let manifest = root.join("manifest");
+    fs::create_dir_all(&manifest).unwrap();
+    fs::write(manifest.join("MeowStarMap.exe"), "MZ").unwrap();
+    fs::write(
+        manifest.join("install-manifest.json"),
+        r#"{"appId":"com.qianlu.meow-star-map"}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        classify_install_target(&manifest, "com.qianlu.meow-star-map", None),
+        InstallTargetState::Recognized
+    );
+
+    let registry = root.join("registry");
+    fs::create_dir_all(&registry).unwrap();
+    fs::write(registry.join("MeowStarMap.exe"), "MZ").unwrap();
+    assert_eq!(
+        classify_install_target(&registry, "com.qianlu.meow-star-map", Some(&registry)),
+        InstallTargetState::Recognized
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn swap_in_rejects_unowned_nonempty_target_without_changing_it() {
+    let root = temp_dir("swap-target");
+    let target = root.join("app");
+    let staging = root.join("staging");
+    fs::create_dir_all(&target).unwrap();
+    fs::create_dir_all(&staging).unwrap();
+    fs::write(target.join("unrelated.txt"), "keep").unwrap();
+    fs::write(staging.join("new.txt"), "new").unwrap();
+    let mut steps = Vec::new();
+    let mut warnings = Vec::new();
+
+    assert!(swap_in(&target, &staging, &mut steps, &mut warnings).is_err());
+    assert_eq!(
+        fs::read_to_string(target.join("unrelated.txt")).unwrap(),
+        "keep"
+    );
+    assert!(!target.join("new.txt").exists());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn swap_in_preserves_unrelated_preexisting_backup() {
+    let _guard = TEST_STATE_LOCK.lock().unwrap();
+    let root = temp_dir("swap-backup");
+    let target = root.join("app");
+    let staging = root.join("staging");
+    let old_backup = root.join(".app.backup");
+    fs::create_dir_all(&target).unwrap();
+    fs::create_dir_all(&staging).unwrap();
+    fs::create_dir_all(&old_backup).unwrap();
+    fs::write(old_backup.join("keep.txt"), "keep").unwrap();
+    fs::write(staging.join("new.txt"), "new").unwrap();
+    let mut steps = Vec::new();
+    let mut warnings = Vec::new();
+
+    assert!(swap_in(&target, &staging, &mut steps, &mut warnings).is_ok());
+    assert_eq!(
+        fs::read_to_string(old_backup.join("keep.txt")).unwrap(),
+        "keep"
+    );
+    assert_eq!(fs::read_to_string(target.join("new.txt")).unwrap(), "new");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn shortcut_creation_accepts_paths_with_apostrophes() {
+    let root = temp_dir("shortcut");
+    let workdir = root.join("owner's app");
+    fs::create_dir_all(&workdir).unwrap();
+    let exe = workdir.join("MeowStarMap.exe");
+    fs::write(&exe, "MZ").unwrap();
+    let target = root.join("owner's shortcut.lnk");
+
+    assert!(create_shortcut(&target, &exe, &workdir).is_ok());
+    assert!(target.exists());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn powershell_scripts_parameterize_paths_instead_of_interpolating_them() {
+    let extract = extract_archive_script();
+    assert!(extract.contains("param([string]$Payload, [string]$Destination)"));
+    assert!(extract.contains("-LiteralPath $Payload"));
+    assert!(!extract.contains("'{}'"));
+
+    let shortcut = create_shortcut_script();
+    assert!(shortcut.contains("param([string]$Target, [string]$Exe, [string]$WorkDir)"));
+    assert!(shortcut.contains("$W.CreateShortcut($Target)"));
+    assert!(!shortcut.contains("'{}'"));
+}
+
+#[test]
+fn uninstaller_relaunch_waits_for_the_parent_installer_pid() {
+    // 安装目录内的 Uninstall.exe 会把自身复制到临时目录再托管卸载；父进程此时
+    // 仍映射着安装目录里的 exe，子进程必须先等它退出，否则删除目录必然撞上占用。
+    assert_eq!(
+        uninstaller_relaunch_args(4321),
+        vec!["--uninstall".to_string(), "--wait-pid=4321".to_string()]
+    );
+    assert_eq!(parse_wait_pid(&["--uninstall".to_string()]), None);
+    assert_eq!(
+        parse_wait_pid(&["--uninstall".to_string(), "--wait-pid=99".to_string()]),
+        Some(99)
+    );
+    assert_eq!(parse_wait_pid(&["--wait-pid=abc".to_string()]), None);
+}
+
+#[test]
+fn wait_for_pid_exit_polls_until_the_process_disappears() {
+    let mut probes = 0;
+    let exited = wait_for_pid_exit(7, Duration::from_millis(500), |_| {
+        probes += 1;
+        probes < 3
+    });
+    assert!(exited);
+    assert!(probes >= 3);
+}
+
+#[test]
+fn wait_for_pid_exit_reports_timeout_for_a_live_process() {
+    assert!(!wait_for_pid_exit(7, Duration::from_millis(60), |_| true));
+}
+
+#[test]
+fn retry_io_recovers_from_a_transient_failure() {
+    let mut attempts = 0;
+    let outcome = retry_io(3, Duration::ZERO, || {
+        attempts += 1;
+        if attempts < 3 {
+            Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
+        } else {
+            Ok(())
+        }
+    });
+    assert!(outcome.is_ok());
+    assert_eq!(attempts, 3);
+}
+
+#[test]
+fn retry_io_surfaces_the_last_error_after_exhausting_attempts() {
+    let mut attempts = 0;
+    let outcome = retry_io(3, Duration::ZERO, || {
+        attempts += 1;
+        Err::<(), _>(std::io::Error::from(std::io::ErrorKind::PermissionDenied))
+    });
+    assert_eq!(
+        outcome.unwrap_err().kind(),
+        std::io::ErrorKind::PermissionDenied
+    );
+    assert_eq!(attempts, 3);
+}

@@ -1,0 +1,258 @@
+# 开发指南
+
+本仓库是喵星图（Meow Star Map）的 monorepo，包含新版客户端、远程管理后台与冻结的旧版参考代码。面向贡献者的环境准备、架构说明与验证流程都放在这里；仓库首页只做项目导览。
+
+## 环境要求
+
+- Node.js ≥ 22.12（仓库根 `.node-version` 为 22）
+- Windows x64（客户端目标平台）
+- 管理后台需要本地 MySQL 8
+
+三个子项目依赖完全独立（各自 `package.json` / lockfile），不使用 npm workspaces（规避 Electron 原生模块 hoist 风险）。
+
+## 仓库结构
+
+| 目录 | 说明 | 技术栈 |
+| --- | --- | --- |
+| [`meow-star-map/`](../meow-star-map/) | 客户端（桌面相册应用，插件化框架） | Electron 41 + React 19 + TypeScript + zod |
+| [`meow-star-map-admin/`](../meow-star-map-admin/) | 远程管理控制台（`server/` API + `web/` 管理前端） | Fastify + Drizzle + MySQL 8 + CASL（RBAC）+ Vue 3 / Vite / Element Plus |
+| [`legacy/`](../legacy/) | 2.x 已结束维护的冻结参考，**只读**，3.0 稳定后删除 | Electron + React |
+
+## 架构方向
+
+### 客户端插件化
+
+- 核心七能力（扫描 / 浏览 / 导入 / 删除 / 收藏 / 回收站 / 分类）留在内核并提供插槽；UI 由插件接管——内置一个默认 UI 插件包办核心界面（保底、不可卸载、可回滚），其余功能以扩展插件接入，支持运行时启停。
+- 插件健康监测：加载超时 → ErrorBoundary → 就绪心跳 watchdog → 异常弹窗（超时默认异常）→ 核心 UI 回滚保底 / 扩展插件禁用。
+- 契约单源：zod schema 定义 IPC 与上报协议，通道注册表驱动主进程校验 / preload 桥 / 渲染类型三端；可导出语言中立 JSON Schema。
+- 客户端细节（插件生命周期、插槽规则、健康监测流程）见 [`meow-star-map/README.md`](../meow-star-map/README.md)。
+- 第三方插件包格式、构建约定与运行时 API 见 [`docs/PLUGIN-DEVELOPMENT.md`](PLUGIN-DEVELOPMENT.md)；可直接构建/打包/安装的示例工程见 [`meow-star-map/examples/hello-plugin`](../meow-star-map/examples/hello-plugin/)。
+
+### 管理后台
+
+- 数据库驱动的 RBAC（用户 ↔ 角色 ↔ 权限点，CASL 规则按用户聚合下发），内置 admin / operator 角色 + 自定义角色管理。
+- 导航为「首页（数据看板）」+「系统管理（用户管理、角色权限）」；同时接收客户端与安装器上报的匿名统计。
+- 角色模型、接口与保护规则见 [`meow-star-map-admin/README.md`](../meow-star-map-admin/README.md)。
+
+## 快速启动
+
+各目录内先 `npm install`，再使用各自脚本。
+
+```bash
+# 后台 API（需本地 MySQL 8；连接串写在 server/.env.dev，首次启动自动建库建表）
+cd meow-star-map-admin/server && npm install && npm run seed:admin && npm run dev
+
+# 后台管理前端（web/ 的普通 Vite：5173，/api 代理到 8787）
+cd meow-star-map-admin/web && npm install && npm run dev
+
+# 客户端（electron-vite：main/preload/renderer 三端；首次先重建原生模块再 build 生成 CJS shim）
+cd meow-star-map && npm install && npm run rebuild:electron && npm run build && npm run dev
+```
+
+客户端未打包运行（dev / 冒烟）的 userData 强制使用 `%APPDATA%/meow-star-map-dev`，与已安装正式版的 `%APPDATA%/meow-star-map` 隔离，调试不会触碰正式版数据。
+
+### 脚本与 Vite 命令
+
+`package.json` 不支持注释，脚本说明集中在这里，各 README 只保留入口。三套 Vite 配置各归其主：客户端 `meow-star-map/electron.vite.config.ts`（electron-vite 三端）、管理前端 `meow-star-map-admin/web/vite.config.ts`（5173）、安装器 `meow-star-map/installer/vite.config.ts`（1420）。
+
+**客户端 `meow-star-map/`（electron-vite：main / preload / renderer）**
+
+```bash
+npm run dev                       # 开发：主进程/预加载改动自动重启，渲染层 HMR
+npm run build                     # 生产构建：out/main、out/preload、out/renderer（不生成安装包）
+npm run preview                   # 用 build 产物启动 Electron 预览（验证资源路径，无热更新）
+npm run rebuild:electron          # better-sqlite3 / sharp 按 Electron ABI 重建
+npm run dist:win                  # 原生模块 → build → electron-builder --dir → Tauri 安装器与更新元数据
+npm run build:installer           # 只构建 Tauri 安装器（复用 release/win-unpacked 与 payload.zip）
+npm run build:installer:payload   # 只重做安装器内嵌载荷
+npm run test                      # vitest
+npm run typecheck                 # tsc --noEmit
+npm run lint                      # eslint
+```
+
+发布打包记得先设端点：`MSM_TELEMETRY_URL=https://… npm run dist:win`。
+
+**管理后台 `meow-star-map-admin/`**
+
+```bash
+# server/（Fastify API，不使用 Vite）
+npm run dev           # tsx watch 启动 API，默认 127.0.0.1:8787
+npm run build         # tsc 编译到 dist/
+npm run start         # 运行编译产物 dist/server.js
+npm run seed:admin    # 初始化管理员账号
+npm run export:schema # 导出上报契约 JSON Schema
+npm run test          # vitest（需 MySQL）
+npm run typecheck     # tsc --noEmit
+npm run lint          # eslint
+
+# web/（Vite 管理前端）
+npm run dev           # vite 开发服务器：5173，/api 代理到 127.0.0.1:8787（HMR）
+npm run build         # vue-tsc 类型检查 + vite 生产构建，产物在 dist/
+npm run preview       # vite preview：本地静态服务预览 dist/（不是开发模式）
+npm run test          # vitest
+npm run typecheck     # vue-tsc --noEmit
+npm run lint          # eslint
+```
+
+**安装器 `meow-star-map/installer/`（Tauri + Vite）**
+
+```bash
+npm run dev           # tauri dev：自动执行 dev:web（Vite 1420），打开安装器窗口
+npm run build         # tauri build --no-bundle：自动执行 build:web，产出独立 exe（不内嵌 payload）
+npm run dev:web       # 只启动安装器前端 Vite（127.0.0.1:1420，strictPort）
+npm run build:web     # 只构建安装器前端到 dist/
+npm run build:payload # 只生成安装器载荷
+```
+
+### 数据层
+
+- 数据库固定为 `{userData}/database/meow_star_map.db`（与旧版同路径同文件）。
+- 升级策略为**加法式原地迁移**：表与列只增不删，新增 `media_files.album_key` 存稳定相册键，旧列 `album_type` 保留给旧版应用读取；启动时自动建表、补列、回填。
+- 读操作走主进程同步连接；写操作经 `utilityProcess` 写 worker（`out/main/database-worker.js`）异步执行。
+- `better-sqlite3` / `sharp` 是原生模块，`npm install` 后需要 `npm run rebuild:electron` 按 Electron ABI 重建；打包配置已设 `npmRebuild` 与 `asarUnpack`。
+- 测试使用 Node 内置 `node:sqlite` 适配器（`src/main/database/__tests__/node-sqlite-adapter.ts`），不依赖 Electron 原生模块。
+
+### 旧版数据自动合并（wxnn）
+
+- **已接入**：启动时检测 `%APPDATA%/wxnn-photo-manager/database/wxnn_photo_manager.db`，命中即自动合并进当前库。
+- **执行条件**：仅打包态，或 dev 下显式设置 `MSM_LEGACY_IMPORT=1`；dev 默认不执行，避免调试实例误合并正式旧库。
+- **流程**：源库（含 `-wal` / `-shm`）先快照到 `{userData}/legacy/` → 目标库 `VACUUM INTO` 备份到 `{userData}/backups/` → 单连接 `ATTACH` 合并（不开第二条写连接）→ 报告写 `{userData}/logs/legacy-import-report.json`，幂等状态写 `{userData}/legacy/import-state.json`。
+- **兼容口径**：旧库列可用就沿用，缺列按新结构补齐（`album_key` 由 `album_type` 推导、缺失时间列回退索引时间）；分类按名称映射父子关系，媒体按 `file_path` 去重，分类/设置只补缺失。
+- **幂等与失败**：源库 size 与 mtime 未变化时直接跳过；重复执行只会产生 skipped，不产生重复记录；任何一步失败只记日志，不阻塞启动。
+- 实现与用例：`src/main/database/legacy-import.ts`（合并）、`legacy-import-runner.ts`（启动编排）、`legacy-import.test.ts`（标准旧库 / 缺列转换 / 无表安全返回）。
+
+### 扫描与媒体读取
+
+- 扫描在独立 `utilityProcess`（`out/main/scan-worker.js`）执行：根发现（注册表 + 自定义根）→ 通道解析（官方相册 `GamePlayPhotos` 豁免过滤，`ScreenShot`/`Video` 次级通道保留缓存目录与小图过滤）→ 递归遍历 → 路径分类（UID、稳定相册键、来源、场景）。
+- worker 只读不写库：每 500 条经 `scan:batch` 回主进程，由单一写 worker 事务 upsert，写链串行，避免旧版多写连接并发。增量扫描按路径 + mtime（1 秒容差）跳过未修改文件；扫描结束后对覆盖根做完整性校验（每页 2000 条、并发 8），文件连续两次缺失才置 `is_missing`。
+- 重扫只复位非用户主动删除的软删记录（命中游戏目录树且 `delete_origin <> 'user'`），用户删除不会被扫描复活。
+- 扫描根 = 自动发现的游戏根 ∪ **启用的导入目录**（`import_roots`）。导入目录由“导入目录”弹窗登记，文件留在原位置（引用式，不做复制）；添加后立即增量扫描该目录。扫描入口弹层提供自动发现候选（推荐项预选）、增量扫描与全量重扫（重新比对所有文件、不清库）。
+- 缩略图按内容 hash 缓存在 `{userData}/thumbnails`，经 `media://thumb/?path=...&q=low|standard|high` 按需生成（64/320/512，sharp）；同文件同档位并发去重，全局生成并发上限 4（避免整屏同时解码）。原图走 `media://photo/?path=...`。协议只服务数据库中已入库的路径。
+- 视频不依赖 ffmpeg：图库卡片用原生 `<video preload="metadata">` 读首帧作缩略图；详情播放时读取 `loadedmetadata` 显示时长。图片详情按需用 sharp + exifr 读取尺寸/格式/相机 EXIF。
+- 渲染层订阅主进程事件统一走 `contract:event`（preload 暴露 `window.msm.on`，事件名白名单见 `src/shared/contracts/events.ts`）。
+- 视频时长/分辨率需要 ffprobe，目前扫描先留空（不影响入库与浏览），后续媒体分析阶段补齐。
+
+### 渲染层界面与主题
+
+- 窗口为**无边框自绘**：`BrowserWindow({ frame:false })`，标题栏与最小化/最大化/关闭全部自绘，窗控统一走 `window:*` 契约（`window:get-state/minimize/toggle-maximize/close`），最大化状态经 `window:state` 事件回推。
+- 壳层（`src/renderer/src/App.tsx`）：主区域铺满整个窗口，顶栏（48px）、悬浮玻璃侧边栏（224px ↔ 68px 可折叠，持久化 `msm.ui.sidebar-collapsed`）与 32px 状态栏都是**覆盖层**，不挤占页面布局；页面可用 `PageContribution.edgeToEdge` 声明自行铺满（图库页即如此），否则壳层注入 `--shell-inset-left` 与顶栏内边距，并把页面内容包进一张与图库面板同款的玻璃卡片（`--panel-bg` / `--panel-border`、圆角 + `backdrop-blur`），保证各页底色一致。页面与侧边栏条目全部来自插件插槽。
+- **首页 / 画廊：同一滚动面，两段菜单**：`core:home`（首页）与 `core:gallery`（画廊）注册的是**同一个组件**（`GalleryPage`，均 `edgeToEdge`），React 按元素类型复用实例，切换 pageId 不重建、滚动位置不丢，所以观感上始终是一个页面：上面是整屏轮播大屏，下面是工具栏 + 瀑布流，面板与首屏之间留了等于标题栏高度的安全区（`mt-14`），停在画廊边界时工具栏不会被标题栏盖住；滚动中可以出现「一半首页一半画廊」的中间态。侧边栏两条菜单点按只是 `openPage` + 平滑滚动到对应段落（首页 0 / 画廊 = 首屏高度），滚动动画期间用 `programmaticRef` 屏蔽反写；高亮只在**首屏完全滑出窗口**（`scrollTop >= heroHeight`）后才切到「画廊」，往回滚只要露出一像素首屏就回到「首页」。选中态是一条在菜单项之间滑动的共享指示器（`.msm-nav-indicator`，此前原地淡入淡出被判「太硬」）：按激活项实测矩形定位，`transform/width/height` 过渡 240ms、强调减速曲线 `cubic-bezier(0.2,0,0,1)`，对应鸿蒙动效规范「局部切换约 200ms、连续减速、共享元素」。首次下滑（`scrollTop > 8`）展开菜单/顶栏，本会话常驻。菜单隐藏时没有标题栏，因此顶部另铺一条与标题栏等高的 `app-drag` 拖拽带（48px），窗口仍可拖动、双击最大化；悬浮关闭键与标题栏关闭键同尺寸同位置（46×48、纯图标），展开瞬间不跳动。窗口控件与关闭键的悬停态用语义色半透明底（浅底黑 ≤12%、深底白 18%），不使用 Windows 红。
+- **滚动指示条**：原生滚动条全局隐藏，Shell 的 `ScrollIndicator` 绘制悬浮圆头条——任意容器滚动时出现，静止 2 秒后淡出。图库视图是插件贡献：`gallery.view` 插槽注册 `{ id, label, component, order? }`，宿主通过 React 上下文注入 `files` 与打开/收藏/加载更多回调；数据获取（分页、刷新、收藏乐观更新）留在 Shell，视图只负责呈现。内置四个视图均由 `core-ui` 注册：瀑布流 `waterfall`（默认，按原始宽高比、2–5 列响应式，支持小/中/大三档密度）、网格 `grid`、列表 `list`、时间线 `timeline`（按自然日分组）。
+- 视觉语言：**沉浸光感（强档）= 真实折射，不是白纱**。`src/renderer/src/theme/LiquidGlass.tsx` 按元素实测尺寸（ResizeObserver）生成圆角矩形 SDF 法线贴图，注入 `<filter>` 的 `feImage` + `feDisplacementMap`，顶栏/侧边栏用 `backdrop-filter: url(#…) blur(5px) saturate(175%)` 呈现边缘弯折；折射强度只在玻璃边缘 10px 窄带内最大、向内衰减到 0，保证中心区背景不失真。侧边栏另叠一道 115° 镜面高光条（左上角提亮）做玻璃光泽。白色底色压到 0.06–0.2，模糊上限 5px——再高就变成磨砂，正是「强档反而白蒙蒙」的根因（用户后续仍要求降模糊，目标是对标鸿蒙的通透光泽）。底部状态栏用 THIN 玻璃：`::before` 上 blur + 向上蒙版，让材质与底色一起往上渐变消失，底部压到约 0.7 保证状态文字对比度（用户逐档加到该值）。材质强度不再分档，避免自造指针光等装饰。
+- **文字对比度自适应**：大屏文案不卡片化，直接压在图片上；`HeroCarousel` 把当前底图按 `object-cover` 映射回原图区域，用离屏 canvas 采样五个区域（文案 / 顶栏条 / 侧边栏列 / 轮播圆点 / 沉浸态关闭键）的平均亮度，写入 `html[data-hero-tone-*]=light|dark`，`tokens.css` 据此翻转文字、控件与圆点（覆写 `--text-*` 令牌，作用域内所有 Tailwind 墨色一起翻）。**日间主题下玻璃材质永远是亮色**：深底只翻墨色、不换深色玻璃——深色玻璃是「夜间」主题的身份，两套不能混用；夜间主题的玻璃由 `themes/night.css` 无条件接管。品牌徽标是实底色块，单独按 tone 反色，避免白底白字。依赖 `media://` 的 `corsEnabled` 权限，取样失败（画布被污染等）一律回退为浅色底；滚动越过首屏大部分（进度 > 0.55）后壳层下不再是照片，tone 统一复位为浅色。
+- **滚动流畅度**：Electron 不默认开启 Chromium 的平滑滚轮（该特性只对 Chrome 品牌构建默认启用），主进程需 `app.commandLine.appendSwitch('enable-smooth-scrolling')`，否则滚轮一格就是一次瞬移，观感像十几帧。渲染侧三条约束：`HeroCarousel` 的 tone 只在结果变化时写 `dataset`（逐帧写属性会触发全文档样式重算）；滚过首屏后标题栏/侧边栏退回普通模糊、关掉 `feDisplacementMap` 折射（`html[data-hero-tone-muted=true]`），因为此时玻璃下是瀑布流而非照片；`ScrollIndicator` 直接写元素样式，不用逐帧 setState。
+- 动效与透明度跟随系统设置（`prefers-reduced-motion`、`prefers-reduced-transparency` 自动降级），首屏素材为用户自有游戏截图，随包内置（`plugins-builtin/core-ui/assets/hero/`）。
+- 主题令牌：`src/renderer/src/theme/tokens.css` 定义全部设计变量（颜色/圆角/阴影/间距/语义色），`tailwind.config.js` 将常用项映射到令牌；主题覆盖文件放 `src/renderer/src/theme/themes/*.css`，以 `html[data-theme="<id>"]` 选择器生效。内置两套：「日间 · 暖暖」（默认，画布为无限暖暖柔紫 `#f3eef8`）与「夜间 · 暖暖」（深紫夜色，壳层玻璃同步转深）。画布底纹是一幅自绘手写签名水印（`--canvas-signature`，日/夜各一版），铺在左下角、被浮起的玻璃菜单压住，用来凸显菜单材质。
+- 主题注册表与控制器在 `src/shared/theme`（`registry.ts` / `theme-controller.ts`）：`initTheme` 在渲染前应用 `data-theme`，切换写入 localStorage（`msm.ui.theme`）。主题插件通过 `ctx.registerTheme` 注册，注册后自动出现在「外观」的切换列表里；**用户从未显式选过主题时，启动后默认继承插件注册的第一套主题**（`adoptPluginTheme`，卸载插件后回落内置日间）。UI 插件必须同时适配日间与夜间（见 `docs/PLUGIN-DEVELOPMENT.md` 的主题适配约定）。
+- 内置页面（`meow-star-map.core-ui` 插件贡献）：图库（首屏轮播 + 搜索 + 来源/相册/分类/收藏/账号/场景/套装/最低评分筛选 + 详情浮层）、分类管理（树形父子）、回收站、关于、通用设置/游戏档案/操作历史/诊断、外观与插件管理。
+- 图库视图：瀑布流 `waterfall`（默认）、网格 `grid`、列表 `list`、时间线 `timeline`（按自然日分组）；插件仍可注册更多 `gallery.view`。
+- 详情浮层：评分、标签、备注、分类、收藏/删除、EXIF/尺寸、在文件夹中显示、重命名、导出、幻灯片（空格开关，3 秒切换）。
+
+### 删除与回收站
+
+**软删除（回收站）**
+
+- 时间列统一写 ISO-Z；读取时把旧版无时区标记串按 UTC 归一，避免回收站“删除时间”偏 8 小时。
+- `media:trash` 只更新未删除行：写 `is_deleted=1` + `deleted_at` + `delete_origin='user'`；重复提交按实际受影响行数返回，不虚报数量。
+- `media:restore` 清空删除状态；回收站两个分区（用户删除 / 移除导入源）都支持单条恢复。
+- 移除导入目录走 `softDeleteByRootPath`：只命中未删除行，来源写 `root`；用户此前主动删除的记录保持 `user` 来源不动。重新添加同一目录走 `restoreByRootPath`，**只恢复 `root` 来源**，绝不复活用户主动删除的记录；路径按前缀匹配、大小写与斜杠归一，并防误伤相邻目录。
+- 回收站前端按来源分区；`media:empty-trash`（“清空回收站”）只处理 `COALESCE(delete_origin, 'user') <> 'root'` 的记录。`root` 分区不参与清空，只支持逐个确认后彻底删除。
+
+**彻底删除（`media:permanent-delete`）**
+
+- 先 `markSoftDeletedForPermanentDelete` 做幂等标记，再动文件：中途失败时记录仍在回收站、用户可见可重试，不会出现“文件没了、库里也没了”的无痕删除。
+- 文件默认经 `shell.trashItem` 移入系统回收站；失败按 50/150ms 退避重试，**连续 10 次失败熔断本轮**，绝不静默降级为永久删除。
+- `skipSystemTrash` 只能由用户在界面显式选择（确认框文案说明文件去向），用于可移动磁盘 / 网络盘这类系统回收站必然失败的场景；此时才直接 `unlink`。
+- 文件不存在计入 `filesMissing` 并删除记录；未入库的衍生路径缺失只跳过，不计入统计。
+- 同图衍生副本（原生 LQ、`X6Game\ScreenShot` 同名截图）随原图一起处理；副本若已是用户删除（`delete_origin='user'`）则文件与记录都保留；副本移入失败时记录进回收站待重试。
+- 每个文件移除前按内容 hash 清理三档缩略图缓存；失败明细最多回传 200 条，其余只给总数。
+- 返回结果固定包含：`recordsDeleted`、`filesRemoved`、`filesMissing`、`variantsRemoved`、`variantsKept`、`recordsKeptInTrash`、`failedCount`、`aborted`，界面据此解释“哪些已删、哪些留在回收站待重试”。
+
+### 检索、文件操作与撤销
+
+- `media:list` 的 `keyword` 同时匹配文件名、路径、标签、备注（大小写不敏感，`%`/`_` 按字面量）；工具栏输入 250ms 防抖。
+- 工具栏筛选项来自 `media:facets`（账号/场景/套装，只取未删除且非空值）；另有收藏、分类、最低评分、排序与四种视图（瀑布流/网格/列表/时间线）。
+- 文件操作（`MediaFileService`）：`media:reveal` 在系统文件管理器中定位；`media:rename` 重命名并同步库内路径（需保留扩展名、拒绝重名）；`media:export` 按模板导出（`{name}{ext}{date}{album}`，重名自动加序号）；`media:transfer` 批量复制/移动，移动后同步 `file_path/source_path`。
+- 重命名与移动写入 `operation_history`（`history:list/undo`）；撤销把文件与库内路径一起还原，原路径被占用或文件已不存在时拒绝。删除类操作不进入历史。
+
+### 设置、游戏档案与诊断
+
+- 设置统一存 `app_settings`，契约 `settings:get/update`：启动自动扫描、开机自启（仅打包态写系统启动项）、扫描默认增量、导出默认目录/命名规则、界面字号（根字号 14/16/18/20px，Tailwind rem 整体缩放）。
+- 游戏档案（`profiles:*`）：`profiles` 表存 UID 昵称，账号列表与现存 `media.account_uid` 合并；批量「转移到档案」只改 `account_uid`，不移动文件；图库可按账号筛选。
+- 分类页按 `parent_id` 渲染树形并支持改父级；`categories:reorder` 同时接受同级排序与父级。
+- 诊断（`diagnostics:*`）：暴露日志目录、Crashpad 转储目录与用户数据目录，支持打开目录/清空转储；`crashReporter` 只本地保存，不上传。
+- 自动化/冒烟可用 `MSM_USER_DATA_DIR` 强制独立 userData（仅未打包实例），避免碰真实 dev 数据。
+
+### 更新源
+
+- 核心只内置 **AtomGit** 一个更新源（发布坐标 `gcw_UrA9sdDn/MeowStarMap`）；其他更新源由插件在 manifest 的 `updateProviders` 中声明（`id/label/https feed`）。
+- 主进程 `UpdateSourceRegistry` 合并“内置源 + 已启用插件源”（按 id 去重、内置优先），选择持久化在 `app_settings.update.source`；插件被禁用/卸载时自动回落内置源。
+- 元数据格式为 electron-updater 兼容的 `latest.yml`（也接受等价 JSON）：`version` + `files[0].url/sha512(base64)/size`。内置 AtomGit 源经 GitCode API v5 `releases/latest` 解析资产里的 `latest.yml`；插件源直接拉取声明的 `feedUrl`。
+- 边界：插件只提供元数据地址，元数据拉取、版本比较与安装包校验留在主进程，插件无法指定任意安装包。
+- 内置插件 `meow-star-map.custom-update-source` 声明一个 `configurable` 更新源「自定义地址」：manifest 不带地址，用户在「关于」页填写并保存（`update:set-feed-url`，仅 https、持久化在 `app_settings.update.feed.<id>`，留空回落到声明值）。
+- 检查/安装流程：`update:check` 比较版本；`update:install` 通过 https 下载安装包到临时目录，流式计算 sha512 并与元数据逐字节比较，校验通过才启动安装器并退出应用，失败即丢弃文件。签名证书接入前，sha512 是唯一完整性校验（后续叠加 Authenticode）。
+- 目前 AtomGit 尚无 Release，检查会返回 `no-release`；首次发布时需带上 `latest.yml` 与 `MeowStarMap-Installer-<版本>.exe`。
+
+### 埋点与数据看板
+
+- 两类数据分开存：`reports` 是逐条明细（崩溃 / 错误 / 插件健康），`telemetry_events` 是**日维度计数**（客户端日活 + 安装器安装 / 卸载 / 安装异常）。
+- 上报通道：`POST /api/v1/telemetry/events`，契约见 `meow-star-map-admin/server/src/contracts/telemetry.ts`。入口**不鉴权**；服务端校验后写入有界队列（容量 2000、批量 50、单条 body ≤ 8KB，立即 202），队列满直接 429，超大包 413，落库用唯一键静默去重，关停前排空。客户端与安装器对任何响应都静默处理，不弹给用户。
+- 日归属统一按 **UTC+8** 切日；唯一键 `(day, event, device_id, dedupe_key)` 保证幂等——日活留空（同设备同日一次），安装 / 卸载 / 异常每次带唯一键（每次动作独立计数，卸载不抵消安装）。
+- 客户端 `src/main/telemetry/`：端点由 `electron.vite.config.ts` 在**构建期注入** `MSM_TELEMETRY_URL`（发布包不依赖用户机器环境变量），运行时 env 仅作 dev 覆盖。主进程日志走统一框架（`{userData}/logs/main.log`，JSON Lines：`time/level/scope/event/message/data`）；观察者只把白名单日志事件（当前为 `app.launch`）交给 `TelemetryReporter` 的有界队列（容量 8）串行发送；本地自然日去重（`app_settings.telemetry.last_dau_day`），成功才记日期、失败下次启动重试；设备标识是随机 UUID，不含硬件指纹、路径或账号。
+  - dev / 冒烟默认不上报：`MSM_TELEMETRY_FORCE=1` 才强制开启；`MSM_TELEMETRY_DISABLED=1` 关闭；默认端点 `http://127.0.0.1:8787/api/v1/telemetry/events`。
+- 安装器 `installer/src-tauri/src/telemetry.rs`：安装成功 / 卸载成功 / 安装异常各上报一次；端点同样**编译期注入**（`option_env!("MSM_TELEMETRY_URL")`，`build.rs` 已声明 env 变化触发重编）；设备标识由注册表 `MachineGuid` 哈希得到；经系统 `curl.exe` 发送，最坏 5s 超时，任何失败只记日志、绝不影响安装结果。安装异常 payload 带 `stage/message/installDir/lastLog`（文本按字符截断 200），用于定位失败目录与阶段。`MSM_SMOKE=1` / `MSM_TELEMETRY_DISABLED=1` 整体禁用。
+- 看板：`GET /api/admin/metrics/overview`（RBAC `Metrics:read`，内置 operator 默认只读）返回「DAU 趋势 + 今日实时块 + 区间汇总 + 最新版更新率/卸载率/安装失败率」。区间参数化（`?days=` 默认 7、上限 180，或 `?from&to` 自定义），聚合查询按区间复用（`server/src/metrics/aggregate.ts`），以后加维度只传区间。管理前端**首页**即该看板（菜单为「首页」+ 原「系统管理」二级分组），今日数字每 10 秒轮询、页面不可见时暂停。
+
+## 客户端打包
+
+```bash
+cd meow-star-map
+# 发布包端点必须构建期注入（安装器与客户端共用）；当前发布端点为 api.qianqianlulu.cn
+MSM_TELEMETRY_URL=https://api.qianqianlulu.cn/api/v1/telemetry/events npm run dist:win
+```
+
+`dist:win` 的产物全部在 `release/`：
+
+| 产物 | 说明 |
+| --- | --- |
+| `win-unpacked/` | 免安装目录（electron-builder `--dir`） |
+| `payload.zip` / `payload.zip.json` | 待内嵌的应用载荷与校验清单（sha256 / size / unpackedSize） |
+| `MeowStarMap-Installer-<版本>.exe` | 单文件安装器：`[安装器 exe][payload][24 字节 footer]` |
+| `latest.yml` / `latest-installer.yml` | 在线更新元数据 |
+
+构建前置：Rust 工具链 + MSVC Build Tools / Windows SDK（Tauri 安装器编译需要）；首次运行前在 `installer/` 内执行 `npm install`（`scripts/build-installer.mjs` 会检查该依赖）。
+
+注意：
+
+- 正式安装器与打包版应用使用 `%APPDATA%/meow-star-map`，**不要在已安装旧版的开发机上运行**；安装 / 升级 / 卸载的注册表级验证请用虚拟机。
+- 输出目录被 IDE、杀软或其它进程占用（Windows 文件锁）时，可先输出到仓外再复用现有目录：
+
+  ```bash
+  npx electron-builder --win --dir --config.directories.output=<临时目录>
+  node scripts/build-installer.mjs --unpacked=<临时目录>/win-unpacked
+  ```
+
+  脚本还支持 `--payload-only`（只重做载荷）与 `--out=<目录>`（指定安装器输出位置）。
+
+## 开发验证
+
+各子项目独立执行：
+
+```bash
+npm run lint        # ESLint
+npm run typecheck   # tsc
+npm test            # Vitest
+```
+
+提交信息遵循 Conventional Commits（commit-msg 钩子零依赖校验）；pre-commit 在过渡期为直通。
+
+## 配置与密钥
+
+- 环境变量文件（如 `.env.dev`）不入仓库，仓库只提交 `.env.example` 占位模板。
+- 管理后台的数据库连接串与管理员初始密码一律从环境变量读取，不写死在代码或文档里。
+
+## legacy/ 说明
+
+- 2.x（版本线 2.x）已结束维护，全部代码、配置、文档与脚本原样冻结在 `legacy/`，**不再修改**；3.0 稳定后整体删除。
+- 仅作重构期参考：接口契约、业务逻辑、测试用例可从其中移植。
+- 重构收尾时整目录删除，仓库首页与两个新项目不受影响。

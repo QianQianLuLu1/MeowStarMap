@@ -1,236 +1,105 @@
 # AGENTS.md
 
-本文件为 Agent 与新协作者提供项目速览。修改项目结构或脚本时请同步更新。
+仓库级 Agent 指引：开始任何任务前先读本文件，再按任务读对应文档。当前新项目暂无嵌套 AGENTS.md；后续如新增，子目录规则优先。与用户当次指令冲突时以用户指令为准。修改项目结构、脚本或公共约定时，同步更新本文件。
 
-## 项目概述
+> 本文档由贡献者@Utaoki-henji根据开发进度随时更新，具备完整的可靠性
 
-**meow-star-map**（喵星图，v2.5.7）——面向《无限暖暖》玩家的本地桌面相册管理器：扫描、浏览、编辑、整理、分享游戏照片。目标平台 Windows x64。
+## 0. 先读什么
 
-技术栈：Electron 41 + React 19 + TypeScript 5.9（strict）+ Zustand + Tailwind CSS 3 + better-sqlite3 + sharp + fluent-ffmpeg + i18next。构建工具为 electron-vite + electron-builder。
+- 任何任务：本文件 + `docs/DEVELOPMENT.md`（架构、命令、材质/主题、埋点）。
+- 插件相关：`docs/PLUGIN-DEVELOPMENT.md` + `meow-star-map/examples/hello-plugin/`。
+- 管理后台：`meow-star-map-admin/README.md`。
+- 安装器：`meow-star-map/installer/README.md`。
 
-## 核心架构
+## 1. 硬性规则
 
-Electron 三层分层（注意：**preload 位于 `src/main/` 下，没有独立的 `src/preload` 目录**）：
+- 与用户沟通用中文，简洁直接；不写无关注释，不主动创建计划/分析文档。
+- 只在被明确要求时提交，绝不主动 push / 合并 / 发布：
+  - 「提交」= 在 `dev` 分支 commit，不推送；
+  - 「提交推送」= dev commit + 快进 `main` + push 两端。
+- `legacy/` 是 2.x 冻结参考（**2.x 已结束维护**），**只读**，3.0 稳定后整体删除；不要修改。
+- **宿主架构只读**：除架构开发者本人（@Utaoki-henji）外，其他人 / AI 禁止直接修改客户端宿主架构代码（`meow-star-map/src/main`、`src/preload`、`src/renderer` Shell、`src/shared` 的契约 / 插件内核 / 插件 SDK / 主题注册表，以及 `plugins-builtin/core-ui` 内置 UI）。新功能一律按 `docs/PLUGIN-DEVELOPMENT.md` 以插件形式实现（参考 `examples/hello-plugin`）；确需宿主改动（新增插槽、契约、内核能力等）时，先向@Utaoki-henji提 issue 说明动机与方案，由@Utaoki-henji本人进行实现。
+- `docs/plans/` 是本机进度文件（已被 `.git/info/exclude` 排除），不要纳入 git，如涉及多人接力，请先要求用户与其他贡献者进行沟通交接后再纳入git，并在任务完成后及时提醒用户从git中删除，仅保留历史提交记录作为快照。
+- 验证、测试等非开发产生的脚本与文件禁止纳入 git。
+- 不提交密钥与本地文件：`.env*`（`.env.example` 除外）、`release/`、`out/`、`*.zip`、SQLite 数据库。
+- 先修根因，不用 `--no-verify`、不绕过门禁；类型/测试/格式坏了就修。
+- 提交信息用 Conventional Commits：`feat(client|admin|admin-web|installer|telemetry)`、`fix`、`refactor`、`docs`、`chore`。
+- 命名：只修正项目名引用（喵星图 / MeowStarMap）；契约字段、通道名、第三方名称与历史文档保持原样，避免全仓改名。
 
-- **主进程**：入口 `src/main/index.ts`，负责窗口、IPC、数据库、扫描与后台 worker。
-- **Preload**：入口 `src/main/preload.ts`（另有 `src/main/preload-logger.ts`），通过 `contextBridge.exposeInMainWorld` 暴露 `window.*` 桥（含对不受信任文档的门控）。IPC 契约（通道名/方法签名）必须保持稳定，详见 `docs/IPC_CONTRACT.md`；装配与门禁的模块级约定见 `src/main/preload/AGENTS.md`。
-- **渲染进程**：入口 `src/renderer/main.tsx` + `src/renderer/index.html`；另有预览入口 `src/renderer/preview-entry.tsx`（经 `vite.preview.config.ts` 构建）。
+## 2. 仓库地图
 
-**IPC 模式**：主进程在 `src/main/ipc/handlers/*.ts` 中按领域一个文件注册 `ipcMain.handle`，配套共享的 `src/main/ipc/handler-context.ts`、输入校验 `src/main/ipc/validator.ts` 与 `src/main/ipc/media-read-guard.ts`（三者位于 handlers/ 上一级目录）；渲染层一律经 `window.*` 桥调用；主/渲染共享的类型与错误定义在 `src/shared/`。
+- `meow-star-map/`：客户端，Electron 41 + React 19 + TypeScript + electron-vite + better-sqlite3 + sharp + zod + Tailwind。
+  - `src/main/` 主进程：`logging/` 日志、`telemetry/` 埋点、数据库、扫描、媒体、更新、插件宿主；
+  - `src/preload/` 桥；`src/renderer/` Shell + 内置 UI；
+  - `src/shared/` 契约（zod）、插件内核、插件 SDK、主题注册表；
+  - `plugins-builtin/` 内置插件；`examples/hello-plugin/` 第三方插件示例工程；
+  - `installer/` 自研 Tauri v2 安装器（独立构建）。
+- `meow-star-map-admin/`：管理后台。`server/` = Fastify 5 + Drizzle + MySQL 8 + CASL + zod；`web/` = Vue 3 + Vite + Element Plus + CASL。
+- `docs/DEVELOPMENT.md`：架构、材质/主题、埋点、全部脚本与 Vite 命令的集中说明。
+- `docs/PLUGIN-DEVELOPMENT.md`：插件包格式、构建、运行时 API。
+- `legacy/`：旧项目全量代码，只读。
 
-**构建产物**：electron-builder（NSIS win x64）输出到 `release/`；打包入口为 `dist/main/main/app/index.js`。
+## 3. 常用命令
 
-## 关键模块导航
-
-### 嵌套 AGENTS.md（模块级速览，改动对应模块前先读）
-
-| 模块               | 文件                                                                 | 覆盖内容                                                                                                                                                                   |
-| ------------------ | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 渲染进程           | [`src/renderer/AGENTS.md`](src/renderer/AGENTS.md)                   | 函数式组件约定、Zustand 状态管理、主题 CSS 变量、i18n、IPC 调用侧                                                                                                          |
-| IPC handler 注册层 | [`src/main/ipc/handlers/AGENTS.md`](src/main/ipc/handlers/AGENTS.md) | `registerXxxHandlers` 模式、`wrapHandler` 家族、zod `schemas`、路径安全、契约稳定性                                                                                        |
-| Preload 桥装配层   | [`src/main/preload/AGENTS.md`](src/main/preload/AGENTS.md)           | `contextBridge` 暴露模式、`exposeIfTrusted` origin 门禁、`call<T>()`/`subscribe()` 语义、依赖白名单、插件面收窄                                                            |
-| 扫描流水线         | [`src/main/scanner/AGENTS.md`](src/main/scanner/AGENTS.md)           | 主进程薄壳 ↔ utilityProcess worker 拓扑、`WorkerCommand`/`WorkerEvent` 协议、扫描阶段序列、崩溃恢复与心跳、WAL 并发、E001–E005 诊断码                                      |
-| 共享契约层         | [`src/shared/AGENTS.md`](src/shared/AGENTS.md)                       | 跨进程类型定义约定、AppError 错误体系、设置键白名单、纯函数工具约束、禁止 Node/Electron 依赖                                                                               |
-| 业务服务层         | [`src/main/services/AGENTS.md`](src/main/services/AGENTS.md)         | 服务设计模式（class vs 函数模块）、依赖注入、handler 边界、原生模块惰性加载、文件安全与磁盘空间校验                                                                        |
-| 应用生命周期编排层 | [`src/main/app/AGENTS.md`](src/main/app/AGENTS.md)                   | Application 协调者 + AppContext 依赖注入、8 阶段启动流程、退出清理链、GPU 自愈、自定义协议（media:// / app://）、导航授信、早期弹窗约束                                    |
-| 主进程核心工具层   | [`src/main/utils/AGENTS.md`](src/main/utils/AGENTS.md)               | 工具分类（叶子层/日志/安全/FFmpeg/媒体分析/进度）、依赖分层、fail-open 错误策略、i18n 分层、Windows 特化                                                                   |
-| 构建工具链与脚本   | [`scripts/AGENTS.md`](scripts/AGENTS.md)                             | 打包校验闸门、i18n 治理工具链、技术债管理、性能基线、数据生成、dry-run 默认、纯函数导出、npm scripts 速查                                                                  |
-| 数据库连接与仓储层 | [`src/main/database/AGENTS.md`](src/main/database/AGENTS.md)         | 读写分离架构（同步读/async 写经 worker bridge）、WAL 并发约束、Repository 模式、schema 迁移、FakeDb 测试约定                                                               |
-| 批量媒体 worker    | [`src/main/media-worker/AGENTS.md`](src/main/media-worker/AGENTS.md) | 缩略图/pHash/重复/相似检测批量任务、Manager 薄壳 ↔ utilityProcess worker 拓扑、四类任务独立取消、BK-tree 相似检索、崩溃恢复与批量让位                                      |
-| 单文件缩略图生成   | [`src/main/thumbnail/AGENTS.md`](src/main/thumbnail/AGENTS.md)       | ThumbnailGenerator 类（缓存 LRU/并发信号量/视频抽帧/降级策略）、单文件 worker 化、三档参数同步约束、损坏文件标记                                                           |
-| NikkiSync 移植面   | [`src/main/sync/AGENTS.md`](src/main/sync/AGENTS.md)                 | 移植面服务层与 `server/`（认证/配对/TLS 身份/自研 HTTPS+WS）；与装载面的分工、以及移植面服务「已交付但默认不自启」的口径                                                   |
-| NikkiSync 装载缝   | [`src/main/nikkisync/AGENTS.md`](src/main/nikkisync/AGENTS.md)       | 外部 `@nikkisync/*` 包的唯一入口：变量式动态 import 的原因与护栏、不引用上游类型（协议真相源在 `shared/sync`）、探针禁止启动任何服务、链接由 `npm run link:nikkisync` 建立 |
-
-其余模块尚无模块级 AGENTS.md，跨模块任务需自行探索结构。新增嵌套指引时请同步本表。
-
-### 核心路径保护（两层闸门：ESLint 格式护栏 + 提交面 diff 闸门）
-
-以下路径定义了跨进程契约的核心接口，任何实质变更都需携带与本次改动关联的显式授权（避免恒真的存在性检查）：
-
-| 受保护路径                      | 保护原因                                                | 闸门             |
-| ------------------------------- | ------------------------------------------------------- | ---------------- |
-| `src/main/preload/api/**/*.ts`  | Preload API 命名空间，定义渲染层对外暴露的 IPC 契约接口 | 两层闸门（见下） |
-| `src/main/ipc/handlers/**/*.ts` | IPC handler 注册层，定义主进程通道注册与参数校验        | 两层闸门（见下） |
-| `src/main/services/**/*.ts`     | 业务服务层，承载主进程核心业务逻辑                      | 两层闸门（见下） |
-| `src/shared/errors/**/*.ts`     | AppError 错误体系，定义跨进程统一错误基类与错误码       | 两层闸门（见下） |
-
-两层闸门分工：
-
-1. **ESLint 静态格式护栏**（`local/core-path-guard`）：不强制要求授权注释存在；一旦存在 `// @core-change:` 行注释（文件顶部前 5 行内），则校验「至多一条、原因非空、不得为批量占位文案」，违规即 lint 报错。
-2. **提交面 diff 闸门**（`scripts/core-path-gate.ts`，接入 `.husky/pre-commit` 与 `npm run verify`）：对本次 diff（pre-commit 为暂存区，verify 为工作区）判定——受保护文件存在实质改动（授权注释行之外的增删）时，必须**同批新增**一行含真实原因的授权注释，否则拦截。删除文件、纯注释增删不触发。
-
-**变更流程**：修改受保护路径中的文件时，在文件顶部（前 5 行内）放置**至多一条** `// @core-change: <本次真实中文原因>`（如 `// @core-change: 新增 media:cleanup 清理通道`），并随同一批改动提交；下次改动需**替换**该注释为新原因，旧原因不复用。测试文件（`*.test.ts` / `*.spec.ts` / `__tests__/`）与 handlers 下 `_` 前缀共享文件豁免。
-
-**范围同步守护**：`scripts/__tests__/core-path-gate.test.ts` 校验闸门的 `PROTECTED_GLOBS` 与 eslint.config.js 中 `core-path-guard` 各块的 files 并集一致（双侧漂移即测试失败），并守护受保护目录中不得残留「核心路径保护规则初始化」批量占位文案。
-
-### `src/main/`（主进程）
-
-- `app/` — 应用引导、生命周期编排（详见其 AGENTS.md）
-- `ipc/` — IPC 基础设施与 `handlers/`（app、backup、cache、category、data、dialog、duplicate、reference-data、resonance 等 48 个域文件，其中 4 个为 `_` 前缀辅助与 `set-dir-handler` 工厂、44 个 `registerXxxHandlers`）；`handlers/` 详见其 AGENTS.md
-- `preload/` — preload 桥命名空间模块（入口在 `src/main/preload.ts`），详见其 AGENTS.md
-- `database/` — better-sqlite3 连接与仓储（media、resonance、import-root 等）
-- `services/` — 备份、崩溃、解密、缩略图/pHash、视频、水印、XMP、分享、外部参考数据（`reference-data-service.ts` + `reference-data/`：上游热更数据管道；`reference-image-service.ts`：CDN 图片按需取图与 7 天磁盘缓存）等业务服务（详见其 AGENTS.md）
-- `scanner/`、`thumbnail/`、`scheduler/` — 照片扫描与缩略图流水线；`scanner/`、`thumbnail/` 详见其 AGENTS.md
-- `media-worker/`、`decryption-worker/` — 后台 worker；`media-worker/` 详见其 AGENTS.md；解密依赖 koffi + `nuan5_decryption.dll`
-- `sync/`、`nikkisync/` — 同步能力的两面：`sync/` 为 NikkiSync 协议的**移植面**服务层（auth/pairing/identity），`nikkisync/` 为直接复用 NikkiSync 包的**外部包装载缝**（两者分工见各自 AGENTS.md）
-- `video-editor/`、`plugins/`、`i18n/`、`types/`
-- `utils/` — 主进程核心工具层（详见其 AGENTS.md）
-
-### `src/renderer/`（渲染进程）
-
-- `pages/` — Gallery、Detail、Editor、Duplicates、Categories、OutfitGallery、RecycleBin、ResonanceRecords、Settings、About（另有 `settings/` 与 `sync-gallery/` 两个子目录）
-- `stores/` — Zustand 状态（mediaStore、resonanceStore、uiStore、themeStore 等）
-- `components/`（common/editor/gallery/layout/resonance/scanner/sync/video）、`hooks/`、`search/`、`i18n/`、`plugins/`、`preview/`、`utils/`
-
-### `src/shared/`（主/渲染共享契约）
-
-- `types/`、`errors/`、`utils/`、`settings-keys.ts`、`scene-category.ts`、`dimension.ts`
-
-其他：`docs/`（`IPC_CONTRACT.md` / `PLUGIN_API.md` / `CODING_CONVENTIONS.md` 为唯一真相源；`plans/` 只留被闸门或契约钉住的机制档；`sync-integration/` 是同步设计真相源）、`e2e/`（Playwright）、`scripts/`（详见其 AGENTS.md）、`plugins-samples/`。
-
-## 常用命令
+逐条说明集中在 `docs/DEVELOPMENT.md` 的「脚本与 Vite 命令」，这里只列入口。
 
 ```bash
-npm run dev          # electron-vite dev 开发启动
-npm run build        # 清理 + electron-vite build
-npm run dist:win     # 打包 Windows 安装包（含预检查与产物校验）
+# 客户端（meow-star-map/）
+npm run dev / build / preview        # electron-vite：main/preload/renderer
+npm run rebuild:electron             # 首次安装或升级 Electron 后重建原生模块
+npm run dist:win                     # 发布包；需先设 MSM_TELEMETRY_URL
+npm run test / typecheck / lint
 
-npm test             # vitest run（变体：test:watch / test:coverage / test:main / test:renderer / test:db）
-npm run test:ci-linux # 在开发机上按 CI（ubuntu-latest）的宿主语义跑同一批用例（path 绑定/平台/cwd 与家目录/根不可写/electron 未装）；只读诊断，不进 CI
-npm run typecheck    # tsc -b（src 层，emit 落在 .cache/tsmain，不写 dist/main）+ tsc -p tsconfig.scripts.json（scripts/ 工具层）+ tsc --noEmit -p installer/tsconfig.json（安装器前端）；local verify/pre-commit 只跑前者，CI 跑全量
-npm run typecheck:e2e # tsc --noEmit -p e2e（e2e/ 层）；上面两者都收不到 e2e/，CI 的 lint-typecheck job 也跑它，不得折进 typecheck（TS6310）
-npm run lint         # eslint .（lint:fix 自动修复）
-npm run format       # prettier
-npm run verify       # 变更后只读验证（typecheck + eslint 只读 + prettier --check + 相关单测；不改动文件）
-npm run audit       # audit-ci --config ./audit-ci.jsonc（依赖漏洞审计，与 CI 同源，需网络）
-npm run i18n:guard  # i18n key/白名单守卫（CI 必跑）
+# 管理后台 API（meow-star-map-admin/server，需 MySQL 8）
+npm run dev / build / start / test / typecheck / lint
+npm run seed:admin / export:schema
 
-npm run e2e:smoke    # Playwright 冒烟测试（perf 为性能用例）
-npm run e2e          # 误输入守卫：冒号两侧被打上空格时列出真实子命令并以 1 退出
+# 管理后台前端（meow-star-map-admin/web）
+npm run dev / build / preview / test / typecheck / lint
+
+# 安装器（meow-star-map/installer）
+npm run dev / build / dev:web / build:web
+cd src-tauri && cargo test && cargo fmt --check
 ```
 
-## 变更后验证工作流（Agent 必读）
+## 4. 验证矩阵（完成对应改动前执行）
 
-**每次代码变更后必须运行验证**，确保 typecheck + lint + 格式 + 相关单测通过后再提交。`verify` 系列命令**只读**，绝不改动你的文件。
+| 改动范围 | 必跑 |
+| --- | --- |
+| 客户端 | `npm run typecheck`、`npm run lint`、`npm test` |
+| 管理后台 server | `npm run typecheck`、`npm run lint`、`npm test`（本地 MySQL） |
+| 管理后台 web | `npm run typecheck`、`npm run lint`、`npm test` |
+| 安装器 Rust / 前端 | `cargo test`、`cargo fmt --check`（前端跑 build 验证） |
+| 插件 / 示例 | 客户端全量检查 + 示例 `npm run build`；清单由 `manifest.test.ts` 校验 |
+| UI 改动 | 尽量实际启动应用验证；无法验证要明确说明 |
 
-### 一键验证命令
+后台测试库按 worker 自动派生 `<库名>_test_<worker>`，不要指向生产库。
 
-```bash
-npm run verify          # 验证所有变更文件（typecheck + lint + 格式 + 相关单测，只读）
-npm run verify:staged   # 仅验证暂存文件（检查集与 pre-commit 对齐，但仍只读：不会替你改写文件）
-```
+## 5. 客户端架构约定
 
-### 验证闭环说明
+- 三进程：main / preload / renderer。所有 IPC 走单一通道 `contract:call` + `src/shared/contracts` 的 zod 契约；不要新增旁路通道。
+- 插件注册制：只有安装进 `userData/plugins/registry.json` 的插件会加载，不做目录扫描；manifest `.strict()`，第三方仅允许 `type: renderer` + `kind: extension`。
+- 插件构建：产物 IIFE、全局名 `MSM_PLUGIN`、入口导出 `activate(ctx)`；React / jsx-runtime 由宿主 `MSM_HOST` 注入，不得打进包；页面/视图 id 不得使用 `core:` 前缀；`gallery.view` 需在 manifest `slots` 声明；`activate` 只做轻量注册（20s 健康窗口）。
+- 样式只用语义令牌（`text-ink` / `bg-surface` / `border-line` 等），必须同时兼容日间与夜间主题；日间玻璃保持亮色，深色玻璃只属于夜间主题。硬编码颜色会直接破坏主题。
+- 日志：主进程统一 `LogEntry`（time/level/scope/event/message/data）写入 `{userData}/logs/main.log`（JSON Lines）。埋点只由观察者从白名单日志事件（当前 `app.launch`）抽取，经有界队列后台发送；失败只记日志，不阻塞启动。
+- 埋点边界：上报入口不鉴权；服务端有界队列（202 / 429 / 413、`INSERT IGNORE` 幂等、关停前排空队列）。端点必须构建期注入 `MSM_TELEMETRY_URL`（客户端 `electron.vite.config.ts`，安装器 `option_env!` + `build.rs`）。安装异常 payload 必带 `installDir`、错误摘要与日志末行，不做路径脱敏。
+- 项目定位：**喵星图 3.0** —— 全新架构、全新 UI 交互、能力更强；2.x 维护已结束，3.0 是正常的大版本升级而非续作。上游作者 QianLu，改 About/文档时不要突出核心贡献者 henji。
 
-| 时机            | 触发方式                                            | 验证内容                                                                                       | 输出标记       |
-| --------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------- |
-| Agent 变更后    | `npm run verify`                                    | typecheck + eslint（无 `--fix`）+ 核心路径授权闸门 + prettier `--check` + 相关单测             | `[VERIFY]`     |
-| `git commit` 前 | `.husky/pre-commit`                                 | lint-staged（`eslint --fix` + `prettier --write` + `test:precommit`）+ 核心路径闸门 + `tsc -b` | `[PRE-COMMIT]` |
-| 手动指定文件    | `npx tsx scripts/verify-changes.ts path/to/file.ts` | 同 `npm run verify`（只读）                                                                    | `[VERIFY]`     |
+## 6. 管理后台约定
 
-### verify 与 pre-commit 闸门的差异（必读）
+- 所有接口入参/出参用 zod 校验；RBAC 用 CASL，规则由 `GET /api/me` 下发。
+- 新增权限需同步：`server/src/auth/ability.ts`、前端 `web/src/auth/rbac.ts`、对应测试。
+- 看板 `GET /api/admin/metrics/overview` 需要 `Metrics:read`；埋点 `POST /api/v1/telemetry/events` 不鉴权、校验后入队。
+- 聚合口径按 UTC+8 业务日；比率在服务端计算，前端只展示。
 
-两者**不等价**：`verify` 只做只读检查，pre-commit 会改写文件。
+## 7. 安装器约定
 
-| 维度         | `npm run verify` / `verify:staged`                                                                                             | `.husky/pre-commit`（lint-staged）                                 |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| 是否改动文件 | 否：`eslint` 不带 `--fix`、格式只用 `prettier --check`                                                                         | 是：`eslint --fix` + `prettier --write` 改写工作区并自动重新暂存   |
-| 目标文件来源 | `verify` = `git diff HEAD`（工作区，含未暂存改动）；`verify:staged` = `git diff --cached`；手动模式 = 指定路径                 | 暂存区文件，由 `package.json` 的 `lint-staged` glob 按路径匹配     |
-| 格式检查     | `prettier --check --end-of-line auto`，作用域取自 lint-staged 中含 `prettier` 任务的键                                         | 同一作用域，但用 `--write` 直接改写（因此几乎不会因格式阻止提交）  |
-| lint 严格度  | 更严：可自动修复的问题也判为 ✗                                                                                                 | 自动修复后静默通过，仅不可修复问题阻止提交                         |
-| 相关单测     | 超集：对所有变更 TS 文件按 `scripts/find-related-tests.ts` 匹配并运行（含 `scripts/`、`.storybook/`、`e2e/` 下的 `*.test.ts`） | `test:precommit` 仅由 `src/**/*.{ts,tsx}` 键触发，其他路径不跑测试 |
-| typecheck    | 目标含 `.ts/.tsx` 时 `tsc -b`                                                                                                  | 暂存含 `.ts/.tsx` 时 `tsc -b`                                      |
+- Tauri v2（Rust）+ React/Vite：`npm run dev` 自动执行 `dev:web`（Vite 1420）；`npm run build` 先执行 `build:web`。
+- 埋点任何失败都不能影响安装结果；用户取消不计为安装异常；托管卸载只由真正完成删除的子进程上报一次。
+- 修改 Rust 后跑 `cargo test` 与 `cargo fmt --check`。
 
-必须记住的四点：
+## 8. 文档与提交
 
-1. **verify 通过 ≠ 提交时文件不变**：钩子仍可能修复格式与可自动修复的 lint 问题并重新暂存；提交后用 `git status --porcelain` 复核。
-2. **格式检查范围 = 钩子格式范围**：逐字取自 `package.json` 的 `lint-staged` 中含 `prettier` 任务的键（当前为 `src/**/*.{ts,tsx}`、`.storybook/**/*.{ts,tsx}`、`e2e/**/*.{ts,tsx}`、`src/**/*.{js,jsx,json,css,md}`、`scripts/**/*.{ts,js}`、`scripts/build-installer.mjs`、`scripts/verify-release-artifacts.mjs`、`scripts/__tests__/verify-release-artifacts.test.mjs`、`scripts/unpacked-manifest.mjs`、仓库根 `*.{ts,js,json,md}`）。`docs/**`、`.qoder/rules/*.md`、`scripts/AGENTS.md` 不在 **verify 的格式检查范围**内（verify 侧解析根键只认仓库根一层，这些路径不会因此判失败）——钩子侧根键则经 lint-staged 的 `matchBase` 实际命中任意深度的同扩展名文件；`scripts/__tests__/verify-format-scope.test.ts` 会同时守护"配置键形态"与"本文件列举的作用域"，两侧漂移即失败。`resources/nikkisync/pc/`（上游逐字派生资产，`stage:nikkisync-pc` 暂存）整目录列入 `.prettierignore`，prettier `--write`/`--check` 两侧均跳过（钩子侧根键若无豁免本会经 `matchBase` 命中这批 `.md`），逐字契约由 ignore 豁免守住，源码级钉在 `scripts/__tests__/stage-nikkisync-pc-assets.test.ts`。
-3. **行尾不参与判定**：本机 `core.autocrlf=true` 时工作区为 CRLF、提交内容为 LF，故格式检查传 `--end-of-line auto` 避免假失败（钩子改写行尾不会改变提交内容）。
-4. **`tsc -b` 的 emit 与产物树隔离**：落点由 `src/main/tsconfig.json` 的 `outDir`（现为 `.cache/tsmain`）决定，不得指回 `dist/main`。被引用的 composite 项目不能禁 emit（`tsc -b --noEmit` 会报 TS6310），所以只能迁 outDir；一旦写回 `dist/main`，electron-vite 的 `preload.js` 会被覆写成 per-file CJS，`sandbox: true` 的 preload 无法 require 兄弟模块，走 `launchBuiltApp()` 的 e2e 用例（如 NikkiSync N1）便以 `window.electronAPI` undefined 假失败。防线两处：`e2e/dist-guard.ts` 在启动前拦截并提示先 `npm run build`，`scripts/__tests__/typecheck-emit-isolation.test.ts` 守护落点不回搬。
-
-本地闸门只做增量检查：全量 `npm run lint`、`npm run typecheck`、`npm run typecheck:e2e`、`npm run i18n:guard` 与全量 `npm test` 由 CI 保障。`e2e/` 必须单独走 `typecheck:e2e`——`tsc -b` 只看根 tsconfig（include 为 `src/renderer` 与 `src/common`、reference 为 `src/main`），`tsc -p tsconfig.scripts.json` 只收 `scripts/`、`tsc --noEmit -p installer/tsconfig.json` 只收安装器前端，三类都覆盖不到 `e2e/**`；该覆盖面由 `scripts/__tests__/typecheck-emit-isolation.test.ts` 的「闸门覆盖面」用例钉住。
-
-### Agent 工作流
-
-**开发前红线**：任何代码改动前必须先输出完整 Markdown 实施计划并写入仓库 `docs/plans/`（命名 `YYYY-MM-DD-<主题>-实施计划.md`），经确认后方可开发。计划六节齐全：`依赖声明`（新增/变更依赖、版本要求、安装方式）、`启动说明`（环境准备、启动命令、功能验证方式）、`错误处理`（异常分支、兜底策略、日志输出规范）、`参数校验`（类型、必填、边界、非法值）、`基础测试用例`（正常/异常/边界三类）、`子任务`（每个子任务写明需修改文件的完整路径、输入→输出定义、可量化可判定的验收标准，例「启动服务后点击共鸣录入口弹窗正常弹出」「点击跳转网页按钮正确打开目标链接」）。格式与写法直接沿用 `docs/plans/` 既有计划，不新造模板。
-
-1. 修改代码文件后，立即运行 `npm run verify`
-2. 查看输出中的 `[VERIFY]` 或 `[PRE-COMMIT]` 标记行定位失败阶段
-3. 若 `format` 或 `lint` 失败，自行落地修复（`npm run format` / `npx prettier --write <文件>`、`npm run lint:fix`），再重跑 `npm run verify`
-4. 全部通过后再 `git add` 并 `git commit`（pre-commit 钩子会再次确认，并可能改写文件）
-5. 提交后运行 `git status --porcelain`，确认钩子没有留下未预期的改动
-
-**分步与闭环**：每完成一个子任务立即验证通过后才进入下一步；每个功能节点走「红灯-绿灯」——先写可复现场景的测试用例并确认其运行失败（红灯），再改代码，最后重跑同一用例确认通过（绿灯）；无红灯可立须说明理由，不得编造测试凑流程。回归用例在开发前必须处于失败状态，若开发前已通过说明测试未覆盖目标场景，须重写后再执行。每小节点后跑相关测试子集（已含在 `npm run verify` 的相关单测阶段内）。
-
-**全量收口**：全部子任务完成后，在增量 `npm run verify` 之外还须本地补跑全量并确认无新增失败项——静态检查 `npm run lint` 与 `npm run i18n:guard`；类型检查 `npm run typecheck` 与 `npm run typecheck:e2e`；全量测试 `npm test`（CI 分片叠加 `npm run test:coverage` 阈值门控，`npm run test:ci-linux` 复现 CI 宿主语义、只读诊断）；安全检查 `npm run audit`（配置 `audit-ci.jsonc`，与 CI 同源）。命令以「常用命令」与 `.github/workflows/build.yml` 为准，不得假设不存在的脚本。
-
-**禁止**：不得假设项目中不存在的命令、文件、流程，使用前先确认，不存在则先创建或改用已有等价实现；所有代码报错由 Agent 自行修复，不得让用户代跑命令；不得跳过测试，不得伪造、忽略或弱化失败结果。
-
-### 输出诊断格式
-
-验证脚本输出以固定前缀标记，便于 Agent 解析：
-
-- `[VERIFY] ▶` — 开始执行某步骤
-- `[VERIFY] ✓` — 步骤通过
-- `[VERIFY] ✗` — 步骤失败（汇总行步骤名：`typecheck` / `lint` / `core-gate` / `format` / `test`）
-- `[VERIFY] ⊘` — 步骤跳过（无相关文件）
-- `[VERIFY] ⚠` — 非阻断提示（源文件缺少匹配套件、无法解析的 lint-staged 键）
-- `[PRE-COMMIT]` — pre-commit 钩子输出，格式同上
-
-## 编码约定
-
-- TypeScript `strict: true`；主进程与脚本有独立 tsconfig。
-- ESLint 9 flat config（`eslint.config.js`）+ Prettier。
-- 提交信息遵循 Conventional Commits，经 husky（commit-msg 钩子）+ commitlint 校验；规范详情见 [`docs/CODING_CONVENTIONS.md`](docs/CODING_CONVENTIONS.md) 的「校验与提交」节。
-- 单元测试与源码同目录，命名 `*.test.ts(x)`（Vitest）。
-- 代码注释与文档以中文为主；UI 文案走 i18next（12 个 locale 包，zh-CN 为基准静态加载、其余 11 种动态加载，另有「跟随系统」auto），勿硬编码用户可见文本。
-- 详细编码约束（IPC 白名单、AppError 错误分类、CSS 变量主题、React 组件模式、源文件编码 UTF-8 无 BOM 与行尾 LF、路径语义三分法「比较层钉 win32 / IO 层保宿主 / 混合输入走方言」、校验与提交等）见 [`docs/CODING_CONVENTIONS.md`](docs/CODING_CONVENTIONS.md)，该文件是唯一真相源。路径语义的落档由 `scripts/__tests__/path-semantics-guard.test.ts` 登记并守卫（PINNED / DIALECT / HOST_IO 三张表；新文件引入 win32 钉或方言引用而未登记 ⇒ 守卫红）。
-- 改动范围只限当前需求：禁止顺手重构、格式化、改无关功能或夹带无关清理。
-- 优先复用仓库已有工具函数、成熟组件与开源方案，禁止重复造轮子；确需自行实现时代码量压到最低。
-- 版本控制边界：根与模块级 `AGENTS.md`、`docs/CODING_CONVENTIONS.md` 均入仓，本文件导航表列出的每个路径都必须能解析到已跟踪文件；`.qoder/` 目录与 `.mimosa/`、`.trae/`、`.zcode/`、`.codebuddy/`、`.workbuddy*/`、`.codegraph/` 一样保持本地化（`.gitignore` 排除），其下的 IDE 规则文件仅作 `docs/CODING_CONVENTIONS.md` 的逐字镜像、skills 仅作本地装配，不得作为任何被跟踪指引的出处。
-
-## 热链与外部资源请求规范（上游授权合规，打包闸门强制）
-
-外部资源引用不是普通常量，而是**授权合同**：本项目展示/拉取的第三方主机资源均以权利方的书面授权为前提，授权条款已固化为代码注册表 + CSP 白名单 + UA 策略，并由打包闸门核验一致性。Agent 涉及任何外部资源改动前必须读本节。
-
-### 1. 热链判定标准
-
-- **热链（本节管）**：运行时由渲染进程 `<img>`/CSS/地图瓦片**直连**、或主进程按需 fetch 加载的第三方主机资源（图片、瓦片、图标类）。判定看「实际发出的请求主机」，不看代码书写位置。
-- **排除项（不属热链但仍受治理）**：`shell.openExternal` 外跳浏览器（不加载进应用）；不产生网络请求的标识 URI（如 XMP 命名空间 `wxnn.qianlu.com`）；随包静态资源。数据 API / 更新源（`data.gongeo.us`、`nikki.ranaxro.com`、`cnb.cool`、`api.github.com`、`nuan5.pro` 等）虽非图片热链，**新增任何出站主机同样须先核实授权**并登记到对应服务的主机白名单（fail-closed）。
-- 测试假域名（`example.test` 等）不构成热链；`dev-app-update.yml` 的 127.0.0.1 仅 dev 生效。
-
-### 2. 授权主机注册表（封闭集，fail-closed）
-
-- `cdn.gongeo.us` — 图片（衣橱六类实体 + 搭配码图标）。渲染层 `<img>` 直连；授权依据 [gongeo.us-nikki-tracker#218](https://github.com/dastrokes/gongeo.us-nikki-tracker/issues/218)；UA 固定串 `MeowStarMap`（webRequest 注入）；不落盘仅展示；注册表 `src/renderer/utils/resonance/cdnImageUrl.ts`。
-- `assets.papegames.com` — 图片（游戏官方「奇迹大陆大地图」瓦片）。渲染层 Leaflet 直连；授权依据 nikki_albums#20 条款三（不要求 UA）；不缓存/不代理/不镜像；注册表 `src/renderer/utils/world-map-tile-host.ts`。
-- `cdn.nikkialbums.com` — 图片（Nuan5NetworkImage）。主进程 fetch（UA `MeowStarMap/<版本>`，取自 `app.getVersion()`）→ 7 天磁盘缓存（负缓存/冷却/去重）→ `media://` 本地供图，渲染层禁直连；授权依据 [nikki_albums#20](https://github.com/RanAxro/nikki_albums/issues/20) 条款一；注册表 `src/main/services/reference-data/image-url.ts`。
-- `nikki.ranaxro.com` / `file-nikki.ranaxro.com` — 数据（参考数据 manifest/数据包）。主进程 fetch，版本化 UA；注册表 `src/main/services/reference-data-service.ts`。
-- `data.gongeo.us` / `raw.githubusercontent.com` — 数据（服饰目录 API / locale JSON）。主进程 fetch；图标仅构造 URL 不下载字节；注册表 `src/main/services/cloth-data-config.ts`。
-
-未登记主机一律 fail-closed 拒绝（渲染层回退占位、主进程不请求）。**新增主机的准入顺序**：先在对应上游 Issue 书面同步并取得授权 → 再登记注册表 → 同批更新 CSP 与署名（见第 4 条）→ 打包闸门放行。授权原文的义务条款摘要见 `THIRD_PARTY_NOTICES` 与 README「第三方来源与致谢」节。
-
-### 3. 处理方式（硬性条款）
-
-- **按需懒加载、不预取、不批量爬取**：渲染层 `<img loading="lazy">`；一次展示里同资源并发去重。
-- **失败回退占位**：地址不可用或加载失败回退内置占位，不因外链失效影响使用。
-- **不下载图片字节用于再分发/再托管/离线打包**：nikkialbums 图片字节只落本机受控缓存目录、仅供 `media://` 本地展示；瓦片不缓存不代理。
-- **禁高频**：负缓存（404 → 30 分钟）、失败冷却（5 分钟）、in-flight 去重；手动刷新入口有 busy 门。
-- **UA 策略两套互不混用**：gongeo 固定串经 `src/main/app/cdn-user-agent.ts` 的 webRequest 精确主机注入；nikkialbums/参考数据版本化 UA 在主进程 fetch 头携带，**必须**来自 `app.getVersion()`，禁止硬编码版本号字面量。
-- **可回滚**：总开关 `referenceData.remoteImagesEnabled` 关闭后两条图片链路零请求；热链改动保持独立、低回滚成本（#218 承诺）。
-- **镜像/加速不内置**：`referenceData.imageMirrorBaseUrl` 为用户自填入口（SSRF 守卫），应用不内置、不代建任何加速节点。
-
-### 4. 更新时机（同批同步清单）
-
-新增/变更热链（主机、路径模板、资源类型、UA、缓存策略）时，**同一批改动**必须覆盖：
-
-1. 注册表文件（第 2 条各清单项末尾的注册表路径，按链路选对应文件）；
-2. CSP 两处且逐字一致：`src/main/app/window-manager.ts` 的 `CSP_POLICY` 与 `src/renderer/index.html` 的 meta CSP（渲染层直连主机进 `img-src`；versioned-ua 主机**禁止**入 CSP）；
-3. UA 策略：新主机按权利方要求选择固定串或版本化 UA，登记进对应注入点；
-4. 署名四处：zh-CN locale 声明键（`settings.referenceData.*`）、README「第三方来源与致谢」节、`THIRD_PARTY_NOTICES` 对应章节、关于页致谢表；
-5. 本文件第 2 条的注册表清单。
-
-**版本更新**：版本化 UA 随 `app.getVersion()` 自动生效，无需手工同步；改动打进安装包前由打包闸门核验（下条），未同步即阻断。
-
-### 5. 打包闸门（`scripts/hotlink-policy.ts`）
-
-接入 `npm run pre-dist-check`（即 `dist:win` 链路）的热链一致性闸门，核验：CSP `img-src` 外部主机 == 渲染层直连注册表并集（不多不少）；versioned-ua 主机不入 CSP；两处 CSP（响应头/产物 meta）一致；固定 UA 串完好；`src/` 无硬编码 `MeowStarMap/<semver>` 字面量；本节章节在场。判据解析自注册表源文件（本节清单与闸门都不抄录主机清单），改动任何一处而未同批同步其余处 → 打包失败并列出缺口。
+- 公共 API、命令、架构变化必须同步文档：`docs/DEVELOPMENT.md`（命令与架构集中处）、相关 README（保持精炼，只加入口/链接）、`docs/PLUGIN-DEVELOPMENT.md`（插件面变化）。
+- 注释只写「为什么」，不写手册式长段落；能靠命名表达的不写注释。
+- 提交前跑完第 4 节对应验证；提交只包含本次任务相关文件，避免把无关改动混进来；未经要求不 push。

@@ -1,0 +1,141 @@
+import { z } from 'zod'
+
+/** 插件可用插槽白名单 */
+export const SLOT_IDS = [
+  'page',
+  'sidebar.entry',
+  'settings.section',
+  'gallery.view',
+  'main.handlers'
+] as const
+export type SlotId = (typeof SLOT_IDS)[number]
+
+export const PLUGIN_KINDS = ['core-ui', 'extension'] as const
+export type PluginKind = (typeof PLUGIN_KINDS)[number]
+
+export const PLUGIN_TYPES = ['renderer', 'main-process', 'hybrid'] as const
+export type PluginType = (typeof PLUGIN_TYPES)[number]
+
+/** 内置更新源 id，插件不得占用 */
+export const BUILTIN_UPDATE_SOURCE_ID = 'atomgit'
+
+/**
+ * 插件声明的更新源：只提供 feed 描述符，元数据拉取/版本比较/安装包校验由主进程完成。
+ * 插件无法指定任意安装包地址——`feedUrl` 必须是 https 的更新元数据地址。
+ * `configurable=true` 表示地址可留空，由用户在「关于」页填写（持久化覆盖声明值）。
+ */
+export const updateProviderSchema = z
+  .object({
+    id: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9.-]{1,31}$/, '更新源 id 须为小写字母/数字/./-，长度 2-32'),
+    label: z.string().min(1).max(32),
+    feedUrl: z
+      .string()
+      .url()
+      .refine((value) => value.startsWith('https://'), '更新源地址必须使用 https')
+      .optional(),
+    /** 允许用户自定义地址（manifest 里的 feedUrl 仅作为初始值） */
+    configurable: z.boolean().default(false)
+  })
+  .strict()
+  .refine(
+    (provider) => provider.feedUrl !== undefined || provider.configurable,
+    '更新源必须声明 feedUrl，或设置 configurable 允许用户填写地址'
+  )
+
+export type UpdateProviderDeclaration = z.infer<typeof updateProviderSchema>
+
+export const pluginManifestSchema = z
+  .object({
+    name: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9.-]{2,63}$/, '插件名须为小写字母/数字/./-，长度 3-64'),
+    version: z.string().regex(/^\d+\.\d+\.\d+$/, '版本须为 x.y.z'),
+    kind: z.enum(PLUGIN_KINDS),
+    type: z.enum(PLUGIN_TYPES),
+    description: z.string().max(200).optional(),
+    author: z.string().max(100).optional(),
+    homepage: z.string().url().optional(),
+    /** 原作者代码仓库地址（可选）；不参与签名校验 */
+    repository: z.string().url().optional(),
+    /**
+     * 预留：插件包签名。
+     * author 为作者对包内容的签名；marketplace 为插件市场校验后签发的白名单签名，
+     * 客户端用内置公钥离线验证（不联网）。v0.1 仅保留字段，不校验。
+     */
+    signatures: z
+      .object({
+        author: z.string().max(8192).optional(),
+        marketplace: z.string().max(8192).optional()
+      })
+      .strict()
+      .optional(),
+    engines: z.object({
+      meowStarMap: z.string().regex(/^\^?\d+\.\d+\.\d+$/, '仅支持 ^x.y.z 或 x.y.z 形式')
+    }),
+    /** 插件包内入口文件（相对包根路径），仅第三方插件使用 */
+    entry: z
+      .string()
+      .max(200)
+      .refine(isSafeRelativePath, '入口必须是包内相对路径')
+      .default('index.js'),
+    slots: z.array(z.enum(SLOT_IDS)).default([]),
+    permissions: z.array(z.string()).default([]),
+    /** 更新源插件声明（可选）：核心只内置 AtomGit，其余源由插件接入 */
+    updateProviders: z
+      .array(updateProviderSchema)
+      .max(5)
+      .refine(
+        (list) => list.every((provider) => provider.id !== BUILTIN_UPDATE_SOURCE_ID),
+        `更新源 id「${BUILTIN_UPDATE_SOURCE_ID}」为内置保留`
+      )
+      .refine(
+        (list) => new Set(list.map((provider) => provider.id)).size === list.length,
+        '同一插件的更新源 id 不能重复'
+      )
+      .optional()
+  })
+  .strict()
+
+export type PluginManifest = z.infer<typeof pluginManifestSchema>
+
+/** 包内相对路径：拒绝绝对路径、盘符、反斜杠、空段、`.`、`..` */
+export function isSafeRelativePath(value: string): boolean {
+  if (!value || value.startsWith('/') || value.includes('\\') || /^[A-Za-z]:/.test(value)) {
+    return false
+  }
+  return value.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..')
+}
+
+export function validateManifest(raw: unknown): PluginManifest {
+  return pluginManifestSchema.parse(raw)
+}
+
+/** 极简引擎约束检查：支持 ^x.y.z（caret 语义，0.x 锁次版本）与 x.y.z（完全相等） */
+export function satisfiesEngine(range: string, appVersion: string): boolean {
+  const parse = (v: string) =>
+    v
+      .replace(/^\^/, '')
+      .split('.')
+      .map((n) => Number(n)) as [number, number, number]
+  const [rMajor, rMinor, rPatch] = parse(range)
+  const [aMajor, aMinor, aPatch] = parse(appVersion)
+  if (!range.startsWith('^')) {
+    return aMajor === rMajor && aMinor === rMinor && aPatch === rPatch
+  }
+  if (rMajor > 0) {
+    return aMajor === rMajor && (aMinor > rMinor || (aMinor === rMinor && aPatch >= rPatch))
+  }
+  if (rMinor > 0) {
+    return aMajor === 0 && aMinor === rMinor && aPatch >= rPatch
+  }
+  return aMajor === 0 && aMinor === 0 && aPatch === rPatch
+}
+
+/** 内置保留的页面 id 前缀：仅 core-ui 类插件可用 */
+export const CORE_SLOT_PREFIX = 'core:'
+
+export function isCoreSlotId(id: string): boolean {
+  return id.startsWith(CORE_SLOT_PREFIX)
+}
