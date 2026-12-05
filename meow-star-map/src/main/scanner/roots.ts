@@ -6,13 +6,28 @@ import type { ScanRootCandidate } from './types'
 
 const execFileAsync = promisify(execFile)
 
-const REGISTRY_PROBES: Array<{ key: string; value: string; view64?: boolean }> = [
+interface RegistryProbe {
+  key: string
+  /** 省略 = 读注册表默认值 (/ve) */
+  value?: string
+  view64?: boolean
+  /** DisplayIcon 指向 exe：取其所在目录再归一到游戏根 */
+  executable?: boolean
+}
+
+const REGISTRY_PROBES: RegistryProbe[] = [
+  { key: 'HKCU\\Software\\InfinityNikki Launcher' },
   { key: 'HKCU\\Software\\InfinityNikki Launcher', value: 'InstallPath' },
   { key: 'HKLM\\SOFTWARE\\InfinityNikki Launcher', value: 'InstallPath', view64: true },
   { key: 'HKLM\\SOFTWARE\\Wow6432Node\\InfinityNikki Launcher', value: 'InstallPath' },
+  { key: 'HKCU\\Software\\InfinityNikkiGlobal Launcher' },
+  { key: 'HKCU\\Software\\InfinityNikkiGlobal Launcher', value: 'InstallPath' },
   { key: 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\InfinityNikki', value: 'InstallLocation' },
+  { key: 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\InfinityNikki', value: 'DisplayIcon', executable: true },
+  { key: 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\InfinityNikki Launcher', value: 'DisplayIcon', executable: true },
   { key: 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\InfinityNikki', value: 'InstallLocation', view64: true },
-  { key: 'HKCU\\Software\\InfinityNikkiGlobal Launcher', value: 'InstallPath' }
+  { key: 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\InfinityNikki', value: 'DisplayIcon', executable: true, view64: true },
+  { key: 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\InfinityNikki Launcher', value: 'DisplayIcon', executable: true, view64: true }
 ]
 
 function existsSync(target: string): boolean {
@@ -31,16 +46,24 @@ export async function queryRegistryInstalls(): Promise<string[]> {
   const found: string[] = []
   await Promise.all(
     REGISTRY_PROBES.map(async (probe) => {
-      const args = ['query', probe.key, '/v', probe.value]
+      const args = probe.value
+        ? ['query', probe.key, '/v', probe.value]
+        : ['query', probe.key, '/ve']
       if (probe.view64) args.push('/reg:64')
       try {
         const { stdout } = await execFileAsync('reg', args, {
           timeout: 3000,
           windowsHide: true
         })
-        const match = stdout.match(new RegExp(`${probe.value}\\s+REG_SZ\\s+(.+)`, 'i'))
-        const value = match?.[1]?.trim().replace(/^"|"$/g, '')
-        if (value) found.push(value)
+        const match = stdout.match(/REG_SZ\s+(.+)/i)
+        let value = match?.[1]?.trim().replace(/^"|"$/g, '')
+        if (!value) return
+        if (probe.executable) {
+          const executablePath = value.split(',')[0]?.replace(/^"|"$/g, '').trim()
+          if (!executablePath) return
+          value = path.dirname(executablePath)
+        }
+        found.push(value)
       } catch {
         // 键不存在或查询被拒：继续探测其它键
       }
@@ -49,11 +72,22 @@ export async function queryRegistryInstalls(): Promise<string[]> {
   return found
 }
 
-/** 安装路径可能是启动器目录或 X6Game 本身，统一归一到含 X6Game 的游戏根 */
+/** 安装路径可能是启动器目录、InfinityNikki 子目录或 X6Game 本身，统一归一到含 X6Game 的游戏根 */
 export function normalizeGameRoot(candidate: string): string | null {
   if (!candidate) return null
   if (path.basename(candidate).toLowerCase() === 'x6game') return path.dirname(candidate)
   if (existsSync(path.join(candidate, 'X6Game'))) return candidate
+  const nested = path.join(candidate, 'InfinityNikki')
+  if (existsSync(path.join(nested, 'X6Game'))) return nested
+  try {
+    for (const entry of fs.readdirSync(candidate, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue
+      const child = path.join(candidate, entry.name)
+      if (existsSync(path.join(child, 'X6Game'))) return child
+    }
+  } catch {
+    // 路径不可读时交给其它探测项
+  }
   return null
 }
 
@@ -105,6 +139,17 @@ export interface ResolvedScanChannels {
   /** 官方相册根，用于发现真实 UID 集合 */
   officialRoots: string[]
   missingRoots: string[]
+}
+
+/** 探测游戏安装根并返回实际图片目录（官方相册优先，其次截图/视频），供“导入”页预填 */
+export async function detectSuggestedImportPath(): Promise<string | null> {
+  const candidates = await detectRootCandidates([], { includeRegistry: true })
+  const existing = candidates.filter((candidate) => candidate.exists).map((candidate) => candidate.path)
+  const { channels } = resolveScanChannels(existing)
+  const preferred =
+    channels.find((channel) => channel.kind === 'official') ??
+    channels.find((channel) => channel.kind === 'secondary')
+  return preferred?.path ?? null
 }
 
 export function resolveScanChannels(roots: string[]): ResolvedScanChannels {

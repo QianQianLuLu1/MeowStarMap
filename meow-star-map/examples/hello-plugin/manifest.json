@@ -7,5 +7,5 @@
   "author": "喵星图示例",
   "engines": { "meowStarMap": "^3.0.0" },
   "entry": "dist/index.js",
-  "slots": ["page", "sidebar.entry", "gallery.view"]
+  "slots": ["page", "gallery.view"]
 }

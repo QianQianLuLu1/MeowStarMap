@@ -23,7 +23,8 @@
 ### 客户端插件化
 
 - 核心七能力（扫描 / 浏览 / 导入 / 删除 / 收藏 / 回收站 / 分类）留在内核并提供插槽；UI 由插件接管——内置一个默认 UI 插件包办核心界面（保底、不可卸载、可回滚），其余功能以扩展插件接入，支持运行时启停。
-- 分享、备份/同步、共鸣不进入宿主核心：3.0 以扩展插件实现；网络、`net.request` 权限校验与宿主托管密钥已提供，仍需补目录/文件、插件存储、长任务与 `settings.section`，核心只提供通道与插槽。
+- 分享、备份/同步、共鸣不进入宿主核心：3.0 以扩展插件实现；网络、`net.request` 权限校验、宿主托管密钥、插件存储、设置分区、媒体动作与宿主浮层已提供；仍需补目录/文件能力、长任务与 hybrid 运行时，核心只提供通道与插槽。
+- 工具型插件不占菜单：`media.actions` 提供上下文入口，`ui.openOverlay` 显示自带 UI，`settings.section` 把设置挂到设置页，`storage` 持久化参数；卸载统一清理。
 - 插件网络统一走主进程 `net:request`：固定域名安装时授权，用户端点配置时探测保存；仅 https、公网 IP、DNS 固定解析、无重定向、限额与审计；密钥 safeStorage 只写不读。插件卸载同时清理网络授权与密钥。
 - 插件健康监测：加载超时 → ErrorBoundary → 就绪心跳 watchdog → 异常弹窗（超时默认异常）→ 核心 UI 回滚保底 / 扩展插件禁用。
 - 契约单源：zod schema 定义 IPC 与上报协议，通道注册表驱动主进程校验 / preload 桥 / 渲染类型三端；可导出语言中立 JSON Schema。
@@ -128,7 +129,8 @@ npm run build:payload # 只生成安装器载荷
 - 扫描在独立 `utilityProcess`（`out/main/scan-worker.js`）执行：根发现（注册表 + 自定义根）→ 通道解析（官方相册 `GamePlayPhotos` 豁免过滤，`ScreenShot`/`Video` 次级通道保留缓存目录与小图过滤）→ 递归遍历 → 路径分类（UID、稳定相册键、来源、场景）。
 - worker 只读不写库：每 500 条经 `scan:batch` 回主进程，由单一写 worker 事务 upsert，写链串行，避免旧版多写连接并发。增量扫描按路径 + mtime（1 秒容差）跳过未修改文件；扫描结束后对覆盖根做完整性校验（每页 2000 条、并发 8），文件连续两次缺失才置 `is_missing`。
 - 重扫只复位非用户主动删除的软删记录（命中游戏目录树且 `delete_origin <> 'user'`），用户删除不会被扫描复活。
-- 扫描根 = 自动发现的游戏根 ∪ **启用的导入目录**（`import_roots`）。导入目录由“导入目录”弹窗登记，文件留在原位置（引用式，不做复制）；添加后立即增量扫描该目录。扫描入口弹层提供自动发现候选（推荐项预选）、增量扫描与全量重扫（重新比对所有文件、不清库）。
+- 扫描每 500 条批量落库，批次之间让出 20ms，避免启动补扫时连续批次占满 CPU；缩略图另受全局并发 4 限制。
+- 扫描根 = 自动发现的游戏根 ∪ **启用的导入目录**（`import_roots`）。导入目录在「设置 → 导入」页登记，文件留在原位置（引用式，不做复制）；页面会先探测游戏安装根并预填实际图片目录，添加后立即增量扫描该目录。扫描入口弹层提供自动发现候选（推荐项预选）、增量扫描与全量重扫（重新比对所有文件、不清库）。
 - 缩略图按内容 hash 缓存在 `{userData}/thumbnails`，经 `media://thumb/?path=...&q=low|standard|high` 按需生成（64/320/512，sharp）；同文件同档位并发去重，全局生成并发上限 4（避免整屏同时解码）。原图走 `media://photo/?path=...`。协议只服务数据库中已入库的路径。
 - 视频不依赖 ffmpeg：图库卡片用原生 `<video preload="metadata">` 读首帧作缩略图；详情播放时读取 `loadedmetadata` 显示时长。图片详情按需用 sharp + exifr 读取尺寸/格式/相机 EXIF。
 - 渲染层订阅主进程事件统一走 `contract:event`（preload 暴露 `window.msm.on`，事件名白名单见 `src/shared/contracts/events.ts`）。
@@ -137,7 +139,7 @@ npm run build:payload # 只生成安装器载荷
 ### 渲染层界面与主题
 
 - 窗口为**无边框自绘**：`BrowserWindow({ frame:false })`，标题栏与最小化/最大化/关闭全部自绘，窗控统一走 `window:*` 契约（`window:get-state/minimize/toggle-maximize/close`），最大化状态经 `window:state` 事件回推。
-- 壳层（`src/renderer/src/App.tsx`）：主区域铺满整个窗口，顶栏（48px）、悬浮玻璃侧边栏（224px ↔ 68px 可折叠，持久化 `msm.ui.sidebar-collapsed`）与 32px 状态栏都是**覆盖层**，不挤占页面布局；页面可用 `PageContribution.edgeToEdge` 声明自行铺满（图库页即如此），否则壳层注入 `--shell-inset-left` 与顶栏内边距，并把页面内容包进一张与图库面板同款的玻璃卡片（`--panel-bg` / `--panel-border`、圆角 + `backdrop-blur`），保证各页底色一致。页面与侧边栏条目全部来自插件插槽。
+- 壳层（`src/renderer/src/App.tsx`）：主区域铺满整个窗口，顶栏（48px）、悬浮玻璃侧边栏（224px ↔ 68px 可折叠，持久化 `msm.ui.sidebar-collapsed`）与 32px 状态栏都是**覆盖层**，不挤占页面布局；页面可用 `PageContribution.edgeToEdge` 声明自行铺满（图库页即如此），否则壳层注入 `--shell-inset-left` 与顶栏内边距，并把页面内容包进一张与图库面板同款的玻璃卡片（`--panel-bg` / `--panel-border`、圆角 + `backdrop-blur`），保证各页底色一致。页面来自插件插槽；菜单树由宿主解析页面 `menu` 元数据（分组/顺序/图标）后交给 Shell，UI 插件不再写死整棵树，旧 `sidebar.entry` 仅作兼容合并。
 - **首页 / 画廊：同一滚动面，两段菜单**：`core:home`（首页）与 `core:gallery`（画廊）注册的是**同一个组件**（`GalleryPage`，均 `edgeToEdge`），React 按元素类型复用实例，切换 pageId 不重建、滚动位置不丢，所以观感上始终是一个页面：上面是整屏轮播大屏，下面是工具栏 + 瀑布流，面板与首屏之间留了等于标题栏高度的安全区（`mt-14`），停在画廊边界时工具栏不会被标题栏盖住；滚动中可以出现「一半首页一半画廊」的中间态。侧边栏两条菜单点按只是 `openPage` + 平滑滚动到对应段落（首页 0 / 画廊 = 首屏高度），滚动动画期间用 `programmaticRef` 屏蔽反写；高亮只在**首屏完全滑出窗口**（`scrollTop >= heroHeight`）后才切到「画廊」，往回滚只要露出一像素首屏就回到「首页」。选中态是一条在菜单项之间滑动的共享指示器（`.msm-nav-indicator`，此前原地淡入淡出被判「太硬」）：按激活项实测矩形定位，`transform/width/height` 过渡 240ms、强调减速曲线 `cubic-bezier(0.2,0,0,1)`，对应鸿蒙动效规范「局部切换约 200ms、连续减速、共享元素」。首次下滑（`scrollTop > 8`）展开菜单/顶栏，本会话常驻。菜单隐藏时没有标题栏，因此顶部另铺一条与标题栏等高的 `app-drag` 拖拽带（48px），窗口仍可拖动、双击最大化；悬浮关闭键与标题栏关闭键同尺寸同位置（46×48、纯图标），展开瞬间不跳动。窗口控件与关闭键的悬停态用语义色半透明底（浅底黑 ≤12%、深底白 18%），不使用 Windows 红。
 - **滚动指示条**：原生滚动条全局隐藏，Shell 的 `ScrollIndicator` 绘制悬浮圆头条——任意容器滚动时出现，静止 2 秒后淡出。图库视图是插件贡献：`gallery.view` 插槽注册 `{ id, label, component, order? }`，宿主通过 React 上下文注入 `files` 与打开/收藏/加载更多回调；数据获取（分页、刷新、收藏乐观更新）留在 Shell，视图只负责呈现。内置四个视图均由 `core-ui` 注册：瀑布流 `waterfall`（默认，按原始宽高比、2–5 列响应式，支持小/中/大三档密度）、网格 `grid`、列表 `list`、时间线 `timeline`（按自然日分组）。
 - 视觉语言：**沉浸光感（强档）= 真实折射，不是白纱**。`src/renderer/src/theme/LiquidGlass.tsx` 按元素实测尺寸（ResizeObserver）生成圆角矩形 SDF 法线贴图，注入 `<filter>` 的 `feImage` + `feDisplacementMap`，顶栏/侧边栏用 `backdrop-filter: url(#…) blur(5px) saturate(175%)` 呈现边缘弯折；折射强度只在玻璃边缘 10px 窄带内最大、向内衰减到 0，保证中心区背景不失真。侧边栏另叠一道 115° 镜面高光条（左上角提亮）做玻璃光泽。白色底色压到 0.06–0.2，模糊上限 5px——再高就变成磨砂，正是「强档反而白蒙蒙」的根因（用户后续仍要求降模糊，目标是对标鸿蒙的通透光泽）。底部状态栏用 THIN 玻璃：`::before` 上 blur + 向上蒙版，让材质与底色一起往上渐变消失，底部压到约 0.7 保证状态文字对比度（用户逐档加到该值）。材质强度不再分档，避免自造指针光等装饰。
@@ -147,7 +149,7 @@ npm run build:payload # 只生成安装器载荷
 - 动效与透明度跟随系统设置（`prefers-reduced-motion`、`prefers-reduced-transparency` 自动降级），首屏素材为用户自有游戏截图，随包内置（`plugins-builtin/core-ui/assets/hero/`）。
 - 主题令牌：`src/renderer/src/theme/tokens.css` 定义全部设计变量（颜色/圆角/阴影/间距/语义色），`tailwind.config.js` 将常用项映射到令牌；主题覆盖文件放 `src/renderer/src/theme/themes/*.css`，以 `html[data-theme="<id>"]` 选择器生效。内置两套：「日间 · 暖暖」（默认，画布为无限暖暖柔紫 `#f3eef8`）与「夜间 · 暖暖」（深紫夜色，壳层玻璃同步转深）。画布底纹是一幅自绘手写签名水印（`--canvas-signature`，日/夜各一版），铺在左下角、被浮起的玻璃菜单压住，用来凸显菜单材质。
 - 主题注册表与控制器在 `src/shared/theme`（`registry.ts` / `theme-controller.ts`）：`initTheme` 在渲染前应用 `data-theme`，切换写入 localStorage（`msm.ui.theme`）。主题插件通过 `ctx.registerTheme` 注册，注册后自动出现在「外观」的切换列表里；**用户从未显式选过主题时，启动后默认继承插件注册的第一套主题**（`adoptPluginTheme`，卸载插件后回落内置日间）。UI 插件必须同时适配日间与夜间（见 `docs/PLUGIN-DEVELOPMENT.md` 的主题适配约定）。
-- 内置页面（`meow-star-map.core-ui` 插件贡献）：图库（首屏轮播 + 搜索 + 来源/相册/分类/收藏/账号/场景/套装/最低评分筛选 + 详情浮层）、分类管理（树形父子）、回收站、关于、通用设置/游戏档案/操作历史/诊断、外观与插件管理。
+- 内置页面（`meow-star-map.core-ui` 插件贡献）：图库（首屏轮播 + 搜索 + 来源/相册/分类/收藏/账号/场景/套装/最低评分筛选 + 详情浮层）、分类管理（树形父子）、游戏档案（一级入口）、回收站、关于、通用设置/导入/操作历史/诊断、外观与插件管理。
 - 图库视图：瀑布流 `waterfall`（默认）、网格 `grid`、列表 `list`、时间线 `timeline`（按自然日分组）；插件仍可注册更多 `gallery.view`。
 - 详情浮层：评分、标签、备注、分类、收藏/删除、EXIF/尺寸、在文件夹中显示、重命名、导出、幻灯片（空格开关，3 秒切换）。
 
@@ -180,7 +182,7 @@ npm run build:payload # 只生成安装器载荷
 
 ### 设置、游戏档案与诊断
 
-- 设置统一存 `app_settings`，契约 `settings:get/update`：启动自动扫描、开机自启（仅打包态写系统启动项）、扫描默认增量、导出默认目录/命名规则、界面字号（根字号 14/16/18/20px，Tailwind rem 整体缩放）。
+- 设置统一存 `app_settings`，契约 `settings:get/update`：启动自动扫描（默认开启，窗口就绪后延迟 2.5s 执行增量扫描）、开机自启（仅打包态写系统启动项）、扫描默认增量、导出默认目录/命名规则、界面字号（根字号 14/16/18/20px，Tailwind rem 整体缩放）。
 - 游戏档案（`profiles:*`）：`profiles` 表存 UID 昵称，账号列表与现存 `media.account_uid` 合并；批量「转移到档案」只改 `account_uid`，不移动文件；图库可按账号筛选。
 - 分类页按 `parent_id` 渲染树形并支持改父级；`categories:reorder` 同时接受同级排序与父级。
 - 诊断（`diagnostics:*`）：暴露日志目录、Crashpad 转储目录与用户数据目录，支持打开目录/清空转储；`crashReporter` 只本地保存，不上传。

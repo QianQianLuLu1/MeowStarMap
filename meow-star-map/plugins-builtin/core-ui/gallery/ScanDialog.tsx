@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { invoke } from '@shared/plugin-sdk'
 import { IconClose, IconScan } from '@shared/plugin-ui/icons'
-import { ImportRootsDialog } from './ImportRootsDialog'
+import { DialogPortal } from './DialogPortal'
 import type { ScannerController } from './use-scanner'
 
 interface ScanCandidate {
@@ -30,8 +30,6 @@ export function ScanDialog({ scanner, onClose }: ScanDialogProps) {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [managing, setManaging] = useState(false)
-  const [reloadToken, setReloadToken] = useState(0)
   const [defaultIncremental, setDefaultIncremental] = useState(true)
 
   useEffect(() => {
@@ -65,7 +63,7 @@ export function ScanDialog({ scanner, onClose }: ScanDialogProps) {
     return () => {
       cancelled = true
     }
-  }, [reloadToken])
+  }, [])
 
   const existing = candidates.filter((candidate) => candidate.exists)
   const selectedRoots = existing
@@ -89,8 +87,9 @@ export function ScanDialog({ scanner, onClose }: ScanDialogProps) {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6"
+    <DialogPortal>
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
@@ -129,7 +128,7 @@ export function ScanDialog({ scanner, onClose }: ScanDialogProps) {
             <div className="flex flex-col items-center gap-2 py-8 text-xs text-ink-3">
               <IconScan size={28} />
               <p>未发现可扫描目录</p>
-              <p>可以手动指定游戏目录或照片目录，登记后会自动扫描。</p>
+              <p>可在「设置 → 导入」中添加目录，添加后会自动扫描。</p>
             </div>
           ) : (
             <ul className="space-y-1.5">
@@ -178,26 +177,10 @@ export function ScanDialog({ scanner, onClose }: ScanDialogProps) {
           >
             {defaultIncremental ? '全量重扫' : '增量扫描'}
           </button>
-          <button
-            type="button"
-            onClick={() => setManaging(true)}
-            className="h-8 rounded-md border border-[var(--border-strong)] px-3 text-xs text-ink-2 hover:bg-hover"
-          >
-            管理导入目录
-          </button>
           {scanner.running && <span className="text-xs text-ink-3">扫描进行中，结束或停止后可再次发起</span>}
         </div>
       </div>
-
-      {managing && (
-        <ImportRootsDialog
-          scanner={scanner}
-          onClose={() => {
-            setManaging(false)
-            setReloadToken((token) => token + 1)
-          }}
-        />
-      )}
-    </div>
+      </div>
+    </DialogPortal>
   )
 }

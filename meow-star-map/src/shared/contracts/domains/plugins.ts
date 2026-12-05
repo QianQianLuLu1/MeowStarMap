@@ -86,8 +86,11 @@ const networkUrlInput = z.object({
   url: z.string().min(1).max(2048)
 })
 
-const secretInput = z.object({
-  plugin: z.string().min(1).max(128),
+const pluginInput = z.object({
+  plugin: z.string().min(1).max(128)
+})
+
+const secretInput = pluginInput.extend({
   secretId: z.string().min(1).max(64)
 })
 
@@ -162,6 +165,22 @@ export const pluginsChannels = {
   'plugins:network-save-endpoint': {
     input: networkUrlInput,
     output: networkStateSchema
+  },
+  /** 插件命名空间存储（JSON 值，按插件限额，卸载清理） */
+  'plugins:storage-get': {
+    input: pluginInput.extend({ key: z.string().min(1).max(128) }),
+    output: z.object({ value: z.unknown().nullable() })
+  },
+  'plugins:storage-set': {
+    input: pluginInput.extend({
+      key: z.string().min(1).max(128),
+      value: z.unknown()
+    }),
+    output: z.object({ ok: z.literal(true) })
+  },
+  'plugins:storage-remove': {
+    input: pluginInput.extend({ key: z.string().min(1).max(128) }),
+    output: z.object({ ok: z.literal(true) })
   },
   /** 宿主托管密钥：插件只写不读 */
   'plugins:secret-set': {

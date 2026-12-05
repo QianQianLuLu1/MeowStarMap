@@ -3,8 +3,7 @@ import { ALBUM_KEYS, albumLabel } from '@shared/media/album-types'
 import type { CategoryDto } from '@shared/contracts/domains/categories'
 import { useGalleryViews } from '@shared/plugin-ui/contexts'
 import type { GalleryDensity } from '@shared/plugin-sdk'
-import { IconFolder, IconRefresh, IconScan, IconStar } from '@shared/plugin-ui/icons'
-import { ImportRootsDialog } from './ImportRootsDialog'
+import { IconRefresh, IconScan, IconStar } from '@shared/plugin-ui/icons'
 import { ScanDialog } from './ScanDialog'
 import type { GalleryQuery } from './use-gallery-media'
 import type { GalleryFacets } from './use-gallery-facets'
@@ -67,7 +66,6 @@ export function GalleryToolbar({
   onDensityChange
 }: GalleryToolbarProps) {
   const { views, activeViewId, setActiveViewId } = useGalleryViews()
-  const [rootsOpen, setRootsOpen] = useState(false)
   const [scanOpen, setScanOpen] = useState(false)
   const sortValue = `${query.sortBy}:${query.sortOrder}`
   const status = scanner.status
@@ -228,15 +226,6 @@ export function GalleryToolbar({
         )}
         <button
           type="button"
-          title="导入目录"
-          onClick={() => setRootsOpen(true)}
-          className="flex h-8 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] px-3 text-xs text-ink-2 shadow-xs hover:text-ink"
-        >
-          <IconFolder size={14} />
-          导入目录
-        </button>
-        <button
-          type="button"
           onClick={() => (scanner.running ? scanner.stop() : setScanOpen(true))}
           className="flex h-8 items-center gap-1.5 rounded-full bg-ink px-4 text-xs font-medium text-white shadow-sm transition-transform hover:-translate-y-px hover:shadow-md"
         >
@@ -291,7 +280,6 @@ export function GalleryToolbar({
           </div>
         )}
       </div>
-      {rootsOpen && <ImportRootsDialog scanner={scanner} onClose={() => setRootsOpen(false)} />}
       {scanOpen && <ScanDialog scanner={scanner} onClose={() => setScanOpen(false)} />}
     </div>
   )

@@ -40,10 +40,14 @@ export const plugin: RendererPlugin = {
     type: 'renderer',
     description: '示例扩展插件：演示运行时启停与热拔插',
     engines: { meowStarMap: '^3.0.0' },
-    slots: ['page', 'sidebar.entry']
+    slots: ['page']
   }),
   activate(ctx) {
-    ctx.registerPage({ id: 'extension:demo', title: '扩展示例', component: DemoPage })
-    ctx.registerSidebarEntry({ pageId: 'extension:demo', label: '扩展示例', order: 50 })
+    ctx.registerPage({
+      id: 'extension:demo',
+      title: '扩展示例',
+      component: DemoPage,
+      menu: { order: 50 }
+    })
   }
 }

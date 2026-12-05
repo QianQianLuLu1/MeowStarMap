@@ -16,7 +16,7 @@ export const appSettingsSchema = z.object({
 export type AppSettings = z.infer<typeof appSettingsSchema>
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
-  autoScanOnLaunch: false,
+  autoScanOnLaunch: true,
   launchAtLogin: false,
   incrementalScan: true,
   exportDir: '',

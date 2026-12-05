@@ -12,6 +12,8 @@ import {
   IconStar,
   IconTrash
 } from '@shared/plugin-ui/icons'
+import { useShellChrome } from '@shared/plugin-ui/contexts'
+import { DialogPortal } from './DialogPortal'
 
 const SOURCE_LABELS: Record<MediaFileDto['mediaSource'], string> = {
   game: '游戏目录',
@@ -76,6 +78,14 @@ export function DetailOverlay({
   const [tagSaving, setTagSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [renaming, setRenaming] = useState(false)
+  const { mediaActions } = useShellChrome()
+  const applicableActions = mediaActions.filter((action) => {
+    const when = action.when
+    if (when?.fileTypes && !when.fileTypes.includes(file.fileType)) return false
+    const min = when?.minFiles ?? 1
+    const max = when?.maxFiles ?? 1
+    return 1 >= min && 1 <= max
+  })
   const [renameDraft, setRenameDraft] = useState(file.fileName)
   const [fileBusy, setFileBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -235,8 +245,9 @@ export function DetailOverlay({
   const duration = file.fileType === 'video' ? videoDuration ?? file.duration : null
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex bg-black/70"
+    <DialogPortal>
+      <div
+        className="fixed inset-0 z-50 flex bg-black/70"
       role="dialog"
       aria-modal="true"
       onClick={onClose}
@@ -369,6 +380,25 @@ export function DetailOverlay({
                 移到回收站
               </button>
             )}
+          </div>
+        )}
+
+        {applicableActions.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {applicableActions.map((action) => (
+              <button
+                key={action.id}
+                type="button"
+                onClick={() => {
+                  void Promise.resolve(action.run([file])).catch((err: unknown) => {
+                    console.error(`[media-action] ${action.plugin}:${action.id}`, err)
+                  })
+                }}
+                className="rounded-md border border-[var(--border-strong)] px-3 py-1.5 text-xs text-ink-2 hover:bg-hover hover:text-ink"
+              >
+                {action.label}
+              </button>
+            ))}
           </div>
         )}
 
@@ -557,6 +587,7 @@ export function DetailOverlay({
 
         <p className="mt-4 break-all text-[11px] leading-relaxed text-ink-3">{file.filePath}</p>
       </aside>
-    </div>
+      </div>
+    </DialogPortal>
   )
 }

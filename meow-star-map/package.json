@@ -70,6 +70,12 @@
       "**/sharp/**",
       "**/@img/**"
     ],
+    "extraResources": [
+      {
+        "from": "resources/icons/icon.ico",
+        "to": "icons/icon.ico"
+      }
+    ],
     "npmRebuild": true,
     "artifactName": "MeowStarMap-Setup-${version}.${ext}",
     "win": {

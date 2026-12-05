@@ -10,7 +10,11 @@ export const importRootSchema = z.object({
 export const importChannels = {
   'import:list-roots': {
     input: z.void(),
-    output: z.object({ roots: z.array(importRootSchema) })
+    output: z.object({
+      roots: z.array(importRootSchema),
+      /** 自动探测到的游戏图片目录，作为输入框默认值（不会自动登记） */
+      suggestedPath: z.string().nullable()
+    })
   },
   /** 系统目录选择框；用户取消返回 null */
   'import:pick-directory': {

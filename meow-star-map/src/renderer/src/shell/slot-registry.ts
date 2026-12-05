@@ -3,7 +3,11 @@ import { CORE_SLOT_PREFIX, isCoreSlotId } from '@shared/plugin-kernel/manifest'
 import {
   isSidebarGroup,
   type GalleryViewContribution,
+  type MediaActionContribution,
   type PageContribution,
+  type RegisteredMediaAction,
+  type RegisteredSettingsSection,
+  type SettingsSectionContribution,
   type SidebarEntryContribution
 } from '@shared/plugin-sdk'
 
@@ -25,12 +29,16 @@ export class SlotRegistry {
   private readonly pages = new Map<string, RegisteredPage>()
   private readonly sidebar: RegisteredSidebarEntry[] = []
   private readonly galleryViews = new Map<string, RegisteredGalleryView>()
+  private readonly settingsSections = new Map<string, RegisteredSettingsSection>()
+  private readonly mediaActions = new Map<string, RegisteredMediaAction>()
 
   commit(
     plugin: PluginInfo,
     pages: PageContribution[],
     entries: SidebarEntryContribution[],
-    views: GalleryViewContribution[] = []
+    views: GalleryViewContribution[] = [],
+    settingsSections: SettingsSectionContribution[] = [],
+    mediaActions: MediaActionContribution[] = []
   ): void {
     for (const page of pages) {
       if (!plugin.slots.includes('page')) {
@@ -72,6 +80,20 @@ export class SlotRegistry {
       }
       if (this.galleryViews.has(view.id)) throw new Error(`图库视图 id 冲突: ${view.id}`)
     }
+    for (const section of settingsSections) {
+      if (!plugin.slots.includes('settings.section')) {
+        throw new Error(`插件 ${plugin.name} 未声明 settings.section 插槽，不能注册设置分区`)
+      }
+      if (!section.id) throw new Error('设置分区 id 不能为空')
+      if (this.settingsSections.has(section.id)) throw new Error(`设置分区 id 冲突: ${section.id}`)
+    }
+    for (const action of mediaActions) {
+      if (!plugin.slots.includes('media.actions')) {
+        throw new Error(`插件 ${plugin.name} 未声明 media.actions 插槽，不能注册媒体动作`)
+      }
+      if (!action.id) throw new Error('媒体动作 id 不能为空')
+      if (this.mediaActions.has(action.id)) throw new Error(`媒体动作 id 冲突: ${action.id}`)
+    }
 
     for (const page of pages) {
       this.pages.set(page.id, { ...page, plugin: plugin.name })
@@ -81,6 +103,12 @@ export class SlotRegistry {
     }
     for (const view of views) {
       this.galleryViews.set(view.id, { ...view, plugin: plugin.name })
+    }
+    for (const section of settingsSections) {
+      this.settingsSections.set(section.id, { ...section, plugin: plugin.name })
+    }
+    for (const action of mediaActions) {
+      this.mediaActions.set(action.id, { ...action, plugin: plugin.name })
     }
   }
 
@@ -100,6 +128,18 @@ export class SlotRegistry {
 
   getGalleryViews(): RegisteredGalleryView[] {
     return [...this.galleryViews.values()].sort(
+      (a, b) => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER)
+    )
+  }
+
+  getSettingsSections(): RegisteredSettingsSection[] {
+    return [...this.settingsSections.values()].sort(
+      (a, b) => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER)
+    )
+  }
+
+  getMediaActions(): RegisteredMediaAction[] {
+    return [...this.mediaActions.values()].sort(
       (a, b) => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER)
     )
   }

@@ -8,12 +8,16 @@ import {
   type ReactNode
 } from 'react'
 import {
-  isSidebarGroup,
   invoke,
   type GalleryViewContribution,
+  type MediaActionContribution,
+  type MenuNode,
   type PageContribution,
+  type RegisteredMediaAction,
+  type RegisteredSettingsSection,
   type RendererPlugin,
   type RendererPluginContext,
+  type SettingsSectionContribution,
   type SidebarEntryContribution
 } from '@shared/plugin-sdk'
 import {
@@ -33,7 +37,9 @@ import {
   IconList,
   IconMaximize,
   IconMinimize,
+  IconMoon,
   IconPalette,
+  IconSun,
   IconRestore,
   IconSettings,
   IconStar,
@@ -42,25 +48,26 @@ import {
 } from '@shared/plugin-ui/icons'
 import type { PluginInfo } from '@shared/contracts/domains/plugins'
 import { registerTheme, type ThemeDefinition } from '@shared/theme/registry'
-import { adoptPluginTheme } from '@shared/theme/theme-controller'
+import brandIcon from './assets/brand-icon.png'
+import { adoptPluginTheme, useTheme } from '@shared/theme/theme-controller'
 import { BUILTIN_RENDERER_PLUGINS } from './builtin-registry'
 import { evaluatePluginBundle } from './plugin-loader'
 import { PluginErrorBoundary } from './shell/PluginErrorBoundary'
 import { ScrollIndicator } from './shell/ScrollIndicator'
 import { useLiquidGlass } from './theme/LiquidGlass'
-import {
-  SlotRegistry,
-  type RegisteredPage,
-  type RegisteredSidebarEntry
-} from './shell/slot-registry'
+import { buildMenu, firstPageId } from './shell/menu'
+import { closeOverlay, openOverlay, OverlayHost } from './shell/overlay-host'
+import { SlotRegistry, type RegisteredPage } from './shell/slot-registry'
 
 const SIDEBAR_COLLAPSED_KEY = 'msm.ui.sidebar-collapsed'
 
 interface ShellState {
   status: 'loading' | 'ready' | 'failed'
   pages: RegisteredPage[]
-  sidebar: RegisteredSidebarEntry[]
+  menu: MenuNode[]
   views: RegisteredGalleryView[]
+  settingsSections: RegisteredSettingsSection[]
+  mediaActions: RegisteredMediaAction[]
   activePageId: string | null
   error: string | null
 }
@@ -68,22 +75,12 @@ interface ShellState {
 const INITIAL_STATE: ShellState = {
   status: 'loading',
   pages: [],
-  sidebar: [],
+  menu: [],
   views: [],
+  settingsSections: [],
+  mediaActions: [],
   activePageId: null,
   error: null
-}
-
-/** 默认打开侧边栏第一项（分组取其第一个子页面） */
-function firstPageId(sidebar: RegisteredSidebarEntry[]): string | null {
-  for (const entry of sidebar) {
-    if (isSidebarGroup(entry)) {
-      if (entry.children[0]) return entry.children[0].pageId
-    } else {
-      return entry.pageId
-    }
-  }
-  return null
 }
 
 /** 内置插件走静态装配表；第三方插件按注册表读取入口源码后求值 */
@@ -95,7 +92,10 @@ async function loadRendererPlugin(info: PluginInfo): Promise<RendererPlugin> {
   return { manifest, ...evaluatePluginBundle(source) }
 }
 
-type ActivatedShell = Pick<ShellState, 'pages' | 'sidebar' | 'views' | 'activePageId'>
+type ActivatedShell = Pick<
+  ShellState,
+  'pages' | 'menu' | 'views' | 'settingsSections' | 'mediaActions' | 'activePageId'
+>
 
 /** 逐个激活已启用插件：贡献暂存 → commit → 上报 ui-ready；失败即时上报异常 */
 async function activatePlugins(): Promise<ActivatedShell> {
@@ -110,13 +110,43 @@ async function activatePlugins(): Promise<ActivatedShell> {
       const stagedEntries: SidebarEntryContribution[] = []
       const stagedViews: GalleryViewContribution[] = []
       const stagedThemes: ThemeDefinition[] = []
+      const stagedSettings: SettingsSectionContribution[] = []
+      const stagedActions: MediaActionContribution[] = []
       const ctx: RendererPluginContext = {
         manifest: plugin.manifest,
         registerPage: (page) => stagedPages.push(page),
         registerSidebarEntry: (entry) => stagedEntries.push(entry),
         registerGalleryView: (view) => stagedViews.push(view),
+        registerSettingsSection: (section) => stagedSettings.push(section),
+        registerMediaAction: (action) => stagedActions.push(action),
         registerTheme: (theme) => stagedThemes.push(theme),
         invoke,
+        storage: {
+          get: async <T,>(key: string) =>
+            (
+              await invoke('plugins:storage-get', {
+                plugin: plugin.manifest.name,
+                key
+              })
+            ).value as T | null,
+          set: async (key, value) => {
+            await invoke('plugins:storage-set', {
+              plugin: plugin.manifest.name,
+              key,
+              value
+            })
+          },
+          remove: async (key) => {
+            await invoke('plugins:storage-remove', {
+              plugin: plugin.manifest.name,
+              key
+            })
+          }
+        },
+        ui: {
+          openOverlay: (descriptor) => openOverlay(plugin.manifest.name, descriptor),
+          closeOverlay
+        },
         net: {
           request: (request) =>
             invoke('net:request', { ...request, plugin: plugin.manifest.name })
@@ -145,7 +175,14 @@ async function activatePlugins(): Promise<ActivatedShell> {
         }
       }
       await plugin.activate(ctx)
-      registry.commit(info, stagedPages, stagedEntries, stagedViews)
+      registry.commit(
+        info,
+        stagedPages,
+        stagedEntries,
+        stagedViews,
+        stagedSettings,
+        stagedActions
+      )
       for (const theme of stagedThemes) registerTheme(theme)
       await invoke('health:ui-ready', { plugin: info.name })
     } catch (err) {
@@ -159,13 +196,15 @@ async function activatePlugins(): Promise<ActivatedShell> {
     }
   }
 
-  const sidebar = registry.getSidebar()
   const pages = registry.getPages()
+  const menu = buildMenu(pages, registry.getSidebar())
   return {
     pages,
-    sidebar,
+    menu,
     views: registry.getGalleryViews(),
-    activePageId: firstPageId(sidebar) ?? pages[0]?.id ?? null
+    settingsSections: registry.getSettingsSections(),
+    mediaActions: registry.getMediaActions(),
+    activePageId: firstPageId(menu) ?? pages[0]?.id ?? null
   }
 }
 
@@ -209,6 +248,11 @@ function TitleBar({
   onClose(): void
 }) {
   const { glassRef, glassFilter } = useLiquidGlass('msm-glass-titlebar', 14, 10)
+  const { themeId, themes, setTheme } = useTheme()
+  const currentTheme = themes.find((theme) => theme.id === themeId)
+  const targetTheme = themes.find(
+    (theme) => theme.id !== themeId && theme.isDark !== currentTheme?.isDark
+  )
   return (
     <header
       ref={glassRef}
@@ -216,12 +260,20 @@ function TitleBar({
     >
       {glassFilter}
       <div className="flex items-center gap-2.5">
-        <span className="msm-brand-chip flex h-6 w-6 items-center justify-center rounded-lg">
-          <IconGallery size={13} />
-        </span>
+        <img src={brandIcon} alt="" className="h-6 w-6 rounded-[7px] object-cover" />
         <span className="text-[13px] font-medium tracking-wide text-ink">喵星图</span>
       </div>
       <div className="app-no-drag flex h-full items-center">
+        {targetTheme && (
+          <button
+            type="button"
+            title={targetTheme.isDark ? '切换到夜间外观' : '切换到日间外观'}
+            onClick={() => setTheme(targetTheme.id)}
+            className="flex h-full w-[46px] items-center justify-center text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+          >
+            {targetTheme.isDark ? <IconMoon size={14} /> : <IconSun size={14} />}
+          </button>
+        )}
         <button
           type="button"
           title="最小化"
@@ -275,7 +327,7 @@ function StatusBar({ left, right }: { left: string; right: string }) {
 }
 
 interface SidebarProps {
-  sidebar: RegisteredSidebarEntry[]
+  menu: MenuNode[]
   activePageId: string | null
   collapsed: boolean
   onToggleCollapsed(): void
@@ -283,7 +335,7 @@ interface SidebarProps {
 }
 
 function Sidebar({
-  sidebar,
+  menu,
   activePageId,
   collapsed,
   onToggleCollapsed,
@@ -339,7 +391,7 @@ function Sidebar({
     const observer = new ResizeObserver(measurePill)
     observer.observe(nav)
     return () => observer.disconnect()
-  }, [measurePill, activePageId, collapsed, sidebar, collapsedGroups])
+  }, [measurePill, activePageId, collapsed, menu, collapsedGroups])
 
   const activeAttr = (pageId: string): string | undefined =>
     pageId === activePageId ? 'true' : undefined
@@ -367,33 +419,40 @@ function Sidebar({
               }}
             />
           )}
-          {sidebar.flatMap((entry) =>
-            isSidebarGroup(entry)
-              ? entry.children.map((child) => (
+          {menu.flatMap((entry) => {
+            if (entry.children) {
+              return entry.children.flatMap((child) =>
+                child.pageId
+                  ? [
+                      <button
+                        key={child.id}
+                        type="button"
+                        title={child.label}
+                        data-nav-active={activeAttr(child.pageId)}
+                        onClick={() => onOpenPage(child.pageId!)}
+                        className={leafClass(child.pageId === activePageId)}
+                      >
+                        {entryIcon(child.pageId)}
+                      </button>
+                    ]
+                  : []
+              )
+            }
+            return entry.pageId
+              ? [
                   <button
-                    key={`${entry.label}:${child.pageId}`}
-                    type="button"
-                    title={child.label}
-                    data-nav-active={activeAttr(child.pageId)}
-                    onClick={() => onOpenPage(child.pageId)}
-                    className={leafClass(child.pageId === activePageId)}
-                  >
-                    {entryIcon(child.pageId)}
-                  </button>
-                ))
-              : [
-                  <button
-                    key={entry.pageId}
+                    key={entry.id}
                     type="button"
                     title={entry.label}
                     data-nav-active={activeAttr(entry.pageId)}
-                    onClick={() => onOpenPage(entry.pageId)}
+                    onClick={() => onOpenPage(entry.pageId!)}
                     className={leafClass(entry.pageId === activePageId)}
                   >
                     {entryIcon(entry.pageId)}
                   </button>
                 ]
-          )}
+              : []
+          })}
         </nav>
       ) : (
         <>
@@ -412,9 +471,9 @@ function Sidebar({
                 }}
               />
             )}
-            {sidebar.map((entry) => {
-              if (isSidebarGroup(entry)) {
-                const key = `${entry.plugin}:group:${entry.label}`
+            {menu.map((entry) => {
+              if (entry.children) {
+                const key = entry.id
                 const isCollapsed = collapsedGroups.includes(key)
                 const hasActive = entry.children.some((child) => child.pageId === activePageId)
                 return (
@@ -429,7 +488,11 @@ function Sidebar({
                       }
                     >
                       <span className="flex items-center gap-2.5">
-                        {entry.label === '设置' ? <IconSettings size={18} /> : <IconList size={18} />}
+                        {entry.icon === 'settings' ? (
+                          <IconSettings size={18} />
+                        ) : (
+                          <IconList size={18} />
+                        )}
                         <span>{entry.label}</span>
                       </span>
                       <IconChevronRight
@@ -438,27 +501,30 @@ function Sidebar({
                       />
                     </button>
                     {!isCollapsed &&
-                      entry.children.map((child) => (
-                        <button
-                          key={`${key}:${child.pageId}`}
-                          type="button"
-                          data-nav-active={activeAttr(child.pageId)}
-                          onClick={() => onOpenPage(child.pageId)}
-                          className={leafClass(child.pageId === activePageId)}
-                        >
-                          {entryIcon(child.pageId)}
-                          <span>{child.label}</span>
-                        </button>
-                      ))}
+                      entry.children.map((child) =>
+                        child.pageId ? (
+                          <button
+                            key={child.id}
+                            type="button"
+                            data-nav-active={activeAttr(child.pageId)}
+                            onClick={() => onOpenPage(child.pageId!)}
+                            className={leafClass(child.pageId === activePageId)}
+                          >
+                            {entryIcon(child.pageId)}
+                            <span>{child.label}</span>
+                          </button>
+                        ) : null
+                      )}
                   </div>
                 )
               }
+              if (!entry.pageId) return null
               return (
                 <button
-                  key={`${entry.plugin}:${entry.pageId}`}
+                  key={entry.id}
                   type="button"
                   data-nav-active={activeAttr(entry.pageId)}
-                  onClick={() => onOpenPage(entry.pageId)}
+                  onClick={() => onOpenPage(entry.pageId!)}
                   className={leafClass(entry.pageId === activePageId)}
                 >
                   {entryIcon(entry.pageId)}
@@ -590,6 +656,9 @@ export default function App() {
       onReveal={revealChrome}
       onOpenPage={openPage}
       activePageId={state.activePageId}
+      menu={state.menu}
+      settingsSections={state.settingsSections}
+      mediaActions={state.mediaActions}
     >
       <ShellStatusProvider>
         <div
@@ -644,7 +713,7 @@ export default function App() {
           )}
           {chromeRevealed && (
             <Sidebar
-              sidebar={state.sidebar}
+              menu={state.menu}
               activePageId={state.activePageId}
               collapsed={collapsed}
               onToggleCollapsed={toggleCollapsed}
@@ -656,6 +725,7 @@ export default function App() {
           {!chromeRevealed && <div className="app-drag fixed inset-x-0 top-0 z-40 h-12" />}
           {!chromeRevealed && <FloatingClose onClose={closeWindow} />}
           <ScrollIndicator />
+          <OverlayHost />
         </div>
       </ShellStatusProvider>
     </ShellChromeProvider>

@@ -72,5 +72,7 @@ export type ScanWorkerEvent =
   | { type: 'log'; level: 'info' | 'warn' | 'error'; message: string }
 
 export const SCAN_BATCH_SIZE = 500
+/** 每批落库后的短暂让出，避免连续批次占满 CPU/磁盘 */
+export const SCAN_BATCH_PAUSE_MS = 20
 export const MAX_SCAN_DEPTH = 15
 export const SMALL_IMAGE_BYTES = 5 * 1024

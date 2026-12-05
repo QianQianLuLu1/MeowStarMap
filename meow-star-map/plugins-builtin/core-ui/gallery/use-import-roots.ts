@@ -8,6 +8,7 @@ export interface ImportRootEntry {
 
 export interface ImportRootsState {
   roots: ImportRootEntry[]
+  suggestedPath: string | null
   loading: boolean
   error: string | null
   reload(): void
@@ -19,6 +20,7 @@ function messageOf(error: unknown): string {
 
 export function useImportRoots(): ImportRootsState {
   const [roots, setRoots] = useState<ImportRootEntry[]>([])
+  const [suggestedPath, setSuggestedPath] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
@@ -30,6 +32,7 @@ export function useImportRoots(): ImportRootsState {
       .then((result) => {
         if (cancelled) return
         setRoots(result.roots)
+        setSuggestedPath(result.suggestedPath)
         setError(null)
       })
       .catch((err: unknown) => {
@@ -45,5 +48,5 @@ export function useImportRoots(): ImportRootsState {
 
   const reload = useCallback(() => setReloadToken((token) => token + 1), [])
 
-  return { roots, loading, error, reload }
+  return { roots, suggestedPath, loading, error, reload }
 }
