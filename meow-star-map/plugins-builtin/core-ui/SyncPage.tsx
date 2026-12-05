@@ -3,12 +3,6 @@ import type { PluginBackgroundState, PluginInfo } from '@shared/contracts/domain
 import { invoke } from '@shared/plugin-sdk'
 import { useShellChrome } from '@shared/plugin-ui/contexts'
 
-const MODE_LABEL: Record<string, string> = {
-  service: '常驻服务',
-  scheduled: '定时任务',
-  job: '一次性任务'
-}
-
 const PERMISSION_LABEL: Record<string, string> = {
   approved: '已授权',
   denied: '已拒绝',
@@ -127,11 +121,6 @@ export function SyncPage() {
                   {state?.protocol && (
                     <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
                       协议 {state.protocol}
-                    </span>
-                  )}
-                  {state?.mode && (
-                    <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
-                      {MODE_LABEL[state.mode] ?? state.mode}
                     </span>
                   )}
                   <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
