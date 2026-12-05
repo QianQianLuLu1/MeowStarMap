@@ -13,7 +13,9 @@ import {
   type MediaActionContribution,
   type MenuNode,
   type PageContribution,
+  type PageWidgetContribution,
   type RegisteredMediaAction,
+  type RegisteredPageWidget,
   type RegisteredSettingsSection,
   type RendererPlugin,
   type RendererPluginContext,
@@ -68,6 +70,7 @@ interface ShellState {
   views: RegisteredGalleryView[]
   settingsSections: RegisteredSettingsSection[]
   mediaActions: RegisteredMediaAction[]
+  pageWidgets: RegisteredPageWidget[]
   activePageId: string | null
   error: string | null
 }
@@ -79,6 +82,7 @@ const INITIAL_STATE: ShellState = {
   views: [],
   settingsSections: [],
   mediaActions: [],
+  pageWidgets: [],
   activePageId: null,
   error: null
 }
@@ -94,7 +98,7 @@ async function loadRendererPlugin(info: PluginInfo): Promise<RendererPlugin> {
 
 type ActivatedShell = Pick<
   ShellState,
-  'pages' | 'menu' | 'views' | 'settingsSections' | 'mediaActions' | 'activePageId'
+  'pages' | 'menu' | 'views' | 'settingsSections' | 'mediaActions' | 'pageWidgets' | 'activePageId'
 >
 
 /** 逐个激活已启用插件：贡献暂存 → commit → 上报 ui-ready；失败即时上报异常 */
@@ -103,7 +107,7 @@ async function activatePlugins(): Promise<ActivatedShell> {
   const plugins = await invoke('plugins:list', undefined)
 
   for (const info of plugins) {
-    if (!info.enabled || info.type !== 'renderer') continue
+    if (!info.enabled || (info.type !== 'renderer' && info.type !== 'hybrid')) continue
     try {
       const plugin = await loadRendererPlugin(info)
       const stagedPages: PageContribution[] = []
@@ -112,6 +116,7 @@ async function activatePlugins(): Promise<ActivatedShell> {
       const stagedThemes: ThemeDefinition[] = []
       const stagedSettings: SettingsSectionContribution[] = []
       const stagedActions: MediaActionContribution[] = []
+      const stagedWidgets: PageWidgetContribution[] = []
       const ctx: RendererPluginContext = {
         manifest: plugin.manifest,
         registerPage: (page) => stagedPages.push(page),
@@ -119,6 +124,7 @@ async function activatePlugins(): Promise<ActivatedShell> {
         registerGalleryView: (view) => stagedViews.push(view),
         registerSettingsSection: (section) => stagedSettings.push(section),
         registerMediaAction: (action) => stagedActions.push(action),
+        registerPageWidget: (widget) => stagedWidgets.push(widget),
         registerTheme: (theme) => stagedThemes.push(theme),
         invoke,
         storage: {
@@ -181,7 +187,8 @@ async function activatePlugins(): Promise<ActivatedShell> {
         stagedEntries,
         stagedViews,
         stagedSettings,
-        stagedActions
+        stagedActions,
+        stagedWidgets
       )
       for (const theme of stagedThemes) registerTheme(theme)
       await invoke('health:ui-ready', { plugin: info.name })
@@ -204,6 +211,7 @@ async function activatePlugins(): Promise<ActivatedShell> {
     views: registry.getGalleryViews(),
     settingsSections: registry.getSettingsSections(),
     mediaActions: registry.getMediaActions(),
+    pageWidgets: registry.getPageWidgets(),
     activePageId: firstPageId(menu) ?? pages[0]?.id ?? null
   }
 }
@@ -659,6 +667,7 @@ export default function App() {
       menu={state.menu}
       settingsSections={state.settingsSections}
       mediaActions={state.mediaActions}
+      pageWidgets={state.pageWidgets}
     >
       <ShellStatusProvider>
         <div
@@ -690,7 +699,7 @@ export default function App() {
                   </PluginErrorBoundary>
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center gap-4 text-ink-2">
-                    <p>没有可用的界面页面：核心 UI 插件未提供页面</p>
+                    <p>没有可用的界面页面：默认 UI 插件未提供页面</p>
                     <button
                       type="button"
                       className="rounded bg-accent px-4 py-2 text-sm text-white hover:opacity-90"

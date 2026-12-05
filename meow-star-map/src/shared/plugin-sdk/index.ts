@@ -65,6 +65,17 @@ export interface MediaActionContribution {
 
 export type RegisteredMediaAction = MediaActionContribution & { plugin: string }
 
+/** 页面内小组件：挂到宿主公开页面（如 core:sync），由该页面决定渲染位置 */
+export interface PageWidgetContribution {
+  id: string
+  /** 目标页面 id；可指向内置页面 */
+  pageId: string
+  component: ComponentType<Record<string, unknown>>
+  order?: number
+}
+
+export type RegisteredPageWidget = PageWidgetContribution & { plugin: string }
+
 /** 宿主浮层：插件只提供组件，层级/关闭/焦点由宿主管理 */
 export interface OverlayDescriptor {
   id?: string
@@ -145,6 +156,8 @@ export interface RendererPluginContext {
   registerSettingsSection(section: SettingsSectionContribution): void
   /** 媒体上下文动作：由宿主注入详情/批量操作区 */
   registerMediaAction(action: MediaActionContribution): void
+  /** 页面内小组件：挂到指定宿主页面（需声明 page.widget 插槽） */
+  registerPageWidget(widget: PageWidgetContribution): void
   /** 注册主题：UI 插件必须同时适配日间与夜间；插件首次安装且用户未选过主题时默认继承 */
   registerTheme(theme: ThemeDefinition): void
   invoke: typeof invoke

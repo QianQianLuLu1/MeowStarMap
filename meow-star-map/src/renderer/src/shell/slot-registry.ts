@@ -5,7 +5,9 @@ import {
   type GalleryViewContribution,
   type MediaActionContribution,
   type PageContribution,
+  type PageWidgetContribution,
   type RegisteredMediaAction,
+  type RegisteredPageWidget,
   type RegisteredSettingsSection,
   type SettingsSectionContribution,
   type SidebarEntryContribution
@@ -31,6 +33,7 @@ export class SlotRegistry {
   private readonly galleryViews = new Map<string, RegisteredGalleryView>()
   private readonly settingsSections = new Map<string, RegisteredSettingsSection>()
   private readonly mediaActions = new Map<string, RegisteredMediaAction>()
+  private readonly pageWidgets = new Map<string, RegisteredPageWidget>()
 
   commit(
     plugin: PluginInfo,
@@ -38,7 +41,8 @@ export class SlotRegistry {
     entries: SidebarEntryContribution[],
     views: GalleryViewContribution[] = [],
     settingsSections: SettingsSectionContribution[] = [],
-    mediaActions: MediaActionContribution[] = []
+    mediaActions: MediaActionContribution[] = [],
+    widgets: PageWidgetContribution[] = []
   ): void {
     for (const page of pages) {
       if (!plugin.slots.includes('page')) {
@@ -94,6 +98,19 @@ export class SlotRegistry {
       if (!action.id) throw new Error('媒体动作 id 不能为空')
       if (this.mediaActions.has(action.id)) throw new Error(`媒体动作 id 冲突: ${action.id}`)
     }
+    for (const widget of widgets) {
+      if (!plugin.slots.includes('page.widget')) {
+        throw new Error(`插件 ${plugin.name} 未声明 page.widget 插槽，不能注册页面小组件`)
+      }
+      if (!widget.id) throw new Error('页面小组件 id 不能为空')
+      if (isCoreSlotId(widget.id) && plugin.kind !== 'core-ui') {
+        throw new Error(`页面小组件 id 前缀 "${CORE_SLOT_PREFIX}" 为内置 UI 插件保留: ${widget.id}`)
+      }
+      if (!widget.pageId) throw new Error('页面小组件必须指定 pageId')
+      if (this.pageWidgets.has(widget.id)) {
+        throw new Error(`页面小组件 id 冲突: ${widget.id}`)
+      }
+    }
 
     for (const page of pages) {
       this.pages.set(page.id, { ...page, plugin: plugin.name })
@@ -109,6 +126,9 @@ export class SlotRegistry {
     }
     for (const action of mediaActions) {
       this.mediaActions.set(action.id, { ...action, plugin: plugin.name })
+    }
+    for (const widget of widgets) {
+      this.pageWidgets.set(widget.id, { ...widget, plugin: plugin.name })
     }
   }
 
@@ -140,6 +160,12 @@ export class SlotRegistry {
 
   getMediaActions(): RegisteredMediaAction[] {
     return [...this.mediaActions.values()].sort(
+      (a, b) => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER)
+    )
+  }
+
+  getPageWidgets(): RegisteredPageWidget[] {
+    return [...this.pageWidgets.values()].sort(
       (a, b) => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER)
     )
   }

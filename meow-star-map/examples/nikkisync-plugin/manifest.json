@@ -1,0 +1,13 @@
+{
+  "name": "nikkisync.companion",
+  "version": "1.0.0",
+  "kind": "extension",
+  "type": "hybrid",
+  "description": "NikkiSync v1 局域网同步参考插件：配对、只读图库、媒体流、变更与 WebSocket 事件",
+  "author": "喵星图",
+  "engines": { "meowStarMap": "^3.0.0" },
+  "entry": "index.js",
+  "permissions": ["net.listen", "library.read"],
+  "slots": ["page.widget"],
+  "background": { "entry": "background.js", "mode": "service", "protocol": "NikkiSync v1" }
+}

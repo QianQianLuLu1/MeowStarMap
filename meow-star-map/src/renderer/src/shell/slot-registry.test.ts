@@ -139,6 +139,22 @@ describe('SlotRegistry', () => {
     )
   })
 
+  it('页面小组件需声明插槽并挂到指定页面', () => {
+    const registry = new SlotRegistry()
+    registry.commit(plugin(), [page('core:sync')], [])
+    const widget = { id: 'ext:panel', pageId: 'core:sync', component: Page }
+    expect(() => registry.commit(ext(), [], [], [], [], [], [widget])).toThrow(
+      '未声明 page.widget 插槽'
+    )
+    registry.commit(ext({ slots: ['page.widget'] }), [], [], [], [], [], [widget])
+    expect(registry.getPageWidgets()).toEqual([
+      { id: 'ext:panel', pageId: 'core:sync', component: Page, plugin: 'meow-star-map.example-extension' }
+    ])
+    expect(() =>
+      registry.commit(ext({ slots: ['page.widget'] }), [], [], [], [], [], [widget])
+    ).toThrow('页面小组件 id 冲突')
+  })
+
   it('core: 前缀视图 id 对扩展插件保留', () => {
     const registry = new SlotRegistry()
     expect(() => registry.commit(ext({ slots: ['gallery.view'] }), [], [], [view('core:grid')])).toThrow(

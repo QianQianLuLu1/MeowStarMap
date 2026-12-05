@@ -103,7 +103,7 @@ describe('installer', () => {
         store,
         { reservedNames: RESERVED }
       )
-    ).toThrow('仅支持渲染层插件')
+    ).toThrow('当前版本仅支持 renderer / hybrid 插件')
     expect(() =>
       installFromZip(
         makeZip({ ...VALID, 'manifest.json': manifest({ kind: 'core-ui' }) }),
@@ -111,6 +111,32 @@ describe('installer', () => {
         { reservedNames: RESERVED }
       )
     ).toThrow('不可声明为 core-ui')
+  })
+
+  it('接受 hybrid 插件并校验后台入口', () => {
+    const hybrid = manifest({
+      type: 'hybrid',
+      background: { entry: 'background.js', mode: 'service' }
+    })
+    const installed = installFromZip(
+      makeZip({ ...VALID, 'manifest.json': hybrid, 'background.js': 'export function activate() {}' }),
+      store,
+      { reservedNames: RESERVED }
+    )
+    expect(installed.type).toBe('hybrid')
+
+    const missingBackground = manifest({
+      name: 'com.example.hybrid-missing',
+      type: 'hybrid',
+      background: { entry: 'background.js', mode: 'service' }
+    })
+    expect(() =>
+      installFromZip(
+        makeZip({ ...VALID, 'manifest.json': missingBackground }),
+        store,
+        { reservedNames: RESERVED }
+      )
+    ).toThrow('缺少后台入口')
   })
 
   it('拒绝缺失入口文件', () => {

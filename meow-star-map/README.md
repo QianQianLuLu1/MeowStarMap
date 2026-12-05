@@ -18,7 +18,7 @@ main（主进程）                  preload                  renderer（Shell +
 - **插件宿主**：`src/main/plugins` — 内置清单、已注册第三方插件、启停状态持久化（`userData/plugins-state.json`，原子写）、健康 watchdog、超时弹窗定责。
 - **第三方插件（注册制）**：仅经客户端内安装、写入 `userData/plugins/registry.json` 的插件才会加载；不扫描插件目录，避免被随意投放文件注入。
 - **日志与埋点**：`src/main/logging` 提供统一日志器（`LogEntry { time, level, scope, event, message, data }`，控制台 + `userData/logs/main.log` JSON Lines，超限轮转）；`src/main/telemetry` 用观察者只订阅白名单日志事件（当前 `app.launch`）触发日活上报，上报走容量 8 的有界队列，端点由构建期 `MSM_TELEMETRY_URL` 注入。
-- **内置插件**：`plugins-builtin/core-ui`（默认 UI，保底不可禁用）、`plugins-builtin/example-extension`（示例扩展）。
+- **内置插件**：`plugins-builtin/core-ui`（默认 UI，内置不可禁用）、`plugins-builtin/example-extension`（示例扩展）。
 
 ## 插槽与插件规则
 
@@ -31,7 +31,7 @@ main（主进程）                  preload                  renderer（Shell +
 
 ## 第三方插件（注册制）
 
-完整插件开发指南（包格式、构建、运行时 API、能力现状）见 [`docs/PLUGIN-DEVELOPMENT.md`](../docs/PLUGIN-DEVELOPMENT.md)；可直接构建、打包、安装的示例工程见 [`examples/hello-plugin`](examples/hello-plugin/)。
+完整插件开发指南（包格式、构建、运行时 API、能力现状）见 [`docs/PLUGIN-DEVELOPMENT.md`](../docs/PLUGIN-DEVELOPMENT.md)；可直接构建、打包、安装的示例工程见 [`examples/hello-plugin`](examples/hello-plugin/)；hybrid 同步参考插件见 [`examples/nikkisync-plugin`](examples/nikkisync-plugin/)。
 
 安装入口在「设置 → 插件管理 → 安装插件」，仅接受 zip 包；安装成功的插件落盘到 `userData/plugins/<name>/` 并登记到 `userData/plugins/registry.json`。只有注册表中的插件会被加载，目录里多出的文件一律忽略。
 
@@ -63,7 +63,7 @@ assets/...          # 可选静态文件
 
 限制：
 
-- `type` 仅支持 `renderer`，`kind` 不得为 `core-ui`，名称不得与内置插件冲突，不可重复安装
+- `type` 支持 `renderer` 与 `hybrid`（hybrid 需额外提供 `background` 后台入口）；纯 `main-process` 暂不支持。`kind` 不得为 `core-ui`，名称不得与内置插件冲突，不可重复安装
 - zip ≤ 20MB，单文件 ≤ 20MB，解压总量 ≤ 100MB，条目 ≤ 1000；拒绝绝对路径、`..`、反斜杠与盘符
 - 入口源码 ≤ 10MB；安装先写临时目录再改名，失败回滚
 
@@ -97,7 +97,7 @@ export function activate(ctx) {
 
 ## 界面与主题
 
-- 内置页面：首页 / 画廊（同一滚动面的两段：整屏轮播 + 瀑布流/网格/列表/时间线，搜索与来源/相册/分类/收藏/账号/场景/套装/评分筛选、详情评分/标签/备注/EXIF/文件操作）、分类管理（树形父子）、游戏档案（一级入口）、回收站（来源分区、恢复/彻底删除/清空）、关于、通用设置/导入/操作历史/诊断、外观与插件管理；侧边栏与页面均由插件贡献。
+- 内置页面：首页 / 画廊（同一滚动面的两段：整屏轮播（静图/视频/Live）+ 瀑布流/网格/列表/时间线，搜索与来源/相册/分类/收藏/账号/场景/套装/评分筛选、详情评分/标签/备注/EXIF/文件操作）、分类管理（树形父子）、游戏档案（一级入口）、回收站（来源分区、恢复/彻底删除/清空）、关于、通用设置/导入/操作历史/诊断、外观与插件管理；侧边栏与页面均由插件贡献。
 - 设置 → 导入：自动探测游戏安装根并把实际图片目录作为默认源常驻列表（可手动移除/恢复），登记引用式目录（文件不搬家，支持启停/移除/重新添加恢复），添加后立即扫描；图库工具栏保留扫描弹层（自动发现候选 + 增量/全量重扫）、只看收藏、分类筛选。
 - 主题基于 CSS 设计令牌：`src/renderer/src/theme/tokens.css` 定义全部变量，主题包在 `theme/themes/*.css` 中用 `html[data-theme='<id>']` 覆盖；组件只引用令牌，不写死颜色。
 - 主题注册表在 `src/shared/theme/registry.ts`，内置「日间 · 暖暖」（默认 `default`）与「夜间 · 暖暖」（`night`）两套；控制器 `theme-controller.ts` 负责持久化（`msm.ui.theme`）与切换。插件经 `ctx.registerTheme` 注册的主题自动进入「外观」列表，用户未显式选过主题时默认继承插件注册的第一套，卸载后回落日间。主题切换统一由宿主写 `html[data-theme]`，因此 UI 插件必须同时提供日间与夜间两套样式。
@@ -105,10 +105,10 @@ export function activate(ctx) {
 
 ## 健康监测
 
-1. 主进程在渲染层加载完成后，为每个已启用的 renderer 插件布置 20s watchdog
+1. 主进程在渲染层加载完成后，为每个已启用的 renderer / hybrid 插件（渲染层部分）布置 20s watchdog
 2. 插件激活完成须发送 `health:ui-ready` 心跳
 3. 超时 → 主进程弹窗询问用户；30s 未确认默认按异常处理
-4. 判定落地：扩展插件 → 禁用并持久化原因；核心 UI 插件 → 回滚保底（第一批实现为整窗重载）
+4. 判定落地：扩展插件 → 禁用并持久化原因；默认 UI 插件 → 回滚默认 UI（第一批实现为整窗重载）
 
 ## 命令
 
@@ -146,12 +146,12 @@ src/preload/       预加载桥：window.msm.call / window.msm.on
 src/shared/        契约层、插件内核、插件 SDK、主题注册表、领域常量（三端共享类型）
 src/renderer/      Shell：插件装配、插槽注册表、错误边界、主题令牌
 plugins-builtin/   内置插件（core-ui 含四种图库视图、详情、设置/档案/历史/诊断、外观，example-extension 示例）
-examples/          第三方插件开发示例（hello-plugin：可构建、打包、安装的最小工程）
+examples/          第三方插件示例（hello-plugin renderer；nikkisync-plugin hybrid 同步参考）
 ```
 
 ## 当前阶段（3.0）
 
-- 3.0 架构：契约层 + 插件宿主 + Shell + 默认 UI 插件 + 示例扩展；`gallery.view` 已开放，`settings.section`/`main.handlers` 仅清单可声明。
+- 3.0 架构：契约层 + 插件宿主 + Shell + 默认 UI 插件 + 示例扩展；`gallery.view`、`settings.section`、`media.actions`、插件存储与宿主浮层已开放；`main.handlers` 仅清单可声明。
 - 数据底座：`{userData}/database/meow_star_map.db` 加法式原地升级、媒体/分类/导入根仓储、写 worker；启动时自动合并旧版 wxnn 数据（源库快照 → 目标库备份 → ATTACH 合并 → 幂等标记，失败不阻塞启动）。
 - 扫描链路：游戏根发现 + 启用的导入目录、官方相册/次级通道、增量扫描与全量重扫、完整性校验、缩略图按需生成与 `media://` 读取。
 - 图库 UI：沉浸玻璃外壳（标题栏/可折叠侧边栏/状态栏）、首页与画廊同一滚动面两段、四种内置视图（瀑布流 `waterfall` 默认、网格 `grid`、列表 `list`、时间线 `timeline`）、搜索与账号/场景/套装/评分筛选、游标分页、详情（评分/标签/备注/EXIF）、分类赋值、收藏、日间/夜间主题切换。
@@ -159,8 +159,8 @@ examples/          第三方插件开发示例（hello-plugin：可构建、打�
 - 设置与档案：通用设置（启动自动增量扫描，默认开启/开机自启/扫描默认增量/导出默认值/字号）、游戏档案（按 UID 分档与批量转移）、诊断（日志/崩溃转储/**MSM_USER_DATA_DIR** 隔离）。
 - 视频：卡片用原生 video 首帧作缩略图，详情读取时长；无需 ffmpeg。
 - 删除与回收站：时间口径统一 ISO-Z、来源分区、系统回收站优先、衍生副本策略、失败熔断与可重试。
-- 导入：引用式导入目录（登记/启停/移除整批软删、重加按前缀恢复）；复制式导入经决策不做。
+- 导入：入口在「设置 → 导入」，自动探测游戏图片目录作为默认源；引用式目录（登记/启停/移除整批软删、重加按前缀恢复）；复制式导入经决策不做。
 - 关于页与更新源：一级入口；核心内置 AtomGit，插件可声明其他源；更新器（检查/下载/安装）已接入。
 - 埋点：仅上报**日活**一种事件（安装 / 卸载 / 安装异常由安装器负责）；打包态每个本地自然日一次，只含匿名设备标识、版本与平台，不含账号与图库内容；安装异常额外带安装目录、错误摘要与日志末行。端点构建期注入（`MSM_TELEMETRY_URL`），运行时 env 仅本机调试覆盖；dev 默认关闭，`MSM_TELEMETRY_FORCE=1` 强制开启，`MSM_TELEMETRY_DISABLED=1` 关闭。主进程日志为 JSON Lines，埋点由观察者从白名单事件抽取，经有界队列后台上报。
-- 插件化规划：分享、备份/同步、共鸣作为扩展插件提供，不内置核心；当前仅支持渲染层插件，需先补 hybrid/主进程插件与权限契约。
+- 插件化规划：分享、备份/同步、共鸣作为扩展插件提供，不内置核心；hybrid 后台运行时、TLS 身份、入站 HTTPS/WS、媒体流、Windows 防火墙授权、托盘驻留、只读媒体库与内置「同步」状态页已支持，配对/控制台由插件实现：参考插件 `examples/nikkisync-plugin` 已覆盖 NikkiSync v1 只读同步；仍需补任务调度。
 - 待办：UI 与 2.x 布局逐页对齐（宿主完成后）。

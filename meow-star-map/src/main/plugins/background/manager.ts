@@ -1,0 +1,389 @@
+import { utilityProcess, type UtilityProcess } from 'electron'
+import type { PluginManifest } from '../../../shared/plugin-kernel/manifest'
+import { listLanAddresses } from '../../sync/lan-addresses'
+import { LocalSyncServer } from '../../sync/local-server'
+import type { TlsIdentityService } from '../../sync/tls-identity'
+import type { PluginStorageStore } from '../plugin-storage'
+import type { PluginLibraryService } from './library-service'
+import type {
+  BackgroundClass,
+  BackgroundLibraryListInput,
+  BackgroundPluginDescriptor,
+  HostToRuntimeMessage,
+  RuntimeToHostMessage
+} from './protocol'
+
+interface ClassState {
+  worker: UtilityProcess | null
+  ready: boolean
+  queue: HostToRuntimeMessage[]
+  plugins: Map<string, BackgroundPluginDescriptor>
+  restartTimer: NodeJS.Timeout | null
+}
+
+interface ManagerOptions {
+  workerPath: string
+  storage: PluginStorageStore
+  tls: TlsIdentityService
+  library: PluginLibraryService
+  isMediaPath(filePath: string): boolean
+  getManifest(name: string): PluginManifest | undefined
+  resolveEntry(name: string, entry: string): string
+  /** 首次监听前征求用户同意；结果按插件版本持久化 */
+  approveListen(name: string, version: string): Promise<boolean>
+  log(message: string): void
+}
+
+const CLASSES: BackgroundClass[] = ['job', 'scheduled', 'service']
+const RESTART_DELAY_MS = 1000
+
+/**
+ * hybrid 插件后台进程管理：按 job / scheduled / service 三类共享进程，
+ * 每个进程可加载多个插件；storage 走宿主 RPC，进程退出自动重启。
+ */
+export class PluginBackgroundManager {
+  private states: Record<BackgroundClass, ClassState> = {
+    job: emptyState(),
+    scheduled: emptyState(),
+    service: emptyState()
+  }
+  private pluginClass = new Map<string, BackgroundClass>()
+  private server: LocalSyncServer | null = null
+  private serverPlugin: string | null = null
+  private disposed = false
+
+  constructor(private readonly options: ManagerOptions) {}
+
+  start(manifest: PluginManifest): void {
+    if (manifest.type !== 'hybrid' || !manifest.background) return
+    if (this.pluginClass.has(manifest.name)) return
+    const mode = manifest.background.mode
+    const entry = manifest.background.entry
+    const descriptor: BackgroundPluginDescriptor = {
+      name: manifest.name,
+      entry: this.options.resolveEntry(manifest.name, entry),
+      manifest
+    }
+    const state = this.states[mode]
+    state.plugins.set(manifest.name, descriptor)
+    this.pluginClass.set(manifest.name, mode)
+    this.ensureProcess(mode)
+    this.send(mode, { type: 'start', plugin: descriptor })
+  }
+
+  stop(name: string): void {
+    const mode = this.pluginClass.get(name)
+    if (!mode) return
+    this.pluginClass.delete(name)
+    const state = this.states[mode]
+    state.plugins.delete(name)
+    if (this.serverPlugin === name) this.closeServer()
+    this.send(mode, { type: 'stop', name })
+    if (state.plugins.size === 0) this.disposeClass(mode)
+  }
+
+  isRunning(name: string): boolean {
+    const mode = this.pluginClass.get(name)
+    return mode ? this.states[mode].plugins.has(name) : false
+  }
+
+  listenInfo(name: string): {
+    port: number
+    addresses: string[]
+    fingerprintSha256: string
+  } | null {
+    if (!this.server || this.serverPlugin !== name) return null
+    try {
+      return {
+        port: this.server.listenPort,
+        addresses: lanAddresses(),
+        fingerprintSha256: this.options.tls.getOrCreate().fingerprintSha256
+      }
+    } catch {
+      return null
+    }
+  }
+
+  setEnabled(name: string, enabled: boolean): void {
+    if (!enabled) {
+      this.stop(name)
+      return
+    }
+    const manifest = this.options.getManifest(name)
+    if (manifest) this.start(manifest)
+  }
+
+  dispose(): void {
+    this.disposed = true
+    this.closeServer()
+    for (const mode of CLASSES) this.disposeClass(mode)
+  }
+
+  private ensureProcess(mode: BackgroundClass): void {
+    const state = this.states[mode]
+    if (state.worker || this.disposed) return
+    if (state.restartTimer) {
+      clearTimeout(state.restartTimer)
+      state.restartTimer = null
+    }
+    const worker = utilityProcess.fork(this.options.workerPath, [mode], {
+      serviceName: `plugin-runtime-${mode}`,
+      stdio: 'pipe'
+    })
+    state.worker = worker
+    state.ready = false
+    state.queue = []
+    worker.on('message', (message: unknown) => {
+      if (state.worker === worker) this.onMessage(mode, message as RuntimeToHostMessage)
+    })
+    worker.on('exit', (code: number) => this.onExit(mode, worker, code))
+    this.options.log(`[plugin-bg:${mode}] started`)
+  }
+
+  private send(mode: BackgroundClass, message: HostToRuntimeMessage): void {
+    const state = this.states[mode]
+    if (!state.worker) return
+    if (!state.ready) {
+      state.queue.push(message)
+      return
+    }
+    try {
+      state.worker.postMessage(message)
+    } catch (error) {
+      this.options.log(`[plugin-bg:${mode}] post failed: ${String(error)}`)
+    }
+  }
+
+  private onMessage(mode: BackgroundClass, message: RuntimeToHostMessage): void {
+    const state = this.states[mode]
+    switch (message.type) {
+      case 'ready':
+        state.ready = true
+        for (const queued of state.queue.splice(0)) {
+          try {
+            state.worker?.postMessage(queued)
+          } catch (error) {
+            this.options.log(`[plugin-bg:${mode}] flush failed: ${String(error)}`)
+          }
+        }
+        return
+      case 'log':
+        this.options.log(
+          `[plugin-bg:${mode}]${message.plugin ? `[${message.plugin}]` : ''} ${message.message}`
+        )
+        return
+      case 'error':
+        this.options.log(`[plugin-bg:${mode}][${message.plugin}] ${message.message}`)
+        return
+      case 'storage-request':
+        void this.handleStorage(mode, message)
+        return
+      case 'tls-request':
+        this.handleTls(mode, message)
+        return
+      case 'server-start':
+        void this.handleServerStart(mode, message)
+        return
+      case 'library-request':
+        this.handleLibrary(mode, message)
+        return
+      case 'http-response':
+        this.server?.handleResponse(message.id, message.response)
+        return
+      case 'ws-send':
+        this.server?.wsSend(message.connectionId, message.data)
+        return
+      case 'ws-close':
+        this.server?.wsClose(message.connectionId)
+        return
+    }
+  }
+
+  private async handleServerStart(
+    mode: BackgroundClass,
+    message: Extract<RuntimeToHostMessage, { type: 'server-start' }>
+  ): Promise<void> {
+    const state = this.states[mode]
+    try {
+      const manifest = this.options.getManifest(message.plugin)
+      if (!manifest) throw new Error(`插件未注册：${message.plugin}`)
+      if (!manifest.permissions.includes('net.listen')) {
+        throw new Error('插件未声明 net.listen 权限')
+      }
+      const approved = await this.options.approveListen(message.plugin, manifest.version)
+      if (!approved) throw new Error('用户未授权局域网监听')
+      if (this.server) {
+        if (this.serverPlugin !== message.plugin) throw new Error('监听端口已被其他插件占用')
+        state.worker?.postMessage({
+          type: 'server-result',
+          requestId: message.requestId,
+          port: this.server.listenPort,
+          addresses: lanAddresses()
+        } satisfies HostToRuntimeMessage)
+        return
+      }
+      const server = new LocalSyncServer({
+        plugin: message.plugin,
+        tls: this.options.tls,
+        isMediaPath: (filePath) => this.options.isMediaPath(filePath),
+        sendToPlugin: (event) => this.send(mode, event),
+        log: (line) => this.options.log(line)
+      })
+      const port = await server.start(message.port)
+      this.server = server
+      this.serverPlugin = message.plugin
+      state.worker?.postMessage({
+        type: 'server-result',
+        requestId: message.requestId,
+        port,
+        addresses: lanAddresses()
+      } satisfies HostToRuntimeMessage)
+    } catch (error) {
+      state.worker?.postMessage({
+        type: 'server-result',
+        requestId: message.requestId,
+        error: error instanceof Error ? error.message : String(error)
+      } satisfies HostToRuntimeMessage)
+    }
+  }
+
+  private handleLibrary(
+    mode: BackgroundClass,
+    message: Extract<RuntimeToHostMessage, { type: 'library-request' }>
+  ): void {
+    const state = this.states[mode]
+    try {
+      const manifest = this.options.getManifest(message.plugin)
+      if (!manifest) throw new Error(`插件未注册：${message.plugin}`)
+      if (!manifest.permissions.includes('library.read')) {
+        throw new Error('插件未声明 library.read 权限')
+      }
+      let value: unknown
+      if (message.op === 'list') {
+        value = this.options.library.list((message.input ?? {}) as BackgroundLibraryListInput)
+      } else if (message.op === 'get') {
+        const id = (message.input as { id?: unknown } | undefined)?.id
+        if (typeof id !== 'number') throw new Error('无效的媒体 id')
+        value = this.options.library.get(id)
+      } else {
+        value = this.options.library.count()
+      }
+      state.worker?.postMessage({
+        type: 'library-result',
+        id: message.id,
+        value
+      } satisfies HostToRuntimeMessage)
+    } catch (error) {
+      state.worker?.postMessage({
+        type: 'library-result',
+        id: message.id,
+        error: error instanceof Error ? error.message : String(error)
+      } satisfies HostToRuntimeMessage)
+    }
+  }
+
+  private closeServer(): void {
+    const server = this.server
+    this.server = null
+    this.serverPlugin = null
+    void server?.close()
+  }
+
+  private handleTls(
+    mode: BackgroundClass,
+    message: Extract<RuntimeToHostMessage, { type: 'tls-request' }>
+  ): void {
+    const state = this.states[mode]
+    try {
+      const identity = this.options.tls.getOrCreate()
+      state.worker?.postMessage({
+        type: 'tls-result',
+        id: message.id,
+        identity: {
+          fingerprintSha256: identity.fingerprintSha256,
+          certificatePem: identity.certificatePem
+        }
+      } satisfies HostToRuntimeMessage)
+    } catch (error) {
+      state.worker?.postMessage({
+        type: 'tls-result',
+        id: message.id,
+        error: error instanceof Error ? error.message : String(error)
+      } satisfies HostToRuntimeMessage)
+    }
+  }
+
+  private async handleStorage(
+    mode: BackgroundClass,
+    message: Extract<RuntimeToHostMessage, { type: 'storage-request' }>
+  ): Promise<void> {
+    const state = this.states[mode]
+    try {
+      let value: unknown
+      if (message.op === 'get') value = this.options.storage.get(message.plugin, message.key ?? '')
+      else if (message.op === 'set') {
+        this.options.storage.set(message.plugin, message.key ?? '', message.value)
+      } else {
+        this.options.storage.remove(message.plugin, message.key ?? '')
+      }
+      state.worker?.postMessage({ type: 'storage-result', id: message.id, value })
+    } catch (error) {
+      state.worker?.postMessage({
+        type: 'storage-result',
+        id: message.id,
+        error: error instanceof Error ? error.message : String(error)
+      })
+    }
+  }
+
+  private onExit(mode: BackgroundClass, worker: UtilityProcess, code: number): void {
+    const state = this.states[mode]
+    if (state.worker !== worker) return
+    state.worker = null
+    state.ready = false
+    state.queue = []
+    if (this.disposed || state.plugins.size === 0) return
+    this.options.log(`[plugin-bg:${mode}] exited (${code})，准备重启`)
+    state.restartTimer = setTimeout(() => {
+      state.restartTimer = null
+      if (this.disposed || state.plugins.size === 0) return
+      this.ensureProcess(mode)
+      for (const plugin of state.plugins.values()) {
+        this.send(mode, { type: 'start', plugin })
+      }
+    }, RESTART_DELAY_MS)
+  }
+
+  private disposeClass(mode: BackgroundClass): void {
+    const state = this.states[mode]
+    if (state.restartTimer) {
+      clearTimeout(state.restartTimer)
+      state.restartTimer = null
+    }
+    const worker = state.worker
+    state.worker = null
+    state.ready = false
+    state.queue = []
+    if (!worker) return
+    try {
+      worker.postMessage({ type: 'dispose' } satisfies HostToRuntimeMessage)
+    } catch {
+      // 进程已退出
+    }
+    setTimeout(() => worker.kill(), 500)
+  }
+}
+
+function lanAddresses(): string[] {
+  return listLanAddresses().map((item) => item.address)
+}
+
+function emptyState(): ClassState {
+  return {
+    worker: null,
+    ready: false,
+    queue: [],
+    plugins: new Map(),
+    restartTimer: null
+  }
+}

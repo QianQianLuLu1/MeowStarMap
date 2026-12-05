@@ -309,6 +309,37 @@ html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
   will-change: opacity;
 }
 
+.msm-hero-left-in,
+.msm-hero-left-out {
+  will-change: transform;
+}
+
+.msm-hero-left-in {
+  animation: msm-hero-left-in 3000ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.msm-hero-left-out {
+  animation: msm-hero-left-out 3000ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@keyframes msm-hero-left-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes msm-hero-left-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
 .msm-kenburns {
   animation: msm-kenburns 18s ease-out both;
 }
@@ -329,6 +360,10 @@ html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
   }
   .msm-hero-slide {
     transition-duration: 1ms !important;
+  }
+  .msm-hero-left-in,
+  .msm-hero-left-out {
+    animation: none;
   }
   .msm-nav-indicator {
     transition: none;

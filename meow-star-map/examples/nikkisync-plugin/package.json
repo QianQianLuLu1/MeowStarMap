@@ -1,0 +1,25 @@
+{
+  "name": "msm-plugin-nikkisync",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "喵星图 NikkiSync v1 局域网同步参考插件",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "pack": "npm run build && node scripts/pack.mjs",
+    "typecheck": "tsc --noEmit",
+    "smoke": "npm run build && node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "qrcode-generator": "^1.4.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "@types/node": "^26.6.11",
+    "typescript": "^6.0.3"
+  }
+}

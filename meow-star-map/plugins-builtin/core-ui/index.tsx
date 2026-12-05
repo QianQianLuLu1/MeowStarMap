@@ -12,6 +12,7 @@ import { MasonryGalleryView } from './gallery/MasonryGalleryView'
 import { TimelineGalleryView } from './gallery/TimelineGalleryView'
 import { PluginsPage } from './PluginsPage'
 import { ImportPage } from './ImportPage'
+import { SyncPage } from './SyncPage'
 import { ProfilesPage } from './ProfilesPage'
 import { RecycleBinPage } from './RecycleBinPage'
 import { SettingsPage } from './SettingsPage'
@@ -22,7 +23,7 @@ export const plugin: RendererPlugin = {
     version: '3.0.0',
     kind: 'core-ui',
     type: 'renderer',
-    description: '内置默认界面：图库核心 UI（保底插件，不可禁用）',
+    description: '内置默认界面：图库默认 UI（内置插件，不可禁用）',
     engines: { meowStarMap: '^3.0.0' },
     slots: ['page', 'settings.section', 'gallery.view']
   }),
@@ -71,6 +72,12 @@ export const plugin: RendererPlugin = {
       title: '游戏档案',
       component: ProfilesPage,
       menu: { order: 25 }
+    })
+    ctx.registerPage({
+      id: 'core:sync',
+      title: '同步',
+      component: SyncPage,
+      menu: { order: 28 }
     })
     ctx.registerPage({
       id: 'core:settings.history',

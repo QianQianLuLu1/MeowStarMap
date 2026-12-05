@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { ThumbnailService, type ThumbnailQuality } from './thumbnail-service'
 
-type Generate = (filePath: string, quality: ThumbnailQuality) => Promise<string>
+type Generate = (
+  filePath: string,
+  quality: ThumbnailQuality,
+  hash: string
+) => Promise<string>
 
 /** 用桩替换真实 sharp 生成，只验证并发与去重行为 */
-function stubGenerate(service: ThumbnailService, delayMs = 20) {
+function stubGenerate(service: ThumbnailService, delayMs = 20, fixedHash?: string) {
   const state = { active: 0, max: 0, calls: [] as string[] }
-  const target = service as unknown as { generate: Generate }
+  const target = service as unknown as {
+    contentHash: (filePath: string) => Promise<string>
+    generate: Generate
+  }
+  target.contentHash = async (filePath) => fixedHash ?? filePath
   target.generate = async (filePath) => {
     state.calls.push(filePath)
     state.active += 1
@@ -25,6 +33,17 @@ describe('ThumbnailService 并发控制', () => {
     const [a, b] = await Promise.all([
       service.getThumbnail('/photos/a.jpg', 'standard'),
       service.getThumbnail('/photos/a.jpg', 'standard')
+    ])
+    expect(a).toBe(b)
+    expect(state.calls).toHaveLength(1)
+  })
+
+  it('不同路径命中同一内容 hash 时合并为一次生成', async () => {
+    const service = new ThumbnailService('/unused')
+    const state = stubGenerate(service, 15, 'same-hash')
+    const [a, b] = await Promise.all([
+      service.getThumbnail('/photos/a.jpg', 'standard'),
+      service.getThumbnail('/photos/b.jpg', 'standard')
     ])
     expect(a).toBe(b)
     expect(state.calls).toHaveLength(1)

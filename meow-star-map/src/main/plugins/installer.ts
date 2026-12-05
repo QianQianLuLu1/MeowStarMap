@@ -63,8 +63,8 @@ export function installFromZip(
     throw new Error(`manifest.json 无效：${errMessage(error)}`)
   }
 
-  if (manifest.type !== 'renderer') {
-    throw new Error('当前版本仅支持渲染层插件（type: renderer）')
+  if (manifest.type !== 'renderer' && manifest.type !== 'hybrid') {
+    throw new Error('当前版本仅支持 renderer / hybrid 插件')
   }
   if (manifest.kind === 'core-ui') throw new Error('第三方插件不可声明为 core-ui')
   if (options.reservedNames.has(manifest.name)) throw new Error(`插件名与内置插件冲突：${manifest.name}`)
@@ -72,6 +72,12 @@ export function installFromZip(
 
   const entryName = `${base}${manifest.entry}`
   if (!files[entryName]) throw new Error(`插件包缺少入口文件：${manifest.entry}`)
+  if (manifest.type === 'hybrid') {
+    const backgroundEntry = `${base}${manifest.background?.entry ?? 'background.js'}`
+    if (!files[backgroundEntry]) {
+      throw new Error(`插件包缺少后台入口：${manifest.background?.entry ?? 'background.js'}`)
+    }
+  }
 
   const payload = new Map<string, Uint8Array>()
   for (const name of names) {

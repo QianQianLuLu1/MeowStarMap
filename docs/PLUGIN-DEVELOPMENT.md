@@ -2,9 +2,9 @@
 
 客户端采用「微内核 + 插件」架构：核心能力留在内核，界面与扩展功能以插件形式接入。本文面向第三方插件开发者，说明注册制加载模型、插件包格式、构建方式与运行时 API。
 
-> 当前为 3.0 首个版本，仅支持**渲染层扩展插件**（`type: renderer` + `kind: extension`）。主进程/hybrid 插件与 `main.handlers` 插槽尚未实现；`settings.section`、`media.actions` 已可用，见文末「能力现状」。
+> 当前为 3.0 首个版本，支持**渲染层扩展插件**（`type: renderer`）与**hybrid 插件**（渲染层 UI + 后台入口）；纯主进程插件、`main.handlers` 插槽尚未实现。`settings.section`、`media.actions`、`storage`、宿主浮层已可用，见文末「能力现状」。
 >
-> 可直接构建/打包/安装的示例工程：[`meow-star-map/examples/hello-plugin`](../meow-star-map/examples/hello-plugin/) —— 页面 + 侧边栏 + 图库视图 + 契约调用，源码带逐段注释；本文的构建、注册与调试流程都以它为准。
+> 可直接构建/打包/安装的示例工程：[`meow-star-map/examples/hello-plugin`](../meow-star-map/examples/hello-plugin/) —— 页面 + 侧边栏 + 图库视图 + 契约调用；hybrid 完整参考：[`meow-star-map/examples/nikkisync-plugin`](../meow-star-map/examples/nikkisync-plugin/) —— 监听、TLS、只读媒体库、配对与鉴权、媒体流与 JPEG 导出。
 
 ## 加载模型：走注册，不做目录发现
 
@@ -71,7 +71,7 @@ hello-plugin.zip
 | `name` | 是 | 小写字母/数字/`.`/`-`，3–64 字符；不得与内置插件重名 |
 | `version` | 是 | `x.y.z` |
 | `kind` | 是 | 仅允许 `extension`（第三方不得声明 `core-ui`） |
-| `type` | 是 | 仅允许 `renderer` |
+| `type` | 是 | `renderer` 或 `hybrid`；纯 `main-process` 暂不支持 |
 | `description` | 否 | ≤ 200 字符，显示在插件管理页 |
 | `author` | 否 | ≤ 100 字符 |
 | `homepage` | 否 | 合法 URL |
@@ -79,8 +79,9 @@ hello-plugin.zip
 | `engines.meowStarMap` | 是 | `^x.y.z`（caret；`0.x` 锁次版本）或 `x.y.z`（完全相等） |
 | `entry` | 否 | 包内相对路径，默认 `index.js`；拒绝绝对路径、盘符、`\`、`.`、`..` |
 | `slots` | 否 | 声明需要的插槽，默认 `[]` |
-| `permissions` | 否 | 权限声明，默认 `[]`；声明 `net.request` 时必须同时提供 `network`，网络请求会校验该权限 |
+| `permissions` | 否 | 权限声明，默认 `[]`；声明 `net.request` 时必须同时提供 `network`，网络请求会校验该权限；hybrid 调用入站监听必须声明 `net.listen`，读取媒体库必须声明 `library.read` |
 | `network` | 否 | 网络能力声明：`hosts`（固定域名）、`methods`、`userEndpoint`（用户配置端点）、`probe`（只读探测路径）；详见「网络权限」 |
+| `background` | hybrid 必填 | `{ entry, mode, protocol? }`；`entry` 为包内后台入口（默认 `background.js`），`mode` 为 `job` / `scheduled` / `service`，`protocol` 为对端互通协议标识（如 `NikkiSync v1`，展示在「同步」页卡片） |
 | `updateProviders` | 否 | 更新源声明（最多 5 个）：`{ id, label, feedUrl?, configurable? }`；`id` 为小写字母/数字/`.`/`-`（2–32），不得占用内置 `atomgit`；`feedUrl` 必须为 `https://`，返回 electron-updater 兼容的 `latest.yml`（或等价 JSON：`version` + `files[0].url/sha512(base64)/size`）。`configurable: true` 允许不声明地址，由用户在「关于」页填写（https，持久化覆盖初始值） |
 | `signatures.author` | 否 | 作者对插件包的签名；3.0 仅保留字段、不校验 |
 | `signatures.marketplace` | 否 | 插件市场校验安全性后签发的签名，作用同白名单；3.0 仅保留字段 |
@@ -276,6 +277,7 @@ export function activate(ctx) {
 | `invoke(channel, input)` | 契约调用，见下节 |
 | `registerSettingsSection(section)` | `{ id, title, component, order?, description? }`；宿主聚合到「设置 → 插件设置」，不占主菜单 |
 | `registerMediaAction(action)` | `{ id, label, order?, when?, run(files) }`；宿主注入详情浮层等媒体上下文，不占菜单 |
+| `registerPageWidget(widget)` | `{ id, pageId, component, order? }`；把组件挂到指定宿主页面（如 `core:sync`），需在清单 `slots` 声明 `page.widget`；id 不得以 `core:` 开头，页面按自己的布局渲染该插槽 |
 | `storage.get/set/remove(key)` | 插件命名空间 JSON 存储，宿主持久化、限额、卸载清理 |
 | `ui.openOverlay(descriptor)` / `ui.closeOverlay(id?)` | 宿主浮层；用于解码器这类没有菜单入口的工具 UI |
 | `net.request(input)` | 宿主代理网络；只能访问已授权域名/端点，见「网络权限」 |
@@ -284,6 +286,65 @@ export function activate(ctx) {
 主题令牌约定：插件页面**只能用语义令牌**（`text-ink` / `bg-surface` / `border-line` 等）或 `var(--*)`，不要写死颜色；硬编码白色/黑色会让夜间主题失效。
 
 注册采用**暂存后提交**：激活期间贡献先进入暂存区，`activate` 成功返回后才整体落地。提交失败或激活抛错，本插件无任何贡献生效，并上报健康异常。
+
+### hybrid 后台插件
+
+```json
+{
+  "type": "hybrid",
+  "entry": "index.js",
+  "permissions": ["net.listen", "library.read"],
+  "background": { "entry": "background.js", "mode": "service", "protocol": "NikkiSync v1" }
+}
+```
+
+后台入口导出 `activate(ctx)`（可选 `deactivate()`）：
+
+```js
+export async function activate(ctx) {
+  ctx.log('info', 'sync service starting')
+  const options = await ctx.storage.get('options')
+  await ctx.storage.set('lastStart', Date.now())
+  const page = await ctx.library.list({ limit: 50 })
+  ctx.log('info', `library page: ${page.items.length}`)
+
+  const { port, addresses } = await ctx.net.serve({
+    port: 27124,
+    onRequest(request) {
+      if (request.url === '/v1/server') {
+        return { status: 200, headers: { 'content-type': 'application/json' }, body: '{}' }
+      }
+      return { status: 404, body: 'not found' }
+    },
+    onWebSocket(socket) {
+      socket.onMessage((data) => socket.send(data))
+    }
+  })
+  ctx.log('info', `sync listening on ${port} (${addresses.join(', ')})`)
+}
+
+export async function deactivate() {}
+```
+
+- 宿主按 `mode` 把插件加载进 **job / scheduled / service** 三类共享后台进程；同一进程可承载多个插件，卸载/停用会调用 `deactivate`。
+- 当前启用即启动：`job` / `scheduled` 的任务调度 API 尚未开放，先按常驻使用；后续补按需拉起与空闲回收。
+- 后台能力当前提供 `ctx.storage`、`ctx.log`、`ctx.tls.identity()` 与 `ctx.net.serve()`；TLS 私钥由宿主持有，插件只拿到 `{ fingerprintSha256, certificatePem }`，用于配对二维码/证书固定。
+- `ctx.net.serve({ port?, onRequest, onWebSocket })` 由宿主启动 HTTPS + WebSocket 监听（默认端口 27124，占用时 +1 重试），返回 `{ port, addresses }`；`addresses` 为局域网 IPv4，可直接用于配对二维码，插件只处理协议：
+  - 必须在清单 `permissions` 声明 `net.listen`；首次监听由宿主弹出授权窗并持久化结果，拒绝后不再询问；插件升级版本或卸载重装会重新征求。
+  - Windows 打包环境若未找到放行规则，授权窗提供「允许并添加防火墙规则」（UAC 提权，仅放行专用/私有网络的入站）；用户取消 UAC 不影响监听，只是局域网设备可能无法连接。
+  - 内置 UI 的「同步」一级页面按提供方分卡：每张卡展示运行状态、监听地址/端口与证书指纹，并可「重新授权」；插件可经 `page.widget` 在所属卡片内嵌入配对/设备等界面，便于同时接入多个同步平台。
+  - 请求体上限 1MB；`onRequest` 返回 `{ status, headers?, body?, bodyEncoding?, file? }`。
+  - `file` 必须是已入库媒体路径，宿主负责读取校验与 `Range`/206；JPEG 转码后续补。
+  - WebSocket 只传字符串消息，连接/关闭由宿主管理。
+  - 同一时间只允许一个插件占用监听服务。
+- `ctx.registerPageWidget({ id, pageId, component })` 可把插件 UI 嵌进宿主页面（需 `page.widget` 插槽）；例如同步插件把配对二维码与设备管理挂到内置「同步」页（`core:sync`），不再占用独立菜单或设置分区。
+- `ctx.library` 提供只读媒体库（需在 `permissions` 声明 `library.read`）：
+  - `list({ cursor?, limit?, includeDeleted? })`：按有效更新时间（`updated_at`，缺失时回退 `modified_at`）+ id 稳定分页，默认 200、最大 500；返回 `nextCursor`，默认排除回收站，`includeDeleted` 可取删除墓碑。
+  - `get(id)`：单条记录；`count()`：总数与回收站数量。
+  - 字段含 `filePath/fileName/fileType/fileSize/width/height/duration`、`createdAt/modifiedAt/updatedAt/sha256`、`favorite/rating/tags/notes/albumKey`、删除与异常标记、`editorMetadata` 原文与缓存缩略图路径；仅读，不提供任意 SQL 或写操作。
+  - 插件不得直接打开 SQLite 数据库或自行扫描图库目录；媒体库访问统一经此接口，宿主负责边界。文件路径仅用于按需读取/导出源文件，HTTP 输出仍由宿主校验。
+- hybrid 的渲染层入口仍按普通插件加载；后台代码在 utilityProcess 中运行，拥有 Node 能力，**只安装可信插件**。
+- 插件不得自行 spawn 常驻进程或直接 `https.createServer`；入站监听统一走 `ctx.net.serve()`，进程生命周期由宿主管理。
 
 ### 菜单树
 
@@ -381,7 +442,8 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 
 - 注册制阻断了「往目录里丢文件即执行」的注入路径，但插件代码在渲染进程内运行，**拥有与主界面同等的应用权限**（可调用全部已注册契约通道）。只安装可信来源的插件包
 - 为执行插件 IIFE，渲染层 CSP 放开了 `'unsafe-eval'`；这是当前动态加载方案的必要代价，后续若改为受限沙箱会同步收紧
-- `permissions` 中的 `net.request` 已在主进程强制校验；其余权限仍只记录，插件代码仍在渲染进程内，不能视为安全沙箱
+- `permissions` 中的 `net.request`、`net.listen` 与 `library.read` 已在主进程强制校验；其余权限仍只记录，插件代码仍在渲染进程内，不能视为安全沙箱
+- hybrid 后台代码运行在宿主管理的 utilityProcess 中，拥有 Node 能力；目前按“可信插件”处理，不是强隔离沙箱
 - `signatures` 字段已预留但 3.0 不校验；落地后：市场签名作白名单准入（内置公钥离线验证），作者签名作内容完整性校验
 - 主进程插件（需要 Node 能力）尚不支持，以免第三方代码直接获得主进程权限
 
@@ -400,17 +462,25 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | 宿主浮层 `ui.openOverlay` | 已支持（单层，ESC/遮罩关闭） |
 | 插件存储 `ctx.storage` | 已支持（JSON、限额、卸载清理） |
 | `main.handlers` 插槽 | 仅清单可声明，注册不生效 |
-| `permissions` 声明与强制 | `net.request` 已强制；其余仅记录 |
+| `permissions` 声明与强制 | `net.request` / `net.listen` / `library.read` 已强制；其余仅记录 |
 | 网络请求（`ctx.net.request`） | 已支持：https、固定域名授权、用户端点探测、SSRF 防护、限额、审计 |
 | 宿主托管密钥（`ctx.secrets`） | 已支持：safeStorage 加密、只写不读、请求时注入 |
 | 插件卸载 | 已支持：删除插件文件、网络授权与密钥（整窗重载生效） |
 | 作者签名 / 市场签名校验（离线公私钥） | 仅保留字段 |
-| 主进程 / hybrid 插件 | 不支持（安装时拒绝） |
+| hybrid 插件（渲染层 + 后台入口） | 已支持（按 job/scheduled/service 三类宿主进程加载；任务调度 API 待补） |
+| 后台 TLS 身份 `ctx.tls.identity()` | 已支持（宿主生成/持久化自签证书，插件只拿指纹与证书） |
+| 入站 HTTPS/WS `ctx.net.serve()` | 已支持（宿主监听、端口回退、HTTP/WS 桥、局域网地址；同时间一个监听插件） |
+| 监听权限 `net.listen` | 已支持（清单声明；首次监听弹窗授权并持久化到插件版本） |
+| 只读媒体库 `ctx.library` | 已支持（`library.read` 权限；分页/单条/计数，含删除墓碑与元数据原文） |
+| Windows 防火墙 | 已支持（授权窗内显式添加规则，UAC 提权；卸载不自动删除规则） |
+| 后台驻留 | 已支持（存在启用的 `service` 类 hybrid 插件时显示托盘；关闭窗口仅隐藏，托盘可显示主窗口或退出） |
+| 媒体流（Range/文件响应） | 已支持（仅已入库路径；JPEG 转码待补） |
+| 纯主进程插件 | 不支持（安装时拒绝） |
 | 运行时热卸载 | 不支持（整窗重载） |
 | 插件市场 / 自动更新 | 未规划 |
 
 ### 插件化规划
 
 - 分享、备份/同步、共鸣计划以扩展插件提供，不并入宿主核心。
-- 网络、权限校验与宿主托管密钥已经提供；仍需补齐目录选择/受控文件读写、插件存储、长任务进度/取消、`settings.section` 与后台/hybrid 插件。
+- 网络、权限校验、宿主托管密钥、插件存储、设置分区、媒体动作、宿主浮层、hybrid 后台进程、TLS 身份、入站 HTTPS/WS、监听授权、局域网地址、Windows 防火墙授权、托盘驻留、只读媒体库与已入库文件 Range 流已经提供；仍需补齐 JPEG 转码、任务调度、每插件 worker 隔离与文件写入能力。
 - 在剩余能力面就绪前，核心不内置这些功能，避免把文件权限直接塞进宿主。

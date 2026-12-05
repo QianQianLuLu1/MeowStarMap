@@ -88,8 +88,8 @@ export function HeroCarousel({ files, scrollRef }: {
   scrollRef: RefObject<HTMLDivElement | null>
 }) {
   const slides = useMemo<Slide[]>(() => {
-    const usable = files
-      .filter((file) => !file.isMissing)
+    const available = files.filter((file) => !file.isMissing)
+    const usable = available
       .slice()
       .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite))
       .slice(0, MAX_SLIDES)
@@ -99,12 +99,14 @@ export function HeroCarousel({ files, scrollRef }: {
       kind: file.fileType === 'video' ? 'video' : 'image',
       src: photoUrl(file.filePath),
       poster: thumbnailUrl(file.filePath, 'high')
-    }))  }, [files])
+    }))
+  }, [files])
 
   const reduced = useReducedMotion()
-  const [index, setIndex] = useState(0)
-  const [prevIndex, setPrevIndex] = useState(0)
-  const lastIndexRef = useRef(0)
+  const [{ current: index, prev: prevIndex }, setSlide] = useState({ current: 0, prev: 0 })
+  const goTo = useCallback((next: number): void => {
+    setSlide((prev) => (prev.current === next ? prev : { current: next, prev: prev.current }))
+  }, [])
   const tonesRef = useRef<Record<ToneKey, 'light' | 'dark'>>({
     top: 'light',
     bar: 'light',
@@ -168,23 +170,30 @@ export function HeroCarousel({ files, scrollRef }: {
   }, [scrollRef, applyTones])
 
   useEffect(() => {
-    setIndex(0)
+    setSlide({ current: 0, prev: 0 })
   }, [slides.length])
-
-  // 交叉淡出只保留「当前 + 上一张」，其余卸载，避免整屏原图同时解码
-  useEffect(() => {
-    setPrevIndex(lastIndexRef.current)
-    lastIndexRef.current = index
-  }, [index])
 
   useEffect(() => {
     if (reduced || slides.length < 2) return
-    const timer = window.setInterval(
-      () => setIndex((current) => (current + 1) % slides.length),
-      SLIDE_INTERVAL_MS
-    )
+    const timer = window.setInterval(() => {
+      // 离开项与当前项同一帧更新，离开图至少保留到完全推出窗外
+      setSlide((prev) => ({
+        current: (prev.current + 1) % slides.length,
+        prev: prev.current
+      }))
+    }, SLIDE_INTERVAL_MS)
     return () => window.clearInterval(timer)
   }, [reduced, slides.length])
+
+  // 提前解码下一张原图，切换时才能立即进入淡入而不是先卡在空帧
+  useEffect(() => {
+    if (slides.length < 2) return
+    const next = slides[(index + 1) % slides.length]
+    if (next?.kind !== 'image') return
+    const image = new Image()
+    image.decoding = 'async'
+    image.src = next.src
+  }, [index, slides])
 
   // 对比度自适应：逐区域采样底图亮度，写 html[data-hero-tone-*]
   useEffect(() => {
@@ -216,22 +225,48 @@ export function HeroCarousel({ files, scrollRef }: {
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
         {slides.map((slide, position) => {
           if (position !== index && position !== prevIndex) return null
+          const active = position === index
+          // 向左推进：新图从右侧推入，旧图左移退出；首帧/数据集切换直接落位
+          const entering =
+            active && prevIndex !== index && slides[prevIndex] !== undefined
+          const leaving =
+            !active && prevIndex !== index && slides[prevIndex] !== undefined
           return (
-            <img
+            <div
               key={slide.key}
-              src={slide.kind === 'video' ? slide.poster : slide.src}
-              alt=""
-              decoding="async"
-              className={`msm-hero-slide absolute inset-0 h-full w-full object-cover transition-opacity duration-[1600ms] ${
-                position === index ? 'opacity-100' : 'opacity-0'
-              }`}
-            />
+              className={`absolute inset-0 ${active ? 'z-[1]' : 'z-0'} ${
+                entering ? 'msm-hero-left-in' : ''
+              } ${leaving ? 'msm-hero-left-out' : ''}`}
+            >
+              {slide.kind === 'video' && !reduced ? (
+                <video
+                  src={slide.src}
+                  poster={slide.poster}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  preload="auto"
+                  className="msm-hero-slide h-full w-full object-cover"
+                />
+              ) : (
+                <img
+                  src={slide.kind === 'video' ? slide.poster : slide.src}
+                  alt=""
+                  decoding="async"
+                  className={`msm-hero-slide h-full w-full object-cover ${
+                    slide.kind === 'image' ? 'msm-kenburns' : ''
+                  }`}
+                />
+              )}
+            </div>
           )
         })}
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-canvas" />
       </div>
+      {/* 渐变固定在窗体底部，不参与图片的位移/推进 */}
+      <div className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-b from-transparent via-transparent to-canvas" />
 
-      <div className="relative flex h-full flex-col justify-end pb-10 pl-[calc(var(--shell-inset-left,0px)+3rem)] pr-12 lg:pl-[calc(var(--shell-inset-left,0px)+4rem)] lg:pr-16">
+      <div className="relative z-[2] flex h-full flex-col justify-end pb-10 pl-[calc(var(--shell-inset-left,0px)+3rem)] pr-12 lg:pl-[calc(var(--shell-inset-left,0px)+4rem)] lg:pr-16">
         <div className="flex items-end justify-end">
           <div className="flex shrink-0 items-center gap-1 pb-2">
             {slides.map((slide, position) => (
@@ -239,7 +274,7 @@ export function HeroCarousel({ files, scrollRef }: {
                 key={slide.key}
                 type="button"
                 title={`第 ${position + 1} 张`}
-                onClick={() => setIndex(position)}
+                onClick={() => goTo(position)}
                 className="flex h-6 items-center px-1"
               >
                 <span

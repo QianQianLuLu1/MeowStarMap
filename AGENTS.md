@@ -7,7 +7,7 @@
 ## 0. 先读什么
 
 - 任何任务：本文件 + `docs/DEVELOPMENT.md`（架构、命令、材质/主题、埋点）。
-- 插件相关：`docs/PLUGIN-DEVELOPMENT.md` + `meow-star-map/examples/hello-plugin/`。
+- 插件相关：`docs/PLUGIN-DEVELOPMENT.md` + `meow-star-map/examples/hello-plugin/`（renderer 示例）+ `meow-star-map/examples/nikkisync-plugin/`（hybrid 同步参考实现）。
 - 管理后台：`meow-star-map-admin/README.md`。
 - 安装器：`meow-star-map/installer/README.md`。
 
@@ -21,8 +21,10 @@
 - **宿主架构只读**：除架构开发者本人（@Utaoki-henji）外，其他人 / AI 禁止直接修改客户端宿主架构代码（`meow-star-map/src/main`、`src/preload`、`src/renderer` Shell、`src/shared` 的契约 / 插件内核 / 插件 SDK / 主题注册表，以及 `plugins-builtin/core-ui` 内置 UI）。新功能一律按 `docs/PLUGIN-DEVELOPMENT.md` 以插件形式实现（参考 `examples/hello-plugin`）；确需宿主改动（新增插槽、契约、内核能力等）时，先向@Utaoki-henji提 issue 说明动机与方案，由@Utaoki-henji本人进行实现。
 - 分享、备份/同步、共鸣一律按插件实现，不进入宿主核心；所需插件面扩展（hybrid/主进程插件、权限契约）先按上一条提 issue。
 - 插件联网必须走主进程 `net:request`，不得放开渲染层 CSP 或让插件直连外网；域名授权、密钥与卸载清理由宿主负责。
+- 插件读取媒体库必须走宿主 `ctx.library`（声明 `library.read`），不得直接打开 SQLite、读取数据库文件或自行扫描图库目录；写入能力尚未开放。
 - 菜单树由宿主解析：插件只声明页面 `menu` 元数据（parent/label/order/hidden），不得在 UI 插件里写死整棵侧边栏；旧 `sidebar.entry` 仅作兼容。
-- 工具型插件的 UI 用 `media.actions` + `ui.openOverlay` + `settings.section` 接入，不占菜单、不得注入 DOM 伪造入口；参数用 `storage` 持久化。
+- 工具型插件的 UI 用 `media.actions` + `ui.openOverlay` + `settings.section` 接入，不占菜单、不得注入 DOM 伪造入口；需要嵌进宿主页面时用 `page.widget`（声明插槽并指定 `pageId`）；参数用 `storage` 持久化。
+- hybrid 后台代码只能提供 `activate/deactivate` 入口，不得自行 spawn 常驻进程或直接监听端口；入站监听统一走 `ctx.net.serve()`，job/scheduled/service 三类进程由宿主统一管理。
 - `docs/plans/` 是本机进度文件（已被 `.git/info/exclude` 排除），不要纳入 git，如涉及多人接力，请先要求用户与其他贡献者进行沟通交接后再纳入git，并在任务完成后及时提醒用户从git中删除，仅保留历史提交记录作为快照。
 - 验证、测试等非开发产生的脚本与文件禁止纳入 git。
 - 不提交密钥与本地文件：`.env*`（`.env.example` 除外）、`release/`、`out/`、`*.zip`、SQLite 数据库。
@@ -37,7 +39,7 @@
   - `src/main/` 主进程：`logging/` 日志、`telemetry/` 埋点、数据库、扫描、媒体、更新、插件宿主；
   - `src/preload/` 桥；`src/renderer/` Shell + 内置 UI；
   - `src/shared/` 契约（zod）、插件内核、插件 SDK、主题注册表；
-  - `plugins-builtin/` 内置插件；`examples/hello-plugin/` 第三方插件示例工程；
+  - `plugins-builtin/` 内置插件；`examples/hello-plugin/` renderer 示例、`examples/nikkisync-plugin/` hybrid 同步参考插件；
   - `installer/` 自研 Tauri v2 安装器（独立构建）。
 - `meow-star-map-admin/`：管理后台。`server/` = Fastify 5 + Drizzle + MySQL 8 + CASL + zod；`web/` = Vue 3 + Vite + Element Plus + CASL。
 - `docs/DEVELOPMENT.md`：架构、材质/主题、埋点、全部脚本与 Vite 命令的集中说明。
@@ -75,7 +77,7 @@ cd src-tauri && cargo test && cargo fmt --check
 | 管理后台 server | `npm run typecheck`、`npm run lint`、`npm test`（本地 MySQL） |
 | 管理后台 web | `npm run typecheck`、`npm run lint`、`npm test` |
 | 安装器 Rust / 前端 | `cargo test`、`cargo fmt --check`（前端跑 build 验证） |
-| 插件 / 示例 | 客户端全量检查 + 示例 `npm run build`；清单由 `manifest.test.ts` 校验 |
+| 插件 / 示例 | 客户端全量检查 + 示例 `npm run build`；sync 参考插件另跑 `npm run typecheck` 与 `npm run smoke`；清单由 `manifest.test.ts` 校验 |
 | UI 改动 | 尽量实际启动应用验证；无法验证要明确说明 |
 
 后台测试库按 worker 自动派生 `<库名>_test_<worker>`，不要指向生产库。
@@ -83,8 +85,8 @@ cd src-tauri && cargo test && cargo fmt --check
 ## 5. 客户端架构约定
 
 - 三进程：main / preload / renderer。所有 IPC 走单一通道 `contract:call` + `src/shared/contracts` 的 zod 契约；不要新增旁路通道。
-- 插件注册制：只有安装进 `userData/plugins/registry.json` 的插件会加载，不做目录扫描；manifest `.strict()`，第三方仅允许 `type: renderer` + `kind: extension`。
-- 插件构建：产物 IIFE、全局名 `MSM_PLUGIN`、入口导出 `activate(ctx)`；React / jsx-runtime 由宿主 `MSM_HOST` 注入，不得打进包；页面/视图 id 不得使用 `core:` 前缀；`gallery.view` 需在 manifest `slots` 声明；`activate` 只做轻量注册（20s 健康窗口）。
+- 插件注册制：只有安装进 `userData/plugins/registry.json` 的插件会加载，不做目录扫描；manifest `.strict()`，第三方仅允许 `kind: extension`，`type` 可为 `renderer` 或 `hybrid`。
+- 插件构建：产物 IIFE、全局名 `MSM_PLUGIN`、入口导出 `activate(ctx)`；React / jsx-runtime 由宿主 `MSM_HOST` 注入，不得打进包；页面/视图 id 不得使用 `core:` 前缀；`gallery.view` / `page.widget` 等贡献需在 manifest `slots` 声明；`activate` 只做轻量注册（20s 健康窗口）。
 - 样式只用语义令牌（`text-ink` / `bg-surface` / `border-line` 等），必须同时兼容日间与夜间主题；日间玻璃保持亮色，深色玻璃只属于夜间主题。硬编码颜色会直接破坏主题。
 - 日志：主进程统一 `LogEntry`（time/level/scope/event/message/data）写入 `{userData}/logs/main.log`（JSON Lines）。埋点只由观察者从白名单日志事件（当前 `app.launch`）抽取，经有界队列后台发送；失败只记日志，不阻塞启动。
 - 埋点边界：上报入口不鉴权；服务端有界队列（202 / 429 / 413、`INSERT IGNORE` 幂等、关停前排空队列）。端点必须构建期注入 `MSM_TELEMETRY_URL`（客户端 `electron.vite.config.ts`，安装器 `option_env!` + `build.rs`）。安装异常 payload 必带 `installDir`、错误摘要与日志末行，不做路径脱敏。

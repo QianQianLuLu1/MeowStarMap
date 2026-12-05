@@ -22,14 +22,17 @@
 
 ### 客户端插件化
 
-- 核心七能力（扫描 / 浏览 / 导入 / 删除 / 收藏 / 回收站 / 分类）留在内核并提供插槽；UI 由插件接管——内置一个默认 UI 插件包办核心界面（保底、不可卸载、可回滚），其余功能以扩展插件接入，支持运行时启停。
-- 分享、备份/同步、共鸣不进入宿主核心：3.0 以扩展插件实现；网络、`net.request` 权限校验、宿主托管密钥、插件存储、设置分区、媒体动作与宿主浮层已提供；仍需补目录/文件能力、长任务与 hybrid 运行时，核心只提供通道与插槽。
+- 核心七能力（扫描 / 浏览 / 导入 / 删除 / 收藏 / 回收站 / 分类）留在内核并提供插槽；UI 由插件接管——内置一个默认 UI 插件包办核心界面（内置、不可卸载、可回滚），其余功能以扩展插件接入，支持运行时启停。
+- hybrid 插件：manifest `type: "hybrid"` + `background` 入口；宿主按 `job/scheduled/service` 三类共享 utilityProcess 加载后台代码，进程生命周期、崩溃重启与存储 RPC 归宿主，插件只提供 `activate/deactivate`。
+- 局域网 TLS 身份：宿主在 `{userData}/sync/` 生成并持久化自签证书/私钥（损坏自动重建），通过后台 RPC 只暴露证书 PEM 与 SHA-256 指纹；私钥不出宿主。
+- 局域网监听：宿主托管 HTTPS + WebSocket（默认 27124，占用 +1 重试），插件经 `ctx.net.serve()` 处理请求/WS，并拿到局域网 IPv4 列表；插件须声明 `net.listen` 权限，首次监听弹窗授权（按插件版本持久化）。Windows 打包环境可在同一授权窗内经 UAC 添加防火墙放行规则（专用/私有网络）。媒体文件只允许已入库路径，宿主负责 Range/206；同一时间一个插件占用监听。存在启用的 `service` 类 hybrid 插件时宿主显示托盘，关闭窗口仅隐藏，托盘菜单可显示主窗口或退出。
+- 分享、备份/同步、共鸣不进入宿主核心：3.0 以扩展插件实现；网络、`net.request`/`net.listen`/`library.read` 权限校验、宿主托管密钥、插件存储、设置分区、媒体动作、宿主浮层、hybrid 后台运行时、TLS 身份、入站 HTTPS/WS、媒体流与只读媒体库 `ctx.library` 已提供；仍需补文件写入、长任务与任务调度，核心只提供通道与插槽。
 - 工具型插件不占菜单：`media.actions` 提供上下文入口，`ui.openOverlay` 显示自带 UI，`settings.section` 把设置挂到设置页，`storage` 持久化参数；卸载统一清理。
 - 插件网络统一走主进程 `net:request`：固定域名安装时授权，用户端点配置时探测保存；仅 https、公网 IP、DNS 固定解析、无重定向、限额与审计；密钥 safeStorage 只写不读。插件卸载同时清理网络授权与密钥。
-- 插件健康监测：加载超时 → ErrorBoundary → 就绪心跳 watchdog → 异常弹窗（超时默认异常）→ 核心 UI 回滚保底 / 扩展插件禁用。
+- 插件健康监测：加载超时 → ErrorBoundary → 就绪心跳 watchdog → 异常弹窗（超时默认异常）→ 默认 UI 回滚 / 扩展插件禁用。
 - 契约单源：zod schema 定义 IPC 与上报协议，通道注册表驱动主进程校验 / preload 桥 / 渲染类型三端；可导出语言中立 JSON Schema。
 - 客户端细节（插件生命周期、插槽规则、健康监测流程）见 [`meow-star-map/README.md`](../meow-star-map/README.md)。
-- 第三方插件包格式、构建约定与运行时 API 见 [`docs/PLUGIN-DEVELOPMENT.md`](PLUGIN-DEVELOPMENT.md)；可直接构建/打包/安装的示例工程见 [`meow-star-map/examples/hello-plugin`](../meow-star-map/examples/hello-plugin/)。
+- 第三方插件包格式、构建约定与运行时 API 见 [`docs/PLUGIN-DEVELOPMENT.md`](PLUGIN-DEVELOPMENT.md)；可直接构建/打包/安装的示例工程见 [`meow-star-map/examples/hello-plugin`](../meow-star-map/examples/hello-plugin/)；hybrid 同步参考实现见 [`meow-star-map/examples/nikkisync-plugin`](../meow-star-map/examples/nikkisync-plugin/)。
 
 ### 管理后台
 
@@ -140,7 +143,7 @@ npm run build:payload # 只生成安装器载荷
 
 - 窗口为**无边框自绘**：`BrowserWindow({ frame:false })`，标题栏与最小化/最大化/关闭全部自绘，窗控统一走 `window:*` 契约（`window:get-state/minimize/toggle-maximize/close`），最大化状态经 `window:state` 事件回推。
 - 壳层（`src/renderer/src/App.tsx`）：主区域铺满整个窗口，顶栏（48px）、悬浮玻璃侧边栏（224px ↔ 68px 可折叠，持久化 `msm.ui.sidebar-collapsed`）与 32px 状态栏都是**覆盖层**，不挤占页面布局；页面可用 `PageContribution.edgeToEdge` 声明自行铺满（图库页即如此），否则壳层注入 `--shell-inset-left` 与顶栏内边距，并把页面内容包进一张与图库面板同款的玻璃卡片（`--panel-bg` / `--panel-border`、圆角 + `backdrop-blur`），保证各页底色一致。页面来自插件插槽；菜单树由宿主解析页面 `menu` 元数据（分组/顺序/图标）后交给 Shell，UI 插件不再写死整棵树，旧 `sidebar.entry` 仅作兼容合并。
-- **首页 / 画廊：同一滚动面，两段菜单**：`core:home`（首页）与 `core:gallery`（画廊）注册的是**同一个组件**（`GalleryPage`，均 `edgeToEdge`），React 按元素类型复用实例，切换 pageId 不重建、滚动位置不丢，所以观感上始终是一个页面：上面是整屏轮播大屏，下面是工具栏 + 瀑布流，面板与首屏之间留了等于标题栏高度的安全区（`mt-14`），停在画廊边界时工具栏不会被标题栏盖住；滚动中可以出现「一半首页一半画廊」的中间态。侧边栏两条菜单点按只是 `openPage` + 平滑滚动到对应段落（首页 0 / 画廊 = 首屏高度），滚动动画期间用 `programmaticRef` 屏蔽反写；高亮只在**首屏完全滑出窗口**（`scrollTop >= heroHeight`）后才切到「画廊」，往回滚只要露出一像素首屏就回到「首页」。选中态是一条在菜单项之间滑动的共享指示器（`.msm-nav-indicator`，此前原地淡入淡出被判「太硬」）：按激活项实测矩形定位，`transform/width/height` 过渡 240ms、强调减速曲线 `cubic-bezier(0.2,0,0,1)`，对应鸿蒙动效规范「局部切换约 200ms、连续减速、共享元素」。首次下滑（`scrollTop > 8`）展开菜单/顶栏，本会话常驻。菜单隐藏时没有标题栏，因此顶部另铺一条与标题栏等高的 `app-drag` 拖拽带（48px），窗口仍可拖动、双击最大化；悬浮关闭键与标题栏关闭键同尺寸同位置（46×48、纯图标），展开瞬间不跳动。窗口控件与关闭键的悬停态用语义色半透明底（浅底黑 ≤12%、深底白 18%），不使用 Windows 红。
+- **首页 / 画廊：同一滚动面，两段菜单**：`core:home`（首页）与 `core:gallery`（画廊）注册的是**同一个组件**（`GalleryPage`，均 `edgeToEdge`），React 按元素类型复用实例，切换 pageId 不重建、滚动位置不丢，所以观感上始终是一个页面：上面是整屏轮播（最多 8 条；向左推进切换 + Ken Burns，视频/Live 静音自动循环），下面是工具栏 + 瀑布流，面板与首屏之间留了等于标题栏高度的安全区（`mt-14`），停在画廊边界时工具栏不会被标题栏盖住；滚动中可以出现「一半首页一半画廊」的中间态。侧边栏两条菜单点按只是 `openPage` + 平滑滚动到对应段落（首页 0 / 画廊 = 首屏高度），滚动动画期间用 `programmaticRef` 屏蔽反写；高亮只在**首屏完全滑出窗口**（`scrollTop >= heroHeight`）后才切到「画廊」，往回滚只要露出一像素首屏就回到「首页」。选中态是一条在菜单项之间滑动的共享指示器（`.msm-nav-indicator`，此前原地淡入淡出被判「太硬」）：按激活项实测矩形定位，`transform/width/height` 过渡 240ms、强调减速曲线 `cubic-bezier(0.2,0,0,1)`，对应鸿蒙动效规范「局部切换约 200ms、连续减速、共享元素」。首次下滑（`scrollTop > 8`）展开菜单/顶栏，本会话常驻。菜单隐藏时没有标题栏，因此顶部另铺一条与标题栏等高的 `app-drag` 拖拽带（48px），窗口仍可拖动、双击最大化；悬浮关闭键与标题栏关闭键同尺寸同位置（46×48、纯图标），展开瞬间不跳动。窗口控件与关闭键的悬停态用语义色半透明底（浅底黑 ≤12%、深底白 18%），不使用 Windows 红。
 - **滚动指示条**：原生滚动条全局隐藏，Shell 的 `ScrollIndicator` 绘制悬浮圆头条——任意容器滚动时出现，静止 2 秒后淡出。图库视图是插件贡献：`gallery.view` 插槽注册 `{ id, label, component, order? }`，宿主通过 React 上下文注入 `files` 与打开/收藏/加载更多回调；数据获取（分页、刷新、收藏乐观更新）留在 Shell，视图只负责呈现。内置四个视图均由 `core-ui` 注册：瀑布流 `waterfall`（默认，按原始宽高比、2–5 列响应式，支持小/中/大三档密度）、网格 `grid`、列表 `list`、时间线 `timeline`（按自然日分组）。
 - 视觉语言：**沉浸光感（强档）= 真实折射，不是白纱**。`src/renderer/src/theme/LiquidGlass.tsx` 按元素实测尺寸（ResizeObserver）生成圆角矩形 SDF 法线贴图，注入 `<filter>` 的 `feImage` + `feDisplacementMap`，顶栏/侧边栏用 `backdrop-filter: url(#…) blur(5px) saturate(175%)` 呈现边缘弯折；折射强度只在玻璃边缘 10px 窄带内最大、向内衰减到 0，保证中心区背景不失真。侧边栏另叠一道 115° 镜面高光条（左上角提亮）做玻璃光泽。白色底色压到 0.06–0.2，模糊上限 5px——再高就变成磨砂，正是「强档反而白蒙蒙」的根因（用户后续仍要求降模糊，目标是对标鸿蒙的通透光泽）。底部状态栏用 THIN 玻璃：`::before` 上 blur + 向上蒙版，让材质与底色一起往上渐变消失，底部压到约 0.7 保证状态文字对比度（用户逐档加到该值）。材质强度不再分档，避免自造指针光等装饰。
 - **文字对比度自适应**：大屏文案不卡片化，直接压在图片上；`HeroCarousel` 把当前底图按 `object-cover` 映射回原图区域，用离屏 canvas 采样五个区域（文案 / 顶栏条 / 侧边栏列 / 轮播圆点 / 沉浸态关闭键）的平均亮度，写入 `html[data-hero-tone-*]=light|dark`，`tokens.css` 据此翻转文字、控件与圆点（覆写 `--text-*` 令牌，作用域内所有 Tailwind 墨色一起翻）。**日间主题下玻璃材质永远是亮色**：深底只翻墨色、不换深色玻璃——深色玻璃是「夜间」主题的身份，两套不能混用；夜间主题的玻璃由 `themes/night.css` 无条件接管。品牌徽标是实底色块，单独按 tone 反色，避免白底白字。依赖 `media://` 的 `corsEnabled` 权限，取样失败（画布被污染等）一律回退为浅色底；滚动越过首屏大部分（进度 > 0.55）后壳层下不再是照片，tone 统一复位为浅色。
@@ -149,7 +152,7 @@ npm run build:payload # 只生成安装器载荷
 - 动效与透明度跟随系统设置（`prefers-reduced-motion`、`prefers-reduced-transparency` 自动降级），首屏素材为用户自有游戏截图，随包内置（`plugins-builtin/core-ui/assets/hero/`）。
 - 主题令牌：`src/renderer/src/theme/tokens.css` 定义全部设计变量（颜色/圆角/阴影/间距/语义色），`tailwind.config.js` 将常用项映射到令牌；主题覆盖文件放 `src/renderer/src/theme/themes/*.css`，以 `html[data-theme="<id>"]` 选择器生效。内置两套：「日间 · 暖暖」（默认，画布为无限暖暖柔紫 `#f3eef8`）与「夜间 · 暖暖」（深紫夜色，壳层玻璃同步转深）。画布底纹是一幅自绘手写签名水印（`--canvas-signature`，日/夜各一版），铺在左下角、被浮起的玻璃菜单压住，用来凸显菜单材质。
 - 主题注册表与控制器在 `src/shared/theme`（`registry.ts` / `theme-controller.ts`）：`initTheme` 在渲染前应用 `data-theme`，切换写入 localStorage（`msm.ui.theme`）。主题插件通过 `ctx.registerTheme` 注册，注册后自动出现在「外观」的切换列表里；**用户从未显式选过主题时，启动后默认继承插件注册的第一套主题**（`adoptPluginTheme`，卸载插件后回落内置日间）。UI 插件必须同时适配日间与夜间（见 `docs/PLUGIN-DEVELOPMENT.md` 的主题适配约定）。
-- 内置页面（`meow-star-map.core-ui` 插件贡献）：图库（首屏轮播 + 搜索 + 来源/相册/分类/收藏/账号/场景/套装/最低评分筛选 + 详情浮层）、分类管理（树形父子）、游戏档案（一级入口）、回收站、关于、通用设置/导入/操作历史/诊断、外观与插件管理。
+- 内置页面（`meow-star-map.core-ui` 插件贡献）：图库（首屏轮播 + 搜索 + 来源/相册/分类/收藏/账号/场景/套装/最低评分筛选 + 详情浮层）、分类管理（树形父子）、游戏档案（一级入口）、同步（一级入口：后台插件监听状态、地址/端口、证书指纹、重新授权）、回收站、关于、通用设置/导入/操作历史/诊断、外观与插件管理。
 - 图库视图：瀑布流 `waterfall`（默认）、网格 `grid`、列表 `list`、时间线 `timeline`（按自然日分组）；插件仍可注册更多 `gallery.view`。
 - 详情浮层：评分、标签、备注、分类、收藏/删除、EXIF/尺寸、在文件夹中显示、重命名、导出、幻灯片（空格开关，3 秒切换）。
 

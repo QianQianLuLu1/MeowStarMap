@@ -156,7 +156,7 @@ export function PluginsPage() {
         <div>
           <h1 className="text-2xl font-semibold">插件管理</h1>
           <p className="mt-1 text-sm text-ink-2">
-            扩展插件可停启用，核心 UI 插件保底不可禁用；第三方插件须经安装注册后才会加载。
+            扩展插件可停启用，内置插件不可禁用；第三方插件须经安装注册后才会加载。
           </p>
         </div>
         <button
@@ -182,7 +182,7 @@ export function PluginsPage() {
                 <div className="flex items-center gap-2 text-sm font-medium">
                   {info.name}
                   <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
-                    {info.kind === 'core-ui' ? '核心 UI' : '扩展'}
+                    {info.kind === 'core-ui' ? '默认 UI' : '扩展'}
                   </span>
                   {!info.builtin && (
                     <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
@@ -289,7 +289,7 @@ export function PluginsPage() {
                   </button>
                 )}
                 {info.kind === 'core-ui' ? (
-                  <span className="text-xs text-ink-3">保底启用</span>
+                  <span className="text-xs text-ink-3">不可禁用</span>
                 ) : (
                   <button
                     type="button"

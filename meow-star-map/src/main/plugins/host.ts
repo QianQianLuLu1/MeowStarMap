@@ -6,7 +6,7 @@ import type { PluginStateFile, PluginStateStore } from './registry-store'
 
 export interface PluginHostOptions {
   appVersion: string
-  /** core-ui 判定异常后的回滚动作（第一批：重载窗口并以保底 UI 启动） */
+  /** core-ui 判定异常后的回滚动作（第一批：重载窗口并以默认 UI 启动） */
   onCoreUiRollback: (reason: string) => void
 }
 
@@ -118,7 +118,7 @@ export class PluginHost {
     const manifest = this.manifests.get(name)
     if (!manifest) throw new Error(`插件不存在: ${name}`)
     if (manifest.kind === 'core-ui' && !enabled) {
-      throw new Error('核心 UI 插件不可禁用')
+      throw new Error('默认 UI 插件不可禁用')
     }
     this.state[name] = enabled ? { enabled: true } : { enabled: false, disabledReason: '已被用户禁用' }
     this.store.save(this.state)
@@ -132,7 +132,7 @@ export class PluginHost {
     this.store.save(this.state)
   }
 
-  /** 插件异常处置：core-ui 回滚保底；扩展插件禁用并持久化原因 */
+  /** 插件异常处置：core-ui 回滚默认 UI；扩展插件禁用并持久化原因 */
   markAbnormal(name: string, reason: string): AbnormalAction {
     const manifest = this.manifests.get(name)
     if (!manifest) return 'none'

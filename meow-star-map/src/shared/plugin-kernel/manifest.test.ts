@@ -75,6 +75,32 @@ describe('validateManifest', () => {
   })
 })
 
+describe('background', () => {
+  const base = {
+    name: 'meow-star-map.sync-plugin',
+    version: '0.1.0',
+    kind: 'extension',
+    type: 'hybrid',
+    engines: { meowStarMap: '^3.0.0' },
+    slots: []
+  }
+
+  it('hybrid 接受后台入口并填充默认 mode', () => {
+    const manifest = validateManifest({ ...base, background: {} })
+    expect(manifest.background).toEqual({ entry: 'background.js', mode: 'service' })
+  })
+
+  it('hybrid 缺少 background 时拒绝', () => {
+    expect(() => validateManifest(base)).toThrow()
+  })
+
+  it('renderer 声明 background 时拒绝', () => {
+    expect(() =>
+      validateManifest({ ...base, type: 'renderer', background: { entry: 'background.js' } })
+    ).toThrow()
+  })
+})
+
 describe('network', () => {
   const base = {
     name: 'meow-star-map.share-plugin',

@@ -2,7 +2,7 @@ import { validateManifest, type PluginManifest } from '../../shared/plugin-kerne
 
 /**
  * 内置插件清单（第一批：静态装配，随应用发行）。
- * core-ui 为默认 UI 插件：包办全部核心界面，保底且不可禁用。
+ * core-ui 为默认 UI 插件：包办全部核心界面，内置且不可禁用。
  */
 export const BUILTIN_PLUGINS: PluginManifest[] = [
   validateManifest({
@@ -10,7 +10,7 @@ export const BUILTIN_PLUGINS: PluginManifest[] = [
     version: '3.0.0',
     kind: 'core-ui',
     type: 'renderer',
-    description: '内置默认界面：图库核心 UI（保底插件，不可禁用）',
+    description: '内置默认界面：图库默认 UI（内置插件，不可禁用）',
     engines: { meowStarMap: '^3.0.0' },
     slots: ['page', 'sidebar.entry', 'settings.section', 'gallery.view']
   }),
