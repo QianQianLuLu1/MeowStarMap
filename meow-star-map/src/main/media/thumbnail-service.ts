@@ -30,6 +30,7 @@ const MAX_CONCURRENT_GENERATIONS = 4
  */
 export class ThumbnailService {
   private locks = new Map<string, Promise<string>>()
+  private targetLocks = new Map<string, Promise<string>>()
   private hashCache = new Map<string, { hash: string; mtime: number; size: number }>()
   private activeGenerations = 0
   private waiters: Array<() => void> = []
@@ -43,10 +44,24 @@ export class ThumbnailService {
     const key = `${quality}:${filePath}`
     const existing = this.locks.get(key)
     if (existing) return existing
-    const task = this.withGenerationSlot(() => this.generate(filePath, quality)).finally(() =>
-      this.locks.delete(key)
-    )
+    const task = this.generateCoalesced(filePath, quality).finally(() => this.locks.delete(key))
     this.locks.set(key, task)
+    return task
+  }
+
+  /** 同一内容 hash 的缓存目标合并生成：重复图片/多路径引用不会同时解码 */
+  private async generateCoalesced(
+    filePath: string,
+    quality: ThumbnailQuality
+  ): Promise<string> {
+    const hash = await this.contentHash(filePath)
+    const targetKey = `${quality}:${hash}`
+    const existing = this.targetLocks.get(targetKey)
+    if (existing) return existing
+    const task = this.withGenerationSlot(() => this.generate(filePath, quality, hash)).finally(
+      () => this.targetLocks.delete(targetKey)
+    )
+    this.targetLocks.set(targetKey, task)
     return task
   }
 
@@ -82,8 +97,11 @@ export class ThumbnailService {
     }
   }
 
-  private async generate(filePath: string, quality: ThumbnailQuality): Promise<string> {
-    const hash = await this.contentHash(filePath)
+  private async generate(
+    filePath: string,
+    quality: ThumbnailQuality,
+    hash: string
+  ): Promise<string> {
     const spec = QUALITY_SPECS[quality]
     const target = path.join(this.cacheDir, `${hash}${spec.suffix}.jpg`)
     if (await exists(target)) return target
@@ -97,14 +115,23 @@ export class ThumbnailService {
     }
 
     await fsp.mkdir(this.cacheDir, { recursive: true })
-    const temp = `${target}.${process.pid}.${Date.now()}.tmp`
+    const temp = `${target}.${process.pid}.${crypto.randomUUID()}.tmp`
     try {
       await sharp(filePath)
         .rotate()
         .resize(spec.maxEdge, spec.maxEdge, { fit: 'inside', withoutEnlargement: true })
         .jpeg({ quality: spec.quality })
         .toFile(temp)
-      await fsp.rename(temp, target)
+      try {
+        await fsp.rename(temp, target)
+      } catch (error) {
+        // 另一路已经生成同名缓存：直接复用，不把正常竞争当失败
+        if (await exists(target)) {
+          await fsp.rm(temp, { force: true }).catch(() => {})
+          return target
+        }
+        throw error
+      }
       return target
     } catch (error) {
       await fsp.rm(temp, { force: true }).catch(() => {})
