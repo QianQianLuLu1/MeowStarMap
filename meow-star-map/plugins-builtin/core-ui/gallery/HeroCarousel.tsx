@@ -103,9 +103,10 @@ export function HeroCarousel({ files, scrollRef }: {
   }, [files])
 
   const reduced = useReducedMotion()
-  const [index, setIndex] = useState(0)
-  const [prevIndex, setPrevIndex] = useState(0)
-  const lastIndexRef = useRef(0)
+  const [{ current: index, prev: prevIndex }, setSlide] = useState({ current: 0, prev: 0 })
+  const goTo = useCallback((next: number): void => {
+    setSlide((prev) => (prev.current === next ? prev : { current: next, prev: prev.current }))
+  }, [])
   const tonesRef = useRef<Record<ToneKey, 'light' | 'dark'>>({
     top: 'light',
     bar: 'light',
@@ -169,23 +170,18 @@ export function HeroCarousel({ files, scrollRef }: {
   }, [scrollRef, applyTones])
 
   useEffect(() => {
-    setIndex(0)
-    setPrevIndex(0)
-    lastIndexRef.current = 0
+    setSlide({ current: 0, prev: 0 })
   }, [slides.length])
-
-  // 交叉淡出只保留「当前 + 上一张」，其余卸载，避免整屏原图同时解码
-  useEffect(() => {
-    setPrevIndex(lastIndexRef.current)
-    lastIndexRef.current = index
-  }, [index])
 
   useEffect(() => {
     if (reduced || slides.length < 2) return
-    const timer = window.setInterval(
-      () => setIndex((current) => (current + 1) % slides.length),
-      SLIDE_INTERVAL_MS
-    )
+    const timer = window.setInterval(() => {
+      // 离开项与当前项同一帧更新，离开图至少保留到完全推出窗外
+      setSlide((prev) => ({
+        current: (prev.current + 1) % slides.length,
+        prev: prev.current
+      }))
+    }, SLIDE_INTERVAL_MS)
     return () => window.clearInterval(timer)
   }, [reduced, slides.length])
 
@@ -275,7 +271,7 @@ export function HeroCarousel({ files, scrollRef }: {
                 key={slide.key}
                 type="button"
                 title={`第 ${position + 1} 张`}
-                onClick={() => setIndex(position)}
+                onClick={() => goTo(position)}
                 className="flex h-6 items-center px-1"
               >
                 <span
