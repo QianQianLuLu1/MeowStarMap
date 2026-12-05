@@ -23,7 +23,7 @@ export const plugin: RendererPlugin = {
     version: '3.0.0',
     kind: 'core-ui',
     type: 'renderer',
-    description: '内置默认界面：图库核心 UI（保底插件，不可禁用）',
+    description: '内置默认界面：图库默认 UI（内置插件，不可禁用）',
     engines: { meowStarMap: '^3.0.0' },
     slots: ['page', 'settings.section', 'gallery.view']
   }),

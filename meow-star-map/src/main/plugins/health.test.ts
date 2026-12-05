@@ -40,6 +40,22 @@ describe('HealthMonitor', () => {
     expect(onDecision).not.toHaveBeenCalled()
   })
 
+  it('心跳先于 expect 时，后续 expect 不再计时', async () => {
+    const onTimeout = vi.fn(async (): Promise<HealthDecision> => 'plugin-abnormal')
+    const monitor = new HealthMonitor({
+      uiReadyTimeoutMs: 1000,
+      onTimeout,
+      onDecision: vi.fn()
+    })
+
+    monitor.markReady(target.name)
+    monitor.expect(target)
+    expect(monitor.isWaiting(target.name)).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(onTimeout).not.toHaveBeenCalled()
+  })
+
   it('重复 expect 不重复计时', async () => {
     const onTimeout = vi.fn(async (): Promise<HealthDecision> => 'plugin-healthy')
     const onDecision = vi.fn()

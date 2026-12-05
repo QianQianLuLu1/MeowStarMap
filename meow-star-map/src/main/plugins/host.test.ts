@@ -69,9 +69,9 @@ describe('PluginHost', () => {
     expect(rebuilt.get(EXT)?.enabled).toBe(false)
   })
 
-  it('核心 UI 插件不可禁用', () => {
+  it('默认 UI 插件不可禁用', () => {
     const { host } = createHost()
-    expect(() => host.setEnabled(CORE, false)).toThrow('核心 UI 插件不可禁用')
+    expect(() => host.setEnabled(CORE, false)).toThrow('默认 UI 插件不可禁用')
     expect(host.get(CORE)?.enabled).toBe(true)
   })
 

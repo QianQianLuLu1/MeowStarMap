@@ -26,11 +26,13 @@ export interface HealthMonitorOptions {
  */
 export class HealthMonitor {
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>()
+  /** 已上报就绪的插件；晚于心跳的 expect 不得再开始计时（did-finish-load 与激活完成的竞态） */
+  private readonly ready = new Set<string>()
 
   constructor(private readonly options: HealthMonitorOptions) {}
 
   expect(target: HealthTarget): void {
-    if (this.timers.has(target.name)) return
+    if (this.ready.has(target.name) || this.timers.has(target.name)) return
     const timer = setTimeout(() => {
       this.timers.delete(target.name)
       void this.handleTimeout(target)
@@ -39,6 +41,7 @@ export class HealthMonitor {
   }
 
   markReady(name: string): void {
+    this.ready.add(name)
     const timer = this.timers.get(name)
     if (timer) clearTimeout(timer)
     this.timers.delete(name)
@@ -51,6 +54,7 @@ export class HealthMonitor {
   dispose(): void {
     for (const timer of this.timers.values()) clearTimeout(timer)
     this.timers.clear()
+    this.ready.clear()
   }
 
   private async handleTimeout(target: HealthTarget): Promise<void> {

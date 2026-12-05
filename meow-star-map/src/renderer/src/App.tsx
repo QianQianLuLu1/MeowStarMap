@@ -699,7 +699,7 @@ export default function App() {
                   </PluginErrorBoundary>
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center gap-4 text-ink-2">
-                    <p>没有可用的界面页面：核心 UI 插件未提供页面</p>
+                    <p>没有可用的界面页面：默认 UI 插件未提供页面</p>
                     <button
                       type="button"
                       className="rounded bg-accent px-4 py-2 text-sm text-white hover:opacity-90"

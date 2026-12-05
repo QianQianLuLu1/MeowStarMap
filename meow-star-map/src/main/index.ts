@@ -278,7 +278,7 @@ app.whenReady().then(async () => {
     {
       appVersion: app.getVersion(),
       onCoreUiRollback: (reason) => {
-        logger.warn('plugins', '核心 UI 已回滚', { reason })
+        logger.warn('plugins', '默认 UI 已回滚', { reason })
         if (mainWindow && !mainWindow.isDestroyed()) mainWindow.reload()
       }
     },

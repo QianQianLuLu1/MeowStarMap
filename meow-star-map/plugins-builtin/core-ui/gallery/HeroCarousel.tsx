@@ -83,15 +83,41 @@ function useReducedMotion(): boolean {
   return reduced
 }
 
+/** 先铺缩略图，再在 4K 原图解码完成后淡入，避免首帧空白与卡顿 */
+function HeroImage({ src, preview, kenBurns }: {
+  src: string
+  preview: string
+  kenBurns: boolean
+}) {
+  const [loaded, setLoaded] = useState(false)
+  return (
+    <>
+      <img
+        src={preview}
+        alt=""
+        aria-hidden="true"
+        className="msm-hero-slide absolute inset-0 h-full w-full object-cover"
+      />
+      <img
+        src={src}
+        alt=""
+        decoding="async"
+        onLoad={() => setLoaded(true)}
+        className={`msm-hero-slide absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${
+          loaded ? 'opacity-100' : 'opacity-0'
+        } ${kenBurns ? 'msm-kenburns' : ''}`}
+      />
+    </>
+  )
+}
+
 export function HeroCarousel({ files, scrollRef }: {
   files: MediaFileDto[]
   scrollRef: RefObject<HTMLDivElement | null>
 }) {
   const slides = useMemo<Slide[]>(() => {
     const available = files.filter((file) => !file.isMissing)
-    // 优先高清静图：视频海报只有 512px，铺满首屏会明显发糊
-    const images = available.filter((file) => file.fileType === 'image')
-    const usable = (images.length > 0 ? images : available)
+    const usable = available
       .slice()
       .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite))
       .slice(0, MAX_SLIDES)
@@ -237,12 +263,24 @@ export function HeroCarousel({ files, scrollRef }: {
                 active ? 'msm-hero-in z-[1] opacity-100' : 'z-0 opacity-0'
               }`}
             >
-              <img
-                src={slide.kind === 'video' ? slide.poster : slide.src}
-                alt=""
-                decoding="async"
-                className="msm-hero-slide msm-kenburns h-full w-full object-cover"
-              />
+              {slide.kind === 'video' && !reduced ? (
+                <video
+                  src={slide.src}
+                  poster={slide.poster}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  preload="auto"
+                  className="msm-hero-slide h-full w-full object-cover"
+                />
+              ) : (
+                <HeroImage
+                  src={slide.kind === 'video' ? slide.poster : slide.src}
+                  preview={slide.poster}
+                  kenBurns={slide.kind === 'image'}
+                />
+              )}
             </div>
           )
         })}

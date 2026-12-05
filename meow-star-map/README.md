@@ -18,7 +18,7 @@ main（主进程）                  preload                  renderer（Shell +
 - **插件宿主**：`src/main/plugins` — 内置清单、已注册第三方插件、启停状态持久化（`userData/plugins-state.json`，原子写）、健康 watchdog、超时弹窗定责。
 - **第三方插件（注册制）**：仅经客户端内安装、写入 `userData/plugins/registry.json` 的插件才会加载；不扫描插件目录，避免被随意投放文件注入。
 - **日志与埋点**：`src/main/logging` 提供统一日志器（`LogEntry { time, level, scope, event, message, data }`，控制台 + `userData/logs/main.log` JSON Lines，超限轮转）；`src/main/telemetry` 用观察者只订阅白名单日志事件（当前 `app.launch`）触发日活上报，上报走容量 8 的有界队列，端点由构建期 `MSM_TELEMETRY_URL` 注入。
-- **内置插件**：`plugins-builtin/core-ui`（默认 UI，保底不可禁用）、`plugins-builtin/example-extension`（示例扩展）。
+- **内置插件**：`plugins-builtin/core-ui`（默认 UI，内置不可禁用）、`plugins-builtin/example-extension`（示例扩展）。
 
 ## 插槽与插件规则
 
@@ -97,7 +97,7 @@ export function activate(ctx) {
 
 ## 界面与主题
 
-- 内置页面：首页 / 画廊（同一滚动面的两段：整屏轮播 + 瀑布流/网格/列表/时间线，搜索与来源/相册/分类/收藏/账号/场景/套装/评分筛选、详情评分/标签/备注/EXIF/文件操作）、分类管理（树形父子）、游戏档案（一级入口）、回收站（来源分区、恢复/彻底删除/清空）、关于、通用设置/导入/操作历史/诊断、外观与插件管理；侧边栏与页面均由插件贡献。
+- 内置页面：首页 / 画廊（同一滚动面的两段：整屏轮播（静图/视频/Live）+ 瀑布流/网格/列表/时间线，搜索与来源/相册/分类/收藏/账号/场景/套装/评分筛选、详情评分/标签/备注/EXIF/文件操作）、分类管理（树形父子）、游戏档案（一级入口）、回收站（来源分区、恢复/彻底删除/清空）、关于、通用设置/导入/操作历史/诊断、外观与插件管理；侧边栏与页面均由插件贡献。
 - 设置 → 导入：自动探测游戏安装根并把实际图片目录作为默认源常驻列表（可手动移除/恢复），登记引用式目录（文件不搬家，支持启停/移除/重新添加恢复），添加后立即扫描；图库工具栏保留扫描弹层（自动发现候选 + 增量/全量重扫）、只看收藏、分类筛选。
 - 主题基于 CSS 设计令牌：`src/renderer/src/theme/tokens.css` 定义全部变量，主题包在 `theme/themes/*.css` 中用 `html[data-theme='<id>']` 覆盖；组件只引用令牌，不写死颜色。
 - 主题注册表在 `src/shared/theme/registry.ts`，内置「日间 · 暖暖」（默认 `default`）与「夜间 · 暖暖」（`night`）两套；控制器 `theme-controller.ts` 负责持久化（`msm.ui.theme`）与切换。插件经 `ctx.registerTheme` 注册的主题自动进入「外观」列表，用户未显式选过主题时默认继承插件注册的第一套，卸载后回落日间。主题切换统一由宿主写 `html[data-theme]`，因此 UI 插件必须同时提供日间与夜间两套样式。
@@ -108,7 +108,7 @@ export function activate(ctx) {
 1. 主进程在渲染层加载完成后，为每个已启用的 renderer / hybrid 插件（渲染层部分）布置 20s watchdog
 2. 插件激活完成须发送 `health:ui-ready` 心跳
 3. 超时 → 主进程弹窗询问用户；30s 未确认默认按异常处理
-4. 判定落地：扩展插件 → 禁用并持久化原因；核心 UI 插件 → 回滚保底（第一批实现为整窗重载）
+4. 判定落地：扩展插件 → 禁用并持久化原因；默认 UI 插件 → 回滚默认 UI（第一批实现为整窗重载）
 
 ## 命令
 
