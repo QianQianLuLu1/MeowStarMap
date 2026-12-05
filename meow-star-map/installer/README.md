@@ -9,7 +9,7 @@
 - 首次安装 / 覆盖安装（升级）/ 修复 / 卸载；
 - 读取并复用已有安装（NSIS 旧版或自定义安装器安装的目录/卸载项）；
 - 安装信息清单 `install-manifest.json`（安装器用于版本探测；应用侧写入尚未接入，当前以卸载项注册表为准）；
-- 导入自签名根证书（`certutil -user -addstore -f`，失败仅告警）；
+- 内嵌自签名根证书，安装结束用 `certutil -user -addstore -f` 导入当前用户根证书库（外部 `root.cer` 可覆盖，失败仅告警）；
 - 快捷方式（桌面/开始菜单）、HKCU 卸载项、版本登记；
 - 兼容旧客户端更新契约：`--updated` / `--force-run` / `/S`（静默）/ `/D=<dir>`；载荷可由单文件内嵌、同级 `payload.zip` 或 `MEOW_INSTALLER_PAYLOAD` 提供；
 - 更新元数据 `latest.yml` 由主仓库 `scripts/generate-update-feed.ts` 生成（随安装包上传）。
@@ -104,7 +104,7 @@ npm run build        # tauri build --no-bundle（产出独立 exe，不内嵌 pa
 - [x] 替换文件前失败/取消不会修改安装目录；`swap_in` 失败会恢复旧目录
 - [x] 版本号回退 payload 清单（`payload.zip.json` 的 version）
 - [x] 进程互斥/结束旧应用（taskkill）
-- [x] 快捷方式 + HKCU 卸载项 + 证书导入（PS1 加 UTF-8 BOM + 预建目录，修复开始菜单 lnk 缺失）
+- [x] 快捷方式 + HKCU 卸载项 + 内嵌根证书导入（PS1 加 UTF-8 BOM + 预建目录，修复开始菜单 lnk 缺失）
 - [x] `/S`、`--silent`、`-s` 静默检测；静默模式自动安装并在完成后退出
 - [x] `/D=` / `--install-dir=` 目录覆盖参数
 - [x] `--uninstall` CLI：删除安装目录、桌面/开始菜单快捷方式与 HKCU 卸载项，退出码 0

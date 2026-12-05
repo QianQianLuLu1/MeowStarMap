@@ -239,6 +239,54 @@ fn embedded_payload_matches_manifest_and_cleans_temp_dir_on_drop() {
     fs::remove_dir_all(root).unwrap();
 }
 
+fn pe_prefix_with_certificate(certificate_offset: u32) -> Vec<u8> {
+    let mut bytes = vec![0u8; 0x200];
+    bytes[0..2].copy_from_slice(b"MZ");
+    bytes[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+    let pe = 0x80usize;
+    bytes[pe..pe + 4].copy_from_slice(b"PE\0\0");
+    bytes[pe + 20..pe + 22].copy_from_slice(&240u16.to_le_bytes());
+    let optional = pe + 24;
+    bytes[optional..optional + 2].copy_from_slice(&0x020bu16.to_le_bytes());
+    let security = optional + 112 + 32;
+    bytes[security..security + 4].copy_from_slice(&certificate_offset.to_le_bytes());
+    bytes[security + 4..security + 8].copy_from_slice(&4u32.to_le_bytes());
+    bytes
+}
+
+#[test]
+fn embedded_payload_reads_footer_before_certificate_table() {
+    let root = temp_dir("signed-payload");
+    let zip = b"zip";
+    let sha256 = format!("{:x}", Sha256::digest(zip));
+    let manifest =
+        format!(r#"{{"file":"payload.zip","format":"zip","size":3,"sha256":"{sha256}"}}"#);
+    let footer_offset = 0x200 + zip.len() + manifest.len();
+    let padding = 4usize;
+    let certificate_offset = footer_offset + 24 + padding;
+    let mut bytes = pe_prefix_with_certificate(certificate_offset as u32);
+    bytes.extend_from_slice(zip);
+    bytes.extend_from_slice(manifest.as_bytes());
+    let mut footer = [0u8; 24];
+    footer[..8].copy_from_slice(&(zip.len() as u64).to_le_bytes());
+    footer[8..16].copy_from_slice(&(manifest.len() as u64).to_le_bytes());
+    footer[16..].copy_from_slice(PAYLOAD_TRAILER_MAGIC);
+    bytes.extend_from_slice(&footer);
+    bytes.extend(std::iter::repeat_n(0u8, padding));
+    bytes.extend_from_slice(b"cert");
+    let exe = root.join("installer.exe");
+    fs::write(&exe, bytes).unwrap();
+
+    assert_eq!(payload_offset(&exe), Some(0x200));
+    let temp_root = root.join("temp");
+    fs::create_dir_all(&temp_root).unwrap();
+    let payload = extract_embedded_payload(&exe, &temp_root).unwrap();
+    let manifest_path = PathBuf::from(format!("{}.json", payload.path.display()));
+    let value = read_payload_manifest(&manifest_path).unwrap();
+    assert_eq!(validate_payload_manifest(&value, &payload.path), Ok(()));
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn embedded_payload_failure_cleans_temp_dir() {
     let root = temp_dir("embedded-payload-failure");
@@ -430,7 +478,7 @@ fn payload_footer_rejects_overflow_and_oversized_manifest() {
 
 #[test]
 fn payload_footer_returns_checked_zip_offset() {
-    assert_eq!(parse_payload_footer(100, 40, 20), Some(16));
+    assert_eq!(parse_payload_footer(100, 40, 20), Some(40));
 }
 
 #[test]
