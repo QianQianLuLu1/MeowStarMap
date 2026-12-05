@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   NETWORK_METHODS,
+  PLUGIN_BACKGROUND_MODES,
   pluginManifestSchema
 } from '../../plugin-kernel/manifest'
 
@@ -24,6 +25,25 @@ export const pluginInfoSchema = z.object({
 })
 
 export type PluginInfo = z.infer<typeof pluginInfoSchema>
+
+export const pluginListenPermissionSchema = z.enum(['approved', 'denied', 'unknown'])
+export type PluginListenPermission = z.infer<typeof pluginListenPermissionSchema>
+
+export const pluginBackgroundStateSchema = z.object({
+  mode: z.enum(PLUGIN_BACKGROUND_MODES).optional(),
+  running: z.boolean(),
+  listenDeclared: z.boolean(),
+  listenPermission: pluginListenPermissionSchema,
+  listening: z
+    .object({
+      port: z.number().int().positive(),
+      addresses: z.array(z.string()),
+      fingerprintSha256: z.string()
+    })
+    .nullable()
+})
+
+export type PluginBackgroundState = z.infer<typeof pluginBackgroundStateSchema>
 
 const setEnabledInput = z.object({
   name: z.string().min(1).max(128),
@@ -165,6 +185,16 @@ export const pluginsChannels = {
   'plugins:network-save-endpoint': {
     input: networkUrlInput,
     output: networkStateSchema
+  },
+  /** hybrid 后台进程与局域网监听状态 */
+  'plugins:background-state': {
+    input: pluginNameInput,
+    output: pluginBackgroundStateSchema
+  },
+  /** 清除监听授权并重启后台插件，使下次监听重新征求用户同意 */
+  'plugins:listen-reset': {
+    input: pluginNameInput,
+    output: z.object({ ok: z.literal(true) })
   },
   /** 插件命名空间存储（JSON 值，按插件限额，卸载清理） */
   'plugins:storage-get': {

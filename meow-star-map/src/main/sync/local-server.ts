@@ -1,0 +1,305 @@
+import fs from 'node:fs'
+import https from 'node:https'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { Duplex } from 'node:stream'
+import { WebSocket, WebSocketServer } from 'ws'
+import type {
+  BackgroundHttpResponse,
+  HostToRuntimeMessage
+} from '../plugins/background/protocol'
+import type { TlsIdentityService } from './tls-identity'
+
+const DEFAULT_PORT = 27124
+const PORT_RETRIES = 10
+const MAX_REQUEST_BODY = 1024 * 1024
+const REQUEST_TIMEOUT_MS = 30_000
+
+interface PendingRequest {
+  response: ServerResponse
+  method: string
+  range: string | undefined
+  timer: NodeJS.Timeout
+}
+
+interface LocalServerOptions {
+  plugin: string
+  tls: TlsIdentityService
+  isMediaPath(filePath: string): boolean
+  sendToPlugin(message: HostToRuntimeMessage): void
+  log(message: string): void
+}
+
+/** 宿主托管的局域网 HTTPS/WS 服务：插件只处理协议，TLS/媒体流/连接由宿主负责 */
+export class LocalSyncServer {
+  private server: https.Server | null = null
+  private wss: WebSocketServer | null = null
+  private pending = new Map<number, PendingRequest>()
+  private sockets = new Map<number, WebSocket>()
+  private nextRequestId = 0
+  private nextConnectionId = 0
+  private port = 0
+
+  constructor(private readonly options: LocalServerOptions) {}
+
+  get listenPort(): number {
+    return this.port
+  }
+
+  async start(requestedPort?: number): Promise<number> {
+    if (this.server) return this.port
+    const identity = this.options.tls.getOrCreate()
+    const server = https.createServer(
+      { key: identity.keyPem, cert: identity.certificatePem },
+      (req, res) => this.onRequest(req, res)
+    )
+    const wss = new WebSocketServer({ noServer: true })
+    server.on('upgrade', (req, socket, head) => this.onUpgrade(req, socket, head))
+    this.server = server
+    this.wss = wss
+
+    const first = requestedPort ?? DEFAULT_PORT
+    for (let offset = 0; offset < PORT_RETRIES; offset++) {
+      const port = first + offset
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const onError = (error: NodeJS.ErrnoException): void => {
+            server.off('listening', onListening)
+            reject(error)
+          }
+          const onListening = (): void => {
+            server.off('error', onError)
+            resolve()
+          }
+          server.once('error', onError)
+          server.once('listening', onListening)
+          server.listen(port, '0.0.0.0')
+        })
+        const address = server.address()
+        this.port = typeof address === 'object' && address ? address.port : port
+        this.options.log(`[sync-server] listening ${this.port}`)
+        return this.port
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') {
+          await this.close()
+          throw error
+        }
+      }
+    }
+    await this.close()
+    throw new Error('没有可用端口')
+  }
+
+  handleResponse(id: number, response: BackgroundHttpResponse): void {
+    const pending = this.pending.get(id)
+    if (!pending) return
+    clearTimeout(pending.timer)
+    this.pending.delete(id)
+    const res = pending.response
+    const headers = sanitizeHeaders(response.headers)
+    for (const [name, value] of Object.entries(headers)) res.setHeader(name, value)
+
+    if (response.file) {
+      if (!this.options.isMediaPath(response.file)) {
+        res.statusCode = 403
+        res.end('forbidden')
+        return
+      }
+      this.sendFile(res, response, pending)
+      return
+    }
+
+    const body = response.body
+      ? Buffer.from(response.body, response.bodyEncoding === 'base64' ? 'base64' : 'utf8')
+      : Buffer.alloc(0)
+    res.statusCode = response.status ?? 200
+    res.setHeader('content-length', String(body.length))
+    if (pending.method === 'HEAD') res.end()
+    else res.end(body)
+  }
+
+  wsSend(connectionId: number, data: string): void {
+    const socket = this.sockets.get(connectionId)
+    if (socket && socket.readyState === WebSocket.OPEN) socket.send(data)
+  }
+
+  wsClose(connectionId: number): void {
+    this.sockets.get(connectionId)?.close()
+    this.sockets.delete(connectionId)
+  }
+
+  async close(): Promise<void> {
+    for (const pending of this.pending.values()) {
+      clearTimeout(pending.timer)
+      pending.response.destroy()
+    }
+    this.pending.clear()
+    for (const socket of this.sockets.values()) socket.terminate()
+    this.sockets.clear()
+    this.wss?.close()
+    this.wss = null
+    const server = this.server
+    this.server = null
+    if (server) await new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+
+  private onRequest(req: IncomingMessage, res: ServerResponse): void {
+    const chunks: Buffer[] = []
+    let size = 0
+    let aborted = false
+    req.on('data', (chunk: Buffer) => {
+      size += chunk.length
+      if (size > MAX_REQUEST_BODY) {
+        aborted = true
+        res.statusCode = 413
+        res.end('payload too large')
+        req.destroy()
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on('end', () => {
+      if (aborted) return
+      const id = ++this.nextRequestId
+      const timer = setTimeout(() => {
+        const pending = this.pending.get(id)
+        if (!pending) return
+        this.pending.delete(id)
+        pending.response.statusCode = 504
+        pending.response.end('gateway timeout')
+      }, REQUEST_TIMEOUT_MS)
+      this.pending.set(id, {
+        response: res,
+        method: req.method ?? 'GET',
+        range: headerValue(req.headers.range),
+        timer
+      })
+      this.options.sendToPlugin({
+        type: 'http-request',
+        id,
+        plugin: this.options.plugin,
+        request: {
+          method: req.method ?? 'GET',
+          url: req.url ?? '/',
+          headers: normalizeHeaders(req.headers),
+          bodyBase64: Buffer.concat(chunks).toString('base64'),
+          remoteAddress: req.socket.remoteAddress ?? null
+        }
+      })
+    })
+    req.on('error', () => res.destroy())
+  }
+
+  private sendFile(res: ServerResponse, response: BackgroundHttpResponse, pending: PendingRequest): void {
+    let stat: fs.Stats
+    try {
+      stat = fs.statSync(response.file!)
+    } catch {
+      res.statusCode = 404
+      res.end('not found')
+      return
+    }
+    if (!stat.isFile()) {
+      res.statusCode = 404
+      res.end('not found')
+      return
+    }
+    const range = parseRange(pending.range, stat.size)
+    if (range === 'invalid') {
+      res.statusCode = 416
+      res.setHeader('content-range', `bytes */${stat.size}`)
+      res.end()
+      return
+    }
+    res.setHeader('accept-ranges', 'bytes')
+    res.setHeader('content-type', response.headers?.['content-type'] ?? 'application/octet-stream')
+    if (range) {
+      const { start, end } = range
+      res.statusCode = 206
+      res.setHeader('content-range', `bytes ${start}-${end}/${stat.size}`)
+      res.setHeader('content-length', String(end - start + 1))
+      if (pending.method === 'HEAD') {
+        res.end()
+        return
+      }
+      fs.createReadStream(response.file!, { start, end }).pipe(res)
+      return
+    }
+    res.statusCode = response.status ?? 200
+    res.setHeader('content-length', String(stat.size))
+    if (pending.method === 'HEAD') res.end()
+    else fs.createReadStream(response.file!).pipe(res)
+  }
+
+  private onUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
+    this.wss?.handleUpgrade(req, socket, head, (ws) => {
+      const connectionId = ++this.nextConnectionId
+      this.sockets.set(connectionId, ws)
+      this.options.sendToPlugin({
+        type: 'ws-open',
+        connectionId,
+        plugin: this.options.plugin,
+        url: req.url ?? '/',
+        headers: normalizeHeaders(req.headers)
+      })
+      ws.on('message', (data) => {
+        this.options.sendToPlugin({
+          type: 'ws-message',
+          connectionId,
+          data: data.toString()
+        })
+      })
+      ws.on('close', () => {
+        this.sockets.delete(connectionId)
+        this.options.sendToPlugin({ type: 'ws-close', connectionId })
+      })
+    })
+  }
+}
+
+function normalizeHeaders(headers: IncomingMessage['headers']): Record<string, string> {
+  const result: Record<string, string> = {}
+  for (const [name, value] of Object.entries(headers)) {
+    if (value !== undefined) result[name] = Array.isArray(value) ? value.join(', ') : value
+  }
+  return result
+}
+
+function headerValue(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value
+}
+
+function sanitizeHeaders(headers: Record<string, string> | undefined): Record<string, string> {
+  const result: Record<string, string> = {}
+  for (const [name, value] of Object.entries(headers ?? {})) {
+    const lower = name.toLowerCase()
+    if (lower === 'content-length' || lower === 'transfer-encoding' || lower === 'connection') continue
+    result[name] = value
+  }
+  return result
+}
+
+function parseRange(
+  header: string | undefined,
+  size: number
+): { start: number; end: number } | null | 'invalid' {
+  if (!header) return null
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim())
+  if (!match) return 'invalid'
+  const [, rawStart, rawEnd] = match
+  let start: number
+  let end: number
+  if (rawStart === '') {
+    const suffix = Number(rawEnd)
+    if (!Number.isFinite(suffix) || suffix <= 0) return 'invalid'
+    start = Math.max(0, size - suffix)
+    end = size - 1
+  } else {
+    start = Number(rawStart)
+    end = rawEnd === '' ? size - 1 : Number(rawEnd)
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= size) {
+      return 'invalid'
+    }
+    end = Math.min(end, size - 1)
+  }
+  return { start, end }
+}

@@ -24,7 +24,9 @@
 
 - 核心七能力（扫描 / 浏览 / 导入 / 删除 / 收藏 / 回收站 / 分类）留在内核并提供插槽；UI 由插件接管——内置一个默认 UI 插件包办核心界面（保底、不可卸载、可回滚），其余功能以扩展插件接入，支持运行时启停。
 - hybrid 插件：manifest `type: "hybrid"` + `background` 入口；宿主按 `job/scheduled/service` 三类共享 utilityProcess 加载后台代码，进程生命周期、崩溃重启与存储 RPC 归宿主，插件只提供 `activate/deactivate`。
-- 分享、备份/同步、共鸣不进入宿主核心：3.0 以扩展插件实现；网络、`net.request` 权限校验、宿主托管密钥、插件存储、设置分区、媒体动作、宿主浮层与 hybrid 后台运行时已提供；仍需补目录/文件能力、长任务、入站监听/TLS/媒体流与 LAN/托盘能力，核心只提供通道与插槽。
+- 局域网 TLS 身份：宿主在 `{userData}/sync/` 生成并持久化自签证书/私钥（损坏自动重建），通过后台 RPC 只暴露证书 PEM 与 SHA-256 指纹；私钥不出宿主。
+- 局域网监听：宿主托管 HTTPS + WebSocket（默认 27124，占用 +1 重试），插件经 `ctx.net.serve()` 处理请求/WS，并拿到局域网 IPv4 列表；插件须声明 `net.listen` 权限，首次监听弹窗授权（按插件版本持久化）。Windows 打包环境可在同一授权窗内经 UAC 添加防火墙放行规则（专用/私有网络）。媒体文件只允许已入库路径，宿主负责 Range/206；同一时间一个插件占用监听。存在启用的 `service` 类 hybrid 插件时宿主显示托盘，关闭窗口仅隐藏，托盘菜单可显示主窗口或退出。
+- 分享、备份/同步、共鸣不进入宿主核心：3.0 以扩展插件实现；网络、`net.request`/`net.listen`/`library.read` 权限校验、宿主托管密钥、插件存储、设置分区、媒体动作、宿主浮层、hybrid 后台运行时、TLS 身份、入站 HTTPS/WS、媒体流与只读媒体库 `ctx.library` 已提供；仍需补文件写入、长任务与任务调度，核心只提供通道与插槽。
 - 工具型插件不占菜单：`media.actions` 提供上下文入口，`ui.openOverlay` 显示自带 UI，`settings.section` 把设置挂到设置页，`storage` 持久化参数；卸载统一清理。
 - 插件网络统一走主进程 `net:request`：固定域名安装时授权，用户端点配置时探测保存；仅 https、公网 IP、DNS 固定解析、无重定向、限额与审计；密钥 safeStorage 只写不读。插件卸载同时清理网络授权与密钥。
 - 插件健康监测：加载超时 → ErrorBoundary → 就绪心跳 watchdog → 异常弹窗（超时默认异常）→ 核心 UI 回滚保底 / 扩展插件禁用。
@@ -150,7 +152,7 @@ npm run build:payload # 只生成安装器载荷
 - 动效与透明度跟随系统设置（`prefers-reduced-motion`、`prefers-reduced-transparency` 自动降级），首屏素材为用户自有游戏截图，随包内置（`plugins-builtin/core-ui/assets/hero/`）。
 - 主题令牌：`src/renderer/src/theme/tokens.css` 定义全部设计变量（颜色/圆角/阴影/间距/语义色），`tailwind.config.js` 将常用项映射到令牌；主题覆盖文件放 `src/renderer/src/theme/themes/*.css`，以 `html[data-theme="<id>"]` 选择器生效。内置两套：「日间 · 暖暖」（默认，画布为无限暖暖柔紫 `#f3eef8`）与「夜间 · 暖暖」（深紫夜色，壳层玻璃同步转深）。画布底纹是一幅自绘手写签名水印（`--canvas-signature`，日/夜各一版），铺在左下角、被浮起的玻璃菜单压住，用来凸显菜单材质。
 - 主题注册表与控制器在 `src/shared/theme`（`registry.ts` / `theme-controller.ts`）：`initTheme` 在渲染前应用 `data-theme`，切换写入 localStorage（`msm.ui.theme`）。主题插件通过 `ctx.registerTheme` 注册，注册后自动出现在「外观」的切换列表里；**用户从未显式选过主题时，启动后默认继承插件注册的第一套主题**（`adoptPluginTheme`，卸载插件后回落内置日间）。UI 插件必须同时适配日间与夜间（见 `docs/PLUGIN-DEVELOPMENT.md` 的主题适配约定）。
-- 内置页面（`meow-star-map.core-ui` 插件贡献）：图库（首屏轮播 + 搜索 + 来源/相册/分类/收藏/账号/场景/套装/最低评分筛选 + 详情浮层）、分类管理（树形父子）、游戏档案（一级入口）、回收站、关于、通用设置/导入/操作历史/诊断、外观与插件管理。
+- 内置页面（`meow-star-map.core-ui` 插件贡献）：图库（首屏轮播 + 搜索 + 来源/相册/分类/收藏/账号/场景/套装/最低评分筛选 + 详情浮层）、分类管理（树形父子）、游戏档案（一级入口）、局域网（一级入口：后台插件监听状态、地址/端口、证书指纹、重新授权）、回收站、关于、通用设置/导入/操作历史/诊断、外观与插件管理。
 - 图库视图：瀑布流 `waterfall`（默认）、网格 `grid`、列表 `list`、时间线 `timeline`（按自然日分组）；插件仍可注册更多 `gallery.view`。
 - 详情浮层：评分、标签、备注、分类、收藏/删除、EXIF/尺寸、在文件夹中显示、重命名、导出、幻灯片（空格开关，3 秒切换）。
 

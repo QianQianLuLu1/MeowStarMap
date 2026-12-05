@@ -3,7 +3,10 @@ import path from 'node:path'
 import { app, ipcMain, shell } from 'electron'
 import { z } from 'zod'
 import { channels, isKnownChannel, type ChannelName } from '../shared/contracts/index'
-import type { PluginInstallResult } from '../shared/contracts/domains/plugins'
+import type {
+  PluginBackgroundState,
+  PluginInstallResult
+} from '../shared/contracts/domains/plugins'
 import {
   DEFAULT_APP_SETTINGS,
   settingsKey,
@@ -100,6 +103,12 @@ export interface IpcDeps {
   updater: Updater
   /** 自绘标题栏的窗口控制 */
   windowControl: WindowControlServices
+  /** 插件启用状态变化后刷新宿主侧联动（如托盘驻留） */
+  onPluginsChanged: () => void
+  /** hybrid 后台进程与局域网监听状态（插件管理页展示） */
+  backgroundState: (name: string) => PluginBackgroundState
+  /** 清除监听授权并重启后台插件，使下次监听重新征求同意 */
+  resetListenApproval: (name: string) => void
 }
 
 function normalizeRootPath(value: string): string {
@@ -126,7 +135,17 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
       const { name, enabled } = input as ParsedInput<'plugins:set-enabled'>
       const info = deps.host.setEnabled(name, enabled)
       deps.background.setEnabled(name, info.enabled)
+      deps.onPluginsChanged()
       return info
+    }
+    case 'plugins:background-state': {
+      const { name } = input as ParsedInput<'plugins:background-state'>
+      return deps.backgroundState(name)
+    }
+    case 'plugins:listen-reset': {
+      const { name } = input as ParsedInput<'plugins:listen-reset'>
+      deps.resetListenApproval(name)
+      return { ok: true as const }
     }
     case 'plugins:install':
       return deps.plugins.install()

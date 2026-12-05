@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
-import { app, BrowserWindow, crashReporter, dialog, shell } from 'electron'
+import { app, BrowserWindow, crashReporter, dialog, Menu, shell, Tray } from 'electron'
 import { CONTRACT_EVENT } from '../shared/contracts/events'
 import { DatabaseManager, resolveDatabasePath } from './database/connection'
 import { runLegacyImportOnStartup } from './database/legacy-import-runner'
@@ -22,11 +22,13 @@ import { BUILTIN_PLUGINS } from './plugins/builtin'
 import { createDialogTimeoutResolver } from './plugins/dialogs'
 import { ExternalPluginStore } from './plugins/external-store'
 import { HealthMonitor, type HealthDecision, type HealthTarget } from './plugins/health'
+import { PluginLibraryService } from './plugins/background/library-service'
 import { PluginBackgroundManager } from './plugins/background/manager'
 import { PluginHost } from './plugins/host'
 import { installFromZip, readPluginEntry, uninstallPlugin } from './plugins/installer'
 import { PluginNetworkService } from './plugins/network'
 import { NetworkApprovalStore } from './plugins/network-store'
+import { ListenApprovalStore } from './plugins/listen-store'
 import { PluginStorageStore } from './plugins/plugin-storage'
 import { PluginStateStore } from './plugins/registry-store'
 import { PluginSecretStore } from './plugins/secrets'
@@ -36,6 +38,9 @@ import { APP_LAUNCH_EVENT, observeTelemetry } from './telemetry/observer'
 import { resolveTelemetryEndpoint } from './telemetry/endpoint'
 import { createAppLogger } from './logging/logger'
 import { UpdateSourceRegistry } from './update/update-sources'
+import { addFirewallRule, getFirewallStatus } from './sync/firewall'
+import { listLanAddresses } from './sync/lan-addresses'
+import { TlsIdentityService } from './sync/tls-identity'
 import { Updater } from './update/updater'
 
 const SMOKE = process.env.MSM_SMOKE === '1'
@@ -74,6 +79,9 @@ crashReporter.start({ productName: '喵星图', companyName: 'QianLu', uploadToS
 
 let mainWindow: BrowserWindow | null = null
 let telemetryReporter: TelemetryReporter | null = null
+let quitting = false
+let serviceTray: Tray | null = null
+let backgroundServiceActive: () => boolean = () => false
 
 function log(message: string): void {
   logger.info('ipc', message)
@@ -121,6 +129,11 @@ function createWindow(): BrowserWindow {
   })
   win.on('unmaximize', () => {
     win.webContents.send(CONTRACT_EVENT, 'window:state', { maximized: false })
+  })
+  win.on('close', (event) => {
+    if (quitting || !backgroundServiceActive()) return
+    event.preventDefault()
+    win.hide()
   })
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null
@@ -239,10 +252,13 @@ app.whenReady().then(async () => {
 
   let shuttingDown = false
   app.on('before-quit', (event) => {
+    quitting = true
     if (shuttingDown) return
     shuttingDown = true
     event.preventDefault()
     void (async () => {
+      serviceTray?.destroy()
+      serviceTray = null
       // 退出前给上报队列一个排空窗口（best-effort，失败也继续退出）
       await telemetryReporter?.whenIdle().catch(() => {})
       background.dispose()
@@ -272,12 +288,69 @@ app.whenReady().then(async () => {
   const pluginStorage = new PluginStorageStore(
     path.join(app.getPath('userData'), 'plugins', 'storage.json')
   )
+  const tlsIdentity = new TlsIdentityService(path.join(app.getPath('userData'), 'sync'), (message) =>
+    logger.info('sync', message)
+  )
+  const listenApprovals = new ListenApprovalStore(
+    path.join(app.getPath('userData'), 'plugins', 'listen-approvals.json')
+  )
+  const isMediaPathStmt = database.db.prepare<{ ok: number }>(
+    'SELECT 1 AS ok FROM media_files WHERE file_path = ? LIMIT 1'
+  )
   const background = new PluginBackgroundManager({
     workerPath: path.join(__dirname, 'plugin-runtime-host.js'),
     storage: pluginStorage,
+    tls: tlsIdentity,
+    library: new PluginLibraryService(database.db),
+    isMediaPath: (filePath) => Boolean(isMediaPathStmt.get(filePath)),
     getManifest: (name) => externalStore.get(name),
     resolveEntry: (name, entry) =>
       path.join(externalStore.pluginDir(name), ...entry.split('/')),
+    approveListen: async (name, version) => {
+      const status = listenApprovals.status(name, version)
+      if (status !== 'unknown') return status === 'approved'
+      if (SMOKE) {
+        listenApprovals.set(name, version, false)
+        return false
+      }
+      const addresses = listLanAddresses().map((item) => item.address)
+      const firewall = await getFirewallStatus()
+      const canAddRule = process.platform === 'win32' && app.isPackaged && firewall === 'missing'
+      const buttons = canAddRule ? ['允许并添加防火墙规则', '仅允许', '拒绝'] : ['允许', '拒绝']
+      const cancelId = buttons.length - 1
+      const firewallLine =
+        firewall === 'present'
+          ? '\nWindows 防火墙：已有放行规则'
+          : firewall === 'missing'
+            ? '\nWindows 防火墙：未找到放行规则'
+            : ''
+      const options = {
+        type: 'question' as const,
+        title: '插件网络监听',
+        message: `插件 ${name} 请求在局域网开启监听服务`,
+        detail: `允许后，同一局域网内的设备可以访问该插件提供的服务。\n请核对插件展示的证书指纹后再与设备配对。${firewallLine}\n\n当前局域网地址：${
+          addresses.length > 0 ? addresses.join('、') : '未检测到'
+        }`,
+        buttons,
+        defaultId: 1,
+        cancelId
+      }
+      const { response } =
+        mainWindow && !mainWindow.isDestroyed()
+          ? await dialog.showMessageBox(mainWindow, options)
+          : await dialog.showMessageBox(options)
+      const approved = response !== cancelId
+      if (approved && canAddRule && response === 0) {
+        const added = await addFirewallRule(process.execPath)
+        logger.info('sync', added ? '已添加 Windows 防火墙规则' : '添加 Windows 防火墙规则失败')
+      }
+      listenApprovals.set(name, version, approved)
+      logger.info('plugins', approved ? '已授权局域网监听' : '已拒绝局域网监听', {
+        name,
+        version
+      })
+      return approved
+    },
     log: (message) => logger.info('plugins', message)
   })
 
@@ -299,6 +372,55 @@ app.whenReady().then(async () => {
     const manifest = externalStore.get(info.name)
     if (manifest) background.start(manifest)
   }
+
+  const hasServiceBackground = (): boolean =>
+    host.list().some((info) => {
+      if (!info.enabled || info.type !== 'hybrid') return false
+      return externalStore.get(info.name)?.background?.mode === 'service'
+    })
+  const showMainWindow = (): void => {
+    if (!mainWindow) mainWindow = createWindow()
+    if (mainWindow.isMinimized()) mainWindow.restore()
+    mainWindow.show()
+    mainWindow.focus()
+  }
+  const refreshServiceTray = (): void => {
+    if (!hasServiceBackground()) {
+      serviceTray?.destroy()
+      serviceTray = null
+      if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) mainWindow.show()
+      return
+    }
+    if (serviceTray) return
+    const icon = resolveWindowIcon()
+    if (!icon) {
+      logger.warn('app', '后台服务运行中，但未找到托盘图标')
+      return
+    }
+    try {
+      serviceTray = new Tray(icon)
+      serviceTray.setToolTip('喵星图 · 局域网服务运行中')
+      serviceTray.setContextMenu(
+        Menu.buildFromTemplate([
+          { label: '显示主窗口', click: showMainWindow },
+          { type: 'separator' },
+          {
+            label: '退出',
+            click: () => {
+              quitting = true
+              app.quit()
+            }
+          }
+        ])
+      )
+      serviceTray.on('click', showMainWindow)
+    } catch (error) {
+      serviceTray = null
+      logger.warn('app', '创建托盘失败', { error: String(error) })
+    }
+  }
+  backgroundServiceActive = hasServiceBackground
+  refreshServiceTray()
 
   const updateSources = new UpdateSourceRegistry(settings, host)
 
@@ -335,6 +457,7 @@ app.whenReady().then(async () => {
       const info = host.get(manifest.name)
       if (!info) throw new Error(`安装后未找到插件：${manifest.name}`)
       if (info.enabled && info.type === 'hybrid') background.start(manifest)
+      refreshServiceTray()
       const pending = network.pendingHosts(manifest)
       if (pending.length > 0 && mainWindow && !SMOKE) {
         const { response } = await dialog.showMessageBox(mainWindow, {
@@ -355,9 +478,11 @@ app.whenReady().then(async () => {
       background.stop(name)
       uninstallPlugin(externalStore, name)
       network.forget(name)
+      listenApprovals.forget(name)
       pluginStorage.forget(name)
       host.forget(name)
       host.refreshExternal()
+      refreshServiceTray()
       logger.info('plugins', '插件已卸载', { name })
     },
     readEntry(name) {
@@ -421,6 +546,26 @@ app.whenReady().then(async () => {
       },
       close: () => mainWindow?.close(),
       isMaximized: () => mainWindow?.isMaximized() ?? false
+    },
+    onPluginsChanged: () => refreshServiceTray(),
+    backgroundState: (name) => {
+      const manifest = externalStore.get(name)
+      return {
+        ...(manifest?.background ? { mode: manifest.background.mode } : {}),
+        running: background.isRunning(name),
+        listenDeclared: manifest?.permissions.includes('net.listen') ?? false,
+        listenPermission: manifest ? listenApprovals.status(name, manifest.version) : 'unknown',
+        listening: background.listenInfo(name)
+      }
+    },
+    resetListenApproval: (name) => {
+      listenApprovals.forget(name)
+      const manifest = externalStore.get(name)
+      if (!manifest || host.get(name)?.enabled !== true) return
+      background.stop(name)
+      background.start(manifest)
+      refreshServiceTray()
+      logger.info('plugins', '已重置局域网监听授权，等待重新确认', { name })
     }
   })
 
@@ -480,6 +625,7 @@ app.whenReady().then(async () => {
 })
 
 app.on('window-all-closed', () => {
+  if (backgroundServiceActive()) return
   if (process.platform !== 'darwin') app.quit()
 })
 

@@ -1,0 +1,185 @@
+import { useEffect, useState } from 'react'
+import type { PluginBackgroundState, PluginInfo } from '@shared/contracts/domains/plugins'
+import { invoke } from '@shared/plugin-sdk'
+
+const MODE_LABEL: Record<string, string> = {
+  service: '常驻服务',
+  scheduled: '定时任务',
+  job: '一次性任务'
+}
+
+const PERMISSION_LABEL: Record<string, string> = {
+  approved: '已授权',
+  denied: '已拒绝',
+  unknown: '未询问'
+}
+
+export function LanPage() {
+  const [plugins, setPlugins] = useState<PluginInfo[] | null>(null)
+  const [states, setStates] = useState<Record<string, PluginBackgroundState>>({})
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    invoke('plugins:list', undefined)
+      .then((list) => {
+        if (!cancelled) setPlugins(list)
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : String(err))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    const hybrids = (plugins ?? []).filter((info) => info.type === 'hybrid')
+    if (hybrids.length === 0) return
+    let cancelled = false
+    void Promise.all(
+      hybrids.map(async (info) => {
+        try {
+          const state = await invoke('plugins:background-state', { name: info.name })
+          return [info.name, state] as const
+        } catch {
+          return null
+        }
+      })
+    ).then((entries) => {
+      if (cancelled) return
+      const next: Record<string, PluginBackgroundState> = {}
+      for (const entry of entries) if (entry) next[entry[0]] = entry[1]
+      setStates(next)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [plugins])
+
+  const refresh = async (name: string): Promise<void> => {
+    const state = await invoke('plugins:background-state', { name })
+    setStates((prev) => ({ ...prev, [name]: state }))
+  }
+
+  const resetListen = async (info: PluginInfo): Promise<void> => {
+    if (
+      !window.confirm(
+        `重置插件 ${info.name} 的局域网监听授权？插件会重启，并在需要监听时重新征求你的同意。`
+      )
+    ) {
+      return
+    }
+    setBusy(info.name)
+    setError(null)
+    try {
+      await invoke('plugins:listen-reset', { name: info.name })
+      await refresh(info.name)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const hybrids = (plugins ?? []).filter((info) => info.type === 'hybrid')
+
+  return (
+    <section className="h-full space-y-5 overflow-y-auto p-5">
+      <header>
+        <h1 className="text-2xl font-semibold text-ink">局域网</h1>
+        <p className="mt-1 text-sm text-ink-2">
+          分享与同步由扩展插件提供；宿主负责证书、入站监听、防火墙与访问授权。启用带后台入口的插件后，可在这里查看监听地址与证书指纹。
+        </p>
+      </header>
+
+      {error && <p className="text-sm text-danger">{error}</p>}
+
+      {plugins === null ? (
+        <p className="text-sm text-ink-2">加载插件状态…</p>
+      ) : hybrids.length === 0 ? (
+        <div className="msm-panel p-5 text-sm text-ink-2">
+          当前没有启用的后台插件。可在「设置 → 插件管理」安装局域网同步类插件。
+        </div>
+      ) : (
+        <ul className="space-y-3">
+          {hybrids.map((info) => {
+            const state = states[info.name]
+            return (
+              <li key={info.name} className="msm-panel space-y-2 p-4">
+                <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
+                  {info.name}
+                  {state?.mode && (
+                    <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
+                      {MODE_LABEL[state.mode] ?? state.mode}
+                    </span>
+                  )}
+                  <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
+                    {state?.running ? '运行中' : '未运行'}
+                  </span>
+                  {state?.listenDeclared && (
+                    <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
+                      监听{PERMISSION_LABEL[state.listenPermission] ?? state.listenPermission}
+                    </span>
+                  )}
+                </div>
+
+                {state?.listening ? (
+                  <div className="space-y-2 text-xs text-ink-3">
+                    <div className="space-y-1">
+                      {state.listening.addresses.length > 0 ? (
+                        state.listening.addresses.map((address) => (
+                          <div key={address} className="font-mono text-ink-2">
+                            https://{address}:{state.listening?.port}
+                          </div>
+                        ))
+                      ) : (
+                        <div>未检测到局域网地址（请检查网络连接）</div>
+                      )}
+                    </div>
+                    <div className="break-all">
+                      证书指纹：
+                      <span className="font-mono text-ink-2">
+                        {state.listening.fingerprintSha256}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-xs text-ink-3">
+                    {state?.listenDeclared ? '尚未开始监听' : '该插件未声明局域网监听'}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => {
+                      void refresh(info.name).catch((err: unknown) =>
+                        setError(err instanceof Error ? err.message : String(err))
+                      )
+                    }}
+                    className="rounded border border-[var(--border-strong)] px-2 py-1 text-xs text-ink-2 hover:bg-hover-strong disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    刷新状态
+                  </button>
+                  {state?.listenDeclared && state.listenPermission !== 'unknown' && (
+                    <button
+                      type="button"
+                      disabled={busy !== null}
+                      onClick={() => void resetListen(info)}
+                      className="rounded border border-[var(--border-strong)] px-2 py-1 text-xs text-danger hover:bg-hover-strong disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      重新授权
+                    </button>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}

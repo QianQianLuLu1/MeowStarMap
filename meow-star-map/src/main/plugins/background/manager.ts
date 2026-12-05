@@ -1,8 +1,13 @@
 import { utilityProcess, type UtilityProcess } from 'electron'
 import type { PluginManifest } from '../../../shared/plugin-kernel/manifest'
+import { listLanAddresses } from '../../sync/lan-addresses'
+import { LocalSyncServer } from '../../sync/local-server'
+import type { TlsIdentityService } from '../../sync/tls-identity'
 import type { PluginStorageStore } from '../plugin-storage'
+import type { PluginLibraryService } from './library-service'
 import type {
   BackgroundClass,
+  BackgroundLibraryListInput,
   BackgroundPluginDescriptor,
   HostToRuntimeMessage,
   RuntimeToHostMessage
@@ -19,8 +24,13 @@ interface ClassState {
 interface ManagerOptions {
   workerPath: string
   storage: PluginStorageStore
+  tls: TlsIdentityService
+  library: PluginLibraryService
+  isMediaPath(filePath: string): boolean
   getManifest(name: string): PluginManifest | undefined
   resolveEntry(name: string, entry: string): string
+  /** 首次监听前征求用户同意；结果按插件版本持久化 */
+  approveListen(name: string, version: string): Promise<boolean>
   log(message: string): void
 }
 
@@ -38,6 +48,8 @@ export class PluginBackgroundManager {
     service: emptyState()
   }
   private pluginClass = new Map<string, BackgroundClass>()
+  private server: LocalSyncServer | null = null
+  private serverPlugin: string | null = null
   private disposed = false
 
   constructor(private readonly options: ManagerOptions) {}
@@ -65,8 +77,31 @@ export class PluginBackgroundManager {
     this.pluginClass.delete(name)
     const state = this.states[mode]
     state.plugins.delete(name)
+    if (this.serverPlugin === name) this.closeServer()
     this.send(mode, { type: 'stop', name })
     if (state.plugins.size === 0) this.disposeClass(mode)
+  }
+
+  isRunning(name: string): boolean {
+    const mode = this.pluginClass.get(name)
+    return mode ? this.states[mode].plugins.has(name) : false
+  }
+
+  listenInfo(name: string): {
+    port: number
+    addresses: string[]
+    fingerprintSha256: string
+  } | null {
+    if (!this.server || this.serverPlugin !== name) return null
+    try {
+      return {
+        port: this.server.listenPort,
+        addresses: lanAddresses(),
+        fingerprintSha256: this.options.tls.getOrCreate().fingerprintSha256
+      }
+    } catch {
+      return null
+    }
   }
 
   setEnabled(name: string, enabled: boolean): void {
@@ -80,6 +115,7 @@ export class PluginBackgroundManager {
 
   dispose(): void {
     this.disposed = true
+    this.closeServer()
     for (const mode of CLASSES) this.disposeClass(mode)
   }
 
@@ -142,6 +178,138 @@ export class PluginBackgroundManager {
       case 'storage-request':
         void this.handleStorage(mode, message)
         return
+      case 'tls-request':
+        this.handleTls(mode, message)
+        return
+      case 'server-start':
+        void this.handleServerStart(mode, message)
+        return
+      case 'library-request':
+        this.handleLibrary(mode, message)
+        return
+      case 'http-response':
+        this.server?.handleResponse(message.id, message.response)
+        return
+      case 'ws-send':
+        this.server?.wsSend(message.connectionId, message.data)
+        return
+      case 'ws-close':
+        this.server?.wsClose(message.connectionId)
+        return
+    }
+  }
+
+  private async handleServerStart(
+    mode: BackgroundClass,
+    message: Extract<RuntimeToHostMessage, { type: 'server-start' }>
+  ): Promise<void> {
+    const state = this.states[mode]
+    try {
+      const manifest = this.options.getManifest(message.plugin)
+      if (!manifest) throw new Error(`插件未注册：${message.plugin}`)
+      if (!manifest.permissions.includes('net.listen')) {
+        throw new Error('插件未声明 net.listen 权限')
+      }
+      const approved = await this.options.approveListen(message.plugin, manifest.version)
+      if (!approved) throw new Error('用户未授权局域网监听')
+      if (this.server) {
+        if (this.serverPlugin !== message.plugin) throw new Error('监听端口已被其他插件占用')
+        state.worker?.postMessage({
+          type: 'server-result',
+          requestId: message.requestId,
+          port: this.server.listenPort,
+          addresses: lanAddresses()
+        } satisfies HostToRuntimeMessage)
+        return
+      }
+      const server = new LocalSyncServer({
+        plugin: message.plugin,
+        tls: this.options.tls,
+        isMediaPath: (filePath) => this.options.isMediaPath(filePath),
+        sendToPlugin: (event) => this.send(mode, event),
+        log: (line) => this.options.log(line)
+      })
+      const port = await server.start(message.port)
+      this.server = server
+      this.serverPlugin = message.plugin
+      state.worker?.postMessage({
+        type: 'server-result',
+        requestId: message.requestId,
+        port,
+        addresses: lanAddresses()
+      } satisfies HostToRuntimeMessage)
+    } catch (error) {
+      state.worker?.postMessage({
+        type: 'server-result',
+        requestId: message.requestId,
+        error: error instanceof Error ? error.message : String(error)
+      } satisfies HostToRuntimeMessage)
+    }
+  }
+
+  private handleLibrary(
+    mode: BackgroundClass,
+    message: Extract<RuntimeToHostMessage, { type: 'library-request' }>
+  ): void {
+    const state = this.states[mode]
+    try {
+      const manifest = this.options.getManifest(message.plugin)
+      if (!manifest) throw new Error(`插件未注册：${message.plugin}`)
+      if (!manifest.permissions.includes('library.read')) {
+        throw new Error('插件未声明 library.read 权限')
+      }
+      let value: unknown
+      if (message.op === 'list') {
+        value = this.options.library.list((message.input ?? {}) as BackgroundLibraryListInput)
+      } else if (message.op === 'get') {
+        const id = (message.input as { id?: unknown } | undefined)?.id
+        if (typeof id !== 'number') throw new Error('无效的媒体 id')
+        value = this.options.library.get(id)
+      } else {
+        value = this.options.library.count()
+      }
+      state.worker?.postMessage({
+        type: 'library-result',
+        id: message.id,
+        value
+      } satisfies HostToRuntimeMessage)
+    } catch (error) {
+      state.worker?.postMessage({
+        type: 'library-result',
+        id: message.id,
+        error: error instanceof Error ? error.message : String(error)
+      } satisfies HostToRuntimeMessage)
+    }
+  }
+
+  private closeServer(): void {
+    const server = this.server
+    this.server = null
+    this.serverPlugin = null
+    void server?.close()
+  }
+
+  private handleTls(
+    mode: BackgroundClass,
+    message: Extract<RuntimeToHostMessage, { type: 'tls-request' }>
+  ): void {
+    const state = this.states[mode]
+    try {
+      const identity = this.options.tls.getOrCreate()
+      state.worker?.postMessage({
+        type: 'tls-result',
+        id: message.id,
+        identity: {
+          fingerprintSha256: identity.fingerprintSha256,
+          certificatePem: identity.certificatePem
+        }
+      } satisfies HostToRuntimeMessage)
+    } catch (error) {
+      state.worker?.postMessage({
+        type: 'tls-result',
+        id: message.id,
+        error: error instanceof Error ? error.message : String(error)
+      } satisfies HostToRuntimeMessage)
     }
   }
 
@@ -204,6 +372,10 @@ export class PluginBackgroundManager {
     }
     setTimeout(() => worker.kill(), 500)
   }
+}
+
+function lanAddresses(): string[] {
+  return listLanAddresses().map((item) => item.address)
 }
 
 function emptyState(): ClassState {

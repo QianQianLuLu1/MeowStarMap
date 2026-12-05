@@ -11,10 +11,107 @@ export interface BackgroundPluginDescriptor {
 
 export type BackgroundStorageOp = 'get' | 'set' | 'remove'
 
+export interface BackgroundHttpRequest {
+  method: string
+  url: string
+  headers: Record<string, string>
+  bodyBase64: string
+  remoteAddress: string | null
+}
+
+export interface BackgroundHttpResponse {
+  status: number
+  headers?: Record<string, string>
+  body?: string
+  bodyEncoding?: 'utf8' | 'base64'
+  /** 已入库媒体文件；宿主负责 Range 与读取校验 */
+  file?: string
+}
+
+export interface BackgroundLibraryCursor {
+  /** COALESCE(updated_at, modified_at)，ISO 时间 */
+  updatedAt: string
+  id: number
+}
+
+export interface BackgroundLibraryListInput {
+  cursor?: BackgroundLibraryCursor
+  /** 默认 200，最大 500 */
+  limit?: number
+  includeDeleted?: boolean
+}
+
+export interface BackgroundLibraryItem {
+  id: number
+  filePath: string
+  fileName: string
+  fileType: string
+  fileExt: string
+  fileSize: number
+  width: number | null
+  height: number | null
+  duration: number | null
+  createdAt: string
+  modifiedAt: string
+  /** COALESCE(updated_at, modified_at) */
+  updatedAt: string
+  indexedAt: string
+  sha256: string | null
+  favorite: boolean
+  rating: number
+  tags: string[]
+  notes: string
+  albumKey: string
+  sceneCategory: string | null
+  accountUid: string
+  mediaSource: string
+  isDuplicate: boolean
+  isMissing: boolean
+  isCorrupted: boolean
+  deleted: boolean
+  deletedAt: string | null
+  editorMetadata: string | null
+  thumbnail: string | null
+}
+
+export interface BackgroundLibraryListResult {
+  items: BackgroundLibraryItem[]
+  nextCursor: BackgroundLibraryCursor | null
+}
+
+export interface BackgroundLibraryCount {
+  total: number
+  deleted: number
+}
+
 export type HostToRuntimeMessage =
   | { type: 'start'; plugin: BackgroundPluginDescriptor }
   | { type: 'stop'; name: string }
   | { type: 'storage-result'; id: number; value?: unknown; error?: string }
+  | {
+      type: 'tls-result'
+      id: number
+      identity?: { fingerprintSha256: string; certificatePem: string }
+      error?: string
+    }
+  | {
+      type: 'server-result'
+      requestId: number
+      port?: number
+      addresses?: string[]
+      error?: string
+    }
+  | { type: 'library-result'; id: number; value?: unknown; error?: string }
+  | { type: 'http-request'; id: number; plugin: string; request: BackgroundHttpRequest }
+  | {
+      type: 'ws-open'
+      connectionId: number
+      plugin: string
+      url: string
+      headers: Record<string, string>
+    }
+  | { type: 'ws-message'; connectionId: number; data: string }
+  | { type: 'ws-close'; connectionId: number }
   | { type: 'dispose' }
 
 export type RuntimeToHostMessage =
@@ -28,4 +125,16 @@ export type RuntimeToHostMessage =
       key?: string
       value?: unknown
     }
+  | { type: 'tls-request'; id: number; plugin: string }
+  | { type: 'server-start'; requestId: number; plugin: string; port?: number }
+  | {
+      type: 'library-request'
+      id: number
+      plugin: string
+      op: 'list' | 'get' | 'count'
+      input?: unknown
+    }
+  | { type: 'http-response'; id: number; response: BackgroundHttpResponse }
+  | { type: 'ws-send'; connectionId: number; data: string }
+  | { type: 'ws-close'; connectionId: number }
   | { type: 'error'; plugin: string; message: string }

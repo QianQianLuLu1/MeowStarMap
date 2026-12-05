@@ -12,6 +12,7 @@ import { MasonryGalleryView } from './gallery/MasonryGalleryView'
 import { TimelineGalleryView } from './gallery/TimelineGalleryView'
 import { PluginsPage } from './PluginsPage'
 import { ImportPage } from './ImportPage'
+import { LanPage } from './LanPage'
 import { ProfilesPage } from './ProfilesPage'
 import { RecycleBinPage } from './RecycleBinPage'
 import { SettingsPage } from './SettingsPage'
@@ -71,6 +72,12 @@ export const plugin: RendererPlugin = {
       title: '游戏档案',
       component: ProfilesPage,
       menu: { order: 25 }
+    })
+    ctx.registerPage({
+      id: 'core:lan',
+      title: '局域网',
+      component: LanPage,
+      menu: { order: 28 }
     })
     ctx.registerPage({
       id: 'core:settings.history',
