@@ -616,7 +616,7 @@ app.whenReady().then(async () => {
   // 渲染层加载完成后，为每个已启用的 renderer 插件布置心跳 watchdog
   mainWindow.webContents.on('did-finish-load', () => {
     for (const info of host.list()) {
-      if (info.enabled && info.type === 'renderer') {
+      if (info.enabled && (info.type === 'renderer' || info.type === 'hybrid')) {
         monitor.expect({ name: info.name, kind: info.kind })
       }
     }
