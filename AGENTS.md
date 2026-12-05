@@ -7,7 +7,7 @@
 ## 0. 先读什么
 
 - 任何任务：本文件 + `docs/DEVELOPMENT.md`（架构、命令、材质/主题、埋点）。
-- 插件相关：`docs/PLUGIN-DEVELOPMENT.md` + `meow-star-map/examples/hello-plugin/`。
+- 插件相关：`docs/PLUGIN-DEVELOPMENT.md` + `meow-star-map/examples/hello-plugin/`（renderer 示例）+ `meow-star-map/examples/nikkisync-plugin/`（hybrid 同步参考实现）。
 - 管理后台：`meow-star-map-admin/README.md`。
 - 安装器：`meow-star-map/installer/README.md`。
 
@@ -39,7 +39,7 @@
   - `src/main/` 主进程：`logging/` 日志、`telemetry/` 埋点、数据库、扫描、媒体、更新、插件宿主；
   - `src/preload/` 桥；`src/renderer/` Shell + 内置 UI；
   - `src/shared/` 契约（zod）、插件内核、插件 SDK、主题注册表；
-  - `plugins-builtin/` 内置插件；`examples/hello-plugin/` 第三方插件示例工程；
+  - `plugins-builtin/` 内置插件；`examples/hello-plugin/` renderer 示例、`examples/nikkisync-plugin/` hybrid 同步参考插件；
   - `installer/` 自研 Tauri v2 安装器（独立构建）。
 - `meow-star-map-admin/`：管理后台。`server/` = Fastify 5 + Drizzle + MySQL 8 + CASL + zod；`web/` = Vue 3 + Vite + Element Plus + CASL。
 - `docs/DEVELOPMENT.md`：架构、材质/主题、埋点、全部脚本与 Vite 命令的集中说明。
@@ -77,7 +77,7 @@ cd src-tauri && cargo test && cargo fmt --check
 | 管理后台 server | `npm run typecheck`、`npm run lint`、`npm test`（本地 MySQL） |
 | 管理后台 web | `npm run typecheck`、`npm run lint`、`npm test` |
 | 安装器 Rust / 前端 | `cargo test`、`cargo fmt --check`（前端跑 build 验证） |
-| 插件 / 示例 | 客户端全量检查 + 示例 `npm run build`；清单由 `manifest.test.ts` 校验 |
+| 插件 / 示例 | 客户端全量检查 + 示例 `npm run build`；sync 参考插件另跑 `npm run typecheck` 与 `npm run smoke`；清单由 `manifest.test.ts` 校验 |
 | UI 改动 | 尽量实际启动应用验证；无法验证要明确说明 |
 
 后台测试库按 worker 自动派生 `<库名>_test_<worker>`，不要指向生产库。

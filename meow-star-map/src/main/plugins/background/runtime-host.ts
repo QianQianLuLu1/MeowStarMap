@@ -32,6 +32,9 @@ interface BackgroundHttpResponse {
 }
 
 interface BackgroundSocket {
+  /** 升级请求的原始路径（含 query），用于鉴权/路由 */
+  url: string
+  headers: Record<string, string>
   send(data: string): void
   close(): void
   onMessage(listener: (data: string) => void): void
@@ -271,6 +274,8 @@ function handleWsOpen(message: Extract<HostToRuntimeMessage, { type: 'ws-open' }
   } = { message: [], close: [] }
   handler.sockets.set(message.connectionId, listeners)
   handler.onWebSocket({
+    url: message.url,
+    headers: message.headers,
     send: (data) => post({ type: 'ws-send', connectionId: message.connectionId, data }),
     close: () => post({ type: 'ws-close', connectionId: message.connectionId }),
     onMessage: (listener) => listeners.message.push(listener),

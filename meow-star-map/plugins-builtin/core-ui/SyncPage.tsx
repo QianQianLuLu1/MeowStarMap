@@ -14,7 +14,7 @@ const PERMISSION_LABEL: Record<string, string> = {
   unknown: '未询问'
 }
 
-export function LanPage() {
+export function SyncPage() {
   const [plugins, setPlugins] = useState<PluginInfo[] | null>(null)
   const [states, setStates] = useState<Record<string, PluginBackgroundState>>({})
   const [error, setError] = useState<string | null>(null)
@@ -66,7 +66,7 @@ export function LanPage() {
   const resetListen = async (info: PluginInfo): Promise<void> => {
     if (
       !window.confirm(
-        `重置插件 ${info.name} 的局域网监听授权？插件会重启，并在需要监听时重新征求你的同意。`
+        `重置插件 ${info.name} 的同步监听授权？插件会重启，并在需要监听时重新征求你的同意。`
       )
     ) {
       return
@@ -88,7 +88,7 @@ export function LanPage() {
   return (
     <section className="h-full space-y-5 overflow-y-auto p-5">
       <header>
-        <h1 className="text-2xl font-semibold text-ink">局域网</h1>
+        <h1 className="text-2xl font-semibold text-ink">同步</h1>
         <p className="mt-1 text-sm text-ink-2">
           分享与同步由扩展插件提供；宿主负责证书、入站监听、防火墙与访问授权。启用带后台入口的插件后，可在这里查看监听地址与证书指纹。
         </p>
@@ -100,7 +100,7 @@ export function LanPage() {
         <p className="text-sm text-ink-2">加载插件状态…</p>
       ) : hybrids.length === 0 ? (
         <div className="msm-panel p-5 text-sm text-ink-2">
-          当前没有启用的后台插件。可在「设置 → 插件管理」安装局域网同步类插件。
+          当前没有启用的后台插件。可在「设置 → 插件管理」安装同步类插件。
         </div>
       ) : (
         <ul className="space-y-3">

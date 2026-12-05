@@ -31,7 +31,7 @@ main（主进程）                  preload                  renderer（Shell +
 
 ## 第三方插件（注册制）
 
-完整插件开发指南（包格式、构建、运行时 API、能力现状）见 [`docs/PLUGIN-DEVELOPMENT.md`](../docs/PLUGIN-DEVELOPMENT.md)；可直接构建、打包、安装的示例工程见 [`examples/hello-plugin`](examples/hello-plugin/)。
+完整插件开发指南（包格式、构建、运行时 API、能力现状）见 [`docs/PLUGIN-DEVELOPMENT.md`](../docs/PLUGIN-DEVELOPMENT.md)；可直接构建、打包、安装的示例工程见 [`examples/hello-plugin`](examples/hello-plugin/)；hybrid 同步参考插件见 [`examples/nikkisync-plugin`](examples/nikkisync-plugin/)。
 
 安装入口在「设置 → 插件管理 → 安装插件」，仅接受 zip 包；安装成功的插件落盘到 `userData/plugins/<name>/` 并登记到 `userData/plugins/registry.json`。只有注册表中的插件会被加载，目录里多出的文件一律忽略。
 
@@ -146,7 +146,7 @@ src/preload/       预加载桥：window.msm.call / window.msm.on
 src/shared/        契约层、插件内核、插件 SDK、主题注册表、领域常量（三端共享类型）
 src/renderer/      Shell：插件装配、插槽注册表、错误边界、主题令牌
 plugins-builtin/   内置插件（core-ui 含四种图库视图、详情、设置/档案/历史/诊断、外观，example-extension 示例）
-examples/          第三方插件开发示例（hello-plugin：可构建、打包、安装的最小工程）
+examples/          第三方插件示例（hello-plugin renderer；nikkisync-plugin hybrid 同步参考）
 ```
 
 ## 当前阶段（3.0）
@@ -162,5 +162,5 @@ examples/          第三方插件开发示例（hello-plugin：可构建、打�
 - 导入：入口在「设置 → 导入」，自动探测游戏图片目录作为默认源；引用式目录（登记/启停/移除整批软删、重加按前缀恢复）；复制式导入经决策不做。
 - 关于页与更新源：一级入口；核心内置 AtomGit，插件可声明其他源；更新器（检查/下载/安装）已接入。
 - 埋点：仅上报**日活**一种事件（安装 / 卸载 / 安装异常由安装器负责）；打包态每个本地自然日一次，只含匿名设备标识、版本与平台，不含账号与图库内容；安装异常额外带安装目录、错误摘要与日志末行。端点构建期注入（`MSM_TELEMETRY_URL`），运行时 env 仅本机调试覆盖；dev 默认关闭，`MSM_TELEMETRY_FORCE=1` 强制开启，`MSM_TELEMETRY_DISABLED=1` 关闭。主进程日志为 JSON Lines，埋点由观察者从白名单事件抽取，经有界队列后台上报。
-- 插件化规划：分享、备份/同步、共鸣作为扩展插件提供，不内置核心；hybrid 后台运行时、TLS 身份、入站 HTTPS/WS、媒体流、Windows 防火墙授权、托盘驻留、只读媒体库与内置「局域网」状态页已支持，配对/控制台由插件实现，仍需补任务调度。
+- 插件化规划：分享、备份/同步、共鸣作为扩展插件提供，不内置核心；hybrid 后台运行时、TLS 身份、入站 HTTPS/WS、媒体流、Windows 防火墙授权、托盘驻留、只读媒体库与内置「同步」状态页已支持，配对/控制台由插件实现：参考插件 `examples/nikkisync-plugin` 已覆盖 NikkiSync v1 只读同步；仍需补任务调度。
 - 待办：UI 与 2.x 布局逐页对齐（宿主完成后）。
