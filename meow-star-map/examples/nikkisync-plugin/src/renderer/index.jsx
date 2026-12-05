@@ -19,7 +19,7 @@ function qrSvg(content) {
     const qr = qrcode(0, 'M')
     qr.addData(content, 'Byte')
     qr.make()
-    return qr.createSvgTag({ cellSize: 4, margin: 2 })
+    return qr.createSvgTag({ cellSize: 2, margin: 1 })
   } catch {
     return ''
   }
@@ -30,6 +30,7 @@ function SyncSection({ ctx }) {
   const [pairing, setPairing] = useState(null)
   const [devices, setDevices] = useState([])
   const [error, setError] = useState('')
+  const [copied, setCopied] = useState(false)
 
   const load = async () => {
     try {
@@ -75,21 +76,29 @@ function SyncSection({ ctx }) {
     void run('revoke', device.deviceId)
   }
 
+  const copyLink = async () => {
+    if (!pairing?.content) return
+    setError('')
+    try {
+      await navigator.clipboard.writeText(pairing.content)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1500)
+    } catch {
+      window.prompt('复制配对链接', pairing.content)
+    }
+  }
+
   return (
     <div className="space-y-3">
-      <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-medium text-ink">配对与设备</h2>
-        <p className="mt-0.5 text-xs text-ink-3">
-          手机端扫描二维码完成配对；证书指纹见上方监听信息。
-        </p>
+        <span className="text-[11px] text-ink-3">
+          {status?.running ? '服务运行中' : status ? '等待监听授权' : '服务未就绪'}
+          {status ? ` · 图库 ${status.libraryRevision} · 设备 ${status.deviceCount}` : ''}
+        </span>
       </div>
 
       {error && <p className="text-xs text-danger">{error}</p>}
-
-      <div className="text-xs text-ink-2">
-        {status?.running ? '同步服务运行中' : status ? '同步服务未运行（等待监听授权）' : '后台服务尚未就绪'}
-        {status ? ` · 图库版本 ${status.libraryRevision} · 已配对设备 ${status.deviceCount}` : ''}
-      </div>
 
       <div className="flex flex-wrap gap-2">
         <button
@@ -106,17 +115,26 @@ function SyncSection({ ctx }) {
         >
           刷新图库
         </button>
+        {pairContent && (
+          <button
+            type="button"
+            onClick={() => void copyLink()}
+            className="rounded border border-[var(--border-strong)] px-2 py-1 text-xs hover:bg-hover-strong"
+          >
+            {copied ? '已复制' : '复制配对链接'}
+          </button>
+        )}
       </div>
 
       {pairContent ? (
-        <div className="space-y-2">
+        <div className="flex flex-wrap items-start gap-3">
           <div
-            className="w-44 rounded-md bg-white p-2"
+            className="w-36 shrink-0 rounded-md bg-white p-1.5"
             dangerouslySetInnerHTML={{ __html: qrSvg(pairContent) }}
           />
-          <div className="break-all text-[11px] text-ink-3">{pairContent}</div>
-          <div className="text-[11px] text-ink-3">
-            有效期至 {new Date(pairing.expiresAt).toLocaleString()}，过期后重新生成。
+          <div className="min-w-[150px] flex-1 space-y-1 text-[11px] text-ink-3">
+            <div>手机端扫描二维码完成配对。</div>
+            <div>有效期至 {new Date(pairing.expiresAt).toLocaleString()}，过期后重新生成。</div>
           </div>
         </div>
       ) : pairing ? (
@@ -124,7 +142,7 @@ function SyncSection({ ctx }) {
       ) : null}
 
       {devices.length > 0 && (
-        <ul className="space-y-1 text-xs">
+        <ul className="space-y-1 border-t border-line pt-2 text-xs">
           {devices.map((device) => (
             <li key={device.deviceId} className="flex items-center justify-between gap-2">
               <span className="text-ink-2">

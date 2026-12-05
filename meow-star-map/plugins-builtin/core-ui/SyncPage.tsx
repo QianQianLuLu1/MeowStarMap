@@ -87,13 +87,23 @@ export function SyncPage() {
   }
 
   const hybrids = (plugins ?? []).filter((info) => info.type === 'hybrid')
+  const claimed = new Set<string>()
+  for (const info of hybrids) {
+    for (const widget of widgets) {
+      if (widget.plugin === info.name) claimed.add(widget.id)
+    }
+  }
+  const widgetsFor = (plugin: string): typeof widgets =>
+    widgets.filter((widget) => widget.plugin === plugin)
+  const orphans = widgets.filter((widget) => !claimed.has(widget.id))
+  const empty = hybrids.length === 0 && widgets.length === 0
 
   return (
-    <section className="h-full space-y-5 overflow-y-auto p-5">
+    <section className="h-full space-y-4 overflow-y-auto p-5">
       <header>
         <h1 className="text-2xl font-semibold text-ink">同步</h1>
         <p className="mt-1 text-sm text-ink-2">
-          分享与同步由扩展插件提供；宿主负责证书、入站监听、防火墙与访问授权。启用带后台入口的插件后，可在这里查看监听地址与证书指纹。
+          每个已启用的同步提供方各占一张卡片；宿主负责证书、入站监听、防火墙与访问授权，插件实现各自协议（如 NikkiSync 或其他平台）。
         </p>
       </header>
 
@@ -101,16 +111,17 @@ export function SyncPage() {
 
       {plugins === null ? (
         <p className="text-sm text-ink-2">加载插件状态…</p>
-      ) : hybrids.length === 0 ? (
+      ) : empty ? (
         <div className="msm-panel p-5 text-sm text-ink-2">
-          当前没有启用的后台插件。可在「设置 → 插件管理」安装同步类插件。
+          当前没有启用的同步提供方。可在「设置 → 插件管理」安装同步类插件。
         </div>
       ) : (
-        <ul className="space-y-3">
+        <div className="grid items-start gap-3 md:grid-cols-2">
           {hybrids.map((info) => {
             const state = states[info.name]
+            const own = widgetsFor(info.name)
             return (
-              <li key={info.name} className="msm-panel space-y-2 p-4">
+              <section key={info.name} className="msm-panel space-y-3 p-4">
                 <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
                   {info.name}
                   {state?.mode && (
@@ -129,23 +140,18 @@ export function SyncPage() {
                 </div>
 
                 {state?.listening ? (
-                  <div className="space-y-2 text-xs text-ink-3">
-                    <div className="space-y-1">
-                      {state.listening.addresses.length > 0 ? (
-                        state.listening.addresses.map((address) => (
-                          <div key={address} className="font-mono text-ink-2">
-                            https://{address}:{state.listening?.port}
-                          </div>
-                        ))
-                      ) : (
-                        <div>未检测到局域网地址（请检查网络连接）</div>
-                      )}
-                    </div>
+                  <div className="space-y-1.5 text-xs text-ink-3">
+                    {state.listening.addresses.length > 0 ? (
+                      state.listening.addresses.map((address) => (
+                        <div key={address} className="font-mono text-ink-2">
+                          https://{address}:{state.listening?.port}
+                        </div>
+                      ))
+                    ) : (
+                      <div>未检测到局域网地址（请检查网络连接）</div>
+                    )}
                     <div className="break-all">
-                      证书指纹：
-                      <span className="font-mono text-ink-2">
-                        {state.listening.fingerprintSha256}
-                      </span>
+                      指纹 <span className="font-mono">{state.listening.fingerprintSha256}</span>
                     </div>
                   </div>
                 ) : (
@@ -178,20 +184,30 @@ export function SyncPage() {
                     </button>
                   )}
                 </div>
-              </li>
+
+                {own.length > 0 && (
+                  <div className="space-y-3 border-t border-line pt-3">
+                    {own.map((widget) => {
+                      const Widget = widget.component
+                      return <Widget key={widget.id} />
+                    })}
+                  </div>
+                )}
+              </section>
             )
           })}
-        </ul>
-      )}
 
-      {widgets.map((widget) => {
-        const Widget = widget.component
-        return (
-          <section key={widget.id} className="msm-panel space-y-2 p-4">
-            <Widget />
-          </section>
-        )
-      })}
+          {orphans.map((widget) => {
+            const Widget = widget.component
+            return (
+              <section key={widget.id} className="msm-panel space-y-3 p-4">
+                <div className="text-xs font-medium text-ink-3">{widget.plugin}</div>
+                <Widget />
+              </section>
+            )
+          })}
+        </div>
+      )}
     </section>
   )
 }
