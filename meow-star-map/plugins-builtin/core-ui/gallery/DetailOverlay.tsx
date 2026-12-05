@@ -14,6 +14,7 @@ import {
 } from '@shared/plugin-ui/icons'
 import { useShellChrome } from '@shared/plugin-ui/contexts'
 import { DialogPortal } from './DialogPortal'
+import { Select } from '../components/Select'
 
 const SOURCE_LABELS: Record<MediaFileDto['mediaSource'], string> = {
   game: '游戏目录',
@@ -459,7 +460,7 @@ export function DetailOverlay({
         {onSetCategory && (
           <label className="mt-3 flex items-center justify-between gap-3 text-xs">
             <span className="shrink-0 text-ink-3">分类</span>
-            <select
+            <Select
               aria-label="分类"
               value={file.categoryId ?? ''}
               onChange={(event) =>
@@ -473,7 +474,7 @@ export function DetailOverlay({
                   {category.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
 

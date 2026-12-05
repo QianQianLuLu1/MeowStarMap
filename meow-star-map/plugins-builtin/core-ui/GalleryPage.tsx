@@ -6,6 +6,7 @@ import { DetailOverlay } from './gallery/DetailOverlay'
 import { GalleryToolbar } from './gallery/GalleryToolbar'
 import { HeroCarousel } from './gallery/HeroCarousel'
 import { useCategories } from './gallery/use-categories'
+import { useInertialScroll } from './gallery/use-inertial-scroll'
 import {
   DEFAULT_GALLERY_QUERY,
   useGalleryMedia,
@@ -15,6 +16,7 @@ import { useMediaActions } from './gallery/use-media-actions'
 import { useGalleryFacets } from './gallery/use-gallery-facets'
 import { useProfiles } from './use-profiles'
 import { useScanner } from './gallery/use-scanner'
+import { Select } from './components/Select'
 
 const DENSITY_KEY = 'msm.ui.gallery-density'
 
@@ -57,6 +59,7 @@ export function GalleryPage() {
   const { views, activeViewId } = useGalleryViews()
   const { revealChrome, openPage, activePageId } = useShellChrome()
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  useInertialScroll(scrollRef)
   const heroRef = useRef<HTMLDivElement | null>(null)
   const programmaticRef = useRef<number | null>(null)
   /** 页面切换由滚动触发时置位：此时不能再补一次程序化滚动，否则会和用户滚动打架 */
@@ -301,7 +304,7 @@ export function GalleryPage() {
 
   return (
     <section className="relative h-full">
-      <div ref={scrollRef} className="h-full overflow-y-auto">
+      <div ref={scrollRef} data-gallery-scroll className="h-full overflow-y-auto">
         <div ref={heroRef} className="h-full">
           <HeroCarousel files={media.files} scrollRef={scrollRef} />
         </div>
@@ -372,7 +375,7 @@ export function GalleryPage() {
             >
               取消收藏
             </button>
-            <select
+            <Select
               aria-label="批量设置分类"
               value=""
               disabled={selectedIds.size === 0 || actions.busy}
@@ -390,7 +393,7 @@ export function GalleryPage() {
                   {category.name}
                 </option>
               ))}
-            </select>
+            </Select>
             <button
               type="button"
               disabled={selectedIds.size === 0 || actions.busy}
@@ -399,7 +402,7 @@ export function GalleryPage() {
             >
               导出…
             </button>
-            <select
+            <Select
               aria-label="转移到档案"
               value=""
               disabled={selectedIds.size === 0 || actions.busy}
@@ -415,7 +418,7 @@ export function GalleryPage() {
                   {profile.nickname || profile.uid}
                 </option>
               ))}
-            </select>
+            </Select>
             <button
               type="button"
               disabled={selectedIds.size === 0 || actions.busy}

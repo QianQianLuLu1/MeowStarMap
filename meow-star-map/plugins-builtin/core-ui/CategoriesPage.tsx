@@ -3,6 +3,7 @@ import type { CategoryDto } from '@shared/contracts/domains/categories'
 import { invoke } from '@shared/plugin-sdk'
 import { ConfirmDialog } from './gallery/ConfirmDialog'
 import { useCategories } from './gallery/use-categories'
+import { Select } from './components/Select'
 
 const COLOR_PRESETS = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899']
 
@@ -232,7 +233,7 @@ export function CategoriesPage() {
                 >
                   下移
                 </button>
-                <select
+                <Select
                   aria-label={`${category.name} 的父分类`}
                   value={category.parentId ?? ''}
                   disabled={busy}
@@ -253,7 +254,7 @@ export function CategoriesPage() {
                         {candidate.name}
                       </option>
                     ))}
-                </select>
+                </Select>
                 <button
                   type="button"
                   disabled={busy}

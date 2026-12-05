@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { invoke } from '@shared/plugin-sdk'
 import { useShellChrome } from '@shared/plugin-ui/contexts'
+import { Select } from './components/Select'
 
 type FontSize = 'small' | 'normal' | 'large' | 'xlarge'
 
@@ -172,7 +173,7 @@ export function SettingsPage() {
 
       <div className="rounded-xl border border-line bg-surface px-4">
         <Row label="界面字号" description="基于 rem 缩放全局文字。">
-          <select
+          <Select
             value={settings.fontSize}
             onChange={(event) => update({ fontSize: event.target.value as FontSize })}
             className={inputClass}
@@ -182,7 +183,7 @@ export function SettingsPage() {
                 {option.label}
               </option>
             ))}
-          </select>
+          </Select>
         </Row>
       </div>
 
