@@ -309,6 +309,19 @@ html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
   will-change: opacity;
 }
 
+.msm-hero-in {
+  animation: msm-hero-in 1600ms ease both;
+}
+
+@keyframes msm-hero-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .msm-kenburns {
   animation: msm-kenburns 18s ease-out both;
 }
@@ -329,6 +342,9 @@ html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
   }
   .msm-hero-slide {
     transition-duration: 1ms !important;
+  }
+  .msm-hero-in {
+    animation: none;
   }
   .msm-nav-indicator {
     transition: none;

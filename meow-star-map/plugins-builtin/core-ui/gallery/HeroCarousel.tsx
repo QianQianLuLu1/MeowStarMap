@@ -88,8 +88,10 @@ export function HeroCarousel({ files, scrollRef }: {
   scrollRef: RefObject<HTMLDivElement | null>
 }) {
   const slides = useMemo<Slide[]>(() => {
-    const usable = files
-      .filter((file) => !file.isMissing)
+    const available = files.filter((file) => !file.isMissing)
+    // 优先高清静图：视频海报只有 512px，铺满首屏会明显发糊
+    const images = available.filter((file) => file.fileType === 'image')
+    const usable = (images.length > 0 ? images : available)
       .slice()
       .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite))
       .slice(0, MAX_SLIDES)
@@ -99,7 +101,8 @@ export function HeroCarousel({ files, scrollRef }: {
       kind: file.fileType === 'video' ? 'video' : 'image',
       src: photoUrl(file.filePath),
       poster: thumbnailUrl(file.filePath, 'high')
-    }))  }, [files])
+    }))
+  }, [files])
 
   const reduced = useReducedMotion()
   const [index, setIndex] = useState(0)
@@ -186,6 +189,16 @@ export function HeroCarousel({ files, scrollRef }: {
     return () => window.clearInterval(timer)
   }, [reduced, slides.length])
 
+  // 提前解码下一张原图，切换时才能立即进入淡入而不是先卡在空帧
+  useEffect(() => {
+    if (slides.length < 2) return
+    const next = slides[(index + 1) % slides.length]
+    if (next?.kind !== 'image') return
+    const image = new Image()
+    image.decoding = 'async'
+    image.src = next.src
+  }, [index, slides])
+
   // 对比度自适应：逐区域采样底图亮度，写 html[data-hero-tone-*]
   useEffect(() => {
     const slide = slides[index]
@@ -216,16 +229,21 @@ export function HeroCarousel({ files, scrollRef }: {
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
         {slides.map((slide, position) => {
           if (position !== index && position !== prevIndex) return null
+          const active = position === index
           return (
-            <img
+            <div
               key={slide.key}
-              src={slide.kind === 'video' ? slide.poster : slide.src}
-              alt=""
-              decoding="async"
-              className={`msm-hero-slide absolute inset-0 h-full w-full object-cover transition-opacity duration-[1600ms] ${
-                position === index ? 'opacity-100' : 'opacity-0'
+              className={`absolute inset-0 transition-opacity duration-[1600ms] ${
+                active ? 'msm-hero-in z-[1] opacity-100' : 'z-0 opacity-0'
               }`}
-            />
+            >
+              <img
+                src={slide.kind === 'video' ? slide.poster : slide.src}
+                alt=""
+                decoding="async"
+                className="msm-hero-slide msm-kenburns h-full w-full object-cover"
+              />
+            </div>
           )
         })}
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-canvas" />
