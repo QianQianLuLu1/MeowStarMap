@@ -11,6 +11,7 @@ import { ListGalleryView } from './gallery/ListGalleryView'
 import { MasonryGalleryView } from './gallery/MasonryGalleryView'
 import { TimelineGalleryView } from './gallery/TimelineGalleryView'
 import { PluginsPage } from './PluginsPage'
+import { ImportPage } from './ImportPage'
 import { ProfilesPage } from './ProfilesPage'
 import { RecycleBinPage } from './RecycleBinPage'
 import { SettingsPage } from './SettingsPage'
@@ -23,7 +24,7 @@ export const plugin: RendererPlugin = {
     type: 'renderer',
     description: '内置默认界面：图库核心 UI（保底插件，不可禁用）',
     engines: { meowStarMap: '^3.0.0' },
-    slots: ['page', 'sidebar.entry', 'settings.section', 'gallery.view']
+    slots: ['page', 'settings.section', 'gallery.view']
   }),
   activate(ctx) {
     // 首页与画廊是同一个滚动面的两段：页面组件一致，切换时 React 不重建、滚动位置不丢
@@ -31,22 +32,70 @@ export const plugin: RendererPlugin = {
       id: 'core:home',
       title: '首页',
       component: GalleryPage,
-      edgeToEdge: true
+      edgeToEdge: true,
+      menu: { order: 10 }
     })
     ctx.registerPage({
       id: 'core:gallery',
       title: '画廊',
       component: GalleryPage,
-      edgeToEdge: true
+      edgeToEdge: true,
+      menu: { order: 12 }
     })
-    ctx.registerPage({ id: 'core:categories', title: '分类', component: CategoriesPage })
-    ctx.registerPage({ id: 'core:trash', title: '回收站', component: RecycleBinPage })
-    ctx.registerPage({ id: 'core:settings.general', title: '通用设置', component: SettingsPage })
-    ctx.registerPage({ id: 'core:settings.profiles', title: '游戏档案', component: ProfilesPage })
-    ctx.registerPage({ id: 'core:settings.history', title: '操作历史', component: HistoryPage })
-    ctx.registerPage({ id: 'core:settings.diagnostics', title: '诊断', component: DiagnosticsPage })
-    ctx.registerPage({ id: 'core:settings.appearance', title: '外观', component: AppearancePage })
-    ctx.registerPage({ id: 'core:settings.plugins', title: '插件管理', component: PluginsPage })
+    ctx.registerPage({
+      id: 'core:categories',
+      title: '分类',
+      component: CategoriesPage,
+      menu: { order: 15 }
+    })
+    ctx.registerPage({
+      id: 'core:trash',
+      title: '回收站',
+      component: RecycleBinPage,
+      menu: { order: 20 }
+    })
+    ctx.registerPage({
+      id: 'core:settings.general',
+      title: '通用设置',
+      component: SettingsPage,
+      menu: { parent: 'settings', label: '通用', order: 10 }
+    })
+    ctx.registerPage({
+      id: 'core:settings.import',
+      title: '导入',
+      component: ImportPage,
+      menu: { parent: 'settings', order: 20 }
+    })
+    ctx.registerPage({
+      id: 'core:settings.profiles',
+      title: '游戏档案',
+      component: ProfilesPage,
+      menu: { order: 25 }
+    })
+    ctx.registerPage({
+      id: 'core:settings.history',
+      title: '操作历史',
+      component: HistoryPage,
+      menu: { parent: 'settings', order: 30 }
+    })
+    ctx.registerPage({
+      id: 'core:settings.diagnostics',
+      title: '诊断',
+      component: DiagnosticsPage,
+      menu: { parent: 'settings', order: 40 }
+    })
+    ctx.registerPage({
+      id: 'core:settings.appearance',
+      title: '外观',
+      component: AppearancePage,
+      menu: { parent: 'settings', order: 50 }
+    })
+    ctx.registerPage({
+      id: 'core:settings.plugins',
+      title: '插件管理',
+      component: PluginsPage,
+      menu: { parent: 'settings', order: 60 }
+    })
     ctx.registerGalleryView({
       id: 'waterfall',
       label: '瀑布流',
@@ -61,23 +110,11 @@ export const plugin: RendererPlugin = {
       component: TimelineGalleryView,
       order: 30
     })
-    ctx.registerSidebarEntry({ pageId: 'core:home', label: '首页', order: 10 })
-    ctx.registerSidebarEntry({ pageId: 'core:gallery', label: '画廊', order: 12 })
-    ctx.registerSidebarEntry({ pageId: 'core:categories', label: '分类', order: 15 })
-    ctx.registerSidebarEntry({ pageId: 'core:trash', label: '回收站', order: 20 })
-    ctx.registerPage({ id: 'core:about', title: '关于', component: AboutPage })
-    ctx.registerSidebarEntry({ pageId: 'core:about', label: '关于', order: 100 })
-    ctx.registerSidebarEntry({
-      label: '设置',
-      order: 90,
-      children: [
-        { pageId: 'core:settings.general', label: '通用' },
-        { pageId: 'core:settings.profiles', label: '游戏档案' },
-        { pageId: 'core:settings.history', label: '操作历史' },
-        { pageId: 'core:settings.diagnostics', label: '诊断' },
-        { pageId: 'core:settings.appearance', label: '外观' },
-        { pageId: 'core:settings.plugins', label: '插件管理' }
-      ]
+    ctx.registerPage({
+      id: 'core:about',
+      title: '关于',
+      component: AboutPage,
+      menu: { order: 100 }
     })
   }
 }

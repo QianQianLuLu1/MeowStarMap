@@ -2,7 +2,7 @@
  * 喵星图插件示例：Hello Plugin
  *
  * 这个文件演示一个第三方 renderer 扩展插件最常用的四件事：
- *   1. 注册页面 + 侧边栏入口（registerPage / registerSidebarEntry）
+ *   1. 注册页面 + 菜单元数据（registerPage({ ..., menu })）
  *   2. 通过 ctx.invoke 调用宿主契约（app:get-info / plugins:list）
  *   3. 注册一个自定义图库布局（registerGalleryView）
  *   4. 用语义令牌写样式，使页面在日间/夜间主题下都正确
@@ -236,15 +236,10 @@ export function activate(ctx) {
   ctx.registerPage({
     id: 'hello:main',
     title: 'Hello Plugin',
-    component: BoundHelloPage
+    component: BoundHelloPage,
+    // 菜单树由宿主解析：这里只声明挂载位置，order 越小越靠前
+    menu: { label: 'Hello 插件', order: 200 }
     // edgeToEdge: true // 需要整窗自绘（沉浸首屏类页面）时打开，壳层不再注入内边距
-  })
-
-  // order 越小越靠前；不传默认 100
-  ctx.registerSidebarEntry({
-    pageId: 'hello:main',
-    label: 'Hello 插件',
-    order: 200
   })
 
   // 图库视图需要清单 slots 里声明 gallery.view；id 同样不得占用 core:

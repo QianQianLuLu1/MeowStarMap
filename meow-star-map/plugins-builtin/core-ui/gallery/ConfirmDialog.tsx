@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { IconAlert } from '@shared/plugin-ui/icons'
+import { DialogPortal } from './DialogPortal'
 
 interface ConfirmDialogProps {
   title: string
@@ -33,12 +34,13 @@ export function ConfirmDialog({
   }, [onCancel])
 
   return (
-    <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-6"
-      role="dialog"
-      aria-modal="true"
-      onClick={onCancel}
-    >
+    <DialogPortal>
+      <div
+        className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-6"
+        role="dialog"
+        aria-modal="true"
+        onClick={onCancel}
+      >
       <div
         className="w-full max-w-md rounded-lg border border-line bg-surface p-5 shadow-xl"
         onClick={(event) => event.stopPropagation()}
@@ -85,7 +87,8 @@ export function ConfirmDialog({
             {busy ? '处理中…' : confirmLabel}
           </button>
         </div>
+        </div>
       </div>
-    </div>
+    </DialogPortal>
   )
 }

@@ -7,7 +7,12 @@ import {
   useState,
   type ReactNode
 } from 'react'
-import type { GalleryViewContribution } from '../plugin-sdk'
+import type {
+  GalleryViewContribution,
+  MenuNode,
+  RegisteredMediaAction,
+  RegisteredSettingsSection
+} from '../plugin-sdk'
 
 export type RegisteredGalleryView = GalleryViewContribution & { plugin: string }
 
@@ -91,6 +96,12 @@ interface ShellChromeValue {
   openPage(pageId: string): void
   /** 当前活动页面 id：首页/画廊共用同一滚动面时，据此同步滚动位置 */
   activePageId: string | null
+  /** 宿主解析后的菜单树；UI 插件只渲染，不再自行拼树 */
+  menu: MenuNode[]
+  /** 插件设置分区：由宿主聚合到设置页 */
+  settingsSections: RegisteredSettingsSection[]
+  /** 插件媒体动作：由宿主注入详情/批量操作区 */
+  mediaActions: RegisteredMediaAction[]
 }
 
 const ShellChromeContext = createContext<ShellChromeValue | null>(null)
@@ -100,17 +111,31 @@ export function ShellChromeProvider({
   onReveal,
   onOpenPage,
   activePageId,
+  menu,
+  settingsSections,
+  mediaActions,
   children
 }: {
   revealed: boolean
   onReveal(): void
   onOpenPage(pageId: string): void
   activePageId: string | null
+  menu: MenuNode[]
+  settingsSections: RegisteredSettingsSection[]
+  mediaActions: RegisteredMediaAction[]
   children: ReactNode
 }) {
   const value = useMemo<ShellChromeValue>(
-    () => ({ revealed, revealChrome: onReveal, openPage: onOpenPage, activePageId }),
-    [revealed, onReveal, onOpenPage, activePageId]
+    () => ({
+      revealed,
+      revealChrome: onReveal,
+      openPage: onOpenPage,
+      activePageId,
+      menu,
+      settingsSections,
+      mediaActions
+    }),
+    [revealed, onReveal, onOpenPage, activePageId, menu, settingsSections, mediaActions]
   )
   return <ShellChromeContext.Provider value={value}>{children}</ShellChromeContext.Provider>
 }

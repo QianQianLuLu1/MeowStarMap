@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { invoke } from '@shared/plugin-sdk'
+import { useShellChrome } from '@shared/plugin-ui/contexts'
 
 type FontSize = 'small' | 'normal' | 'large' | 'xlarge'
 
@@ -43,6 +44,7 @@ const inputClass =
   'h-7 rounded-md border border-[var(--border-strong)] bg-surface px-2 text-xs text-ink outline-none'
 
 export function SettingsPage() {
+  const { settingsSections } = useShellChrome()
   const [settings, setSettings] = useState<Settings | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -183,6 +185,29 @@ export function SettingsPage() {
           </select>
         </Row>
       </div>
+
+      {settingsSections.length > 0 && (
+        <div className="space-y-3">
+          <h2 className="text-xs font-medium text-ink-2">插件设置</h2>
+          {settingsSections.map((section) => {
+            const SectionComponent = section.component
+            return (
+              <section
+                key={section.id}
+                className="rounded-xl border border-line bg-surface px-4 py-3"
+              >
+                <div className="mb-2">
+                  <h3 className="text-xs font-medium text-ink">{section.title}</h3>
+                  {section.description && (
+                    <p className="mt-0.5 text-[11px] text-ink-3">{section.description}</p>
+                  )}
+                </div>
+                <SectionComponent />
+              </section>
+            )
+          })}
+        </div>
+      )}
     </section>
   )
 }

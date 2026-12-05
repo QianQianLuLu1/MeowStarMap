@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { app, BrowserWindow, crashReporter, dialog, shell } from 'electron'
@@ -25,6 +26,7 @@ import { PluginHost } from './plugins/host'
 import { installFromZip, readPluginEntry, uninstallPlugin } from './plugins/installer'
 import { PluginNetworkService } from './plugins/network'
 import { NetworkApprovalStore } from './plugins/network-store'
+import { PluginStorageStore } from './plugins/plugin-storage'
 import { PluginStateStore } from './plugins/registry-store'
 import { PluginSecretStore } from './plugins/secrets'
 import { ScannerManager } from './scanner/scanner-manager'
@@ -41,6 +43,11 @@ const DIALOG_TIMEOUT_MS = 30_000
 const BUILTIN_NAMES = new Set(BUILTIN_PLUGINS.map((manifest) => manifest.name))
 
 registerMediaSchemePrivileges()
+
+// 任务栏分组/图标身份：与安装器快捷方式使用同一 AppUserModelID
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.qianlu.meow-star-map')
+}
 
 // Chromium 平滑滚轮只对 Chrome 品牌构建默认开启，Electron 需要显式打开；
 // 否则滚轮一格就是一次瞬移，滚动观感像低帧率
@@ -75,8 +82,21 @@ function log(message: string): void {
   }
 }
 
+function resolveWindowIcon(): string | null {
+  const candidates = app.isPackaged
+    ? [path.join(process.resourcesPath, 'icons', 'icon.ico')]
+    : [
+        path.resolve(__dirname, '../../resources/icons/icon.ico'),
+        path.join(app.getAppPath(), 'resources/icons/icon.ico')
+      ]
+  return candidates.find((candidate) => fs.existsSync(candidate)) ?? null
+}
+
 function createWindow(): BrowserWindow {
+  const windowIcon = resolveWindowIcon()
+  if (!windowIcon) logger.warn('app', '未找到窗口图标，任务栏将使用默认图标')
   const win = new BrowserWindow({
+    ...(windowIcon ? { icon: windowIcon } : {}),
     width: 1200,
     height: 800,
     minWidth: 960,
@@ -247,6 +267,10 @@ app.whenReady().then(async () => {
     externalStore
   )
 
+  const pluginStorage = new PluginStorageStore(
+    path.join(app.getPath('userData'), 'plugins', 'storage.json')
+  )
+
   const network = new PluginNetworkService({
     approvals: new NetworkApprovalStore(
       path.join(app.getPath('userData'), 'plugins', 'network-approvals.json')
@@ -313,6 +337,7 @@ app.whenReady().then(async () => {
     uninstall(name) {
       uninstallPlugin(externalStore, name)
       network.forget(name)
+      pluginStorage.forget(name)
       host.forget(name)
       host.refreshExternal()
       logger.info('plugins', '插件已卸载', { name })
@@ -346,6 +371,7 @@ app.whenReady().then(async () => {
     monitor,
     plugins,
     network,
+    pluginStorage,
     data,
     log,
     notify: broadcast,
@@ -381,11 +407,15 @@ app.whenReady().then(async () => {
 
   mainWindow = createWindow()
 
-  // 启动自动扫描（设置项默认关闭）：只影响启动时是否立刻扫，不阻塞窗口
-  if (settings.get<boolean>('startup.autoScan', false)) {
-    void scanner
-      .start({ incremental: settings.get<boolean>('scan.incremental', true) })
-      .catch((error: unknown) => logger.warn('scanner', '启动自动扫描失败', { error: String(error) }))
+  // 启动自动增量扫描：等窗口先完成首屏，再在后台补齐新增文件
+  if (!SMOKE && settings.get<boolean>('startup.autoScan', true)) {
+    setTimeout(() => {
+      void scanner
+        .start({ incremental: true })
+        .catch((error: unknown) =>
+          logger.warn('scanner', '启动自动扫描失败', { error: String(error) })
+        )
+    }, 2500)
   }
 
   // 埋点：打包态默认开启（dev/冒烟/显式关闭时不上报，避免污染统计）。

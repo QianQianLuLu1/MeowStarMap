@@ -8,12 +8,70 @@ import type { ThemeDefinition } from '../theme/registry'
 /** 外部插件经 MSM_HOST.sdk 使用：图库缩略图 / 原图的 media:// 地址 */
 export { photoUrl, thumbnailUrl, type ThumbnailQuality } from '../media/media-url'
 
+export interface PageMenuMeta {
+  /** 挂到宿主已有的分组（如 settings）；不填为一级菜单 */
+  parent?: string
+  /** 菜单文案；缺省用页面 title */
+  label?: string
+  order?: number
+  hidden?: boolean
+}
+
 export interface PageContribution {
   id: string
   title: string
   component: ComponentType
   /** 页面自行铺满窗口（沉浸首屏类页面），壳层不再注入顶栏/侧边栏内边距 */
   edgeToEdge?: boolean
+  /** 导航元数据：宿主解析成菜单树，UI 插件只负责渲染 */
+  menu?: PageMenuMeta
+}
+
+/** 宿主解析后的菜单节点；默认 UI 插件只消费，不再自己拼树 */
+export interface MenuNode {
+  id: string
+  label: string
+  pageId?: string
+  icon?: string
+  order: number
+  children?: MenuNode[]
+}
+
+/** 设置分区：宿主聚合到「设置 → 插件设置」，不进入主菜单 */
+export interface SettingsSectionContribution {
+  id: string
+  title: string
+  component: ComponentType<Record<string, unknown>>
+  order?: number
+  description?: string
+}
+
+export type RegisteredSettingsSection = SettingsSectionContribution & { plugin: string }
+
+export interface MediaActionWhen {
+  fileTypes?: Array<'image' | 'video'>
+  minFiles?: number
+  maxFiles?: number
+}
+
+/** 媒体上下文动作：详情/批量操作触发，不进入菜单 */
+export interface MediaActionContribution {
+  id: string
+  label: string
+  order?: number
+  when?: MediaActionWhen
+  run(files: MediaFileDto[]): void | Promise<void>
+}
+
+export type RegisteredMediaAction = MediaActionContribution & { plugin: string }
+
+/** 宿主浮层：插件只提供组件，层级/关闭/焦点由宿主管理 */
+export interface OverlayDescriptor {
+  id?: string
+  title: string
+  component: ComponentType<Record<string, unknown>>
+  props?: Record<string, unknown>
+  size?: 'sm' | 'md' | 'lg'
 }
 
 /** 侧边栏叶子入口：点击打开对应页面 */
@@ -83,9 +141,24 @@ export interface RendererPluginContext {
   registerPage(page: PageContribution): void
   registerSidebarEntry(entry: SidebarEntryContribution): void
   registerGalleryView(view: GalleryViewContribution): void
+  /** 设置分区：由宿主聚合到设置页，不占主菜单 */
+  registerSettingsSection(section: SettingsSectionContribution): void
+  /** 媒体上下文动作：由宿主注入详情/批量操作区 */
+  registerMediaAction(action: MediaActionContribution): void
   /** 注册主题：UI 插件必须同时适配日间与夜间；插件首次安装且用户未选过主题时默认继承 */
   registerTheme(theme: ThemeDefinition): void
   invoke: typeof invoke
+  /** 插件命名空间存储（宿主持久化，卸载清理） */
+  storage: {
+    get<T = unknown>(key: string): Promise<T | null>
+    set(key: string, value: unknown): Promise<void>
+    remove(key: string): Promise<void>
+  }
+  /** 宿主浮层：用于解码器这类没有菜单入口的工具 UI */
+  ui: {
+    openOverlay(descriptor: OverlayDescriptor): string
+    closeOverlay(id?: string): void
+  }
   /** 宿主代理网络：只允许 manifest 声明且用户批准的域名/端点 */
   net: {
     request(input: PluginNetRequest): Promise<NetResponse>

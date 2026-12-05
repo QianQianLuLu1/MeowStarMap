@@ -241,17 +241,6 @@ html[data-hero-tone-muted='true']:not([data-glass='opaque']) .msm-sidebar {
   backdrop-filter: blur(5px) saturate(175%);
 }
 
-/* 品牌徽标是实底色块，不跟随墨色翻转：深底玻璃上换成白底深字 */
-.msm-brand-chip {
-  background: var(--text-primary);
-  color: #ffffff;
-}
-
-html[data-hero-tone-bar='dark'] .msm-brand-chip {
-  background: #ffffff;
-  color: #141417;
-}
-
 /* 侧边栏选中指示器：菜单项之间滑动的一块共享底色，
    按鸿蒙动效规范取局部切换 240ms + 强调减速曲线（不原地淡入淡出） */
 .msm-nav-indicator {

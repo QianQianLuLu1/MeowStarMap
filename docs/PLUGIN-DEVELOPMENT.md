@@ -2,7 +2,7 @@
 
 客户端采用「微内核 + 插件」架构：核心能力留在内核，界面与扩展功能以插件形式接入。本文面向第三方插件开发者，说明注册制加载模型、插件包格式、构建方式与运行时 API。
 
-> 当前为 3.0 首个版本，仅支持**渲染层扩展插件**（`type: renderer` + `kind: extension`）。主进程插件、权限强制、`settings.section` / `main.handlers` 插槽尚未实现，见文末「能力现状」。
+> 当前为 3.0 首个版本，仅支持**渲染层扩展插件**（`type: renderer` + `kind: extension`）。主进程/hybrid 插件与 `main.handlers` 插槽尚未实现；`settings.section`、`media.actions` 已可用，见文末「能力现状」。
 >
 > 可直接构建/打包/安装的示例工程：[`meow-star-map/examples/hello-plugin`](../meow-star-map/examples/hello-plugin/) —— 页面 + 侧边栏 + 图库视图 + 契约调用，源码带逐段注释；本文的构建、注册与调试流程都以它为准。
 
@@ -51,7 +51,7 @@ hello-plugin.zip
   "repository": "https://github.com/example/plugin（可选）",
   "engines": { "meowStarMap": "^3.0.0" },
   "entry": "dist/index.js",
-  "slots": ["page", "sidebar.entry"],
+  "slots": ["page"],
   "updateProviders": [
     {
       "id": "github",
@@ -257,12 +257,9 @@ export function activate(ctx) {
   ctx.registerPage({
     id: 'gallery:hello',
     title: '第三方示例',
-    component: () => createElement('div', null, 'Hello from plugin')
-  })
-  ctx.registerSidebarEntry({
-    pageId: 'gallery:hello',
-    label: '第三方示例',
-    order: 200 // 可选，默认 100，小的靠前
+    component: () => createElement('div', null, 'Hello from plugin'),
+    // 宿主解析菜单树；label/order/parent 只是导航元数据
+    menu: { label: '第三方示例', order: 200 }
   })
 }
 ```
@@ -272,17 +269,65 @@ export function activate(ctx) {
 | 字段 | 说明 |
 | --- | --- |
 | `manifest` | 已校验的完整清单 |
-| `registerPage(page)` | `{ id, title, component, edgeToEdge? }`；id 不得以保留前缀 `core:` 开头。`edgeToEdge: true` 表示页面自行铺满窗口（沉浸首屏类页面），壳层不再注入顶栏/侧边栏内边距 |
-| `registerSidebarEntry(entry)` | 叶子 `{ pageId, label, order? }` 或分组 `{ label, order?, children: [{ pageId, label, order? }] }`；引用的页面必须已注册或同一插件内同时注册 |
+| `registerPage(page)` | `{ id, title, component, edgeToEdge?, menu? }`；id 不得以保留前缀 `core:` 开头。`edgeToEdge: true` 表示页面自行铺满窗口（沉浸首屏类页面），壳层不再注入顶栏/侧边栏内边距。`menu: { parent?, label?, order?, hidden? }` 只声明导航元数据，菜单树由宿主解析 |
+| `registerSidebarEntry(entry)` | **旧兼容路径**：叶子 `{ pageId, label, order? }` 或分组；新插件不要在 UI 里拼整棵菜单树，改用 `registerPage` 的 `menu` 元数据，宿主会合并旧入口 |
 | `registerGalleryView(view)` | `{ id, label, component, order? }`；需在清单 `slots` 中声明 `gallery.view`；id 不得以 `core:` 开头。`component` 接收 `{ files, onOpen, onToggleFavorite, onLoadMore, loadingMore, density?, selection? }`，只负责渲染，数据与分页由宿主提供：`density` 为卡片密度（`sm`/`md`/`lg`），`selection` 为批量选择模式（不支持可忽略）。示例实现见 [`HelloGalleryView`](../meow-star-map/examples/hello-plugin/src/index.jsx) |
 | `registerTheme(theme)` | `{ id, label, description?, isDark? }` 注册主题（`isDark` 表示夜间主题）。注册只交付元信息，样式由插件在 `activate` 中注入（如 `document.head.append` 一个 `<style>`，渲染层 CSP 允许内联样式）。**主题切换由宿主接管**：宿主统一写 `html[data-theme]`，因此插件**必须提供日间与夜间两套样式**——默认态一套、`html[data-theme='night']`（或 `html[data-theme='<id>']`）一套，只做一套会在用户切主题时失效；令牌写法可参考内置 `night` 主题。用户从未在「外观」里选过主题时，安装插件后默认继承该插件注册的第一套主题，卸载后回落内置「日间 · 暖暖」 |
 | `invoke(channel, input)` | 契约调用，见下节 |
+| `registerSettingsSection(section)` | `{ id, title, component, order?, description? }`；宿主聚合到「设置 → 插件设置」，不占主菜单 |
+| `registerMediaAction(action)` | `{ id, label, order?, when?, run(files) }`；宿主注入详情浮层等媒体上下文，不占菜单 |
+| `storage.get/set/remove(key)` | 插件命名空间 JSON 存储，宿主持久化、限额、卸载清理 |
+| `ui.openOverlay(descriptor)` / `ui.closeOverlay(id?)` | 宿主浮层；用于解码器这类没有菜单入口的工具 UI |
 | `net.request(input)` | 宿主代理网络；只能访问已授权域名/端点，见「网络权限」 |
 | `secrets.set/remove/has` | 宿主托管密钥，只写不读；供 `net.request` 的 `auth` 引用 |
 
 主题令牌约定：插件页面**只能用语义令牌**（`text-ink` / `bg-surface` / `border-line` 等）或 `var(--*)`，不要写死颜色；硬编码白色/黑色会让夜间主题失效。
 
 注册采用**暂存后提交**：激活期间贡献先进入暂存区，`activate` 成功返回后才整体落地。提交失败或激活抛错，本插件无任何贡献生效，并上报健康异常。
+
+### 菜单树
+
+菜单由**宿主**维护骨架并解析，不由默认 UI 插件写死：
+
+- 插件只给页面声明 `menu: { parent?, label?, order?, hidden? }`。
+- 宿主维护分组（当前内置 `settings`）、分组顺序和图标注册表，聚合成 `MenuNode[]`。
+- Shell 通过 `useShellChrome().menu` 把解析后的树交给 UI 插件；默认 Sidebar 只是通用渲染器。
+- 旧的 `registerSidebarEntry` 仍会合并，供 3.0 前插件兼容；新插件优先用页面 `menu` 元数据。
+
+### 工具型插件（无菜单入口）
+
+解码器这类插件不需要出现在侧边栏：
+
+```js
+ctx.registerMediaAction({
+  id: 'decoder.decode',
+  label: '解码',
+  when: { fileTypes: ['image'] },
+  run(files) {
+    ctx.ui.openOverlay({
+      title: '解码器',
+      component: DecoderPanel,
+      props: { files },
+      size: 'lg'
+    })
+  }
+})
+
+ctx.registerSettingsSection({
+  id: 'decoder.settings',
+  title: '解码器',
+  component: DecoderSettings,
+  order: 100
+})
+
+await ctx.storage.set('decoder.options', { outputDir: '...' })
+```
+
+- 动作用 `media.actions` 声明；当前宿主注入单文件详情浮层，按 `when.fileTypes/minFiles/maxFiles` 过滤。
+- UI 用 `ctx.ui.openOverlay` 显示；层级、遮罩、关闭、ESC 由宿主处理。
+- 设置用 `settings.section` 挂到设置页，不进入主菜单。
+- 参数、最近目录等用 `ctx.storage` 持久化；卸载插件会清空该插件的存储。
+- 不得通过 DOM 注入伪造工具栏入口。
 
 ### 契约调用
 
@@ -345,11 +390,16 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | 能力 | 状态 |
 | --- | --- |
 | 渲染层扩展插件安装/卸载/启停 | 已支持 |
-| `page`、`sidebar.entry` 插槽 | 已支持 |
+| `page` 插槽 + 页面 `menu` 元数据（宿主解析菜单树） | 已支持 |
+| `sidebar.entry` 插槽（旧兼容） | 已支持，逐步弃用 |
 | `gallery.view` 插槽（图库布局切换） | 已支持 |
 | 更新源声明（`updateProviders`，核心仅内置 AtomGit） | 已支持（注册/选择/检查/下载校验/安装；`configurable` 源支持用户自定义地址） |
 | 主题注册（`ctx.registerTheme`） | 已支持（注册 / 进入外观列表 / 未选过主题时默认继承 / 停用后回落日间；样式由插件注入，**须同时覆盖日间与夜间**，切换由宿主接管） |
-| `settings.section`、`main.handlers` 插槽 | 仅清单可声明，注册不生效 |
+| `settings.section` 设置分区 | 已支持（宿主聚合到设置页） |
+| `media.actions` 媒体动作 | 已支持（详情浮层） |
+| 宿主浮层 `ui.openOverlay` | 已支持（单层，ESC/遮罩关闭） |
+| 插件存储 `ctx.storage` | 已支持（JSON、限额、卸载清理） |
+| `main.handlers` 插槽 | 仅清单可声明，注册不生效 |
 | `permissions` 声明与强制 | `net.request` 已强制；其余仅记录 |
 | 网络请求（`ctx.net.request`） | 已支持：https、固定域名授权、用户端点探测、SSRF 防护、限额、审计 |
 | 宿主托管密钥（`ctx.secrets`） | 已支持：safeStorage 加密、只写不读、请求时注入 |

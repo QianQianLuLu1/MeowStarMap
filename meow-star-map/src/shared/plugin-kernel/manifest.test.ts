@@ -189,13 +189,13 @@ describe('isCoreSlotId', () => {
 })
 
 describe('插件开发示例工程', () => {
-  it('hello-plugin 清单通过严格校验，且覆盖页面/侧边栏/图库视图', () => {
+  it('hello-plugin 清单通过严格校验，且覆盖页面/图库视图', () => {
     const file = fileURLToPath(
       new URL('../../../examples/hello-plugin/manifest.json', import.meta.url)
     )
     const manifest = validateManifest(JSON.parse(readFileSync(file, 'utf8')))
     expect(manifest.name).toBe('com.example.hello')
     expect(manifest.kind).toBe('extension')
-    expect(manifest.slots).toEqual(['page', 'sidebar.entry', 'gallery.view'])
+    expect(manifest.slots).toEqual(['page', 'gallery.view'])
   })
 })

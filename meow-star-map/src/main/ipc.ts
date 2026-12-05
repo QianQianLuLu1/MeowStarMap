@@ -23,6 +23,8 @@ import type { MediaFileService } from './media/file-operations'
 import type { HealthMonitor } from './plugins/health'
 import type { PluginHost } from './plugins/host'
 import type { PluginNetworkService } from './plugins/network'
+import type { PluginStorageStore } from './plugins/plugin-storage'
+import { detectSuggestedImportPath } from './scanner/roots'
 import type { ScannerManager } from './scanner/scanner-manager'
 import type { UpdateSourceRegistry } from './update/update-sources'
 import type { Updater } from './update/updater'
@@ -80,6 +82,7 @@ export interface IpcDeps {
   monitor: HealthMonitor
   plugins: PluginServices
   network: PluginNetworkService
+  pluginStorage: PluginStorageStore
   data: DataServices
   /** 主进程日志（冒烟模式据此观察 ui-ready） */
   log: (message: string) => void
@@ -147,6 +150,20 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
     case 'plugins:network-save-endpoint': {
       const { name, url } = input as ParsedInput<'plugins:network-save-endpoint'>
       return deps.network.saveEndpoint(name, url)
+    }
+    case 'plugins:storage-get': {
+      const { plugin, key } = input as ParsedInput<'plugins:storage-get'>
+      return { value: deps.pluginStorage.get(plugin, key) }
+    }
+    case 'plugins:storage-set': {
+      const { plugin, key, value } = input as ParsedInput<'plugins:storage-set'>
+      deps.pluginStorage.set(plugin, key, value)
+      return { ok: true as const }
+    }
+    case 'plugins:storage-remove': {
+      const { plugin, key } = input as ParsedInput<'plugins:storage-remove'>
+      deps.pluginStorage.remove(plugin, key)
+      return { ok: true as const }
     }
     case 'plugins:secret-set': {
       const { plugin, secretId, value } = input as ParsedInput<'plugins:secret-set'>
@@ -344,7 +361,8 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
         roots: deps.data.importRoots.list().map((root) => ({
           rootPath: root.rootPath,
           enabled: !root.disabled
-        }))
+        })),
+        suggestedPath: await detectSuggestedImportPath()
       }
     case 'import:pick-directory':
       return { path: await deps.pickDirectory() }

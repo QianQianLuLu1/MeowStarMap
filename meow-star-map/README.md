@@ -22,7 +22,9 @@ main（主进程）                  preload                  renderer（Shell +
 
 ## 插槽与插件规则
 
-- 插槽：`page`、`sidebar.entry`、`gallery.view`、`settings.section`、`main.handlers`（后两者仅清单可声明，注册暂不生效）
+- 插槽：`page`、`sidebar.entry`（旧兼容）、`gallery.view`、`settings.section`、`media.actions`、`main.handlers`（`main.handlers` 仅清单可声明，注册暂不生效）
+- 菜单树由宿主解析：插件在 `registerPage` 的 `menu` 里声明 `parent/label/order/hidden`，默认 UI 只渲染 `useShellChrome().menu`，不再写死整棵侧边栏
+- 工具型插件不占菜单：`media.actions` 提供入口、`ui.openOverlay` 显示自带 UI、`settings.section` 挂设置、`storage` 持久化参数
 - 页面 id / 视图 id 前缀 `core:` 保留给 `core-ui` 类型插件
 - 插件激活后的贡献先暂存，激活成功才 commit 落地；失败由 Shell 上报 `health:plugin-error`
 - `gallery.view` 让插件注册图库布局（如网格、列表）；宿主注入 `files` 与打开/收藏/加载更多回调，数据获取留在宿主
@@ -54,7 +56,7 @@ assets/...          # 可选静态文件
   "engines": { "meowStarMap": "^3.0.0" },
   "repository": "https://github.com/example/plugin",
   "entry": "index.js",
-  "slots": ["page", "sidebar.entry"],
+  "slots": ["page"],
   "signatures": { "author": "<预留>", "marketplace": "<预留>" }
 }
 ```
@@ -87,7 +89,7 @@ export default {
 
 ```js
 export function activate(ctx) {
-  // ctx.manifest / ctx.registerPage / ctx.registerSidebarEntry / ctx.registerGalleryView / ctx.invoke
+  // ctx.manifest / ctx.registerPage({ ..., menu }) / ctx.registerGalleryView / ctx.invoke
 }
 ```
 
@@ -95,8 +97,8 @@ export function activate(ctx) {
 
 ## 界面与主题
 
-- 内置页面：首页 / 画廊（同一滚动面的两段：整屏轮播 + 瀑布流/网格/列表/时间线，搜索与来源/相册/分类/收藏/账号/场景/套装/评分筛选、详情评分/标签/备注/EXIF/文件操作）、分类管理（树形父子）、回收站（来源分区、恢复/彻底删除/清空）、关于、通用设置/游戏档案/操作历史/诊断、外观与插件管理；侧边栏与页面均由插件贡献。
-- 图库工具栏：导入目录（引用式，文件不搬家）、扫描弹层（自动发现候选 + 增量/全量重扫）、只看收藏、分类筛选。
+- 内置页面：首页 / 画廊（同一滚动面的两段：整屏轮播 + 瀑布流/网格/列表/时间线，搜索与来源/相册/分类/收藏/账号/场景/套装/评分筛选、详情评分/标签/备注/EXIF/文件操作）、分类管理（树形父子）、游戏档案（一级入口）、回收站（来源分区、恢复/彻底删除/清空）、关于、通用设置/导入/操作历史/诊断、外观与插件管理；侧边栏与页面均由插件贡献。
+- 设置 → 导入：自动探测游戏安装根并把实际图片目录作为默认源常驻列表（可手动移除/恢复），登记引用式目录（文件不搬家，支持启停/移除/重新添加恢复），添加后立即扫描；图库工具栏保留扫描弹层（自动发现候选 + 增量/全量重扫）、只看收藏、分类筛选。
 - 主题基于 CSS 设计令牌：`src/renderer/src/theme/tokens.css` 定义全部变量，主题包在 `theme/themes/*.css` 中用 `html[data-theme='<id>']` 覆盖；组件只引用令牌，不写死颜色。
 - 主题注册表在 `src/shared/theme/registry.ts`，内置「日间 · 暖暖」（默认 `default`）与「夜间 · 暖暖」（`night`）两套；控制器 `theme-controller.ts` 负责持久化（`msm.ui.theme`）与切换。插件经 `ctx.registerTheme` 注册的主题自动进入「外观」列表，用户未显式选过主题时默认继承插件注册的第一套，卸载后回落日间。主题切换统一由宿主写 `html[data-theme]`，因此 UI 插件必须同时提供日间与夜间两套样式。
 - 更新源：核心内置 AtomGit；插件可在 manifest 的 `updateProviders` 声明其他源（只提供 https feed 地址，校验在主进程）。更新器已接入：`update:check` 比对版本，`update:install` 下载安装包、逐字节校验 sha512 后启动安装器并退出；AtomGit 尚未发布 Release，因此当前检查返回 `no-release`。
@@ -154,7 +156,7 @@ examples/          第三方插件开发示例（hello-plugin：可构建、打�
 - 扫描链路：游戏根发现 + 启用的导入目录、官方相册/次级通道、增量扫描与全量重扫、完整性校验、缩略图按需生成与 `media://` 读取。
 - 图库 UI：沉浸玻璃外壳（标题栏/可折叠侧边栏/状态栏）、首页与画廊同一滚动面两段、四种内置视图（瀑布流 `waterfall` 默认、网格 `grid`、列表 `list`、时间线 `timeline`）、搜索与账号/场景/套装/评分筛选、游标分页、详情（评分/标签/备注/EXIF）、分类赋值、收藏、日间/夜间主题切换。
 - 文件操作：在文件夹中显示、重命名、导出（命名模板）、批量复制/移动；重命名与移动可撤销（操作历史）。
-- 设置与档案：通用设置（启动自动扫描/开机自启/扫描默认增量/导出默认值/字号）、游戏档案（按 UID 分档与批量转移）、诊断（日志/崩溃转储/**MSM_USER_DATA_DIR** 隔离）。
+- 设置与档案：通用设置（启动自动增量扫描，默认开启/开机自启/扫描默认增量/导出默认值/字号）、游戏档案（按 UID 分档与批量转移）、诊断（日志/崩溃转储/**MSM_USER_DATA_DIR** 隔离）。
 - 视频：卡片用原生 video 首帧作缩略图，详情读取时长；无需 ffmpeg。
 - 删除与回收站：时间口径统一 ISO-Z、来源分区、系统回收站优先、衍生副本策略、失败熔断与可重试。
 - 导入：引用式导入目录（登记/启停/移除整批软删、重加按前缀恢复）；复制式导入经决策不做。

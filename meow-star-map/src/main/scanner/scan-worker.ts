@@ -11,6 +11,7 @@ import { isImageExt, isVideoExt, mediaKindOfExt } from '../../shared/media/media
 import { classifyMediaPath, resolveNativeThumbnailPath } from '../../shared/media/path-classifier'
 import {
   MAX_SCAN_DEPTH,
+  SCAN_BATCH_PAUSE_MS,
   SCAN_BATCH_SIZE,
   SMALL_IMAGE_BYTES,
   type ScanExistingEntry,
@@ -92,6 +93,7 @@ function makeBatcher(): {
     const id = ++batchSeq
     post({ type: 'batch', id, rows })
     await new Promise<void>((resolve) => pendingAcks.set(id, resolve))
+    await new Promise<void>((resolve) => setTimeout(resolve, SCAN_BATCH_PAUSE_MS))
   }
   return {
     add(row) {
