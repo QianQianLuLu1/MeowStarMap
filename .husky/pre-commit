@@ -3,25 +3,29 @@
 # pre-commit：调用同级门禁仓（MeowStarMap-Gates）
 #
 # 规则：
-#   - 默认跑 docs:links + verify:staged（按暂存路径校验对应子项目 + 核心路径授权）
-#   - 门禁仓不存在时降级为提示并直通（不阻塞没有检出同级门禁仓的人）
-#   - 本地可用 `git config msm.gateSkip true`（或 MSM_GATE_SKIP=1）显式直通
-#
-# 门禁仓目录可用 MSM_GATES_DIR 覆盖，默认 <仓库根>/../MeowStarMap-Gates
+#   - 架构开发者（本机 git user.email 命中 OWNER 列表）自动直通
+#   - 其他贡献者必须检出同级门禁仓；缺失直接阻断，不允许以缺仓为由跳过
+#   - 默认 runs docs:links + verify:staged（按暂存路径校验子项目 + 核心路径授权）
+#   - 门禁仓目录可用 MSM_GATES_DIR 覆盖，默认 <仓库根>/../MeowStarMap-Gates
 # ============================================================
 
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 GATES="${MSM_GATES_DIR:-$(cd "$ROOT/.." && pwd)/MeowStarMap-Gates}"
 
-if [ "${MSM_GATE_SKIP:-}" = "1" ] || [ "$(git config --get msm.gateSkip 2>/dev/null)" = "true" ]; then
-  echo "[PRE-COMMIT] ⊘ 本地已配置直通（msm.gateSkip / MSM_GATE_SKIP），跳过门禁"
-  exit 0
-fi
+# 只有架构开发者本人可以本地直通；其他邮箱一律走门禁
+OWNER_EMAILS='julys08@163.com utaoki-henji@users.noreply.github.com 61659526+utaoki-henji@users.noreply.github.com'
+CURRENT_EMAIL=$(git config user.email 2>/dev/null | tr '[:upper:]' '[:lower:]')
+for owner in $OWNER_EMAILS; do
+  if [ "$CURRENT_EMAIL" = "$owner" ]; then
+    echo "[PRE-COMMIT] ⊘ 架构开发者本地直通（$CURRENT_EMAIL）"
+    exit 0
+  fi
+done
 
 if [ ! -f "$GATES/src/cli.mjs" ]; then
-  echo "[PRE-COMMIT] ⊘ 未找到同级门禁仓：$GATES"
-  echo "[PRE-COMMIT]   直接提交；需要门禁时检出 MeowStarMap-Gates 或设置 MSM_GATES_DIR"
-  exit 0
+  echo "[PRE-COMMIT] ✗ 未找到同级门禁仓：$GATES"
+  echo "[PRE-COMMIT]   请检出 MeowStarMap-Gates（或设置 MSM_GATES_DIR）后重试；门禁不允许因缺仓跳过"
+  exit 1
 fi
 
 echo "[PRE-COMMIT] ▶ 门禁仓：$GATES"
