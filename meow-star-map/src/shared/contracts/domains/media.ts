@@ -65,6 +65,8 @@ export type MediaFileDto = z.infer<typeof mediaFileSchema>
 export const mediaListInput = z.object({
   page: z.number().int().min(0).optional(),
   pageSize: z.number().int().min(1).max(500).optional(),
+  /** 关键字：匹配文件名 / 路径 / 标签 / 备注（大小写不敏感） */
+  keyword: z.string().max(200).default(''),
   /** all = 正常库；trash = 回收站 */
   scope: z.enum(['all', 'trash']).default('all'),
   /** 回收站来源分区（仅 scope='trash' 生效）：all = 不区分来源 */
@@ -73,6 +75,12 @@ export const mediaListInput = z.object({
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
   /** 'all' 或具体账号 uid */
   accountUid: z.string().min(1).max(64).default('all'),
+  /** 'all' 或具体场景分类（scene_category） */
+  sceneCategory: z.string().max(64).default('all'),
+  /** 'all' 或具体套装标注（outfit） */
+  outfit: z.string().max(64).default('all'),
+  /** 最低评分（0 = 不限） */
+  minRating: z.number().int().min(0).max(5).default(0),
   /** 'all' 或稳定相册键 */
   albumKey: z.string().min(1).max(160).default('all'),
   /** 只看收藏 */
@@ -139,6 +147,27 @@ const skipSystemTrashField = {
   skipSystemTrash: z.boolean().default(false)
 }
 
+/** 详情页按需读取的媒体元数据（图片尺寸/格式/EXIF；视频时长由渲染层读取） */
+export const mediaMetadataSchema = z.object({
+  width: z.number().int().positive().nullable(),
+  height: z.number().int().positive().nullable(),
+  format: z.string().max(32).nullable(),
+  exif: z
+    .object({
+      make: z.string().nullable(),
+      model: z.string().nullable(),
+      lens: z.string().nullable(),
+      iso: z.number().nullable(),
+      aperture: z.string().nullable(),
+      exposureTime: z.string().nullable(),
+      focalLength: z.string().nullable(),
+      takenAt: z.string().nullable()
+    })
+    .nullable()
+})
+
+export type MediaMetadata = z.infer<typeof mediaMetadataSchema>
+
 export type PermanentDeleteResult = z.infer<typeof permanentDeleteResultSchema>
 
 export const mediaChannels = {
@@ -150,6 +179,19 @@ export const mediaChannels = {
     input: mediaIdInput,
     output: mediaFileSchema
   },
+  'media:get-metadata': {
+    input: mediaIdInput,
+    output: mediaMetadataSchema
+  },
+  /** 工具栏筛选候选项：账号 / 场景 / 套装（只返回非空且未删除的记录） */
+  'media:facets': {
+    input: z.void(),
+    output: z.object({
+      accounts: z.array(z.string()),
+      scenes: z.array(z.string()),
+      outfits: z.array(z.string())
+    })
+  },
   'media:set-favorite': {
     input: z.object({ id: positiveId, favorite: z.boolean() }),
     output: updateResult
@@ -157,6 +199,67 @@ export const mediaChannels = {
   'media:set-rating': {
     input: z.object({ id: positiveId, rating: z.number().int().min(0).max(5) }),
     output: updateResult
+  },
+  'media:set-tags': {
+    input: z.object({
+      id: positiveId,
+      tags: z.array(z.string().trim().min(1).max(32)).max(20)
+    }),
+    output: updateResult
+  },
+  'media:set-notes': {
+    input: z.object({ id: positiveId, notes: z.string().max(4000) }),
+    output: updateResult
+  },
+  /** 批量转移到游戏档案（只改 account_uid，不移动文件） */
+  'media:set-account': {
+    input: z.object({
+      ids: idListInput.shape.ids,
+      accountUid: z.string().trim().min(1).max(64)
+    }),
+    output: z.object({ affected: z.number().int().nonnegative() })
+  },
+  'media:reveal': {
+    input: mediaIdInput,
+    output: z.object({ revealed: z.literal(true) })
+  },
+  'media:rename': {
+    input: z.object({
+      id: positiveId,
+      fileName: z.string().trim().min(1).max(180)
+    }),
+    output: z.object({ file: mediaFileSchema })
+  },
+  /** 导出（复制）到目录；目标目录缺省时由主进程弹目录选择框 */
+  'media:export': {
+    input: z.object({
+      ids: idListInput.shape.ids,
+      targetDir: z.string().max(4096).optional(),
+      namingPattern: z.string().max(120).optional()
+    }),
+    output: z.object({
+      exported: z.number().int().nonnegative(),
+      failed: z
+        .array(z.object({ path: z.string(), message: z.string() }))
+        .max(200),
+      cancelled: z.boolean()
+    })
+  },
+  /** 复制/移动文件到目录；移动会同步更新库内路径 */
+  'media:transfer': {
+    input: z.object({
+      ids: idListInput.shape.ids,
+      mode: z.enum(['copy', 'move']),
+      targetDir: z.string().max(4096).optional()
+    }),
+    output: z.object({
+      affected: z.number().int().nonnegative(),
+      files: z.array(mediaFileSchema),
+      failed: z
+        .array(z.object({ path: z.string(), message: z.string() }))
+        .max(200),
+      cancelled: z.boolean()
+    })
   },
   'media:set-category': {
     input: z.object({ id: positiveId, categoryId: positiveId.nullable() }),

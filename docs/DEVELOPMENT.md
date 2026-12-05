@@ -128,6 +128,7 @@ npm run build:payload # 只生成安装器载荷
 - 重扫只复位非用户主动删除的软删记录（命中游戏目录树且 `delete_origin <> 'user'`），用户删除不会被扫描复活。
 - 扫描根 = 自动发现的游戏根 ∪ **启用的导入目录**（`import_roots`）。导入目录由“导入目录”弹窗登记，文件留在原位置（引用式，不做复制）；添加后立即增量扫描该目录。扫描入口弹层提供自动发现候选（推荐项预选）、增量扫描与全量重扫（重新比对所有文件、不清库）。
 - 缩略图按内容 hash 缓存在 `{userData}/thumbnails`，经 `media://thumb/?path=...&q=low|standard|high` 按需生成（64/320/512，sharp）；同文件同档位并发去重，全局生成并发上限 4（避免整屏同时解码）。原图走 `media://photo/?path=...`。协议只服务数据库中已入库的路径。
+- 视频不依赖 ffmpeg：图库卡片用原生 `<video preload="metadata">` 读首帧作缩略图；详情播放时读取 `loadedmetadata` 显示时长。图片详情按需用 sharp + exifr 读取尺寸/格式/相机 EXIF。
 - 渲染层订阅主进程事件统一走 `contract:event`（preload 暴露 `window.msm.on`，事件名白名单见 `src/shared/contracts/events.ts`）。
 - 视频时长/分辨率需要 ffprobe，目前扫描先留空（不影响入库与浏览），后续媒体分析阶段补齐。
 
@@ -143,7 +144,9 @@ npm run build:payload # 只生成安装器载荷
 - 动效与透明度跟随系统设置（`prefers-reduced-motion`、`prefers-reduced-transparency` 自动降级），首屏素材为用户自有游戏截图，随包内置（`plugins-builtin/core-ui/assets/hero/`）。
 - 主题令牌：`src/renderer/src/theme/tokens.css` 定义全部设计变量（颜色/圆角/阴影/间距/语义色），`tailwind.config.js` 将常用项映射到令牌；主题覆盖文件放 `src/renderer/src/theme/themes/*.css`，以 `html[data-theme="<id>"]` 选择器生效。内置两套：「日间 · 暖暖」（默认，画布为无限暖暖柔紫 `#f3eef8`）与「夜间 · 暖暖」（深紫夜色，壳层玻璃同步转深）。画布底纹是一幅自绘手写签名水印（`--canvas-signature`，日/夜各一版），铺在左下角、被浮起的玻璃菜单压住，用来凸显菜单材质。
 - 主题注册表与控制器在 `src/shared/theme`（`registry.ts` / `theme-controller.ts`）：`initTheme` 在渲染前应用 `data-theme`，切换写入 localStorage（`msm.ui.theme`）。主题插件通过 `ctx.registerTheme` 注册，注册后自动出现在「外观」的切换列表里；**用户从未显式选过主题时，启动后默认继承插件注册的第一套主题**（`adoptPluginTheme`，卸载插件后回落内置日间）。UI 插件必须同时适配日间与夜间（见 `docs/PLUGIN-DEVELOPMENT.md` 的主题适配约定）。
-- 内置页面（`meow-star-map.core-ui` 插件贡献）：图库（首屏轮播 + 来源/相册/分类/收藏筛选 + 详情浮层）、分类管理、回收站、关于、外观与插件管理。
+- 内置页面（`meow-star-map.core-ui` 插件贡献）：图库（首屏轮播 + 搜索 + 来源/相册/分类/收藏/账号/场景/套装/最低评分筛选 + 详情浮层）、分类管理（树形父子）、回收站、关于、通用设置/游戏档案/操作历史/诊断、外观与插件管理。
+- 图库视图：瀑布流 `waterfall`（默认）、网格 `grid`、列表 `list`、时间线 `timeline`（按自然日分组）；插件仍可注册更多 `gallery.view`。
+- 详情浮层：评分、标签、备注、分类、收藏/删除、EXIF/尺寸、在文件夹中显示、重命名、导出、幻灯片（空格开关，3 秒切换）。
 
 ### 删除与回收站
 
@@ -164,6 +167,21 @@ npm run build:payload # 只生成安装器载荷
 - 同图衍生副本（原生 LQ、`X6Game\ScreenShot` 同名截图）随原图一起处理；副本若已是用户删除（`delete_origin='user'`）则文件与记录都保留；副本移入失败时记录进回收站待重试。
 - 每个文件移除前按内容 hash 清理三档缩略图缓存；失败明细最多回传 200 条，其余只给总数。
 - 返回结果固定包含：`recordsDeleted`、`filesRemoved`、`filesMissing`、`variantsRemoved`、`variantsKept`、`recordsKeptInTrash`、`failedCount`、`aborted`，界面据此解释“哪些已删、哪些留在回收站待重试”。
+
+### 检索、文件操作与撤销
+
+- `media:list` 的 `keyword` 同时匹配文件名、路径、标签、备注（大小写不敏感，`%`/`_` 按字面量）；工具栏输入 250ms 防抖。
+- 工具栏筛选项来自 `media:facets`（账号/场景/套装，只取未删除且非空值）；另有收藏、分类、最低评分、排序与四种视图（瀑布流/网格/列表/时间线）。
+- 文件操作（`MediaFileService`）：`media:reveal` 在系统文件管理器中定位；`media:rename` 重命名并同步库内路径（需保留扩展名、拒绝重名）；`media:export` 按模板导出（`{name}{ext}{date}{album}`，重名自动加序号）；`media:transfer` 批量复制/移动，移动后同步 `file_path/source_path`。
+- 重命名与移动写入 `operation_history`（`history:list/undo`）；撤销把文件与库内路径一起还原，原路径被占用或文件已不存在时拒绝。删除类操作不进入历史。
+
+### 设置、游戏档案与诊断
+
+- 设置统一存 `app_settings`，契约 `settings:get/update`：启动自动扫描、开机自启（仅打包态写系统启动项）、扫描默认增量、导出默认目录/命名规则、界面字号（根字号 14/16/18/20px，Tailwind rem 整体缩放）。
+- 游戏档案（`profiles:*`）：`profiles` 表存 UID 昵称，账号列表与现存 `media.account_uid` 合并；批量「转移到档案」只改 `account_uid`，不移动文件；图库可按账号筛选。
+- 分类页按 `parent_id` 渲染树形并支持改父级；`categories:reorder` 同时接受同级排序与父级。
+- 诊断（`diagnostics:*`）：暴露日志目录、Crashpad 转储目录与用户数据目录，支持打开目录/清空转储；`crashReporter` 只本地保存，不上传。
+- 自动化/冒烟可用 `MSM_USER_DATA_DIR` 强制独立 userData（仅未打包实例），避免碰真实 dev 数据。
 
 ### 更新源
 

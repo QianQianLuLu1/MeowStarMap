@@ -5,6 +5,12 @@ import { invoke } from '@shared/plugin-sdk'
 export interface GalleryQuery {
   mediaSource: 'gallery' | 'all' | 'game' | 'launcher' | 'cloud' | 'local_screenshot'
   albumKey: string
+  /** 关键字：文件名 / 路径 / 标签 / 备注 */
+  keyword: string
+  accountUid: string
+  sceneCategory: string
+  outfit: string
+  minRating: number
   sortBy: 'createdAt' | 'modifiedAt' | 'fileName' | 'fileSize' | 'rating' | 'deletedAt'
   sortOrder: 'asc' | 'desc'
   /** all = 图库，trash = 回收站 */
@@ -23,6 +29,11 @@ const PAGE_SIZE = 200
 export const DEFAULT_GALLERY_QUERY: GalleryQuery = {
   mediaSource: 'gallery',
   albumKey: 'all',
+  keyword: '',
+  accountUid: 'all',
+  sceneCategory: 'all',
+  outfit: 'all',
+  minRating: 0,
   sortBy: 'createdAt',
   sortOrder: 'desc',
   favoriteOnly: false,
@@ -62,12 +73,12 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
   const hasMoreRef = useRef(false)
   const loadingRef = useRef(false)
 
-  const { mediaSource, albumKey, sortBy, sortOrder } = query
+  const { mediaSource, albumKey, keyword, accountUid, sceneCategory, outfit, minRating, sortBy, sortOrder } = query
   const scope = query.scope ?? 'all'
   const trashOrigin = query.trashOrigin ?? 'all'
   const favoriteOnly = query.favoriteOnly ?? false
   const categoryId = query.categoryId ?? null
-  const queryKey = `${mediaSource}|${albumKey}|${sortBy}|${sortOrder}|${scope}|${trashOrigin}|${favoriteOnly}|${categoryId ?? 'all'}`
+  const queryKey = `${mediaSource}|${albumKey}|${keyword}|${accountUid}|${sceneCategory}|${outfit}|${minRating}|${sortBy}|${sortOrder}|${scope}|${trashOrigin}|${favoriteOnly}|${categoryId ?? 'all'}`
 
   useEffect(() => {
     let cancelled = false
@@ -79,6 +90,11 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
       pageSize: PAGE_SIZE,
       mediaSource,
       albumKey,
+      keyword,
+      accountUid,
+      sceneCategory,
+      outfit,
+      minRating,
       sortBy,
       sortOrder,
       scope,
@@ -135,6 +151,11 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
       pageSize: PAGE_SIZE,
       mediaSource,
       albumKey,
+      keyword,
+      accountUid,
+      sceneCategory,
+      outfit,
+      minRating,
       sortBy,
       sortOrder,
       scope,

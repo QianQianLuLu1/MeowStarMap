@@ -1,11 +1,15 @@
 import type { z } from 'zod'
 import { appChannels } from './domains/app'
 import { categoriesChannels } from './domains/categories'
+import { diagnosticsChannels } from './domains/diagnostics'
 import { healthChannels } from './domains/health'
+import { historyChannels } from './domains/history'
 import { importChannels } from './domains/import'
 import { mediaChannels } from './domains/media'
 import { pluginsChannels } from './domains/plugins'
+import { profilesChannels } from './domains/profiles'
 import { scannerChannels } from './domains/scanner'
+import { settingsChannels } from './domains/settings'
 import { updateChannels } from './domains/update'
 import { windowChannels } from './domains/window'
 import type { ChannelContract } from './registry'
@@ -14,10 +18,14 @@ import type { ChannelContract } from './registry'
 export const channels = {
   ...pluginsChannels,
   ...healthChannels,
+  ...diagnosticsChannels,
+  ...historyChannels,
   ...mediaChannels,
   ...categoriesChannels,
+  ...profilesChannels,
   ...scannerChannels,
   ...importChannels,
+  ...settingsChannels,
   ...appChannels,
   ...updateChannels,
   ...windowChannels

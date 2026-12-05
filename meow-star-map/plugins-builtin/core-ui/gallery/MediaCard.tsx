@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
 import { IconCheck, IconImagePlaceholder, IconStar, IconZoom } from '@shared/plugin-ui/icons'
-import { thumbnailUrl } from '@shared/media/media-url'
+import { thumbnailUrl, photoUrl } from '@shared/media/media-url'
 
 interface MediaCardProps {
   file: MediaFileDto
@@ -42,6 +42,20 @@ export function MediaCard({
         <span className="flex h-full w-full items-center justify-center text-ink-3">
           <IconImagePlaceholder size={32} />
         </span>
+      ) : file.fileType === 'video' ? (
+        // 视频没有服务端缩略图：用原生 video 读首帧（元数据就绪后 seek 到 0.1s）
+        <video
+          src={photoUrl(file.filePath)}
+          muted
+          playsInline
+          preload="metadata"
+          aria-label={file.fileName}
+          onLoadedMetadata={(event) => {
+            event.currentTarget.currentTime = 0.1
+          }}
+          onError={() => setFailed(true)}
+          className="h-full w-full bg-black object-cover"
+        />
       ) : (
         <img
           src={thumbnailUrl(file.filePath, 'standard')}

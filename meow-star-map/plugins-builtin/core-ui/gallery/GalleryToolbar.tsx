@@ -7,6 +7,7 @@ import { IconFolder, IconRefresh, IconScan, IconStar } from '@shared/plugin-ui/i
 import { ImportRootsDialog } from './ImportRootsDialog'
 import { ScanDialog } from './ScanDialog'
 import type { GalleryQuery } from './use-gallery-media'
+import type { GalleryFacets } from './use-gallery-facets'
 import type { ScannerController } from './use-scanner'
 
 const SOURCE_OPTIONS: { value: GalleryQuery['mediaSource']; label: string }[] = [
@@ -33,11 +34,14 @@ const selectClass =
 interface GalleryToolbarProps {
   query: GalleryQuery
   onChange(patch: Partial<GalleryQuery>): void
+  searchValue: string
+  onSearchChange(value: string): void
   loadedCount: number
   total: number | null
   onRefresh(): void
   scanner: ScannerController
   categories: CategoryDto[]
+  facets: GalleryFacets
   density: GalleryDensity
   onDensityChange(density: GalleryDensity): void
 }
@@ -51,11 +55,14 @@ const DENSITY_OPTIONS: { value: GalleryDensity; label: string }[] = [
 export function GalleryToolbar({
   query,
   onChange,
+  searchValue,
+  onSearchChange,
   loadedCount,
   total,
   onRefresh,
   scanner,
   categories,
+  facets,
   density,
   onDensityChange
 }: GalleryToolbarProps) {
@@ -67,6 +74,14 @@ export function GalleryToolbar({
 
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2">
+      <input
+        aria-label="搜索"
+        value={searchValue}
+        onChange={(event) => onSearchChange(event.target.value)}
+        placeholder="搜索文件名 / 标签 / 备注"
+        spellCheck={false}
+        className="h-8 w-52 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] px-3 text-xs text-ink shadow-xs outline-none transition-shadow focus:shadow-[var(--focus-ring)]"
+      />
       <select
         aria-label="来源"
         value={query.mediaSource}
@@ -119,6 +134,64 @@ export function GalleryToolbar({
       >
         <IconStar size={14} fill={query.favoriteOnly ? 'currentColor' : 'none'} />
       </button>
+      {facets.accounts.length > 0 && (
+        <select
+          aria-label="账号"
+          value={query.accountUid}
+          onChange={(event) => onChange({ accountUid: event.target.value })}
+          className={selectClass}
+        >
+          <option value="all">全部账号</option>
+          {facets.accounts.map((account) => (
+            <option key={account} value={account}>
+              {account}
+            </option>
+          ))}
+        </select>
+      )}
+      {facets.scenes.length > 0 && (
+        <select
+          aria-label="场景"
+          value={query.sceneCategory}
+          onChange={(event) => onChange({ sceneCategory: event.target.value })}
+          className={selectClass}
+        >
+          <option value="all">全部场景</option>
+          {facets.scenes.map((scene) => (
+            <option key={scene} value={scene}>
+              {scene}
+            </option>
+          ))}
+        </select>
+      )}
+      {facets.outfits.length > 0 && (
+        <select
+          aria-label="套装"
+          value={query.outfit}
+          onChange={(event) => onChange({ outfit: event.target.value })}
+          className={selectClass}
+        >
+          <option value="all">全部套装</option>
+          {facets.outfits.map((outfit) => (
+            <option key={outfit} value={outfit}>
+              {outfit}
+            </option>
+          ))}
+        </select>
+      )}
+      <select
+        aria-label="最低评分"
+        value={String(query.minRating)}
+        onChange={(event) => onChange({ minRating: Number(event.target.value) })}
+        className={selectClass}
+      >
+        <option value="0">全部评分</option>
+        {[1, 2, 3, 4, 5].map((value) => (
+          <option key={value} value={value}>
+            ≥ {value} 星
+          </option>
+        ))}
+      </select>
       <select
         aria-label="排序"
         value={sortValue}

@@ -31,6 +31,11 @@ export function RecycleBinPage() {
   const media = useGalleryMedia({
     mediaSource: 'all',
     albumKey: 'all',
+    keyword: '',
+    accountUid: 'all',
+    sceneCategory: 'all',
+    outfit: 'all',
+    minRating: 0,
     sortBy: 'deletedAt',
     sortOrder: 'desc',
     scope: 'trash',
@@ -257,6 +262,7 @@ export function RecycleBinPage() {
             if (next) setDetailId(next.id)
           }}
           onClose={() => setDetailId(null)}
+          onPatch={(patch) => media.patchFile(detailFile.id, patch)}
         />
       )}
     </section>

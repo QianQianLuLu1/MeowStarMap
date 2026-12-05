@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useGalleryViews, useShellChrome, useShellStatus } from '@shared/plugin-ui/contexts'
-import type { GalleryDensity } from '@shared/plugin-sdk'
+import { invoke, type GalleryDensity } from '@shared/plugin-sdk'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
 import { DetailOverlay } from './gallery/DetailOverlay'
 import { GalleryToolbar } from './gallery/GalleryToolbar'
@@ -12,6 +12,8 @@ import {
   type GalleryQuery
 } from './gallery/use-gallery-media'
 import { useMediaActions } from './gallery/use-media-actions'
+import { useGalleryFacets } from './gallery/use-gallery-facets'
+import { useProfiles } from './use-profiles'
 import { useScanner } from './gallery/use-scanner'
 
 const DENSITY_KEY = 'msm.ui.gallery-density'
@@ -40,14 +42,18 @@ function GridSkeleton() {
 
 export function GalleryPage() {
   const [query, setQuery] = useState<GalleryQuery>(DEFAULT_GALLERY_QUERY)
+  const [searchDraft, setSearchDraft] = useState('')
   const [detailId, setDetailId] = useState<number | null>(null)
   const [selectionMode, setSelectionMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
+  const [batchNotice, setBatchNotice] = useState<string | null>(null)
   const [density, setDensity] = useState<GalleryDensity>(readDensity)
   const media = useGalleryMedia(query)
   const scanner = useScanner()
   const actions = useMediaActions()
   const categories = useCategories()
+  const facets = useGalleryFacets()
+  const { profiles, reload: reloadProfiles } = useProfiles()
   const { views, activeViewId } = useGalleryViews()
   const { revealChrome, openPage, activePageId } = useShellChrome()
   const scrollRef = useRef<HTMLDivElement | null>(null)
@@ -59,6 +65,15 @@ export function GalleryPage() {
   useLayoutEffect(() => {
     scrollRef.current?.scrollTo({ top: 0 })
   }, [])
+
+  // 搜索输入防抖，避免每敲一个字都整页重查
+  useEffect(() => {
+    const keyword = searchDraft.trim()
+    const timer = window.setTimeout(() => {
+      setQuery((prev) => (prev.keyword === keyword ? prev : { ...prev, keyword }))
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [searchDraft])
 
   // 点菜单切页（首页/画廊共用同一个滚动面）：平滑滚到对应段落，动画期间不反写高亮
   useEffect(() => {
@@ -179,6 +194,59 @@ export function GalleryPage() {
     })()
   }
 
+  const handleBatchAccount = (accountUid: string): void => {
+    if (!accountUid || selectedList.length === 0) return
+    void (async () => {
+      try {
+        const result = await invoke('media:set-account', {
+          ids: selectedList,
+          accountUid
+        })
+        for (const id of selectedList) media.patchFile(id, { accountUid })
+        setBatchNotice(`已转移 ${result.affected} 项到档案 ${accountUid}`)
+        reloadProfiles()
+        exitSelection()
+      } catch (err) {
+        setBatchNotice(err instanceof Error ? err.message : String(err))
+      }
+    })()
+  }
+
+  const handleBatchExport = (): void => {
+    if (selectedList.length === 0) return
+    void (async () => {
+      try {
+        const result = await invoke('media:export', { ids: selectedList })
+        if (result.cancelled) return
+        setBatchNotice(
+          `已导出 ${result.exported} 项${result.failed.length ? `，失败 ${result.failed.length} 项` : ''}`
+        )
+        if (result.exported > 0) exitSelection()
+      } catch (err) {
+        setBatchNotice(err instanceof Error ? err.message : String(err))
+      }
+    })()
+  }
+
+  const handleBatchTransfer = (mode: 'copy' | 'move'): void => {
+    if (selectedList.length === 0) return
+    void (async () => {
+      try {
+        const result = await invoke('media:transfer', { ids: selectedList, mode })
+        if (result.cancelled) return
+        setBatchNotice(
+          `${mode === 'move' ? '已移动' : '已复制'} ${result.affected} 项${
+            result.failed.length ? `，失败 ${result.failed.length} 项` : ''
+          }`
+        )
+        if (result.affected > 0 && mode === 'move') media.reload()
+        exitSelection()
+      } catch (err) {
+        setBatchNotice(err instanceof Error ? err.message : String(err))
+      }
+    })()
+  }
+
   const detailIndex = detailId === null ? -1 : media.files.findIndex((file) => file.id === detailId)
   const detailFile = detailIndex >= 0 ? media.files[detailIndex] : undefined
 
@@ -244,17 +312,25 @@ export function GalleryPage() {
       <GalleryToolbar
         query={query}
         onChange={(patch) => setQuery((prev) => ({ ...prev, ...patch }))}
+        searchValue={searchDraft}
+        onSearchChange={setSearchDraft}
         loadedCount={media.files.length}
         total={media.total}
         onRefresh={media.reload}
         scanner={scanner}
         categories={categories.categories}
+        facets={facets}
         density={density}
         onDensityChange={changeDensity}
       />
       {(media.error ?? actions.error) && (
         <div className="mb-2 rounded-md border border-danger/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-danger">
           {media.error ?? actions.error}
+        </div>
+      )}
+      {batchNotice && (
+        <div className="mb-2 rounded-md border border-line bg-surface px-3 py-2 text-xs text-ink-2">
+          {batchNotice}
         </div>
       )}
       <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
@@ -317,10 +393,64 @@ export function GalleryPage() {
             </select>
             <button
               type="button"
+              disabled={selectedIds.size === 0 || actions.busy}
+              onClick={handleBatchExport}
+              className="h-7 rounded-md border border-[var(--border-strong)] px-2.5 text-ink-2 hover:bg-hover disabled:opacity-40"
+            >
+              导出…
+            </button>
+            <select
+              aria-label="转移到档案"
+              value=""
+              disabled={selectedIds.size === 0 || actions.busy}
+              onChange={(event) => {
+                const value = event.target.value
+                if (value) handleBatchAccount(value)
+              }}
+              className="h-8 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] px-3 text-xs text-ink-2 shadow-xs outline-none disabled:opacity-40"
+            >
+              <option value="">转移到档案…</option>
+              {profiles.map((profile) => (
+                <option key={profile.uid} value={profile.uid}>
+                  {profile.nickname || profile.uid}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={selectedIds.size === 0 || actions.busy}
+              onClick={() => handleBatchTransfer('copy')}
+              className="h-7 rounded-md border border-[var(--border-strong)] px-2.5 text-ink-2 hover:bg-hover disabled:opacity-40"
+            >
+              复制到…
+            </button>
+            <button
+              type="button"
+              disabled={selectedIds.size === 0 || actions.busy}
+              onClick={() => handleBatchTransfer('move')}
+              className="h-7 rounded-md border border-[var(--border-strong)] px-2.5 text-ink-2 hover:bg-hover disabled:opacity-40"
+            >
+              移动到…
+            </button>
+            <button
+              type="button"
               onClick={() => setSelectedIds(new Set(media.files.map((file) => file.id)))}
               className="h-8 rounded-full px-3 text-ink-3 hover:bg-hover"
             >
               全选本页
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setSelectedIds(
+                  new Set(
+                    media.files.filter((file) => !selectedIds.has(file.id)).map((file) => file.id)
+                  )
+                )
+              }
+              className="h-8 rounded-full px-3 text-ink-3 hover:bg-hover"
+            >
+              反选
             </button>
             <button
               type="button"
@@ -371,6 +501,7 @@ export function GalleryPage() {
           onDelete={() => handleTrash(detailFile)}
           categories={categories.categories}
           onSetCategory={handleSetCategory}
+          onPatch={(patch) => media.patchFile(detailFile.id, patch)}
         />
       )}
     </section>

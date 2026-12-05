@@ -32,6 +32,19 @@ export function ScanDialog({ scanner, onClose }: ScanDialogProps) {
   const [error, setError] = useState<string | null>(null)
   const [managing, setManaging] = useState(false)
   const [reloadToken, setReloadToken] = useState(0)
+  const [defaultIncremental, setDefaultIncremental] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    invoke('settings:get', undefined)
+      .then((value) => {
+        if (!cancelled) setDefaultIncremental(value.incrementalScan)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -151,19 +164,19 @@ export function ScanDialog({ scanner, onClose }: ScanDialogProps) {
           <button
             type="button"
             disabled={loading || selectedRoots.length === 0 || scanner.running}
-            onClick={() => startScan(true)}
+            onClick={() => startScan(defaultIncremental)}
             className="flex h-8 items-center gap-1 rounded-md bg-accent px-3 text-xs text-white disabled:opacity-40"
           >
             <IconScan size={14} />
-            增量扫描（{selectedRoots.length}）
+            {defaultIncremental ? '增量扫描' : '全量重扫'}（{selectedRoots.length}）
           </button>
           <button
             type="button"
             disabled={loading || selectedRoots.length === 0 || scanner.running}
-            onClick={() => startScan(false)}
+            onClick={() => startScan(!defaultIncremental)}
             className="h-8 rounded-md border border-[var(--border-strong)] px-3 text-xs text-ink-2 hover:bg-hover disabled:opacity-40"
           >
-            全量重扫
+            {defaultIncremental ? '全量重扫' : '增量扫描'}
           </button>
           <button
             type="button"

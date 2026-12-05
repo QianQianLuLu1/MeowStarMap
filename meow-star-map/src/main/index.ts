@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { spawn } from 'node:child_process'
-import { app, BrowserWindow, dialog, shell } from 'electron'
+import { app, BrowserWindow, crashReporter, dialog, shell } from 'electron'
 import { CONTRACT_EVENT } from '../shared/contracts/events'
 import { DatabaseManager, resolveDatabasePath } from './database/connection'
 import { runLegacyImportOnStartup } from './database/legacy-import-runner'
@@ -9,8 +9,12 @@ import { MediaRepository } from './database/repositories/media-repository'
 import { DatabaseWorkerBridge } from './database/worker/database-worker-bridge'
 import { ImportRootRepository } from './database/repositories/import-root-repository'
 import { SettingsRepository } from './database/repositories/settings-repository'
+import { ProfileRepository } from './database/repositories/profile-repository'
+import { HistoryRepository } from './database/repositories/history-repository'
 import { registerContractHandlers, type DataServices, type PluginServices } from './ipc'
 import { MediaLifecycleService } from './media/media-lifecycle'
+import { MediaMetadataService } from './media/metadata-service'
+import { MediaFileService } from './media/file-operations'
 import { registerMediaProtocol, registerMediaSchemePrivileges } from './media/protocol'
 import { ThumbnailService } from './media/thumbnail-service'
 import { BUILTIN_PLUGINS } from './plugins/builtin'
@@ -44,11 +48,18 @@ app.commandLine.appendSwitch('enable-smooth-scrolling')
 if (!app.isPackaged) {
   app.setPath('userData', path.join(app.getPath('appData'), 'meow-star-map-dev'))
 }
+// 自动化冒烟/测试隔离：显式指定独立 userData，避免碰真实 dev 数据
+if (process.env.MSM_USER_DATA_DIR) {
+  app.setPath('userData', path.resolve(process.env.MSM_USER_DATA_DIR))
+}
 
 // 标准日志：控制台 + {userData}/logs/main.log（JSON Lines），字段固定便于检索
 const logger = createAppLogger(app.getPath('userData'), {
   minLevel: SMOKE ? 'debug' : 'info'
 })
+
+// 崩溃转储只留在本机，诊断页提供打开/清空；不上传
+crashReporter.start({ productName: '喵星图', companyName: 'QianLu', uploadToServer: false, compress: true })
 
 let mainWindow: BrowserWindow | null = null
 let telemetryReporter: TelemetryReporter | null = null
@@ -177,8 +188,25 @@ app.whenReady().then(async () => {
     purgeThumbnail: (filePath) => thumbnails.purge(filePath),
     log: (message) => logger.info('media', message)
   })
+  const settings = new SettingsRepository(database.db, writeBridge)
+  const history = new HistoryRepository(database.db, writeBridge)
+  if (app.isPackaged) {
+    app.setLoginItemSettings({
+      openAtLogin: settings.get<boolean>('startup.launchAtLogin', false)
+    })
+  }
   const data: DataServices = {
     media,
+    metadata: new MediaMetadataService(),
+    files: new MediaFileService({
+      media,
+      history,
+      showInFolder: (filePath) => shell.showItemInFolder(filePath),
+      log
+    }),
+    settings,
+    profiles: new ProfileRepository(database.db, writeBridge),
+    history,
     categories: new CategoriesRepository(database.db, writeBridge),
     scanner,
     lifecycle,
@@ -216,7 +244,6 @@ app.whenReady().then(async () => {
     externalStore
   )
 
-  const settings = new SettingsRepository(database.db, writeBridge)
   const updateSources = new UpdateSourceRegistry(settings, host)
 
   const updater = new Updater({
@@ -322,6 +349,13 @@ app.whenReady().then(async () => {
   })
 
   mainWindow = createWindow()
+
+  // 启动自动扫描（设置项默认关闭）：只影响启动时是否立刻扫，不阻塞窗口
+  if (settings.get<boolean>('startup.autoScan', false)) {
+    void scanner
+      .start({ incremental: settings.get<boolean>('scan.incremental', true) })
+      .catch((error: unknown) => logger.warn('scanner', '启动自动扫描失败', { error: String(error) }))
+  }
 
   // 埋点：打包态默认开启（dev/冒烟/显式关闭时不上报，避免污染统计）。
   // 日志观察者只把白名单事件（当前为 app.launch）抽成上报任务，进有界队列后后台发送。

@@ -6,12 +6,51 @@ import { useCategories } from './gallery/use-categories'
 
 const COLOR_PRESETS = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899']
 
+interface FlatCategory {
+  category: CategoryDto
+  depth: number
+}
+
+/** 按 parentId 展开成树序（根与同级按 sortOrder） */
+function buildFlat(categories: CategoryDto[]): FlatCategory[] {
+  const byParent = new Map<number | null, CategoryDto[]>()
+  for (const category of categories) {
+    const key = category.parentId ?? null
+    byParent.set(key, [...(byParent.get(key) ?? []), category])
+  }
+  for (const list of byParent.values()) list.sort((a, b) => a.sortOrder - b.sortOrder)
+  const out: FlatCategory[] = []
+  const walk = (parentId: number | null, depth: number): void => {
+    for (const category of byParent.get(parentId) ?? []) {
+      out.push({ category, depth })
+      walk(category.id, depth + 1)
+    }
+  }
+  walk(null, 0)
+  return out
+}
+
+function descendantIds(categories: CategoryDto[], id: number): Set<number> {
+  const result = new Set<number>()
+  const walk = (parentId: number): void => {
+    for (const category of categories) {
+      if (category.parentId === parentId && !result.has(category.id)) {
+        result.add(category.id)
+        walk(category.id)
+      }
+    }
+  }
+  walk(id)
+  return result
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
 export function CategoriesPage() {
   const { categories, loading, error: loadError, reload } = useCategories()
+  const flat = buildFlat(categories)
   const [name, setName] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingName, setEditingName] = useState('')
@@ -54,16 +93,27 @@ export function CategoriesPage() {
 
   const handleMove = (index: number, delta: -1 | 1): void => {
     const target = index + delta
-    if (target < 0 || target >= categories.length) return
-    const ordered = [...categories]
+    if (target < 0 || target >= flat.length) return
+    const ordered = flat.map((item) => item.category)
     const [item] = ordered.splice(index, 1)
     if (!item) return
     ordered.splice(target, 0, item)
     void run(() =>
       invoke('categories:reorder', {
-        items: ordered.map((category, order) => ({ id: category.id, sortOrder: order + 1 }))
+        items: ordered.map((category, order) => ({
+          id: category.id,
+          sortOrder: order + 1,
+          parentId: category.parentId
+        }))
       })
     )
+  }
+
+  const handleParent = (category: CategoryDto, parentId: number | null): void => {
+    if (parentId === category.parentId) return
+    if (parentId !== null && parentId === category.id) return
+    if (parentId !== null && descendantIds(categories, category.id).has(parentId)) return
+    void run(() => invoke('categories:update', { id: category.id, parentId }))
   }
 
   const handleDelete = (): void => {
@@ -115,10 +165,11 @@ export function CategoriesPage() {
           <p className="text-xs text-ink-3">还没有分类，先在上方新建一个。</p>
         ) : (
           <ul className="max-w-2xl space-y-1.5">
-            {categories.map((category, index) => (
+            {flat.map(({ category, depth }, index) => (
               <li
                 key={category.id}
-                className="flex items-center gap-2 rounded-md border border-line bg-surface px-3 py-2"
+                style={{ marginLeft: depth * 20 }}
+                className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface px-3 py-2"
               >
                 <span className="flex shrink-0 gap-1">
                   {COLOR_PRESETS.map((color) => (
@@ -175,12 +226,34 @@ export function CategoriesPage() {
                 </button>
                 <button
                   type="button"
-                  disabled={busy || index === categories.length - 1}
+                  disabled={busy || index === flat.length - 1}
                   onClick={() => handleMove(index, 1)}
                   className="rounded px-1.5 py-0.5 text-xs text-ink-3 hover:bg-hover disabled:opacity-30"
                 >
                   下移
                 </button>
+                <select
+                  aria-label={`${category.name} 的父分类`}
+                  value={category.parentId ?? ''}
+                  disabled={busy}
+                  onChange={(event) =>
+                    handleParent(category, event.target.value === '' ? null : Number(event.target.value))
+                  }
+                  className="h-6 max-w-36 rounded border border-[var(--border-strong)] bg-surface px-1 text-[11px] text-ink-2 outline-none"
+                >
+                  <option value="">顶级分类</option>
+                  {categories
+                    .filter(
+                      (candidate) =>
+                        candidate.id !== category.id &&
+                        !descendantIds(categories, category.id).has(candidate.id)
+                    )
+                    .map((candidate) => (
+                      <option key={candidate.id} value={candidate.id}>
+                        {candidate.name}
+                      </option>
+                    ))}
+                </select>
                 <button
                   type="button"
                   disabled={busy}

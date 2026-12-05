@@ -32,6 +32,10 @@ function listInput(overrides: Partial<MediaListInput> = {}): MediaListInput {
     sortOrder: 'desc',
     accountUid: 'all',
     albumKey: 'all',
+    keyword: '',
+    sceneCategory: 'all',
+    outfit: 'all',
+    minRating: 0,
     favoriteOnly: false,
     categoryId: null,
     mediaSource: 'gallery',
@@ -89,6 +93,25 @@ describe('MediaRepository.list', () => {
     expect(result.total).toBe(3)
     expect(result.typeCounts).toEqual({ image: 2, video: 1 })
     expect(result.hasMore).toBe(false)
+  })
+
+  it('关键字匹配文件名/路径/标签/备注，大小写不敏感且 %_ 按字面量', () => {
+    const repo = new MediaRepository(db, writer)
+    insertMedia({ file_name: 'Nikki_Sunset.jpg', file_path: '/photos/Nikki_Sunset.jpg' })
+    insertMedia({ file_name: 'beach.jpg', file_path: '/photos/beach.jpg', tags: '["海边","旅行"]' })
+    insertMedia({ file_name: 'note.jpg', file_path: '/photos/note.jpg', notes: '拍到了彩虹' })
+
+    const names = (keyword: string): string[] =>
+      repo
+        .list({ ...listInput(), keyword, pageSize: 100 })
+        .files.map((file) => file.fileName)
+
+    expect(names('nikki')).toEqual(['Nikki_Sunset.jpg'])
+    expect(names('海边')).toEqual(['beach.jpg'])
+    expect(names('彩虹')).toEqual(['note.jpg'])
+    expect(names('photos/beach')).toEqual(['beach.jpg'])
+    // LIKE 通配符按字面量处理
+    expect(names('%')).toEqual([])
   })
 
   it('支持来源、相册、删除状态与损坏筛选', () => {
@@ -177,11 +200,15 @@ describe('MediaRepository 写操作', () => {
     await repo.setFavorite(id, true)
     await repo.setRating(id, 5)
     await repo.setCategory(id, categoryId)
+    await repo.setTags(id, ['旅行', '海边'])
+    await repo.setNotes(id, '拍到了彩虹')
 
     const file = repo.get(id)
     expect(file?.isFavorite).toBe(true)
     expect(file?.rating).toBe(5)
     expect(file?.categoryId).toBe(categoryId)
+    expect(file?.tags).toEqual(['旅行', '海边'])
+    expect(file?.notes).toBe('拍到了彩虹')
 
     await expect(repo.setFavorite(9999, true)).rejects.toThrow('媒体不存在')
     await expect(repo.setCategory(id, 9999)).rejects.toThrow('分类不存在')

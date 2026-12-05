@@ -1,14 +1,25 @@
+import fsp from 'node:fs/promises'
 import path from 'node:path'
-import { ipcMain } from 'electron'
+import { app, ipcMain, shell } from 'electron'
 import { z } from 'zod'
 import { channels, isKnownChannel, type ChannelName } from '../shared/contracts/index'
 import type { PluginInstallResult } from '../shared/contracts/domains/plugins'
+import {
+  DEFAULT_APP_SETTINGS,
+  settingsKey,
+  type AppSettings
+} from '../shared/contracts/domains/settings'
 import { CONTRACT_CALL } from '../shared/contracts/registry'
 import type { PluginManifest } from '../shared/plugin-kernel/manifest'
 import type { CategoriesRepository } from './database/repositories/categories-repository'
 import type { ImportRootRepository } from './database/repositories/import-root-repository'
 import type { MediaRepository } from './database/repositories/media-repository'
+import type { SettingsRepository } from './database/repositories/settings-repository'
+import type { ProfileRepository } from './database/repositories/profile-repository'
+import type { HistoryRepository } from './database/repositories/history-repository'
 import type { MediaLifecycleService } from './media/media-lifecycle'
+import type { MediaMetadataService } from './media/metadata-service'
+import type { MediaFileService } from './media/file-operations'
 import type { HealthMonitor } from './plugins/health'
 import type { PluginHost } from './plugins/host'
 import type { ScannerManager } from './scanner/scanner-manager'
@@ -24,10 +35,35 @@ export interface PluginServices {
 
 export interface DataServices {
   media: MediaRepository
+  metadata: MediaMetadataService
+  files: MediaFileService
+  settings: SettingsRepository
+  profiles: ProfileRepository
+  history: HistoryRepository
   categories: CategoriesRepository
   scanner: ScannerManager
   lifecycle: MediaLifecycleService
   importRoots: ImportRootRepository
+}
+
+function readAppSettings(settings: SettingsRepository): AppSettings {
+  return {
+    autoScanOnLaunch: settings.get(
+      settingsKey('autoScanOnLaunch'),
+      DEFAULT_APP_SETTINGS.autoScanOnLaunch
+    ),
+    launchAtLogin: settings.get(settingsKey('launchAtLogin'), DEFAULT_APP_SETTINGS.launchAtLogin),
+    incrementalScan: settings.get(
+      settingsKey('incrementalScan'),
+      DEFAULT_APP_SETTINGS.incrementalScan
+    ),
+    exportDir: settings.get(settingsKey('exportDir'), DEFAULT_APP_SETTINGS.exportDir),
+    exportNamingPattern: settings.get(
+      settingsKey('exportNamingPattern'),
+      DEFAULT_APP_SETTINGS.exportNamingPattern
+    ),
+    fontSize: settings.get(settingsKey('fontSize'), DEFAULT_APP_SETTINGS.fontSize)
+  }
 }
 
 export interface WindowControlServices {
@@ -116,6 +152,60 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
       if (!file) throw new Error('媒体不存在')
       return file
     }
+    case 'media:get-metadata': {
+      const { id } = input as ParsedInput<'media:get-metadata'>
+      const file = deps.data.media.get(id)
+      if (!file) throw new Error('媒体不存在')
+      return deps.data.metadata.read(file.filePath, file.fileType)
+    }
+    case 'media:set-tags': {
+      const { id, tags } = input as ParsedInput<'media:set-tags'>
+      await deps.data.media.setTags(id, [...new Set(tags)])
+      return { updated: true as const }
+    }
+    case 'media:set-notes': {
+      const { id, notes } = input as ParsedInput<'media:set-notes'>
+      await deps.data.media.setNotes(id, notes)
+      return { updated: true as const }
+    }
+    case 'media:reveal': {
+      const { id } = input as ParsedInput<'media:reveal'>
+      return deps.data.files.reveal(id)
+    }
+    case 'media:rename': {
+      const { id, fileName } = input as ParsedInput<'media:rename'>
+      const result = await deps.data.files.rename(id, fileName)
+      deps.notify('media:updated', { reason: 'rename' })
+      return result
+    }
+    case 'media:facets': {
+      return deps.data.media.facets()
+    }
+    case 'media:export': {
+      const { ids, targetDir, namingPattern } = input as ParsedInput<'media:export'>
+      let dir = targetDir?.trim() || deps.data.settings.get<string>('export.defaultDir', '').trim()
+      if (!dir) {
+        const picked = await deps.pickDirectory()
+        if (!picked) return { exported: 0, failed: [], cancelled: true }
+        dir = picked
+      }
+      const pattern =
+        namingPattern?.trim() ||
+        deps.data.settings.get<string>('export.namingPattern', '{name}{ext}')
+      return deps.data.files.export(ids, dir, pattern)
+    }
+    case 'media:transfer': {
+      const { ids, mode, targetDir } = input as ParsedInput<'media:transfer'>
+      let dir = targetDir?.trim()
+      if (!dir) {
+        const picked = await deps.pickDirectory()
+        if (!picked) return { affected: 0, files: [], failed: [], cancelled: true }
+        dir = picked
+      }
+      const result = await deps.data.files.transfer(ids, mode, dir)
+      deps.notify('media:updated', { reason: mode })
+      return result
+    }
     case 'media:set-favorite': {
       const { id, favorite } = input as ParsedInput<'media:set-favorite'>
       await deps.data.media.setFavorite(id, favorite)
@@ -130,6 +220,66 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
       const { id, categoryId } = input as ParsedInput<'media:set-category'>
       await deps.data.media.setCategory(id, categoryId)
       return { updated: true as const }
+    }
+    case 'media:set-account': {
+      const { ids, accountUid } = input as ParsedInput<'media:set-account'>
+      const affected = await deps.data.media.setAccount(ids, accountUid)
+      deps.notify('media:updated', { reason: 'account' })
+      return { affected }
+    }
+    case 'profiles:list':
+      return { profiles: deps.data.profiles.list() }
+    case 'profiles:upsert': {
+      const { uid, nickname } = input as ParsedInput<'profiles:upsert'>
+      await deps.data.profiles.upsert(uid, nickname)
+      return { updated: true as const }
+    }
+    case 'profiles:remove': {
+      const { uid } = input as ParsedInput<'profiles:remove'>
+      await deps.data.profiles.remove(uid)
+      return { removed: true as const }
+    }
+    case 'diagnostics:get':
+      return {
+        logsDir: path.join(app.getPath('userData'), 'logs'),
+        crashDir: app.getPath('crashDumps'),
+        userDataDir: app.getPath('userData')
+      }
+    case 'diagnostics:open': {
+      const { target } = input as ParsedInput<'diagnostics:open'>
+      const dir =
+        target === 'logs'
+          ? path.join(app.getPath('userData'), 'logs')
+          : target === 'crashes'
+            ? app.getPath('crashDumps')
+            : app.getPath('userData')
+      await shell.openPath(dir)
+      return { opened: true as const }
+    }
+    case 'diagnostics:clear-crashes': {
+      const dir = app.getPath('crashDumps')
+      let cleared = 0
+      try {
+        const entries = await fsp.readdir(dir)
+        for (const entry of entries) {
+          await fsp.rm(path.join(dir, entry), { recursive: true, force: true })
+          cleared += 1
+        }
+        await fsp.mkdir(dir, { recursive: true })
+      } catch {
+        // 目录不存在视为已清空
+      }
+      return { cleared }
+    }
+    case 'history:list': {
+      const { limit } = input as ParsedInput<'history:list'>
+      return { items: deps.data.history.list(limit) }
+    }
+    case 'history:undo': {
+      const { id } = input as ParsedInput<'history:undo'>
+      await deps.data.files.undo(id)
+      deps.notify('media:updated', { reason: 'undo' })
+      return { undone: true as const }
     }
     case 'media:trash': {
       const { ids } = input as ParsedInput<'media:trash'>
@@ -188,6 +338,21 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
     }
     case 'app:get-info':
       return deps.appInfo
+    case 'settings:get':
+      return readAppSettings(deps.data.settings)
+    case 'settings:update': {
+      const patch = input as ParsedInput<'settings:update'>
+      for (const key of Object.keys(patch) as Array<keyof AppSettings>) {
+        const value = patch[key]
+        if (value !== undefined) {
+          await deps.data.settings.set(settingsKey(key), value)
+        }
+      }
+      if (patch.launchAtLogin !== undefined && app.isPackaged) {
+        app.setLoginItemSettings({ openAtLogin: patch.launchAtLogin })
+      }
+      return readAppSettings(deps.data.settings)
+    }
     case 'update:get-config':
       return {
         sources: deps.updateSources.list(),

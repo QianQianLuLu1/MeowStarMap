@@ -360,3 +360,16 @@ html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
   backdrop-filter: blur(5px) saturate(175%);
   box-shadow: var(--shadow-lg);
 }
+
+/* 界面字号：Tailwind 的 text-* 基于 rem，改根字号即可整体缩放 */
+html[data-font-size='small'] {
+  font-size: 14px;
+}
+
+html[data-font-size='large'] {
+  font-size: 18px;
+}
+
+html[data-font-size='xlarge'] {
+  font-size: 20px;
+}

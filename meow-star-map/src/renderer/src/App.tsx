@@ -464,6 +464,14 @@ export default function App() {
 
   // 窗口最大化状态：挂载时读一次，之后跟随主进程事件（拖拽区双击最大化也能同步图标）
   useEffect(() => {
+    invoke('settings:get', undefined)
+      .then((value) => {
+        document.documentElement.dataset.fontSize = value.fontSize
+      })
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
     let cancelled = false
     invoke('window:get-state', undefined)
       .then((result) => {

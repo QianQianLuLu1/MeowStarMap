@@ -187,6 +187,26 @@ export class MediaRepository {
       where.push('account_uid = ?')
       params.push(input.accountUid)
     }
+    if (input.sceneCategory !== 'all') {
+      where.push('scene_category = ?')
+      params.push(input.sceneCategory)
+    }
+    if (input.outfit !== 'all') {
+      where.push('outfit = ?')
+      params.push(input.outfit)
+    }
+    if (input.minRating > 0) {
+      where.push('COALESCE(rating, 0) >= ?')
+      params.push(input.minRating)
+    }
+    const keyword = input.keyword?.trim()
+    if (keyword) {
+      const like = `%${escapeLike(keyword.toLowerCase())}%`
+      where.push(
+        "(LOWER(file_name) LIKE ? ESCAPE '\\' OR LOWER(file_path) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(tags, '')) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(notes, '')) LIKE ? ESCAPE '\\')"
+      )
+      params.push(like, like, like, like)
+    }
     if (input.albumKey !== 'all') {
       where.push('album_key = ?')
       params.push(input.albumKey)
@@ -284,6 +304,22 @@ export class MediaRepository {
     return row ? toDto(row) : null
   }
 
+  /** 工具栏筛选项：只取未删除且非空的账号/场景/套装，去重排序 */
+  facets(): { accounts: string[]; scenes: string[]; outfits: string[] } {
+    const values = (column: string): string[] =>
+      this.db
+        .prepare<{ value: string }>(
+          `SELECT DISTINCT ${column} AS value FROM media_files WHERE is_deleted = 0 AND ${column} IS NOT NULL AND ${column} <> '' ORDER BY ${column}`
+        )
+        .all()
+        .map((row) => row.value)
+    return {
+      accounts: values('account_uid'),
+      scenes: values('scene_category'),
+      outfits: values('outfit')
+    }
+  }
+
   async setFavorite(id: number, favorite: boolean): Promise<void> {
     const result = await this.writer.execute(
       'UPDATE media_files SET is_favorite = ?, updated_at = ? WHERE id = ?',
@@ -296,6 +332,50 @@ export class MediaRepository {
     const result = await this.writer.execute(
       'UPDATE media_files SET rating = ?, updated_at = ? WHERE id = ?',
       [rating, nowIso(), id]
+    )
+    if (result.changes === 0) throw new Error('媒体不存在')
+  }
+
+  async setTags(id: number, tags: string[]): Promise<void> {
+    const result = await this.writer.execute(
+      'UPDATE media_files SET tags = ?, updated_at = ? WHERE id = ?',
+      [JSON.stringify(tags), nowIso(), id]
+    )
+    if (result.changes === 0) throw new Error('媒体不存在')
+  }
+
+  async setNotes(id: number, notes: string): Promise<void> {
+    const result = await this.writer.execute(
+      'UPDATE media_files SET notes = ?, updated_at = ? WHERE id = ?',
+      [notes, nowIso(), id]
+    )
+    if (result.changes === 0) throw new Error('媒体不存在')
+  }
+
+  /** 批量转移到档案：只改 account_uid，不动磁盘文件 */
+  async setAccount(ids: number[], accountUid: string): Promise<number> {
+    let affected = 0
+    for (const group of chunk(ids, CHUNK_SIZE)) {
+      const result = await this.writer.execute(
+        `UPDATE media_files SET account_uid = ?, updated_at = ? WHERE id IN (${placeholders(group.length)})`,
+        [accountUid, nowIso(), ...group]
+      )
+      affected += result.changes
+    }
+    return affected
+  }
+
+  /** 重命名/移动后更新路径、文件名、来源目录与扩展名 */
+  async updateFilePath(
+    id: number,
+    filePath: string,
+    fileName: string,
+    fileExt: string,
+    sourcePath: string
+  ): Promise<void> {
+    const result = await this.writer.execute(
+      'UPDATE media_files SET file_path = ?, file_name = ?, file_ext = ?, source_path = ?, updated_at = ? WHERE id = ?',
+      [filePath, fileName, fileExt, sourcePath, nowIso(), id]
     )
     if (result.changes === 0) throw new Error('媒体不存在')
   }
