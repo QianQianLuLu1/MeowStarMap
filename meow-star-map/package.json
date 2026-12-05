@@ -16,6 +16,7 @@
     "rebuild:electron": "electron-rebuild --force --only better-sqlite3 && electron-rebuild --force --only sharp",
     "build:installer": "node scripts/build-installer.mjs",
     "build:installer:payload": "node scripts/build-installer.mjs --payload-only",
+    "sign:cert": "node scripts/create-signing-cert.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."

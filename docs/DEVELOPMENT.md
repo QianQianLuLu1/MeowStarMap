@@ -190,7 +190,7 @@ npm run build:payload # 只生成安装器载荷
 - 元数据格式为 electron-updater 兼容的 `latest.yml`（也接受等价 JSON）：`version` + `files[0].url/sha512(base64)/size`。内置 AtomGit 源经 GitCode API v5 `releases/latest` 解析资产里的 `latest.yml`；插件源直接拉取声明的 `feedUrl`。
 - 边界：插件只提供元数据地址，元数据拉取、版本比较与安装包校验留在主进程，插件无法指定任意安装包。
 - 内置插件 `meow-star-map.custom-update-source` 声明一个 `configurable` 更新源「自定义地址」：manifest 不带地址，用户在「关于」页填写并保存（`update:set-feed-url`，仅 https、持久化在 `app_settings.update.feed.<id>`，留空回落到声明值）。
-- 检查/安装流程：`update:check` 比较版本；`update:install` 通过 https 下载安装包到临时目录，流式计算 sha512 并与元数据逐字节比较，校验通过才启动安装器并退出应用，失败即丢弃文件。签名证书接入前，sha512 是唯一完整性校验（后续叠加 Authenticode）。
+- 检查/安装流程：`update:check` 比较版本；`update:install` 通过 https 下载安装包到临时目录，流式计算 sha512 并与元数据逐字节比较，校验通过才启动安装器并退出应用，失败即丢弃文件。安装包在构建期做 Authenticode 签名，sha512 仍是更新器的强制完整性校验。
 - 目前 AtomGit 尚无 Release，检查会返回 `no-release`；首次发布时需带上 `latest.yml` 与 `MeowStarMap-Installer-<版本>.exe`。
 
 ### 埋点与数据看板
@@ -250,6 +250,14 @@ npm test            # Vitest
 
 - 环境变量文件（如 `.env.dev`）不入仓库，仓库只提交 `.env.example` 占位模板。
 - 管理后台的数据库连接串与管理员初始密码一律从环境变量读取，不写死在代码或文档里。
+
+### Windows 代码签名
+
+- 本机执行 `npm run sign:cert` 生成项目自签名代码签名证书：私钥落在 `%USERPROFILE%\.msm-signing`（不入仓，`*.pfx`/`*.p12` 已忽略），公开根证书同步到 `installer/src-tauri/trust/root.cer` 并随安装器内嵌。
+- 构建时自动签名（无证书则保持未签名并提示）：先签 `win-unpacked/喵星图.exe` 再打载荷，最后签内嵌后的安装器；`latest.yml` 在签名后生成，sha512 与最终文件一致。`MSM_SIGN_REQUIRED=1` 可要求必须签名。
+- CI 发布使用 secrets `WINDOWS_SIGN_PFX_BASE64` 与 `WINDOWS_SIGN_PFX_PASSWORD`；证书必须与仓库内的 `root.cer` 一致，否则构建直接失败。`MSM_SIGN_TIMESTAMP=0` 可关闭时间戳（时间戳服务默认 `http://timestamp.digicert.com`）。
+- 安装结束时把 `root.cer` 导入当前用户根证书库；外部 `root.cer` 可覆盖内嵌证书。自签名首次运行仍会提示未知发布者，只有公共 CA 证书能消除首次提示；安装目录内的 `Uninstall.exe` 由安装器截取 PE 本体生成，不带签名。
+- 签名后的安装器证书表位于 footer 之后，安装器与 `verify:release` 均同时兼容“footer 在文件末尾”和“footer 位于证书表之前”的布局。
 
 ## legacy/ 说明
 

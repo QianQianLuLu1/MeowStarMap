@@ -71,51 +71,119 @@ pub(crate) fn payload_path() -> Option<Payload> {
     None
 }
 
-/// 尾部 footer：[zip_size u64 le][manifest_size u64 le][magic 8]，返回 (文件长, zip, 清单)。
-fn read_trailer(file: &mut File) -> Option<(u64, u64, u64)> {
-    let len = file.metadata().ok()?.len();
+fn read_at(file: &mut File, offset: u64, buffer: &mut [u8]) -> Option<()> {
+    file.seek(SeekFrom::Start(offset)).ok()?;
+    file.read_exact(buffer).ok()?;
+    Some(())
+}
+
+fn has_magic_at(file: &mut File, offset: u64) -> bool {
+    let mut magic = [0u8; 8];
+    read_at(file, offset, &mut magic).is_some() && &magic == PAYLOAD_TRAILER_MAGIC
+}
+
+/// Authenticode 证书表的文件偏移（PE 安全目录，索引 4）。
+fn certificate_table_offset(file: &mut File, len: u64) -> Option<u64> {
+    if len < 0x40 {
+        return None;
+    }
+    let mut dos = [0u8; 0x40];
+    read_at(file, 0, &mut dos)?;
+    if &dos[0..2] != b"MZ" {
+        return None;
+    }
+    let pe = u32::from_le_bytes(dos[0x3c..0x40].try_into().ok()?) as u64;
+    if pe.checked_add(24)? > len {
+        return None;
+    }
+    let mut coff = [0u8; 24];
+    read_at(file, pe, &mut coff)?;
+    if &coff[0..4] != b"PE\0\0" {
+        return None;
+    }
+    let optional_size = u16::from_le_bytes(coff[20..22].try_into().ok()?) as u64;
+    let optional_start = pe + 24;
+    let mut magic = [0u8; 2];
+    read_at(file, optional_start, &mut magic)?;
+    let data_dir_offset = match u16::from_le_bytes(magic) {
+        0x010b => 96,
+        0x020b => 112,
+        _ => return None,
+    };
+    let security_entry = optional_start
+        .checked_add(data_dir_offset)?
+        .checked_add(4 * 8)?;
+    if security_entry.checked_add(8)? > optional_start.checked_add(optional_size)?
+        || security_entry + 8 > len
+    {
+        return None;
+    }
+    let mut entry = [0u8; 8];
+    read_at(file, security_entry, &mut entry)?;
+    let offset = u32::from_le_bytes(entry[0..4].try_into().ok()?) as u64;
+    let size = u32::from_le_bytes(entry[4..8].try_into().ok()?) as u64;
+    if offset == 0 || size == 0 || offset > len {
+        return None;
+    }
+    Some(offset)
+}
+
+/// 签署后的安装器：[PE][payload][manifest][footer][证书表]，footer 不再是文件末 24 字节。
+fn trailer_offset(file: &mut File, len: u64) -> Option<u64> {
     if len <= PAYLOAD_TRAILER_LEN {
         return None;
     }
-    file.seek(SeekFrom::End(-8)).ok()?;
-    let mut magic = [0u8; 8];
-    file.read_exact(&mut magic).ok()?;
-    if &magic != PAYLOAD_TRAILER_MAGIC {
-        return None;
+    let at_end = len - PAYLOAD_TRAILER_LEN;
+    if has_magic_at(file, at_end + 16) {
+        return Some(at_end);
     }
-    file.seek(SeekFrom::End(-24)).ok()?;
-    let mut sizes = [0u8; 16];
-    file.read_exact(&mut sizes).ok()?;
-    let zip_size = u64::from_le_bytes(sizes[..8].try_into().ok()?);
-    let manifest_size = u64::from_le_bytes(sizes[8..].try_into().ok()?);
-    Some((len, zip_size, manifest_size))
+    let certificate = certificate_table_offset(file, len)?;
+    // 证书表要求 8 字节对齐，签名工具会在 footer 与证书表之间补 0–7 字节。
+    for padding in 0..=7 {
+        let Some(footer) = certificate.checked_sub(PAYLOAD_TRAILER_LEN + padding) else {
+            break;
+        };
+        if has_magic_at(file, footer + 16) {
+            return Some(footer);
+        }
+    }
+    None
+}
+
+/// 定位 footer：[zip_size u64 le][manifest_size u64 le][magic 8]，返回 (footer 偏移, zip, 清单)。
+fn read_trailer(file: &mut File) -> Option<(u64, u64, u64)> {
+    let len = file.metadata().ok()?.len();
+    let footer_offset = trailer_offset(file, len)?;
+    let mut trailer = [0u8; 24];
+    read_at(file, footer_offset, &mut trailer)?;
+    let zip_size = u64::from_le_bytes(trailer[..8].try_into().ok()?);
+    let manifest_size = u64::from_le_bytes(trailer[8..16].try_into().ok()?);
+    Some((footer_offset, zip_size, manifest_size))
 }
 
 fn trailer_zip_offset(file: &mut File) -> Option<(u64, u64, u64)> {
-    let (len, zip_size, manifest_size) = read_trailer(file)?;
-    let zip_offset = parse_payload_footer(len, zip_size, manifest_size)?;
+    let (footer_offset, zip_size, manifest_size) = read_trailer(file)?;
+    let zip_offset = parse_payload_footer(footer_offset, zip_size, manifest_size)?;
     Some((zip_offset, zip_size, manifest_size))
 }
 
 pub(crate) fn parse_payload_footer(
-    file_len: u64,
+    footer_offset: u64,
     zip_size: u64,
     manifest_size: u64,
 ) -> Option<u64> {
-    if file_len <= PAYLOAD_TRAILER_LEN
+    if footer_offset <= PAYLOAD_TRAILER_LEN
         || zip_size == 0
         || manifest_size == 0
         || manifest_size > MAX_PAYLOAD_MANIFEST_SIZE
     {
         return None;
     }
-    let payload_len = zip_size
-        .checked_add(manifest_size)?
-        .checked_add(PAYLOAD_TRAILER_LEN)?;
-    if payload_len >= file_len {
+    let payload_len = zip_size.checked_add(manifest_size)?;
+    if payload_len >= footer_offset {
         return None;
     }
-    Some(file_len - payload_len)
+    Some(footer_offset - payload_len)
 }
 
 /// 安装器 exe 中 PE 本体长度（PE 之后才是内嵌载荷），用于剥离出卸载器。

@@ -26,6 +26,9 @@ use super::state::{
 };
 use super::win::{hidden_command, write_powershell_script};
 
+/// 自签名根证书随单文件安装器内嵌；外部 root.cer 仍可覆盖（便于换证不重编）。
+const EMBEDDED_ROOT_CER: &[u8] = include_bytes!("../../trust/root.cer");
+
 pub fn install(options: InstallOptions, app: &AppHandle) -> Result<InstallSummary, String> {
     let install_dir = PathBuf::from(options.install_dir.trim());
     if !install_dir.is_absolute() {
@@ -293,7 +296,19 @@ fn import_certificate(warnings: &mut Vec<String>) {
             candidates.push(dir.join("resources").join("trust").join("root.cer"));
         }
     }
-    let Some(cert) = candidates.into_iter().find(|path| path.exists()) else {
+
+    let external = candidates.into_iter().find(|path| path.exists());
+    let temporary = if external.is_none() {
+        let path = env::temp_dir().join(format!("meow-root-{}.cer", std::process::id()));
+        if let Err(err) = fs::write(&path, EMBEDDED_ROOT_CER) {
+            warnings.push(format!("写入内嵌根证书失败: {err}"));
+            return;
+        }
+        Some(path)
+    } else {
+        None
+    };
+    let Some(cert) = external.or_else(|| temporary.clone()) else {
         warnings.push("未找到根证书文件，已跳过证书导入".to_string());
         return;
     };
@@ -302,6 +317,9 @@ fn import_certificate(warnings: &mut Vec<String>) {
         .args(["-user", "-addstore", "-f", "Root"])
         .arg(&cert)
         .status();
+    if let Some(path) = temporary {
+        let _ = fs::remove_file(path);
+    }
     match status {
         Ok(status) if status.success() => {}
         _ => warnings.push("导入根证书失败（不影响安装）".to_string()),

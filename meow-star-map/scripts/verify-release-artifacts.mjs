@@ -63,6 +63,52 @@ async function readExact(handle, buffer, position, label) {
   }
 }
 
+function parseCertificateOffset(header) {
+  if (header.length < 0x40 || header[0] !== 0x4d || header[1] !== 0x5a) return null
+  const peOffset = header.readUInt32LE(0x3c)
+  if (peOffset + 24 > header.length) return null
+  if (header.toString('ascii', peOffset, peOffset + 4) !== 'PE\0\0') return null
+  const optionalSize = header.readUInt16LE(peOffset + 20)
+  const optionalStart = peOffset + 24
+  if (optionalStart + 2 > header.length) return null
+  const magic = header.readUInt16LE(optionalStart)
+  const dataDirOffset = magic === 0x20b ? 112 : magic === 0x10b ? 96 : null
+  if (dataDirOffset === null) return null
+  // 安全目录（索引 4）指向附加的 Authenticode 证书表；签名后 footer 不再是文件末 24 字节。
+  const entry = optionalStart + dataDirOffset + 4 * 8
+  if (entry + 8 > optionalStart + optionalSize || entry + 8 > header.length) return null
+  const certificateOffset = header.readUInt32LE(entry)
+  const certificateSize = header.readUInt32LE(entry + 4)
+  if (certificateOffset === 0 || certificateSize === 0) return null
+  return certificateOffset
+}
+
+export async function locateFooter(handle, fileSize) {
+  if (fileSize <= 24) fail('installer is too small for a footer')
+  const footer = Buffer.alloc(24)
+  await readExact(handle, footer, fileSize - 24, 'installer footer')
+  if (footer.subarray(16).toString('ascii') === FOOTER_MAGIC) {
+    return { offset: fileSize - 24, footer }
+  }
+  const headerSize = Math.min(fileSize, 64 * 1024)
+  const header = Buffer.alloc(headerSize)
+  await readExact(handle, header, 0, 'installer PE header')
+  const certificateOffset = parseCertificateOffset(header)
+  if (certificateOffset !== null && certificateOffset <= fileSize) {
+    // 证书表要求 8 字节对齐，signtool 会在 footer 与证书表之间补 0–7 字节。
+    for (let padding = 0; padding <= 7; padding++) {
+      const offset = certificateOffset - 24 - padding
+      if (offset < 0) break
+      const signedFooter = Buffer.alloc(24)
+      await readExact(handle, signedFooter, offset, 'installer footer before certificate table')
+      if (signedFooter.subarray(16).toString('ascii') === FOOTER_MAGIC) {
+        return { offset, footer: signedFooter }
+      }
+    }
+  }
+  fail('installer footer MEOWPAY1 magic mismatch')
+}
+
 async function hashFile(file, algorithm) {
   const handle = await fs.promises.open(file, 'r')
   const hash = createHash(algorithm)
@@ -329,15 +375,15 @@ export async function verifyReleaseArtifacts(root, { requireNsis = false, unpack
   }
   if (manifest.appAsarSha256 !== appAsarSha256) fail('payload manifest app.asar SHA-256 mismatch')
 
-  const footer = Buffer.alloc(24)
   const installerHandle = await fs.promises.open(installer, 'r')
+  let footer
+  let footerOffset
   try {
-    await readExact(installerHandle, footer, installerStat.size - footer.length, 'installer footer')
+    const located = await locateFooter(installerHandle, installerStat.size)
+    footer = located.footer
+    footerOffset = located.offset
   } finally {
     await installerHandle.close()
-  }
-  if (footer.subarray(16).toString('ascii') !== FOOTER_MAGIC) {
-    fail('installer footer MEOWPAY1 magic mismatch')
   }
   const zipSizeBig = footer.readBigUInt64LE(0)
   const manifestSizeBig = footer.readBigUInt64LE(8)
@@ -353,7 +399,7 @@ export async function verifyReleaseArtifacts(root, { requireNsis = false, unpack
   if (manifestSize <= 0 || manifestSize > MAX_MANIFEST)
     fail('installer footer manifest size is invalid')
   if (manifestSize !== manifestBytes.length) fail('installer footer manifest size mismatch')
-  const offsetBig = BigInt(installerStat.size) - 24n - zipSizeBig - manifestSizeBig
+  const offsetBig = BigInt(footerOffset) - zipSizeBig - manifestSizeBig
   if (offsetBig <= 0n || offsetBig > BigInt(Number.MAX_SAFE_INTEGER)) {
     fail('installer footer arithmetic overflow or invalid payload offset')
   }

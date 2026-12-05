@@ -101,3 +101,7 @@ legacy/installer/payload.zip.json
 legacy/resources/nikkisync/*.exe
 legacy/resources/nikkisync/pc/clothing-icons/
 legacy/resources/nikkisync/pc/photo-filter-icons/
+
+# ===== 代码签名私钥（自签名证书放本机，禁止入仓） =====
+*.pfx
+*.p12

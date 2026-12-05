@@ -22,6 +22,7 @@ import process from 'node:process'
 import { embedPayload } from './installer-payload.mjs'
 import { computeUnpackedManifest } from './unpacked-manifest.mjs'
 import { verifyReleaseArtifacts } from './verify-release-artifacts.mjs'
+import { resolveSigning, signFile } from './windows-signing.mjs'
 
 const root = process.cwd()
 const installerDir = path.join(root, 'installer')
@@ -32,8 +33,14 @@ function argValue(name, fallback) {
   return hit === undefined ? fallback : hit.slice(prefix.length)
 }
 
-const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version
+const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+const version = pkg.version
 if (typeof version !== 'string' || version.length === 0) fail('package.json 缺少 version')
+const productName = pkg.build?.productName ?? pkg.productName ?? 'MeowStarMap'
+const signing = resolveSigning({
+  root,
+  required: process.env.MSM_SIGN_REQUIRED === '1'
+})
 
 const payloadOnly = process.argv.includes('--payload-only')
 const recordNsisIdentity = process.argv.includes('--record-nsis-identity')
@@ -41,6 +48,7 @@ const unpacked = path.resolve(root, argValue('unpacked', 'release/win-unpacked')
 const payloadOut = path.resolve(root, argValue('out', 'release/payload.zip'))
 const releaseDir = path.join(root, 'release')
 const appAsar = path.join(unpacked, 'resources', 'app.asar')
+const appExe = path.join(unpacked, `${productName}.exe`)
 const nsis = path.join(releaseDir, `MeowStarMap-Setup-${version}.exe`)
 const identityPath = path.join(releaseDir, 'build-identity.json')
 
@@ -184,6 +192,12 @@ if (!fs.existsSync(path.join(installerDir, 'node_modules'))) {
 
 console.log(`[build-installer] 载荷源: ${unpacked}`)
 console.log(`[build-installer] 载荷输出: ${payloadOut}`)
+if (signing) {
+  if (!fs.existsSync(appExe)) fail(`缺少客户端 exe: ${appExe}`)
+  signFile(signing, appExe, '客户端 exe')
+} else {
+  console.log('[build-installer] 未配置签名证书，客户端 exe 保持未签名')
+}
 run(process.execPath, [
   path.join(installerDir, 'scripts', 'build-payload.mjs'),
   `--unpacked=${unpacked}`,
@@ -239,6 +253,11 @@ try {
   const payloadSize = fs.statSync(payloadOut).size
   if (finalSize <= payloadSize) {
     throw new Error(`内嵌后大小异常: exe=${finalSize} payload=${payloadSize}`)
+  }
+  if (signing) {
+    signFile(signing, stagingExe, '安装器 exe')
+  } else {
+    console.log('[build-installer] 未配置签名证书，安装器 exe 保持未签名')
   }
   fs.renameSync(stagingExe, installerExe)
   console.log(
