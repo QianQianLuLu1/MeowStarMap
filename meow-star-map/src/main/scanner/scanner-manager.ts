@@ -191,6 +191,13 @@ export class ScannerManager extends EventEmitter<ScannerEvents> {
       const timer = setTimeout(() => {
         this.readyResolve = null
         reject(new Error('扫描进程启动超时'))
+        // 超时即放弃该 worker：不 kill 会留下僵尸进程，且 readyPromise 永远 rejected，
+        // 后续 start() 复用它会让扫描永久失效；引用清理由 exit 事件回调负责
+        try {
+          worker.kill()
+        } catch {
+          // 已退出
+        }
       }, READY_TIMEOUT_MS)
       this.readyResolve = () => {
         clearTimeout(timer)
