@@ -95,7 +95,7 @@ export function activate(ctx) {
 
 ## 界面与主题
 
-- 内置页面：首页 / 画廊（同一滚动面的两段：整屏轮播 + 瀑布流，来源/相册/分类/收藏筛选、详情浮层、移动到回收站）、分类管理、回收站（来源分区、恢复/彻底删除/清空）、关于、外观与插件管理；侧边栏与页面均由插件贡献。
+- 内置页面：首页 / 画廊（同一滚动面的两段：整屏轮播 + 瀑布流/网格/列表/时间线，搜索与来源/相册/分类/收藏/账号/场景/套装/评分筛选、详情评分/标签/备注/EXIF/文件操作）、分类管理（树形父子）、回收站（来源分区、恢复/彻底删除/清空）、关于、通用设置/游戏档案/操作历史/诊断、外观与插件管理；侧边栏与页面均由插件贡献。
 - 图库工具栏：导入目录（引用式，文件不搬家）、扫描弹层（自动发现候选 + 增量/全量重扫）、只看收藏、分类筛选。
 - 主题基于 CSS 设计令牌：`src/renderer/src/theme/tokens.css` 定义全部变量，主题包在 `theme/themes/*.css` 中用 `html[data-theme='<id>']` 覆盖；组件只引用令牌，不写死颜色。
 - 主题注册表在 `src/shared/theme/registry.ts`，内置「日间 · 暖暖」（默认 `default`）与「夜间 · 暖暖」（`night`）两套；控制器 `theme-controller.ts` 负责持久化（`msm.ui.theme`）与切换。插件经 `ctx.registerTheme` 注册的主题自动进入「外观」列表，用户未显式选过主题时默认继承插件注册的第一套，卸载后回落日间。主题切换统一由宿主写 `html[data-theme]`，因此 UI 插件必须同时提供日间与夜间两套样式。
@@ -143,7 +143,7 @@ src/main/update/   更新源注册表（内置 AtomGit + 插件声明）与更�
 src/preload/       预加载桥：window.msm.call / window.msm.on
 src/shared/        契约层、插件内核、插件 SDK、主题注册表、领域常量（三端共享类型）
 src/renderer/      Shell：插件装配、插槽注册表、错误边界、主题令牌
-plugins-builtin/   内置插件（core-ui 含瀑布流/网格图库、详情、外观设置，example-extension 示例）
+plugins-builtin/   内置插件（core-ui 含四种图库视图、详情、设置/档案/历史/诊断、外观，example-extension 示例）
 examples/          第三方插件开发示例（hello-plugin：可构建、打包、安装的最小工程）
 ```
 

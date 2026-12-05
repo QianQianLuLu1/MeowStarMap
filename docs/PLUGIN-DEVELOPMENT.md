@@ -241,7 +241,7 @@ const plugins = await ctx.invoke('plugins:list', undefined)
 await ctx.invoke('plugins:set-enabled', { name: 'com.example.other', enabled: false })
 ```
 
-当前可用通道：`plugins:*`、`health:*`，以及业务域 `media:*`、`categories:*`、`scanner:*`、`import:*`、`app:get-info`、`update:*`（通道表见 `src/shared/contracts/index.ts`）。第三方插件不能自行注册新通道；插件间协作请通过公开通道或未来 `main.handlers` 插槽（未实现）。
+当前可用通道：`plugins:*`、`health:*`，以及业务域 `media:*`、`categories:*`、`profiles:*`、`history:*`、`settings:*`、`diagnostics:*`、`scanner:*`、`import:*`、`app:get-info`、`update:*`（通道表见 `src/shared/contracts/index.ts`）。第三方插件不能自行注册新通道；插件间协作请通过公开通道或未来 `main.handlers` 插槽（未实现）。
 
 ### 生命周期与健康监测
 
