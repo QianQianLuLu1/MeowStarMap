@@ -75,6 +75,48 @@ describe('validateManifest', () => {
   })
 })
 
+describe('network', () => {
+  const base = {
+    name: 'meow-star-map.share-plugin',
+    version: '0.1.0',
+    kind: 'extension',
+    type: 'renderer',
+    engines: { meowStarMap: '^0.1.0' },
+    slots: []
+  }
+  const withNetwork = (network: unknown, permissions: string[] = ['net.request']) =>
+    validateManifest({ ...base, permissions, network })
+
+  it('接受固定域名并填充默认方法', () => {
+    const manifest = withNetwork({ hosts: ['api.example.com'] })
+    expect(manifest.network).toMatchObject({
+      hosts: ['api.example.com'],
+      methods: ['GET']
+    })
+  })
+
+  it('接受仅用户端点', () => {
+    const manifest = withNetwork({
+      userEndpoint: { label: 'WebDAV 地址', methods: ['PROPFIND', 'PUT'] }
+    })
+    expect(manifest.network?.userEndpoint?.label).toBe('WebDAV 地址')
+  })
+
+  it('拒绝 network 缺少 net.request 权限', () => {
+    expect(() => withNetwork({ hosts: ['api.example.com'] }, [])).toThrow()
+  })
+
+  it('拒绝 net.request 权限缺少 network 声明', () => {
+    expect(() => validateManifest({ ...base, permissions: ['net.request'] })).toThrow()
+  })
+
+  it('拒绝 IP、协议、路径与 localhost 域名', () => {
+    for (const host of ['1.2.3.4', 'https://api.example.com', 'localhost', 'api.example.com/x']) {
+      expect(() => withNetwork({ hosts: [host] })).toThrow()
+    }
+  })
+})
+
 describe('updateProviders', () => {
   const base = {
     name: 'meow-star-map.custom-source',

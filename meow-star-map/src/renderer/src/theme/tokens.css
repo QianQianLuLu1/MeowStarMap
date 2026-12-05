@@ -191,6 +191,35 @@
     0 20px 48px rgba(20, 20, 23, 0.2);
 }
 
+/* 不支持 SVG 折射或硬件加速被禁：退回普通模糊，保留玻璃质感 */
+html[data-glass='blur'] .msm-titlebar::before,
+html[data-glass='blur'] .msm-sidebar {
+  backdrop-filter: blur(12px) saturate(170%);
+  -webkit-backdrop-filter: blur(12px) saturate(170%);
+}
+
+/* 模糊也不可用 / 系统关闭透明效果：不透明确有底色，但保留高光与阴影层次 */
+html[data-glass='opaque'] .msm-titlebar,
+html[data-glass='opaque'] .msm-statusbar {
+  background: var(--bg-opaque);
+}
+html[data-glass='opaque'] .msm-titlebar::before,
+html[data-glass='opaque'] .msm-statusbar::before {
+  display: none;
+}
+html[data-glass='opaque'] .msm-sidebar {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: var(--bg-opaque);
+  border-color: var(--border-subtle);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), var(--shadow-sm);
+}
+html[data-glass='opaque'] .msm-surface-glass {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: var(--bg-opaque);
+}
+
 /* 背景偏暗 → 只翻墨色（文字/控件转浅），玻璃材质保持亮色：
    深色玻璃是「夜间」主题的身份，日间主题不能借用，避免两套视觉混淆 */
 html[data-hero-tone-bar='dark'] .msm-titlebar,
@@ -207,8 +236,8 @@ html[data-hero-tone-side='dark'] .msm-sidebar {
 
 /* 滚过首屏后玻璃下是瀑布流而不是照片：折射没有意义，
    而 feDisplacementMap 每帧重算背景很贵，退回普通模糊换滚动帧率 */
-html[data-hero-tone-muted='true'] .msm-titlebar::before,
-html[data-hero-tone-muted='true'] .msm-sidebar {
+html[data-hero-tone-muted='true']:not([data-glass='opaque']) .msm-titlebar::before,
+html[data-hero-tone-muted='true']:not([data-glass='opaque']) .msm-sidebar {
   backdrop-filter: blur(5px) saturate(175%);
 }
 
@@ -320,12 +349,15 @@ html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
 @media (prefers-reduced-transparency: reduce) {
   .msm-titlebar,
   .msm-sidebar,
-  .msm-statusbar {
+  .msm-statusbar,
+  .msm-surface-glass {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
     background: var(--bg-opaque);
-    box-shadow: none;
     border-color: var(--border-subtle);
+  }
+  .msm-sidebar {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), var(--shadow-sm);
   }
   .msm-titlebar::before,
   .msm-statusbar::before {

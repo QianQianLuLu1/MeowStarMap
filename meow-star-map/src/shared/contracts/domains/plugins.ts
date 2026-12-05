@@ -1,5 +1,8 @@
 import { z } from 'zod'
-import { pluginManifestSchema } from '../../plugin-kernel/manifest'
+import {
+  NETWORK_METHODS,
+  pluginManifestSchema
+} from '../../plugin-kernel/manifest'
 
 export const PLUGIN_KINDS = ['core-ui', 'extension'] as const
 export const PLUGIN_TYPES = ['renderer', 'main-process', 'hybrid'] as const
@@ -40,6 +43,81 @@ export type PluginInstallResult = z.infer<typeof installResultSchema>
 
 /** 第三方插件入口源码上限（IPC 单条消息带源码） */
 export const MAX_PLUGIN_ENTRY_BYTES = 10 * 1024 * 1024
+/** 网络请求体与响应体上限（大文件走后续流式通道） */
+export const MAX_NETWORK_BODY_BYTES = 5 * 1024 * 1024
+export const MAX_NETWORK_RESPONSE_BYTES = 10 * 1024 * 1024
+
+const networkMethodSchema = z.enum(NETWORK_METHODS)
+
+export const networkEndpointSchema = z.object({
+  origin: z.string().url(),
+  label: z.string(),
+  methods: z.array(networkMethodSchema),
+  lastProbeAt: z.string(),
+  lastStatus: z.number().int().optional()
+})
+
+export type NetworkEndpointInfo = z.infer<typeof networkEndpointSchema>
+
+export const networkStateSchema = z.object({
+  name: z.string(),
+  hosts: z.array(z.string()),
+  methods: z.array(networkMethodSchema),
+  userEndpoint: z
+    .object({ label: z.string(), methods: z.array(networkMethodSchema) })
+    .optional(),
+  approvedHosts: z.array(z.string()),
+  endpoints: z.array(networkEndpointSchema)
+})
+
+export type NetworkState = z.infer<typeof networkStateSchema>
+
+export const networkProbeResultSchema = z.object({
+  ok: z.boolean(),
+  message: z.string(),
+  status: z.number().int().optional(),
+  latencyMs: z.number().int().nonnegative().optional()
+})
+
+export type NetworkProbeResult = z.infer<typeof networkProbeResultSchema>
+
+const networkUrlInput = z.object({
+  name: z.string().min(1).max(128),
+  url: z.string().min(1).max(2048)
+})
+
+const secretInput = z.object({
+  plugin: z.string().min(1).max(128),
+  secretId: z.string().min(1).max(64)
+})
+
+export const netRequestInputSchema = z.object({
+  plugin: z.string().min(1).max(128),
+  url: z.string().min(1).max(2048),
+  method: networkMethodSchema.default('GET'),
+  headers: z.record(z.string(), z.string()).optional(),
+  body: z.string().max(MAX_NETWORK_BODY_BYTES).optional(),
+  bodyEncoding: z.enum(['utf8', 'base64']).default('utf8'),
+  responseType: z.enum(['json', 'text', 'base64']).default('text'),
+  timeoutMs: z.number().int().min(1000).max(60000).optional(),
+  auth: z
+    .object({
+      type: z.enum(['bearer', 'basic']),
+      secretId: z.string().min(1).max(64)
+    })
+    .optional()
+})
+
+export type NetRequestInput = z.infer<typeof netRequestInputSchema>
+
+export const netResponseSchema = z.object({
+  status: z.number().int(),
+  headers: z.record(z.string(), z.string()),
+  body: z.string(),
+  truncated: z.boolean()
+})
+
+export type NetResponse = z.infer<typeof netResponseSchema>
 
 export const pluginsChannels = {
   'plugins:list': {
@@ -66,5 +144,40 @@ export const pluginsChannels = {
       source: z.string().max(MAX_PLUGIN_ENTRY_BYTES),
       manifest: pluginManifestSchema
     })
+  },
+  'plugins:network-state': {
+    input: pluginNameInput,
+    output: networkStateSchema
+  },
+  /** 安装时拒绝后，由用户在插件管理页补授权 */
+  'plugins:network-approve': {
+    input: pluginNameInput,
+    output: networkStateSchema
+  },
+  /** 通用探测 + 用户端点保存（保存前必须探测通过） */
+  'plugins:network-probe': {
+    input: networkUrlInput,
+    output: networkProbeResultSchema
+  },
+  'plugins:network-save-endpoint': {
+    input: networkUrlInput,
+    output: networkStateSchema
+  },
+  /** 宿主托管密钥：插件只写不读 */
+  'plugins:secret-set': {
+    input: secretInput.extend({ value: z.string().max(8192) }),
+    output: z.object({ ok: z.literal(true) })
+  },
+  'plugins:secret-remove': {
+    input: secretInput,
+    output: z.object({ ok: z.literal(true) })
+  },
+  'plugins:secret-has': {
+    input: secretInput,
+    output: z.object({ exists: z.boolean() })
+  },
+  'net:request': {
+    input: netRequestInputSchema,
+    output: netResponseSchema
   }
 }

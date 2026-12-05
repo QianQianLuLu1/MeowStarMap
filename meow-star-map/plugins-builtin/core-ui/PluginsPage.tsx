@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { PluginInfo } from '@shared/contracts/domains/plugins'
+import type {
+  NetworkProbeResult,
+  NetworkState,
+  PluginInfo
+} from '@shared/contracts/domains/plugins'
 import { invoke } from '@shared/plugin-sdk'
 
 const INSTALL_BUSY = '__install__'
@@ -8,6 +12,9 @@ export function PluginsPage() {
   const [plugins, setPlugins] = useState<PluginInfo[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [network, setNetwork] = useState<Record<string, NetworkState>>({})
+  const [endpointInput, setEndpointInput] = useState<Record<string, string>>({})
+  const [probes, setProbes] = useState<Record<string, NetworkProbeResult>>({})
 
   useEffect(() => {
     let cancelled = false
@@ -22,6 +29,30 @@ export function PluginsPage() {
       cancelled = true
     }
   }, [])
+
+  useEffect(() => {
+    if (!plugins) return
+    let cancelled = false
+    void Promise.all(
+      plugins
+        .filter((info) => !info.builtin)
+        .map(async (info) => {
+          try {
+            return [info.name, await invoke('plugins:network-state', { name: info.name })] as const
+          } catch {
+            return null
+          }
+        })
+    ).then((entries) => {
+      if (cancelled) return
+      const next: Record<string, NetworkState> = {}
+      for (const entry of entries) if (entry) next[entry[0]] = entry[1]
+      setNetwork(next)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [plugins])
 
   const toggle = async (info: PluginInfo): Promise<void> => {
     setBusy(info.name)
@@ -52,8 +83,62 @@ export function PluginsPage() {
     }
   }
 
+  const approveNetwork = async (info: PluginInfo): Promise<void> => {
+    setBusy(info.name)
+    setError(null)
+    try {
+      const state = await invoke('plugins:network-approve', { name: info.name })
+      setNetwork((prev) => ({ ...prev, [info.name]: state }))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const testEndpoint = async (info: PluginInfo): Promise<void> => {
+    const url = (endpointInput[info.name] ?? '').trim()
+    if (!url) {
+      setError('请先填写端点地址')
+      return
+    }
+    setBusy(info.name)
+    setError(null)
+    try {
+      const result = await invoke('plugins:network-probe', { name: info.name, url })
+      setProbes((prev) => ({ ...prev, [info.name]: result }))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const saveEndpoint = async (info: PluginInfo): Promise<void> => {
+    const url = (endpointInput[info.name] ?? '').trim()
+    if (!url) {
+      setError('请先填写端点地址')
+      return
+    }
+    setBusy(info.name)
+    setError(null)
+    try {
+      const state = await invoke('plugins:network-save-endpoint', { name: info.name, url })
+      setNetwork((prev) => ({ ...prev, [info.name]: state }))
+      setProbes((prev) => {
+        const next = { ...prev }
+        delete next[info.name]
+        return next
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const uninstall = async (info: PluginInfo): Promise<void> => {
-    if (!window.confirm(`确定卸载插件 ${info.name}？`)) return
+    if (!window.confirm(`确定卸载插件 ${info.name}？插件文件、网络授权与密钥会一并删除。`)) return
     setBusy(info.name)
     setError(null)
     try {
@@ -115,6 +200,82 @@ export function PluginsPage() {
                 {info.disabledReason && (
                   <div className="mt-1 text-xs text-warning-text">{info.disabledReason}</div>
                 )}
+                {(() => {
+                  const net = network[info.name]
+                  if (!net || (net.hosts.length === 0 && !net.userEndpoint)) return null
+                  const pending = net.hosts.filter(
+                    (host) => !net.approvedHosts.includes(host)
+                  )
+                  const probe = probes[info.name]
+                  return (
+                    <div className="mt-2 space-y-2">
+                      {net.hosts.length > 0 && (
+                        <div className="text-xs text-ink-3">
+                          网络域名：
+                          {net.hosts
+                            .map(
+                              (host) =>
+                                `${host}${net.approvedHosts.includes(host) ? '' : '（未授权）'}`
+                            )
+                            .join('、')}
+                          {pending.length > 0 && (
+                            <button
+                              type="button"
+                              disabled={busy !== null}
+                              onClick={() => void approveNetwork(info)}
+                              className="ml-2 rounded border border-[var(--border-strong)] px-2 py-0.5 text-xs text-accent hover:bg-hover-strong disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              授权
+                            </button>
+                          )}
+                        </div>
+                      )}
+                      {net.userEndpoint && (
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="text-ink-3">{net.userEndpoint.label}</span>
+                          <input
+                            value={endpointInput[info.name] ?? ''}
+                            disabled={busy !== null}
+                            onChange={(event) =>
+                              setEndpointInput((prev) => ({
+                                ...prev,
+                                [info.name]: event.target.value
+                              }))
+                            }
+                            placeholder="https://example.com"
+                            className="min-w-[220px] rounded border border-[var(--border-strong)] bg-transparent px-2 py-1 text-xs"
+                          />
+                          <button
+                            type="button"
+                            disabled={busy !== null}
+                            onClick={() => void testEndpoint(info)}
+                            className="rounded border border-[var(--border-strong)] px-2 py-1 text-xs hover:bg-hover-strong disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            测试连接
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy !== null}
+                            onClick={() => void saveEndpoint(info)}
+                            className="rounded bg-accent px-2 py-1 text-xs text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            保存端点
+                          </button>
+                          {probe && (
+                            <span className={probe.ok ? 'text-success' : 'text-danger'}>
+                              {probe.message}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {net.endpoints.length > 0 && (
+                        <div className="text-xs text-ink-3">
+                          已配置端点：{net.endpoints.map((endpoint) => endpoint.origin).join('、')}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })()}
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {!info.builtin && (

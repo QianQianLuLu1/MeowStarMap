@@ -61,7 +61,7 @@ html[data-theme='night'] .msm-titlebar::before {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
-html[data-theme='night'] .msm-sidebar {
+html[data-theme='night']:not([data-glass='opaque']) .msm-sidebar {
   background: linear-gradient(
     160deg,
     rgba(43, 35, 60, 0.62) 0%,
@@ -96,7 +96,7 @@ html[data-theme='night'] .msm-nav-indicator {
 }
 
 /* 页面/画廊玻璃面板的夜间版本：深紫纱，同样让底色透出来 */
-html[data-theme='night'] .msm-surface-glass {
+html[data-theme='night']:not([data-glass='opaque']) .msm-surface-glass {
   background:
     linear-gradient(
       115deg,

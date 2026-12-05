@@ -79,7 +79,8 @@ hello-plugin.zip
 | `engines.meowStarMap` | 是 | `^x.y.z`（caret；`0.x` 锁次版本）或 `x.y.z`（完全相等） |
 | `entry` | 否 | 包内相对路径，默认 `index.js`；拒绝绝对路径、盘符、`\`、`.`、`..` |
 | `slots` | 否 | 声明需要的插槽，默认 `[]` |
-| `permissions` | 否 | 3.0 仅记录不强制，默认 `[]` |
+| `permissions` | 否 | 权限声明，默认 `[]`；声明 `net.request` 时必须同时提供 `network`，网络请求会校验该权限 |
+| `network` | 否 | 网络能力声明：`hosts`（固定域名）、`methods`、`userEndpoint`（用户配置端点）、`probe`（只读探测路径）；详见「网络权限」 |
 | `updateProviders` | 否 | 更新源声明（最多 5 个）：`{ id, label, feedUrl?, configurable? }`；`id` 为小写字母/数字/`.`/`-`（2–32），不得占用内置 `atomgit`；`feedUrl` 必须为 `https://`，返回 electron-updater 兼容的 `latest.yml`（或等价 JSON：`version` + `files[0].url/sha512(base64)/size`）。`configurable: true` 允许不声明地址，由用户在「关于」页填写（https，持久化覆盖初始值） |
 | `signatures.author` | 否 | 作者对插件包的签名；3.0 仅保留字段、不校验 |
 | `signatures.marketplace` | 否 | 插件市场校验安全性后签发的签名，作用同白名单；3.0 仅保留字段 |
@@ -106,6 +107,55 @@ hello-plugin.zip
 - 包内必须恰好一份 `manifest.json`，且 `entry` 指向的文件必须存在
 - 与内置插件重名、同版本重复安装均拒绝；**升级需先卸载再安装**
 - 安装先写临时目录、成功后改名，任何一步失败回滚；中断遗留目录会被移到 `.orphan-*`，不会永久阻塞重装
+
+## 网络权限
+
+插件不能直接访问外网，渲染层 CSP 保持 `connect-src 'self'`；所有请求经宿主 `net:request`。
+
+```json
+{
+  "permissions": ["net.request"],
+  "network": {
+    "hosts": ["api.example.com"],
+    "methods": ["GET", "POST"],
+    "userEndpoint": { "label": "WebDAV 地址", "methods": ["PROPFIND", "PUT", "GET"] },
+    "probe": { "path": "/health", "method": "HEAD" }
+  }
+}
+```
+
+- `hosts` 只写主机名（不含协议、路径、端口、IP）；固定域名仅允许 443。
+- 固定域名在**安装时**弹授权；用户拒绝后仍可安装，但请求会被拒绝，可在插件管理页补授权。
+- `userEndpoint` 用于无法预知的用户端点：在插件管理页填写地址，宿主先探测（DNS/TLS/HTTP 可达，5–8s），探测通过才保存；只放行该 origin 与声明的方法。
+- `probe` 可选，仅 GET/HEAD/OPTIONS，用于“测试连接”的只读路径；不携带凭据。
+- 宿主强制安全规则：仅 https；公网 IP；DNS 固定到解析结果；不跟随重定向；不读 cookie/系统代理；请求/响应体与并发受限；固定域名不允许非 443 端口。
+- 未声明或未授权的域名直接拒绝并记审计，不做运行中弹窗。
+
+请求 API：
+
+```js
+const res = await ctx.net.request({
+  url: 'https://api.example.com/v1/items',
+  method: 'GET',
+  headers: { Accept: 'application/json' },
+  responseType: 'json'
+})
+```
+
+- `body` 为字符串；`bodyEncoding` 支持 `utf8` / `base64`；`responseType` 支持 `json` / `text` / `base64`。
+- 返回 `{ status, headers, body, truncated }`；HTTP 错误状态码不会抛异常，网络/权限错误会抛异常。
+- 需要认证时使用宿主托管密钥：
+
+```js
+await ctx.secrets.set('api-token', 'secret-value')
+const res = await ctx.net.request({
+  url: 'https://api.example.com/v1/items',
+  auth: { type: 'bearer', secretId: 'api-token' }
+})
+```
+
+- `ctx.secrets` 只有 `set` / `remove` / `has`，**没有读取接口**；密文由 Electron `safeStorage` 保存，仅宿主在请求时注入。
+- 卸载插件会同时删除插件文件、网络授权与密钥。
 
 ## 构建插件
 
@@ -227,6 +277,8 @@ export function activate(ctx) {
 | `registerGalleryView(view)` | `{ id, label, component, order? }`；需在清单 `slots` 中声明 `gallery.view`；id 不得以 `core:` 开头。`component` 接收 `{ files, onOpen, onToggleFavorite, onLoadMore, loadingMore, density?, selection? }`，只负责渲染，数据与分页由宿主提供：`density` 为卡片密度（`sm`/`md`/`lg`），`selection` 为批量选择模式（不支持可忽略）。示例实现见 [`HelloGalleryView`](../meow-star-map/examples/hello-plugin/src/index.jsx) |
 | `registerTheme(theme)` | `{ id, label, description?, isDark? }` 注册主题（`isDark` 表示夜间主题）。注册只交付元信息，样式由插件在 `activate` 中注入（如 `document.head.append` 一个 `<style>`，渲染层 CSP 允许内联样式）。**主题切换由宿主接管**：宿主统一写 `html[data-theme]`，因此插件**必须提供日间与夜间两套样式**——默认态一套、`html[data-theme='night']`（或 `html[data-theme='<id>']`）一套，只做一套会在用户切主题时失效；令牌写法可参考内置 `night` 主题。用户从未在「外观」里选过主题时，安装插件后默认继承该插件注册的第一套主题，卸载后回落内置「日间 · 暖暖」 |
 | `invoke(channel, input)` | 契约调用，见下节 |
+| `net.request(input)` | 宿主代理网络；只能访问已授权域名/端点，见「网络权限」 |
+| `secrets.set/remove/has` | 宿主托管密钥，只写不读；供 `net.request` 的 `auth` 引用 |
 
 主题令牌约定：插件页面**只能用语义令牌**（`text-ink` / `bg-surface` / `border-line` 等）或 `var(--*)`，不要写死颜色；硬编码白色/黑色会让夜间主题失效。
 
@@ -241,7 +293,7 @@ const plugins = await ctx.invoke('plugins:list', undefined)
 await ctx.invoke('plugins:set-enabled', { name: 'com.example.other', enabled: false })
 ```
 
-当前可用通道：`plugins:*`、`health:*`，以及业务域 `media:*`、`categories:*`、`profiles:*`、`history:*`、`settings:*`、`diagnostics:*`、`scanner:*`、`import:*`、`app:get-info`、`update:*`（通道表见 `src/shared/contracts/index.ts`）。第三方插件不能自行注册新通道；插件间协作请通过公开通道或未来 `main.handlers` 插槽（未实现）。
+当前可用通道：`plugins:*`、`net:request`、`health:*`，以及业务域 `media:*`、`categories:*`、`profiles:*`、`history:*`、`settings:*`、`diagnostics:*`、`scanner:*`、`import:*`、`app:get-info`、`update:*`（通道表见 `src/shared/contracts/index.ts`）。第三方插件不能自行注册新通道；插件间协作请通过公开通道或未来 `main.handlers` 插槽（未实现）。
 
 ### 生命周期与健康监测
 
@@ -284,7 +336,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 
 - 注册制阻断了「往目录里丢文件即执行」的注入路径，但插件代码在渲染进程内运行，**拥有与主界面同等的应用权限**（可调用全部已注册契约通道）。只安装可信来源的插件包
 - 为执行插件 IIFE，渲染层 CSP 放开了 `'unsafe-eval'`；这是当前动态加载方案的必要代价，后续若改为受限沙箱会同步收紧
-- `permissions` 字段已进入清单但 3.0 不做校验与隔离
+- `permissions` 中的 `net.request` 已在主进程强制校验；其余权限仍只记录，插件代码仍在渲染进程内，不能视为安全沙箱
 - `signatures` 字段已预留但 3.0 不校验；落地后：市场签名作白名单准入（内置公钥离线验证），作者签名作内容完整性校验
 - 主进程插件（需要 Node 能力）尚不支持，以免第三方代码直接获得主进程权限
 
@@ -298,8 +350,17 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | 更新源声明（`updateProviders`，核心仅内置 AtomGit） | 已支持（注册/选择/检查/下载校验/安装；`configurable` 源支持用户自定义地址） |
 | 主题注册（`ctx.registerTheme`） | 已支持（注册 / 进入外观列表 / 未选过主题时默认继承 / 停用后回落日间；样式由插件注入，**须同时覆盖日间与夜间**，切换由宿主接管） |
 | `settings.section`、`main.handlers` 插槽 | 仅清单可声明，注册不生效 |
-| `permissions` 声明与强制 | 仅记录 |
+| `permissions` 声明与强制 | `net.request` 已强制；其余仅记录 |
+| 网络请求（`ctx.net.request`） | 已支持：https、固定域名授权、用户端点探测、SSRF 防护、限额、审计 |
+| 宿主托管密钥（`ctx.secrets`） | 已支持：safeStorage 加密、只写不读、请求时注入 |
+| 插件卸载 | 已支持：删除插件文件、网络授权与密钥（整窗重载生效） |
 | 作者签名 / 市场签名校验（离线公私钥） | 仅保留字段 |
 | 主进程 / hybrid 插件 | 不支持（安装时拒绝） |
 | 运行时热卸载 | 不支持（整窗重载） |
 | 插件市场 / 自动更新 | 未规划 |
+
+### 插件化规划
+
+- 分享、备份/同步、共鸣计划以扩展插件提供，不并入宿主核心。
+- 网络、权限校验与宿主托管密钥已经提供；仍需补齐目录选择/受控文件读写、插件存储、长任务进度/取消、`settings.section` 与后台/hybrid 插件。
+- 在剩余能力面就绪前，核心不内置这些功能，避免把文件权限直接塞进宿主。

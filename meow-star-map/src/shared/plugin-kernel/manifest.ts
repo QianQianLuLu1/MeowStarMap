@@ -16,6 +16,64 @@ export type PluginKind = (typeof PLUGIN_KINDS)[number]
 export const PLUGIN_TYPES = ['renderer', 'main-process', 'hybrid'] as const
 export type PluginType = (typeof PLUGIN_TYPES)[number]
 
+/** 插件网络请求允许的方法（WebDAV 需要 PROPFIND/MKCOL） */
+export const NETWORK_METHODS = [
+  'GET',
+  'HEAD',
+  'POST',
+  'PUT',
+  'PATCH',
+  'DELETE',
+  'OPTIONS',
+  'PROPFIND',
+  'MKCOL'
+] as const
+export type NetworkMethod = (typeof NETWORK_METHODS)[number]
+
+const networkHostSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3)
+  .max(253)
+  .regex(
+    /^(?=.{3,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/,
+    '网络域名必须是纯主机名（不含协议、路径、端口或 IP）'
+  )
+
+const networkMethodSchema = z.enum(NETWORK_METHODS)
+
+export const pluginNetworkSchema = z
+  .object({
+    /** 随插件声明、安装时由用户授权的固定服务域名 */
+    hosts: z.array(networkHostSchema).max(20).default([]),
+    /** 固定域名允许的方法 */
+    methods: z.array(networkMethodSchema).min(1).max(NETWORK_METHODS.length).default(['GET']),
+    /** 用户自行配置的端点（如 WebDAV），保存前由宿主探测 */
+    userEndpoint: z
+      .object({
+        label: z.string().min(1).max(40),
+        methods: z.array(networkMethodSchema).min(1).max(NETWORK_METHODS.length)
+      })
+      .strict()
+      .optional(),
+    /** 可选的只读探测路径，用于“测试连接” */
+    probe: z
+      .object({
+        path: z.string().startsWith('/').max(200),
+        method: z.enum(['GET', 'HEAD', 'OPTIONS']).default('HEAD')
+      })
+      .strict()
+      .optional()
+  })
+  .strict()
+  .refine(
+    (network) => network.hosts.length > 0 || network.userEndpoint !== undefined,
+    '插件网络声明必须包含 hosts 或 userEndpoint'
+  )
+
+export type PluginNetwork = z.infer<typeof pluginNetworkSchema>
+
 /** 内置更新源 id，插件不得占用 */
 export const BUILTIN_UPDATE_SOURCE_ID = 'atomgit'
 
@@ -82,6 +140,8 @@ export const pluginManifestSchema = z
       .default('index.js'),
     slots: z.array(z.enum(SLOT_IDS)).default([]),
     permissions: z.array(z.string()).default([]),
+    /** 网络能力声明；实际请求由宿主经 permissions: ["net.request"] 校验 */
+    network: pluginNetworkSchema.optional(),
     /** 更新源插件声明（可选）：核心只内置 AtomGit，其余源由插件接入 */
     updateProviders: z
       .array(updateProviderSchema)
@@ -97,6 +157,22 @@ export const pluginManifestSchema = z
       .optional()
   })
   .strict()
+  .superRefine((manifest, ctx) => {
+    if (manifest.network && !manifest.permissions.includes('net.request')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['permissions'],
+        message: '声明 network 时必须包含 net.request 权限'
+      })
+    }
+    if (manifest.permissions.includes('net.request') && !manifest.network) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['network'],
+        message: '声明 net.request 权限时必须提供 network 配置'
+      })
+    }
+  })
 
 export type PluginManifest = z.infer<typeof pluginManifestSchema>
 

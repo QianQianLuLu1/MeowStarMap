@@ -116,7 +116,33 @@ async function activatePlugins(): Promise<ActivatedShell> {
         registerSidebarEntry: (entry) => stagedEntries.push(entry),
         registerGalleryView: (view) => stagedViews.push(view),
         registerTheme: (theme) => stagedThemes.push(theme),
-        invoke
+        invoke,
+        net: {
+          request: (request) =>
+            invoke('net:request', { ...request, plugin: plugin.manifest.name })
+        },
+        secrets: {
+          set: async (secretId, value) => {
+            await invoke('plugins:secret-set', {
+              plugin: plugin.manifest.name,
+              secretId,
+              value
+            })
+          },
+          remove: async (secretId) => {
+            await invoke('plugins:secret-remove', {
+              plugin: plugin.manifest.name,
+              secretId
+            })
+          },
+          has: async (secretId) =>
+            (
+              await invoke('plugins:secret-has', {
+                plugin: plugin.manifest.name,
+                secretId
+              })
+            ).exists
+        }
       }
       await plugin.activate(ctx)
       registry.commit(info, stagedPages, stagedEntries, stagedViews)
