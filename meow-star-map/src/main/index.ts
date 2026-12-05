@@ -48,8 +48,8 @@ app.commandLine.appendSwitch('enable-smooth-scrolling')
 if (!app.isPackaged) {
   app.setPath('userData', path.join(app.getPath('appData'), 'meow-star-map-dev'))
 }
-// 自动化冒烟/测试隔离：显式指定独立 userData，避免碰真实 dev 数据
-if (process.env.MSM_USER_DATA_DIR) {
+// 自动化冒烟/测试隔离：仅未打包实例生效，显式指定独立 userData，避免碰真实 dev 数据
+if (!app.isPackaged && process.env.MSM_USER_DATA_DIR) {
   app.setPath('userData', path.resolve(process.env.MSM_USER_DATA_DIR))
 }
 
