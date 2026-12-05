@@ -246,11 +246,15 @@ function entryIcon(pageId: string): ReactNode {
 
 function TitleBar({
   maximized,
+  settingsActive,
+  onOpenSettings,
   onMinimize,
   onToggleMaximize,
   onClose
 }: {
   maximized: boolean
+  settingsActive: boolean
+  onOpenSettings(): void
   onMinimize(): void
   onToggleMaximize(): void
   onClose(): void
@@ -282,6 +286,16 @@ function TitleBar({
             {targetTheme.isDark ? <IconMoon size={14} /> : <IconSun size={14} />}
           </button>
         )}
+        <button
+          type="button"
+          title="设置"
+          onClick={onOpenSettings}
+          className={`flex h-full w-[46px] items-center justify-center transition-colors hover:bg-hover ${
+            settingsActive ? 'text-accent' : 'text-ink-2 hover:text-ink'
+          }`}
+        >
+          <IconSettings size={14} />
+        </button>
         <button
           type="button"
           title="最小化"
@@ -629,6 +643,11 @@ export default function App() {
   const activePage = state.activePageId
     ? state.pages.find((page) => page.id === state.activePageId)
     : undefined
+  const activeGroup = state.activePageId
+    ? state.menu.find((entry) =>
+        entry.children?.some((child) => child.pageId === state.activePageId)
+      )
+    : undefined
 
   const toggleCollapsed = (): void => {
     setCollapsed((prev) => {
@@ -690,8 +709,28 @@ export default function App() {
                     {activePage.edgeToEdge ? (
                       <ActiveComponent />
                     ) : (
-                      <div className="h-full pb-11 pl-[calc(var(--shell-inset-left,0px)+12px)] pr-3 pt-[60px]">
-                        <div className="msm-surface-glass h-full overflow-hidden rounded-[22px]">
+                      <div className="flex h-full flex-col gap-2 pb-11 pl-[calc(var(--shell-inset-left,0px)+12px)] pr-3 pt-[60px]">
+                        {activeGroup && (
+                          <nav className="app-no-drag flex h-8 shrink-0 items-center gap-1 overflow-x-auto">
+                            {activeGroup.children
+                              ?.filter((child) => child.pageId)
+                              .map((child) => (
+                                <button
+                                  key={child.id}
+                                  type="button"
+                                  onClick={() => openPage(child.pageId!)}
+                                  className={`h-8 shrink-0 rounded-full px-3 text-xs transition-colors ${
+                                    child.pageId === state.activePageId
+                                      ? 'bg-[var(--bg-tertiary)] text-ink shadow-xs'
+                                      : 'text-ink-3 hover:text-ink-2'
+                                  }`}
+                                >
+                                  {child.label}
+                                </button>
+                              ))}
+                          </nav>
+                        )}
+                        <div className="msm-surface-glass min-h-0 flex-1 overflow-hidden rounded-[22px]">
                           <ActiveComponent />
                         </div>
                       </div>
@@ -715,6 +754,8 @@ export default function App() {
           {chromeRevealed && (
             <TitleBar
               maximized={maximized}
+              settingsActive={activeGroup?.id === 'group:settings'}
+              onOpenSettings={() => openPage('core:settings.general')}
               onMinimize={minimizeWindow}
               onToggleMaximize={toggleMaximizeWindow}
               onClose={closeWindow}
@@ -722,7 +763,7 @@ export default function App() {
           )}
           {chromeRevealed && (
             <Sidebar
-              menu={state.menu}
+              menu={state.menu.filter((entry) => entry.id !== 'group:settings')}
               activePageId={state.activePageId}
               collapsed={collapsed}
               onToggleCollapsed={toggleCollapsed}

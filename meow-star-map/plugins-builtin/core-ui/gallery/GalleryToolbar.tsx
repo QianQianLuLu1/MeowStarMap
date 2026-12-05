@@ -8,6 +8,7 @@ import { ScanDialog } from './ScanDialog'
 import type { GalleryQuery } from './use-gallery-media'
 import type { GalleryFacets } from './use-gallery-facets'
 import type { ScannerController } from './use-scanner'
+import { Select } from '../components/Select'
 
 const SOURCE_OPTIONS: { value: GalleryQuery['mediaSource']; label: string }[] = [
   { value: 'gallery', label: '图库' },
@@ -80,7 +81,7 @@ export function GalleryToolbar({
         spellCheck={false}
         className="h-8 w-52 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] px-3 text-xs text-ink shadow-xs outline-none transition-shadow focus:shadow-[var(--focus-ring)]"
       />
-      <select
+      <Select
         aria-label="来源"
         value={query.mediaSource}
         onChange={(event) => onChange({ mediaSource: event.target.value as GalleryQuery['mediaSource'] })}
@@ -91,8 +92,8 @@ export function GalleryToolbar({
             {option.label}
           </option>
         ))}
-      </select>
-      <select
+      </Select>
+      <Select
         aria-label="相册"
         value={query.albumKey}
         onChange={(event) => onChange({ albumKey: event.target.value })}
@@ -104,8 +105,8 @@ export function GalleryToolbar({
             {albumLabel(key)}
           </option>
         ))}
-      </select>
-      <select
+      </Select>
+      <Select
         aria-label="分类"
         value={query.categoryId == null ? '' : String(query.categoryId)}
         onChange={(event) =>
@@ -119,7 +120,7 @@ export function GalleryToolbar({
             {category.name}
           </option>
         ))}
-      </select>
+      </Select>
       <button
         type="button"
         title={query.favoriteOnly ? '显示全部' : '只看收藏'}
@@ -133,7 +134,7 @@ export function GalleryToolbar({
         <IconStar size={14} fill={query.favoriteOnly ? 'currentColor' : 'none'} />
       </button>
       {facets.accounts.length > 0 && (
-        <select
+        <Select
           aria-label="账号"
           value={query.accountUid}
           onChange={(event) => onChange({ accountUid: event.target.value })}
@@ -145,10 +146,10 @@ export function GalleryToolbar({
               {account}
             </option>
           ))}
-        </select>
+        </Select>
       )}
       {facets.scenes.length > 0 && (
-        <select
+        <Select
           aria-label="场景"
           value={query.sceneCategory}
           onChange={(event) => onChange({ sceneCategory: event.target.value })}
@@ -160,10 +161,10 @@ export function GalleryToolbar({
               {scene}
             </option>
           ))}
-        </select>
+        </Select>
       )}
       {facets.outfits.length > 0 && (
-        <select
+        <Select
           aria-label="套装"
           value={query.outfit}
           onChange={(event) => onChange({ outfit: event.target.value })}
@@ -175,9 +176,9 @@ export function GalleryToolbar({
               {outfit}
             </option>
           ))}
-        </select>
+        </Select>
       )}
-      <select
+      <Select
         aria-label="最低评分"
         value={String(query.minRating)}
         onChange={(event) => onChange({ minRating: Number(event.target.value) })}
@@ -189,8 +190,8 @@ export function GalleryToolbar({
             ≥ {value} 星
           </option>
         ))}
-      </select>
-      <select
+      </Select>
+      <Select
         aria-label="排序"
         value={sortValue}
         onChange={(event) => {
@@ -204,7 +205,7 @@ export function GalleryToolbar({
             {option.label}
           </option>
         ))}
-      </select>
+      </Select>
 
       <span className="text-[11px] text-ink-3">
         {total !== null ? `共 ${total} 项` : ''}

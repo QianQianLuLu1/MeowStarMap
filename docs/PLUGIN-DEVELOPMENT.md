@@ -403,7 +403,7 @@ await ctx.invoke('plugins:set-enabled', { name: 'com.example.other', enabled: fa
 
 ### 生命周期与健康监测
 
-主进程在窗口加载完成后，为每个已启用的渲染层插件布置 20s 就绪 watchdog：
+主进程在窗口加载完成后，为每个已启用的界面插件（renderer / hybrid）布置 20s 就绪 watchdog：
 
 1. Shell 依次 `activate` 各插件
 2. 每个插件激活成功后，Shell 代发 `health:ui-ready`，watchdog 解除
@@ -458,6 +458,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | 更新源声明（`updateProviders`，核心仅内置 AtomGit） | 已支持（注册/选择/检查/下载校验/安装；`configurable` 源支持用户自定义地址） |
 | 主题注册（`ctx.registerTheme`） | 已支持（注册 / 进入外观列表 / 未选过主题时默认继承 / 停用后回落日间；样式由插件注入，**须同时覆盖日间与夜间**，切换由宿主接管） |
 | `settings.section` 设置分区 | 已支持（宿主聚合到设置页） |
+| `page.widget` 页面小组件 | 已支持（按 `pageId` 挂到宿主页面，同步页按提供方分卡嵌入） |
 | `media.actions` 媒体动作 | 已支持（详情浮层） |
 | 宿主浮层 `ui.openOverlay` | 已支持（单层，ESC/遮罩关闭） |
 | 插件存储 `ctx.storage` | 已支持（JSON、限额、卸载清理） |
@@ -465,7 +466,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | `permissions` 声明与强制 | `net.request` / `net.listen` / `library.read` 已强制；其余仅记录 |
 | 网络请求（`ctx.net.request`） | 已支持：https、固定域名授权、用户端点探测、SSRF 防护、限额、审计 |
 | 宿主托管密钥（`ctx.secrets`） | 已支持：safeStorage 加密、只写不读、请求时注入 |
-| 插件卸载 | 已支持：删除插件文件、网络授权与密钥（整窗重载生效） |
+| 插件卸载 | 已支持：删除插件文件、网络/监听授权、密钥与存储（整窗重载生效） |
 | 作者签名 / 市场签名校验（离线公私钥） | 仅保留字段 |
 | hybrid 插件（渲染层 + 后台入口） | 已支持（按 job/scheduled/service 三类宿主进程加载；任务调度 API 待补） |
 | 后台 TLS 身份 `ctx.tls.identity()` | 已支持（宿主生成/持久化自签证书，插件只拿指纹与证书） |
@@ -474,7 +475,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | 只读媒体库 `ctx.library` | 已支持（`library.read` 权限；分页/单条/计数，含删除墓碑与元数据原文） |
 | Windows 防火墙 | 已支持（授权窗内显式添加规则，UAC 提权；卸载不自动删除规则） |
 | 后台驻留 | 已支持（存在启用的 `service` 类 hybrid 插件时显示托盘；关闭窗口仅隐藏，托盘可显示主窗口或退出） |
-| 媒体流（Range/文件响应） | 已支持（仅已入库路径；JPEG 转码待补） |
+| 媒体流（Range/文件响应） | 已支持（仅已入库路径）；JPEG/EXIF 导出由插件实现（参考插件已提供），宿主不提供通用转码 |
 | 纯主进程插件 | 不支持（安装时拒绝） |
 | 运行时热卸载 | 不支持（整窗重载） |
 | 插件市场 / 自动更新 | 未规划 |
@@ -482,5 +483,5 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 ### 插件化规划
 
 - 分享、备份/同步、共鸣计划以扩展插件提供，不并入宿主核心。
-- 网络、权限校验、宿主托管密钥、插件存储、设置分区、媒体动作、宿主浮层、hybrid 后台进程、TLS 身份、入站 HTTPS/WS、监听授权、局域网地址、Windows 防火墙授权、托盘驻留、只读媒体库与已入库文件 Range 流已经提供；仍需补齐 JPEG 转码、任务调度、每插件 worker 隔离与文件写入能力。
+- 网络、权限校验、宿主托管密钥、插件存储、设置分区、页面小组件、媒体动作、宿主浮层、hybrid 后台进程、TLS 身份、入站 HTTPS/WS、监听授权、局域网地址、Windows 防火墙授权、托盘驻留、只读媒体库与已入库文件 Range 流已经提供；媒体转码/导出归插件实现（参考插件已自带 JPEG/EXIF），宿主不另做通用转码；任务调度、每插件 worker 隔离与文件写入仍待补齐。
 - 在剩余能力面就绪前，核心不内置这些功能，避免把文件权限直接塞进宿主。
