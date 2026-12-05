@@ -226,7 +226,7 @@ export function HeroCarousel({ files, scrollRef }: {
         {slides.map((slide, position) => {
           if (position !== index && position !== prevIndex) return null
           const active = position === index
-          // 向上推进：新图从底部推入，旧图上移退出；首帧/数据集切换直接落位
+          // 向左推进：新图从右侧推入，旧图左移退出；首帧/数据集切换直接落位
           const entering =
             active && prevIndex !== index && slides[prevIndex] !== undefined
           const leaving =
@@ -235,8 +235,8 @@ export function HeroCarousel({ files, scrollRef }: {
             <div
               key={slide.key}
               className={`absolute inset-0 ${active ? 'z-[1]' : 'z-0'} ${
-                entering ? 'msm-hero-up-in' : ''
-              } ${leaving ? 'msm-hero-up-out' : ''}`}
+                entering ? 'msm-hero-left-in' : ''
+              } ${leaving ? 'msm-hero-left-out' : ''}`}
             >
               {slide.kind === 'video' && !reduced ? (
                 <video

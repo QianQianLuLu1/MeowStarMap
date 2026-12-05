@@ -309,34 +309,34 @@ html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
   will-change: opacity;
 }
 
-.msm-hero-up-in,
-.msm-hero-up-out {
+.msm-hero-left-in,
+.msm-hero-left-out {
   will-change: transform;
 }
 
-.msm-hero-up-in {
-  animation: msm-hero-up-in 3000ms cubic-bezier(0.2, 0, 0, 1) both;
+.msm-hero-left-in {
+  animation: msm-hero-left-in 3000ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
-.msm-hero-up-out {
-  animation: msm-hero-up-out 3000ms cubic-bezier(0.2, 0, 0, 1) both;
+.msm-hero-left-out {
+  animation: msm-hero-left-out 3000ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
-@keyframes msm-hero-up-in {
+@keyframes msm-hero-left-in {
   from {
-    transform: translateY(100%);
+    transform: translateX(100%);
   }
   to {
-    transform: translateY(0);
+    transform: translateX(0);
   }
 }
 
-@keyframes msm-hero-up-out {
+@keyframes msm-hero-left-out {
   from {
-    transform: translateY(0);
+    transform: translateX(0);
   }
   to {
-    transform: translateY(-100%);
+    transform: translateX(-100%);
   }
 }
 
@@ -361,8 +361,8 @@ html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
   .msm-hero-slide {
     transition-duration: 1ms !important;
   }
-  .msm-hero-up-in,
-  .msm-hero-up-out {
+  .msm-hero-left-in,
+  .msm-hero-left-out {
     animation: none;
   }
   .msm-nav-indicator {
