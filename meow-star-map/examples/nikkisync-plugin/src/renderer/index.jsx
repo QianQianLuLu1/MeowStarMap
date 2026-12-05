@@ -77,25 +77,18 @@ function SyncSection({ ctx }) {
 
   return (
     <div className="space-y-3">
+      <div>
+        <h2 className="text-sm font-medium text-ink">配对与设备</h2>
+        <p className="mt-0.5 text-xs text-ink-3">
+          手机端扫描二维码完成配对；证书指纹见上方监听信息。
+        </p>
+      </div>
+
       {error && <p className="text-xs text-danger">{error}</p>}
 
-      <div className="space-y-1 text-xs text-ink-2">
-        <div>
-          状态：
-          {status?.running ? '运行中' : status ? '未运行（等待监听授权）' : '后台服务尚未就绪'}
-          {status?.port ? ` · 端口 ${status.port}` : ''}
-        </div>
-        {status?.addresses?.length > 0 && (
-          <div className="break-all">地址：{status.addresses.join('、')}</div>
-        )}
-        {status?.fingerprintSha256 && (
-          <div className="break-all font-mono text-ink-3">{status.fingerprintSha256}</div>
-        )}
-        {status && (
-          <div>
-            图库版本 {status.libraryRevision} · 已配对设备 {status.deviceCount}
-          </div>
-        )}
+      <div className="text-xs text-ink-2">
+        {status?.running ? '同步服务运行中' : status ? '同步服务未运行（等待监听授权）' : '后台服务尚未就绪'}
+        {status ? ` · 图库版本 ${status.libraryRevision} · 已配对设备 ${status.deviceCount}` : ''}
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -157,11 +150,10 @@ function SyncSection({ ctx }) {
 
 export function activate(ctx) {
   const Section = () => <SyncSection ctx={ctx} />
-  ctx.registerSettingsSection({
+  ctx.registerPageWidget({
     id: 'nikkisync.pairing',
-    title: '同步',
-    description: 'NikkiSync v1 局域网配对与设备管理；端口、证书与防火墙由宿主负责。',
+    pageId: 'core:sync',
     component: Section,
-    order: 400
+    order: 100
   })
 }

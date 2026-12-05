@@ -5,6 +5,7 @@ export const SLOT_IDS = [
   'page',
   'sidebar.entry',
   'settings.section',
+  'page.widget',
   'media.actions',
   'gallery.view',
   'main.handlers'

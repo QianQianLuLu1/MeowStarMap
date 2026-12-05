@@ -11,6 +11,7 @@ import type {
   GalleryViewContribution,
   MenuNode,
   RegisteredMediaAction,
+  RegisteredPageWidget,
   RegisteredSettingsSection
 } from '../plugin-sdk'
 
@@ -102,6 +103,8 @@ interface ShellChromeValue {
   settingsSections: RegisteredSettingsSection[]
   /** 插件媒体动作：由宿主注入详情/批量操作区 */
   mediaActions: RegisteredMediaAction[]
+  /** 插件页面小组件：页面按自己的 pageId 过滤渲染 */
+  pageWidgets: RegisteredPageWidget[]
 }
 
 const ShellChromeContext = createContext<ShellChromeValue | null>(null)
@@ -114,6 +117,7 @@ export function ShellChromeProvider({
   menu,
   settingsSections,
   mediaActions,
+  pageWidgets,
   children
 }: {
   revealed: boolean
@@ -123,6 +127,7 @@ export function ShellChromeProvider({
   menu: MenuNode[]
   settingsSections: RegisteredSettingsSection[]
   mediaActions: RegisteredMediaAction[]
+  pageWidgets: RegisteredPageWidget[]
   children: ReactNode
 }) {
   const value = useMemo<ShellChromeValue>(
@@ -133,9 +138,19 @@ export function ShellChromeProvider({
       activePageId,
       menu,
       settingsSections,
-      mediaActions
+      mediaActions,
+      pageWidgets
     }),
-    [revealed, onReveal, onOpenPage, activePageId, menu, settingsSections, mediaActions]
+    [
+      revealed,
+      onReveal,
+      onOpenPage,
+      activePageId,
+      menu,
+      settingsSections,
+      mediaActions,
+      pageWidgets
+    ]
   )
   return <ShellChromeContext.Provider value={value}>{children}</ShellChromeContext.Provider>
 }

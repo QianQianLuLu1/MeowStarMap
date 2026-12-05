@@ -23,7 +23,7 @@
 - 插件联网必须走主进程 `net:request`，不得放开渲染层 CSP 或让插件直连外网；域名授权、密钥与卸载清理由宿主负责。
 - 插件读取媒体库必须走宿主 `ctx.library`（声明 `library.read`），不得直接打开 SQLite、读取数据库文件或自行扫描图库目录；写入能力尚未开放。
 - 菜单树由宿主解析：插件只声明页面 `menu` 元数据（parent/label/order/hidden），不得在 UI 插件里写死整棵侧边栏；旧 `sidebar.entry` 仅作兼容。
-- 工具型插件的 UI 用 `media.actions` + `ui.openOverlay` + `settings.section` 接入，不占菜单、不得注入 DOM 伪造入口；参数用 `storage` 持久化。
+- 工具型插件的 UI 用 `media.actions` + `ui.openOverlay` + `settings.section` 接入，不占菜单、不得注入 DOM 伪造入口；需要嵌进宿主页面时用 `page.widget`（声明插槽并指定 `pageId`）；参数用 `storage` 持久化。
 - hybrid 后台代码只能提供 `activate/deactivate` 入口，不得自行 spawn 常驻进程或直接监听端口；入站监听统一走 `ctx.net.serve()`，job/scheduled/service 三类进程由宿主统一管理。
 - `docs/plans/` 是本机进度文件（已被 `.git/info/exclude` 排除），不要纳入 git，如涉及多人接力，请先要求用户与其他贡献者进行沟通交接后再纳入git，并在任务完成后及时提醒用户从git中删除，仅保留历史提交记录作为快照。
 - 验证、测试等非开发产生的脚本与文件禁止纳入 git。
@@ -86,7 +86,7 @@ cd src-tauri && cargo test && cargo fmt --check
 
 - 三进程：main / preload / renderer。所有 IPC 走单一通道 `contract:call` + `src/shared/contracts` 的 zod 契约；不要新增旁路通道。
 - 插件注册制：只有安装进 `userData/plugins/registry.json` 的插件会加载，不做目录扫描；manifest `.strict()`，第三方仅允许 `kind: extension`，`type` 可为 `renderer` 或 `hybrid`。
-- 插件构建：产物 IIFE、全局名 `MSM_PLUGIN`、入口导出 `activate(ctx)`；React / jsx-runtime 由宿主 `MSM_HOST` 注入，不得打进包；页面/视图 id 不得使用 `core:` 前缀；`gallery.view` 需在 manifest `slots` 声明；`activate` 只做轻量注册（20s 健康窗口）。
+- 插件构建：产物 IIFE、全局名 `MSM_PLUGIN`、入口导出 `activate(ctx)`；React / jsx-runtime 由宿主 `MSM_HOST` 注入，不得打进包；页面/视图 id 不得使用 `core:` 前缀；`gallery.view` / `page.widget` 等贡献需在 manifest `slots` 声明；`activate` 只做轻量注册（20s 健康窗口）。
 - 样式只用语义令牌（`text-ink` / `bg-surface` / `border-line` 等），必须同时兼容日间与夜间主题；日间玻璃保持亮色，深色玻璃只属于夜间主题。硬编码颜色会直接破坏主题。
 - 日志：主进程统一 `LogEntry`（time/level/scope/event/message/data）写入 `{userData}/logs/main.log`（JSON Lines）。埋点只由观察者从白名单日志事件（当前 `app.launch`）抽取，经有界队列后台发送；失败只记日志，不阻塞启动。
 - 埋点边界：上报入口不鉴权；服务端有界队列（202 / 429 / 413、`INSERT IGNORE` 幂等、关停前排空队列）。端点必须构建期注入 `MSM_TELEMETRY_URL`（客户端 `electron.vite.config.ts`，安装器 `option_env!` + `build.rs`）。安装异常 payload 必带 `installDir`、错误摘要与日志末行，不做路径脱敏。

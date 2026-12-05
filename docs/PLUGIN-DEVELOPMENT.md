@@ -277,6 +277,7 @@ export function activate(ctx) {
 | `invoke(channel, input)` | 契约调用，见下节 |
 | `registerSettingsSection(section)` | `{ id, title, component, order?, description? }`；宿主聚合到「设置 → 插件设置」，不占主菜单 |
 | `registerMediaAction(action)` | `{ id, label, order?, when?, run(files) }`；宿主注入详情浮层等媒体上下文，不占菜单 |
+| `registerPageWidget(widget)` | `{ id, pageId, component, order? }`；把组件挂到指定宿主页面（如 `core:sync`），需在清单 `slots` 声明 `page.widget`；id 不得以 `core:` 开头，页面按自己的布局渲染该插槽 |
 | `storage.get/set/remove(key)` | 插件命名空间 JSON 存储，宿主持久化、限额、卸载清理 |
 | `ui.openOverlay(descriptor)` / `ui.closeOverlay(id?)` | 宿主浮层；用于解码器这类没有菜单入口的工具 UI |
 | `net.request(input)` | 宿主代理网络；只能访问已授权域名/端点，见「网络权限」 |
@@ -336,6 +337,7 @@ export async function deactivate() {}
   - `file` 必须是已入库媒体路径，宿主负责读取校验与 `Range`/206；JPEG 转码后续补。
   - WebSocket 只传字符串消息，连接/关闭由宿主管理。
   - 同一时间只允许一个插件占用监听服务。
+- `ctx.registerPageWidget({ id, pageId, component })` 可把插件 UI 嵌进宿主页面（需 `page.widget` 插槽）；例如同步插件把配对二维码与设备管理挂到内置「同步」页（`core:sync`），不再占用独立菜单或设置分区。
 - `ctx.library` 提供只读媒体库（需在 `permissions` 声明 `library.read`）：
   - `list({ cursor?, limit?, includeDeleted? })`：按有效更新时间（`updated_at`，缺失时回退 `modified_at`）+ id 稳定分页，默认 200、最大 500；返回 `nextCursor`，默认排除回收站，`includeDeleted` 可取删除墓碑。
   - `get(id)`：单条记录；`count()`：总数与回收站数量。

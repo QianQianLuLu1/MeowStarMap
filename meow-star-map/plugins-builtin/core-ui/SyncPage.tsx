@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { PluginBackgroundState, PluginInfo } from '@shared/contracts/domains/plugins'
 import { invoke } from '@shared/plugin-sdk'
+import { useShellChrome } from '@shared/plugin-ui/contexts'
 
 const MODE_LABEL: Record<string, string> = {
   service: '常驻服务',
@@ -15,6 +16,8 @@ const PERMISSION_LABEL: Record<string, string> = {
 }
 
 export function SyncPage() {
+  const { pageWidgets } = useShellChrome()
+  const widgets = pageWidgets.filter((widget) => widget.pageId === 'core:sync')
   const [plugins, setPlugins] = useState<PluginInfo[] | null>(null)
   const [states, setStates] = useState<Record<string, PluginBackgroundState>>({})
   const [error, setError] = useState<string | null>(null)
@@ -180,6 +183,15 @@ export function SyncPage() {
           })}
         </ul>
       )}
+
+      {widgets.map((widget) => {
+        const Widget = widget.component
+        return (
+          <section key={widget.id} className="msm-panel space-y-2 p-4">
+            <Widget />
+          </section>
+        )
+      })}
     </section>
   )
 }

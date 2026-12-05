@@ -8,6 +8,6 @@
   "engines": { "meowStarMap": "^3.0.0" },
   "entry": "index.js",
   "permissions": ["net.listen", "library.read"],
-  "slots": ["settings.section"],
+  "slots": ["page.widget"],
   "background": { "entry": "background.js", "mode": "service" }
 }
