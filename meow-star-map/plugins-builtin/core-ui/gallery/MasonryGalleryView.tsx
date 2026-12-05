@@ -10,6 +10,7 @@ import {
 } from '@shared/plugin-ui/icons'
 
 const TRANSITION_MS = 480
+const REFLOW_DELAY_MS = 50
 const CARD_STAGGER_MS = 10
 const TRANSITION =
   'transition-[transform,width,height] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
@@ -192,23 +193,18 @@ export function MasonryGalleryView({
   const layoutRef = useRef<{ columns: PlacedItem[][]; height: number }>({ columns: [], height: 0 })
   const visibleFrame = useRef<number | null>(null)
   const measuredWidth = useRef(0)
-  const filesLength = useRef(files.length)
+  const reflowTimer = useRef<number | null>(null)
   const staggerTimer = useRef<number | null>(null)
 
-  filesLength.current = files.length
-
   const scheduleReflow = useCallback((width: number, nextDensity: GalleryDensity): void => {
-    setLayoutWidth(width)
-    setLayoutDensity(nextDensity)
-    setStaggering(true)
-    if (staggerTimer.current !== null) window.clearTimeout(staggerTimer.current)
-    staggerTimer.current = window.setTimeout(
-      () => {
-        staggerTimer.current = null
-        setStaggering(false)
-      },
-      TRANSITION_MS + filesLength.current * CARD_STAGGER_MS + 120
-    )
+    // 窗体操作先完成，50ms 后再开始卡片重排动画
+    if (reflowTimer.current !== null) window.clearTimeout(reflowTimer.current)
+    reflowTimer.current = window.setTimeout(() => {
+      reflowTimer.current = null
+      setLayoutWidth(width)
+      setLayoutDensity(nextDensity)
+      setStaggering(true)
+    }, REFLOW_DELAY_MS)
   }, [])
 
   useLayoutEffect(() => {
@@ -224,9 +220,29 @@ export function MasonryGalleryView({
 
   useEffect(() => {
     return () => {
+      if (reflowTimer.current !== null) window.clearTimeout(reflowTimer.current)
       if (staggerTimer.current !== null) window.clearTimeout(staggerTimer.current)
     }
   }, [])
+
+  // 整批一起重排：可见卡片按 10ms 顺序启动，不再分组等待
+  useEffect(() => {
+    if (!staggering) return
+    if (staggerTimer.current !== null) window.clearTimeout(staggerTimer.current)
+    staggerTimer.current = window.setTimeout(
+      () => {
+        staggerTimer.current = null
+        setStaggering(false)
+      },
+      Math.max(0, visible.length - 1) * CARD_STAGGER_MS + TRANSITION_MS + 120
+    )
+    return () => {
+      if (staggerTimer.current !== null) {
+        window.clearTimeout(staggerTimer.current)
+        staggerTimer.current = null
+      }
+    }
+  }, [staggering, visible.length])
 
   useEffect(() => {
     if (layoutDensity === density) return
