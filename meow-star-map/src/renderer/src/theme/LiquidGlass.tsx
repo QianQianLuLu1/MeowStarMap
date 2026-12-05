@@ -58,7 +58,8 @@ export function useLiquidGlass(
   strength = 26
 ): { glassRef: (node: HTMLElement | null) => void; glassFilter: ReactNode } {
   const nodeRef = useRef<HTMLElement | null>(null)
-  const [map, setMap] = useState<GlassMap | null>(null)
+  // 首帧先放一个中性小图：滤镜 id 必须已存在，否则部分机器会直接丢弃 backdrop-filter
+  const [map, setMap] = useState<GlassMap | null>(() => buildNormalMap(2, 2, radius))
 
   const measure = (): void => {
     const node = nodeRef.current

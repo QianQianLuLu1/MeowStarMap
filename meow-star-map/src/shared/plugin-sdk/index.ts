@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { isKnownChannel, type ChannelInput, type ChannelName, type ChannelOutput } from '../contracts/index'
 import type { MediaFileDto } from '../contracts/domains/media'
+import type { NetRequestInput, NetResponse } from '../contracts/domains/plugins'
 import type { PluginManifest } from '../plugin-kernel/manifest'
 import type { ThemeDefinition } from '../theme/registry'
 
@@ -75,6 +76,8 @@ export async function invoke<K extends ChannelName>(
   return (await bridge.call(channel, input)) as ChannelOutput<K>
 }
 
+export type PluginNetRequest = Omit<NetRequestInput, 'plugin'>
+
 export interface RendererPluginContext {
   manifest: PluginManifest
   registerPage(page: PageContribution): void
@@ -83,6 +86,16 @@ export interface RendererPluginContext {
   /** 注册主题：UI 插件必须同时适配日间与夜间；插件首次安装且用户未选过主题时默认继承 */
   registerTheme(theme: ThemeDefinition): void
   invoke: typeof invoke
+  /** 宿主代理网络：只允许 manifest 声明且用户批准的域名/端点 */
+  net: {
+    request(input: PluginNetRequest): Promise<NetResponse>
+  }
+  /** 宿主托管密钥：只写不读，供 net.request 的 auth 引用 */
+  secrets: {
+    set(secretId: string, value: string): Promise<void>
+    remove(secretId: string): Promise<void>
+    has(secretId: string): Promise<boolean>
+  }
 }
 
 export interface RendererPlugin {

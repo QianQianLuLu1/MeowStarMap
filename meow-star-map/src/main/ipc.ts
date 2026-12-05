@@ -22,6 +22,7 @@ import type { MediaMetadataService } from './media/metadata-service'
 import type { MediaFileService } from './media/file-operations'
 import type { HealthMonitor } from './plugins/health'
 import type { PluginHost } from './plugins/host'
+import type { PluginNetworkService } from './plugins/network'
 import type { ScannerManager } from './scanner/scanner-manager'
 import type { UpdateSourceRegistry } from './update/update-sources'
 import type { Updater } from './update/updater'
@@ -78,6 +79,7 @@ export interface IpcDeps {
   host: PluginHost
   monitor: HealthMonitor
   plugins: PluginServices
+  network: PluginNetworkService
   data: DataServices
   /** 主进程日志（冒烟模式据此观察 ui-ready） */
   log: (message: string) => void
@@ -130,6 +132,38 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
       const { name } = input as ParsedInput<'plugins:read-entry'>
       return deps.plugins.readEntry(name)
     }
+    case 'plugins:network-state': {
+      const { name } = input as ParsedInput<'plugins:network-state'>
+      return deps.network.state(name)
+    }
+    case 'plugins:network-approve': {
+      const { name } = input as ParsedInput<'plugins:network-approve'>
+      return deps.network.approvePending(name)
+    }
+    case 'plugins:network-probe': {
+      const { name, url } = input as ParsedInput<'plugins:network-probe'>
+      return deps.network.probe(name, url)
+    }
+    case 'plugins:network-save-endpoint': {
+      const { name, url } = input as ParsedInput<'plugins:network-save-endpoint'>
+      return deps.network.saveEndpoint(name, url)
+    }
+    case 'plugins:secret-set': {
+      const { plugin, secretId, value } = input as ParsedInput<'plugins:secret-set'>
+      deps.network.secretSet(plugin, secretId, value)
+      return { ok: true as const }
+    }
+    case 'plugins:secret-remove': {
+      const { plugin, secretId } = input as ParsedInput<'plugins:secret-remove'>
+      deps.network.secretRemove(plugin, secretId)
+      return { ok: true as const }
+    }
+    case 'plugins:secret-has': {
+      const { plugin, secretId } = input as ParsedInput<'plugins:secret-has'>
+      return { exists: deps.network.secretHas(plugin, secretId) }
+    }
+    case 'net:request':
+      return deps.network.request(input as ParsedInput<'net:request'>)
     case 'health:ui-ready': {
       const { plugin } = input as ParsedInput<'health:ui-ready'>
       deps.monitor.markReady(plugin)

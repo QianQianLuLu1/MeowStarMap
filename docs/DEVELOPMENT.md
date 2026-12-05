@@ -23,7 +23,8 @@
 ### 客户端插件化
 
 - 核心七能力（扫描 / 浏览 / 导入 / 删除 / 收藏 / 回收站 / 分类）留在内核并提供插槽；UI 由插件接管——内置一个默认 UI 插件包办核心界面（保底、不可卸载、可回滚），其余功能以扩展插件接入，支持运行时启停。
-- 分享、备份/同步、共鸣不进入宿主核心：3.0 以扩展插件实现；它们依赖网络、文件与权限能力，落地前先扩展插件面（hybrid/主进程插件、`permissions` 强制与相关契约），核心只提供通道与插槽。
+- 分享、备份/同步、共鸣不进入宿主核心：3.0 以扩展插件实现；网络、`net.request` 权限校验与宿主托管密钥已提供，仍需补目录/文件、插件存储、长任务与 `settings.section`，核心只提供通道与插槽。
+- 插件网络统一走主进程 `net:request`：固定域名安装时授权，用户端点配置时探测保存；仅 https、公网 IP、DNS 固定解析、无重定向、限额与审计；密钥 safeStorage 只写不读。插件卸载同时清理网络授权与密钥。
 - 插件健康监测：加载超时 → ErrorBoundary → 就绪心跳 watchdog → 异常弹窗（超时默认异常）→ 核心 UI 回滚保底 / 扩展插件禁用。
 - 契约单源：zod schema 定义 IPC 与上报协议，通道注册表驱动主进程校验 / preload 桥 / 渲染类型三端；可导出语言中立 JSON Schema。
 - 客户端细节（插件生命周期、插槽规则、健康监测流程）见 [`meow-star-map/README.md`](../meow-star-map/README.md)。
@@ -142,6 +143,7 @@ npm run build:payload # 只生成安装器载荷
 - 视觉语言：**沉浸光感（强档）= 真实折射，不是白纱**。`src/renderer/src/theme/LiquidGlass.tsx` 按元素实测尺寸（ResizeObserver）生成圆角矩形 SDF 法线贴图，注入 `<filter>` 的 `feImage` + `feDisplacementMap`，顶栏/侧边栏用 `backdrop-filter: url(#…) blur(5px) saturate(175%)` 呈现边缘弯折；折射强度只在玻璃边缘 10px 窄带内最大、向内衰减到 0，保证中心区背景不失真。侧边栏另叠一道 115° 镜面高光条（左上角提亮）做玻璃光泽。白色底色压到 0.06–0.2，模糊上限 5px——再高就变成磨砂，正是「强档反而白蒙蒙」的根因（用户后续仍要求降模糊，目标是对标鸿蒙的通透光泽）。底部状态栏用 THIN 玻璃：`::before` 上 blur + 向上蒙版，让材质与底色一起往上渐变消失，底部压到约 0.7 保证状态文字对比度（用户逐档加到该值）。材质强度不再分档，避免自造指针光等装饰。
 - **文字对比度自适应**：大屏文案不卡片化，直接压在图片上；`HeroCarousel` 把当前底图按 `object-cover` 映射回原图区域，用离屏 canvas 采样五个区域（文案 / 顶栏条 / 侧边栏列 / 轮播圆点 / 沉浸态关闭键）的平均亮度，写入 `html[data-hero-tone-*]=light|dark`，`tokens.css` 据此翻转文字、控件与圆点（覆写 `--text-*` 令牌，作用域内所有 Tailwind 墨色一起翻）。**日间主题下玻璃材质永远是亮色**：深底只翻墨色、不换深色玻璃——深色玻璃是「夜间」主题的身份，两套不能混用；夜间主题的玻璃由 `themes/night.css` 无条件接管。品牌徽标是实底色块，单独按 tone 反色，避免白底白字。依赖 `media://` 的 `corsEnabled` 权限，取样失败（画布被污染等）一律回退为浅色底；滚动越过首屏大部分（进度 > 0.55）后壳层下不再是照片，tone 统一复位为浅色。
 - **滚动流畅度**：Electron 不默认开启 Chromium 的平滑滚轮（该特性只对 Chrome 品牌构建默认启用），主进程需 `app.commandLine.appendSwitch('enable-smooth-scrolling')`，否则滚轮一格就是一次瞬移，观感像十几帧。渲染侧三条约束：`HeroCarousel` 的 tone 只在结果变化时写 `dataset`（逐帧写属性会触发全文档样式重算）；滚过首屏后标题栏/侧边栏退回普通模糊、关掉 `feDisplacementMap` 折射（`html[data-hero-tone-muted=true]`），因为此时玻璃下是瀑布流而非照片；`ScrollIndicator` 直接写元素样式，不用逐帧 setState。
+- 光效能力检测：启动时按 `CSS.supports`、WebGL 硬件加速与 `prefers-reduced-transparency` 写入 `html[data-glass=full|blur|opaque]`；不支持 SVG 折射/GPU 的机器退回普通模糊，模糊也不可用或系统关闭透明效果时改用不透明底色但保留高光与阴影。滤镜在首帧即挂载中性小图，避免部分机器因滤镜 id 尚未存在而丢弃整段 `backdrop-filter`。
 - 动效与透明度跟随系统设置（`prefers-reduced-motion`、`prefers-reduced-transparency` 自动降级），首屏素材为用户自有游戏截图，随包内置（`plugins-builtin/core-ui/assets/hero/`）。
 - 主题令牌：`src/renderer/src/theme/tokens.css` 定义全部设计变量（颜色/圆角/阴影/间距/语义色），`tailwind.config.js` 将常用项映射到令牌；主题覆盖文件放 `src/renderer/src/theme/themes/*.css`，以 `html[data-theme="<id>"]` 选择器生效。内置两套：「日间 · 暖暖」（默认，画布为无限暖暖柔紫 `#f3eef8`）与「夜间 · 暖暖」（深紫夜色，壳层玻璃同步转深）。画布底纹是一幅自绘手写签名水印（`--canvas-signature`，日/夜各一版），铺在左下角、被浮起的玻璃菜单压住，用来凸显菜单材质。
 - 主题注册表与控制器在 `src/shared/theme`（`registry.ts` / `theme-controller.ts`）：`initTheme` 在渲染前应用 `data-theme`，切换写入 localStorage（`msm.ui.theme`）。主题插件通过 `ctx.registerTheme` 注册，注册后自动出现在「外观」的切换列表里；**用户从未显式选过主题时，启动后默认继承插件注册的第一套主题**（`adoptPluginTheme`，卸载插件后回落内置日间）。UI 插件必须同时适配日间与夜间（见 `docs/PLUGIN-DEVELOPMENT.md` 的主题适配约定）。

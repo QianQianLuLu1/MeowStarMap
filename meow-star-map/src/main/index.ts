@@ -23,7 +23,10 @@ import { ExternalPluginStore } from './plugins/external-store'
 import { HealthMonitor, type HealthDecision, type HealthTarget } from './plugins/health'
 import { PluginHost } from './plugins/host'
 import { installFromZip, readPluginEntry, uninstallPlugin } from './plugins/installer'
+import { PluginNetworkService } from './plugins/network'
+import { NetworkApprovalStore } from './plugins/network-store'
 import { PluginStateStore } from './plugins/registry-store'
+import { PluginSecretStore } from './plugins/secrets'
 import { ScannerManager } from './scanner/scanner-manager'
 import { TelemetryReporter } from './telemetry/reporter'
 import { APP_LAUNCH_EVENT, observeTelemetry } from './telemetry/observer'
@@ -244,6 +247,19 @@ app.whenReady().then(async () => {
     externalStore
   )
 
+  const network = new PluginNetworkService({
+    approvals: new NetworkApprovalStore(
+      path.join(app.getPath('userData'), 'plugins', 'network-approvals.json')
+    ),
+    secrets: new PluginSecretStore(path.join(app.getPath('userData'), 'plugins', 'secrets.json')),
+    source: {
+      getManifest: (name) =>
+        externalStore.get(name) ?? BUILTIN_PLUGINS.find((manifest) => manifest.name === name),
+      isEnabled: (name) => host.get(name)?.enabled ?? false
+    },
+    log: (message, data) => logger.info('plugins', message, data)
+  })
+
   const updateSources = new UpdateSourceRegistry(settings, host)
 
   const updater = new Updater({
@@ -278,11 +294,25 @@ app.whenReady().then(async () => {
       host.refreshExternal()
       const info = host.get(manifest.name)
       if (!info) throw new Error(`安装后未找到插件：${manifest.name}`)
+      const pending = network.pendingHosts(manifest)
+      if (pending.length > 0 && mainWindow && !SMOKE) {
+        const { response } = await dialog.showMessageBox(mainWindow, {
+          type: 'question',
+          title: '插件网络权限',
+          message: `插件 ${manifest.name} 请求访问以下网络地址`,
+          detail: `${pending.join('\n')}\n\n允许后插件才能向这些域名发起请求；未列出的域名仍会被拒绝。`,
+          buttons: ['允许', '暂不允许'],
+          defaultId: 1,
+          cancelId: 1
+        })
+        if (response === 0) network.approveHosts(manifest.name, pending)
+      }
       logger.info('plugins', '插件已安装', { name: manifest.name, version: manifest.version })
       return { status: 'installed', plugin: info }
     },
     uninstall(name) {
       uninstallPlugin(externalStore, name)
+      network.forget(name)
       host.forget(name)
       host.refreshExternal()
       logger.info('plugins', '插件已卸载', { name })
@@ -315,6 +345,7 @@ app.whenReady().then(async () => {
     host,
     monitor,
     plugins,
+    network,
     data,
     log,
     notify: broadcast,
