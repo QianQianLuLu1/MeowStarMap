@@ -170,6 +170,8 @@ export function HeroCarousel({ files, scrollRef }: {
 
   useEffect(() => {
     setIndex(0)
+    setPrevIndex(0)
+    lastIndexRef.current = 0
   }, [slides.length])
 
   // 交叉淡出只保留「当前 + 上一张」，其余卸载，避免整屏原图同时解码
@@ -228,11 +230,14 @@ export function HeroCarousel({ files, scrollRef }: {
         {slides.map((slide, position) => {
           if (position !== index && position !== prevIndex) return null
           const active = position === index
+          // 旧图始终不透明垫底，新图解码后在其上淡入；首帧、无垫底图与数据集切换不淡入，避免白屏
+          const entering =
+            active && prevIndex !== index && slides[prevIndex] !== undefined
           return (
             <div
               key={slide.key}
-              className={`absolute inset-0 transition-opacity duration-[1600ms] ${
-                active ? 'msm-hero-in z-[1] opacity-100' : 'z-0 opacity-0'
+              className={`absolute inset-0 ${entering ? 'msm-hero-in' : ''} ${
+                active ? 'z-[1] opacity-100' : 'z-0 opacity-100'
               }`}
             >
               {slide.kind === 'video' && !reduced ? (
