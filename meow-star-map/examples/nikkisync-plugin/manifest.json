@@ -9,5 +9,5 @@
   "entry": "index.js",
   "permissions": ["net.listen", "library.read"],
   "slots": ["page.widget"],
-  "background": { "entry": "background.js", "mode": "service" }
+  "background": { "entry": "background.js", "mode": "service", "protocol": "NikkiSync v1" }
 }

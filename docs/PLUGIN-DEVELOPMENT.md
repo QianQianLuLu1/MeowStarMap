@@ -81,7 +81,7 @@ hello-plugin.zip
 | `slots` | 否 | 声明需要的插槽，默认 `[]` |
 | `permissions` | 否 | 权限声明，默认 `[]`；声明 `net.request` 时必须同时提供 `network`，网络请求会校验该权限；hybrid 调用入站监听必须声明 `net.listen`，读取媒体库必须声明 `library.read` |
 | `network` | 否 | 网络能力声明：`hosts`（固定域名）、`methods`、`userEndpoint`（用户配置端点）、`probe`（只读探测路径）；详见「网络权限」 |
-| `background` | hybrid 必填 | `{ entry, mode }`；`entry` 为包内后台入口（默认 `background.js`），`mode` 为 `job` / `scheduled` / `service` |
+| `background` | hybrid 必填 | `{ entry, mode, protocol? }`；`entry` 为包内后台入口（默认 `background.js`），`mode` 为 `job` / `scheduled` / `service`，`protocol` 为对端互通协议标识（如 `NikkiSync v1`，展示在「同步」页卡片） |
 | `updateProviders` | 否 | 更新源声明（最多 5 个）：`{ id, label, feedUrl?, configurable? }`；`id` 为小写字母/数字/`.`/`-`（2–32），不得占用内置 `atomgit`；`feedUrl` 必须为 `https://`，返回 electron-updater 兼容的 `latest.yml`（或等价 JSON：`version` + `files[0].url/sha512(base64)/size`）。`configurable: true` 允许不声明地址，由用户在「关于」页填写（https，持久化覆盖初始值） |
 | `signatures.author` | 否 | 作者对插件包的签名；3.0 仅保留字段、不校验 |
 | `signatures.marketplace` | 否 | 插件市场校验安全性后签发的签名，作用同白名单；3.0 仅保留字段 |
@@ -294,7 +294,7 @@ export function activate(ctx) {
   "type": "hybrid",
   "entry": "index.js",
   "permissions": ["net.listen", "library.read"],
-  "background": { "entry": "background.js", "mode": "service" }
+  "background": { "entry": "background.js", "mode": "service", "protocol": "NikkiSync v1" }
 }
 ```
 

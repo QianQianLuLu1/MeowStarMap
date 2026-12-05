@@ -31,6 +31,7 @@ export type PluginListenPermission = z.infer<typeof pluginListenPermissionSchema
 
 export const pluginBackgroundStateSchema = z.object({
   mode: z.enum(PLUGIN_BACKGROUND_MODES).optional(),
+  protocol: z.string().optional(),
   running: z.boolean(),
   listenDeclared: z.boolean(),
   listenPermission: pluginListenPermissionSchema,

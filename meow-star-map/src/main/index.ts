@@ -551,7 +551,12 @@ app.whenReady().then(async () => {
     backgroundState: (name) => {
       const manifest = externalStore.get(name)
       return {
-        ...(manifest?.background ? { mode: manifest.background.mode } : {}),
+        ...(manifest?.background
+          ? {
+              mode: manifest.background.mode,
+              ...(manifest.background.protocol ? { protocol: manifest.background.protocol } : {})
+            }
+          : {}),
         running: background.isRunning(name),
         listenDeclared: manifest?.permissions.includes('net.listen') ?? false,
         listenPermission: manifest ? listenApprovals.status(name, manifest.version) : 'unknown',

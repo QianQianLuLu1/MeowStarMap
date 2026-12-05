@@ -103,7 +103,7 @@ export function SyncPage() {
       <header>
         <h1 className="text-2xl font-semibold text-ink">同步</h1>
         <p className="mt-1 text-sm text-ink-2">
-          每个已启用的同步提供方各占一张卡片；宿主负责证书、入站监听、防火墙与访问授权，插件实现各自协议（如 NikkiSync 或其他平台）。
+          同步能力按协议支持，相同协议的对端可直接配对使用。
         </p>
       </header>
 
@@ -124,6 +124,11 @@ export function SyncPage() {
               <section key={info.name} className="msm-panel space-y-3 p-4">
                 <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
                   {info.name}
+                  {state?.protocol && (
+                    <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
+                      协议 {state.protocol}
+                    </span>
+                  )}
                   {state?.mode && (
                     <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
                       {MODE_LABEL[state.mode] ?? state.mode}

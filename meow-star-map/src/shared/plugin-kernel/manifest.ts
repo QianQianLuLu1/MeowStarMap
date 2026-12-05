@@ -30,7 +30,9 @@ const pluginBackgroundSchema = z
       .refine(isSafeRelativePath, '后台入口必须是包内相对路径')
       .default('background.js'),
     /** job=一次性任务；scheduled=短周期；service=常驻 */
-    mode: z.enum(PLUGIN_BACKGROUND_MODES).default('service')
+    mode: z.enum(PLUGIN_BACKGROUND_MODES).default('service'),
+    /** 对端互通协议标识（如 NikkiSync v1），用于同步页展示与配对提示 */
+    protocol: z.string().min(1).max(40).optional()
   })
   .strict()
 
