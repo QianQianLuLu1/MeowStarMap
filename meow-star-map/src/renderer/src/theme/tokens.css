@@ -418,6 +418,20 @@ html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
   box-shadow: var(--shadow-lg);
 }
 
+/* 悬浮胶囊的沉浸光感：复用 LiquidGlass 折射，与顶栏/侧栏同一配方 */
+html[data-glass='full'] .msm-floating-glass {
+  backdrop-filter: url(#msm-glass-floating) blur(5px) saturate(175%);
+  -webkit-backdrop-filter: url(#msm-glass-floating) blur(5px) saturate(175%);
+}
+html[data-glass='blur'] .msm-floating-glass {
+  backdrop-filter: blur(12px) saturate(170%);
+  -webkit-backdrop-filter: blur(12px) saturate(170%);
+}
+html[data-glass='opaque'] .msm-floating-glass {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 /* HarmonyOS 风格下拉菜单：大圆角、玻璃面、轻缩放淡入、选中态用强调色 */
 .msm-select-menu {
   background: var(--surface-glass-strong);

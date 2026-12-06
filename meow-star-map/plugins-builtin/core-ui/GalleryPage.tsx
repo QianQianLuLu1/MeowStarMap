@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useGalleryViews, useShellChrome, useShellStatus } from '@shared/plugin-ui/contexts'
-import { invoke, type GalleryDensity } from '@shared/plugin-sdk'
+import type { GalleryDensity } from '@shared/plugin-sdk'
+import { useLiquidGlass } from '@shared/plugin-ui/liquid-glass'
+import { IconList, IconScan } from '@shared/plugin-ui/icons'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
 import { DetailOverlay } from './gallery/DetailOverlay'
-import { GalleryToolbar } from './gallery/GalleryToolbar'
+import { GalleryToolbar, GalleryViewCapsule } from './gallery/GalleryToolbar'
 import { HeroCarousel } from './gallery/HeroCarousel'
 import { useCategories } from './gallery/use-categories'
 import {
@@ -14,9 +16,7 @@ import {
 import { useMediaActions } from './gallery/use-media-actions'
 import { useGalleryFacets } from './gallery/use-gallery-facets'
 import { useWheelScroll } from './gallery/use-wheel-scroll'
-import { useProfiles } from './use-profiles'
 import { useScanner } from './gallery/use-scanner'
-import { Select } from './components/Select'
 
 const DENSITY_KEY = 'msm.ui.gallery-density'
 
@@ -44,22 +44,29 @@ function GridSkeleton() {
 
 export function GalleryPage() {
   const [query, setQuery] = useState<GalleryQuery>(DEFAULT_GALLERY_QUERY)
-  const [searchDraft, setSearchDraft] = useState('')
   const [detailId, setDetailId] = useState<number | null>(null)
-  const [selectionMode, setSelectionMode] = useState(false)
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set())
-  const [batchNotice, setBatchNotice] = useState<string | null>(null)
   const [density, setDensity] = useState<GalleryDensity>(readDensity)
   const media = useGalleryMedia(query)
   const scanner = useScanner()
   const actions = useMediaActions()
   const categories = useCategories()
   const facets = useGalleryFacets()
-  const { profiles, reload: reloadProfiles } = useProfiles()
   const { views, activeViewId } = useGalleryViews()
   const { revealChrome, openPage, activePageId } = useShellChrome()
   const scrollRef = useRef<HTMLDivElement | null>(null)
   useWheelScroll(scrollRef)
+  const toolbarRef = useRef<HTMLDivElement | null>(null)
+  const floatingBarRef = useRef<HTMLDivElement | null>(null)
+  const enterFromRef = useRef<{ left: number; top: number; width: number; height: number } | null>(
+    null
+  )
+  const [toolbarFloating, setToolbarFloating] = useState(false)
+  const [barEntering, setBarEntering] = useState(false)
+  const [dockMode, setDockMode] = useState<'filters' | 'views'>('filters')
+  const filtersContentRef = useRef<HTMLDivElement | null>(null)
+  const viewsContentRef = useRef<HTMLDivElement | null>(null)
+  const [dockWidths, setDockWidths] = useState({ filters: 0, views: 0 })
+  const { glassRef, glassFilter } = useLiquidGlass('msm-glass-floating', 24, 14)
   const heroRef = useRef<HTMLDivElement | null>(null)
   const programmaticRef = useRef<number | null>(null)
   /** 页面切换由滚动触发时置位：此时不能再补一次程序化滚动，否则会和用户滚动打架 */
@@ -69,14 +76,89 @@ export function GalleryPage() {
     scrollRef.current?.scrollTo({ top: 0 })
   }, [])
 
-  // 搜索输入防抖，避免每敲一个字都整页重查
+  // 工具栏完全滚出视口上方后收进悬浮菜单；回到原位（或还在首屏下方）时自动收起
   useEffect(() => {
-    const keyword = searchDraft.trim()
+    const scroller = scrollRef.current
+    const toolbar = toolbarRef.current
+    if (!scroller || !toolbar) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0]
+        if (!entry) return
+        const rootTop = entry.rootBounds?.top ?? scroller.getBoundingClientRect().top
+        setToolbarFloating(!entry.isIntersecting && entry.boundingClientRect.bottom <= rootTop)
+      },
+      { root: scroller, threshold: 0 }
+    )
+    observer.observe(toolbar)
+    return () => observer.disconnect()
+  }, [])
+
+  // 悬浮栏出现时：从原工具栏的最后位置做 FLIP 过渡（只动 transform/opacity）
+  useLayoutEffect(() => {
+    if (!toolbarFloating) {
+      setBarEntering(false)
+      setDockMode('filters')
+      return
+    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const rect = toolbarRef.current?.getBoundingClientRect()
+    if (!rect || rect.width <= 0 || rect.height <= 0) return
+    enterFromRef.current = {
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height
+    }
+    setBarEntering(true)
+  }, [toolbarFloating])
+
+  useLayoutEffect(() => {
+    if (!barEntering) return
+    const element = floatingBarRef.current
+    const from = enterFromRef.current
+    if (!element || !from) {
+      setBarEntering(false)
+      return
+    }
+    const rect = element.getBoundingClientRect()
+    element.style.transformOrigin = 'top left'
+    element.style.willChange = 'transform, opacity'
+    element.style.transition = 'none'
+    element.style.transform = `translate(${from.left - rect.left}px, ${
+      from.top - rect.top
+    }px) scale(${from.width / rect.width}, ${from.height / rect.height})`
+    element.style.opacity = '0.65'
+    const frame = requestAnimationFrame(() => {
+      element.style.transition =
+        'transform 360ms cubic-bezier(0.2,0,0,1), opacity 360ms cubic-bezier(0.2,0,0,1)'
+      element.style.transform = 'none'
+      element.style.opacity = '1'
+    })
     const timer = window.setTimeout(() => {
-      setQuery((prev) => (prev.keyword === keyword ? prev : { ...prev, keyword }))
-    }, 250)
-    return () => window.clearTimeout(timer)
-  }, [searchDraft])
+      element.style.transition = ''
+      element.style.transform = ''
+      element.style.opacity = ''
+      element.style.transformOrigin = ''
+      element.style.willChange = ''
+      setBarEntering(false)
+    }, 420)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.clearTimeout(timer)
+    }
+  }, [barEntering])
+
+  // 量出两块胶囊的内容宽度，收缩/展开才能在真实宽度之间推拉
+  useLayoutEffect(() => {
+    const filters = filtersContentRef.current?.scrollWidth ?? 0
+    const views = viewsContentRef.current?.scrollWidth ?? 0
+    setDockWidths((prev) =>
+      Math.abs(prev.filters - filters) <= 0.5 && Math.abs(prev.views - views) <= 0.5
+        ? prev
+        : { filters, views }
+    )
+  })
 
   // 点菜单切页（首页/画廊共用同一个滚动面）：平滑滚到对应段落，动画期间不反写高亮
   useEffect(() => {
@@ -135,27 +217,6 @@ export function GalleryPage() {
   const activeView = views.find((view) => view.id === activeViewId) ?? views[0]
   const ViewComponent = activeView?.component
 
-  const selection = useMemo(
-    () => ({
-      enabled: selectionMode,
-      selectedIds: [...selectedIds],
-      onToggle: (id: number): void => {
-        setSelectedIds((prev) => {
-          const next = new Set(prev)
-          if (next.has(id)) next.delete(id)
-          else next.add(id)
-          return next
-        })
-      }
-    }),
-    [selectionMode, selectedIds]
-  )
-
-  const exitSelection = (): void => {
-    setSelectionMode(false)
-    setSelectedIds(new Set())
-  }
-
   const changeDensity = (next: GalleryDensity): void => {
     setDensity(next)
     try {
@@ -163,91 +224,6 @@ export function GalleryPage() {
     } catch {
       // 存储不可用时仅当前会话生效
     }
-  }
-
-  const selectedList = [...selectedIds]
-
-  const handleBatchTrash = (): void => {
-    if (selectedList.length === 0) return
-    exitSelection()
-    void actions.trash(selectedList)
-  }
-
-  const handleBatchFavorite = (favorite: boolean): void => {
-    if (selectedList.length === 0) return
-    void actions.setFavorite(selectedList, favorite).then((ok) => {
-      if (ok) {
-        for (const id of selectedList) media.patchFile(id, { isFavorite: favorite })
-      }
-      exitSelection()
-    })
-  }
-
-  const handleBatchCategory = (categoryId: number | null): void => {
-    if (selectedList.length === 0) return
-    void (async () => {
-      let ok = true
-      for (const id of selectedList) {
-        ok = (await actions.setCategory(id, categoryId)) && ok
-      }
-      if (ok) {
-        for (const id of selectedList) media.patchFile(id, { categoryId })
-      }
-      exitSelection()
-    })()
-  }
-
-  const handleBatchAccount = (accountUid: string): void => {
-    if (!accountUid || selectedList.length === 0) return
-    void (async () => {
-      try {
-        const result = await invoke('media:set-account', {
-          ids: selectedList,
-          accountUid
-        })
-        for (const id of selectedList) media.patchFile(id, { accountUid })
-        setBatchNotice(`已转移 ${result.affected} 项到档案 ${accountUid}`)
-        reloadProfiles()
-        exitSelection()
-      } catch (err) {
-        setBatchNotice(err instanceof Error ? err.message : String(err))
-      }
-    })()
-  }
-
-  const handleBatchExport = (): void => {
-    if (selectedList.length === 0) return
-    void (async () => {
-      try {
-        const result = await invoke('media:export', { ids: selectedList })
-        if (result.cancelled) return
-        setBatchNotice(
-          `已导出 ${result.exported} 项${result.failed.length ? `，失败 ${result.failed.length} 项` : ''}`
-        )
-        if (result.exported > 0) exitSelection()
-      } catch (err) {
-        setBatchNotice(err instanceof Error ? err.message : String(err))
-      }
-    })()
-  }
-
-  const handleBatchTransfer = (mode: 'copy' | 'move'): void => {
-    if (selectedList.length === 0) return
-    void (async () => {
-      try {
-        const result = await invoke('media:transfer', { ids: selectedList, mode })
-        if (result.cancelled) return
-        setBatchNotice(
-          `${mode === 'move' ? '已移动' : '已复制'} ${result.affected} 项${
-            result.failed.length ? `，失败 ${result.failed.length} 项` : ''
-          }`
-        )
-        if (result.affected > 0 && mode === 'move') media.reload()
-        exitSelection()
-      } catch (err) {
-        setBatchNotice(err instanceof Error ? err.message : String(err))
-      }
-    })()
   }
 
   const detailIndex = detailId === null ? -1 : media.files.findIndex((file) => file.id === detailId)
@@ -259,28 +235,26 @@ export function GalleryPage() {
 
   useShellStatus(
     useMemo(() => {
-      const left = media.loading
+      const active = activePageId === 'core:gallery'
+      const base = media.loading
         ? '加载中…'
         : media.total !== null
           ? `共 ${media.total} 项 · 图片 ${media.typeCounts?.image ?? 0} · 视频 ${
               media.typeCounts?.video ?? 0
             }`
           : `已加载 ${media.files.length} 项`
-      const right = scanner.running
-        ? `扫描中 · 已入库 ${scanner.status?.saved ?? 0}`
-        : media.error
-          ? `错误：${media.error}`
-          : `${activeView?.label ?? '网格'}视图`
+      const left = !active ? '' : scanner.running ? `${base} · 扫描中 ${scanner.status?.saved ?? 0}` : base
+      const right = active && media.error ? `错误：${media.error}` : ''
       return { left, right }
     }, [
+      activePageId,
       media.loading,
       media.total,
       media.typeCounts,
       media.files.length,
       media.error,
       scanner.running,
-      scanner.status,
-      activeView
+      scanner.status
     ])
   )
 
@@ -302,8 +276,18 @@ export function GalleryPage() {
     })
   }
 
+  const toolbarProps = {
+    query,
+    onChange: (patch: Partial<GalleryQuery>) => setQuery((prev) => ({ ...prev, ...patch })),
+    categories: categories.categories,
+    facets,
+    density,
+    onDensityChange: changeDensity
+  }
+
   return (
     <section className="relative h-full">
+      {glassFilter}
       <div ref={scrollRef} data-gallery-scroll className="h-full overflow-y-auto">
         <div ref={heroRef} className="h-full">
           <HeroCarousel files={media.files} scrollRef={scrollRef} />
@@ -312,159 +296,14 @@ export function GalleryPage() {
           style={{ marginLeft: 'calc(var(--shell-inset-left, 0px) + 12px)' }}
           className="msm-surface-glass relative mr-3 mb-10 mt-14 rounded-[22px] p-5"
         >
-      <GalleryToolbar
-        query={query}
-        onChange={(patch) => setQuery((prev) => ({ ...prev, ...patch }))}
-        searchValue={searchDraft}
-        onSearchChange={setSearchDraft}
-        loadedCount={media.files.length}
-        total={media.total}
-        onRefresh={media.reload}
-        scanner={scanner}
-        categories={categories.categories}
-        facets={facets}
-        density={density}
-        onDensityChange={changeDensity}
-      />
+      <div ref={toolbarRef}>
+        <GalleryToolbar {...toolbarProps} />
+      </div>
       {(media.error ?? actions.error) && (
         <div className="mb-2 rounded-md border border-danger/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-danger">
           {media.error ?? actions.error}
         </div>
       )}
-      {batchNotice && (
-        <div className="mb-2 rounded-md border border-line bg-surface px-3 py-2 text-xs text-ink-2">
-          {batchNotice}
-        </div>
-      )}
-      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
-        <button
-          type="button"
-          onClick={() => (selectionMode ? exitSelection() : setSelectionMode(true))}
-          className={`h-8 rounded-full border px-3 ${
-            selectionMode
-              ? 'border-accent bg-accent-soft text-accent-deep'
-              : 'border-[var(--border-strong)] text-ink-2 hover:bg-hover'
-          }`}
-        >
-          {selectionMode ? '退出选择' : '批量选择'}
-        </button>
-        {selectionMode && (
-          <>
-            <span className="text-ink-3">已选 {selectedIds.size} 项</span>
-            <button
-              type="button"
-              disabled={selectedIds.size === 0 || actions.busy}
-              onClick={handleBatchTrash}
-              className="h-7 rounded-md border border-[var(--border-strong)] px-2.5 text-ink-2 hover:bg-hover disabled:opacity-40"
-            >
-              移到回收站
-            </button>
-            <button
-              type="button"
-              disabled={selectedIds.size === 0 || actions.busy}
-              onClick={() => handleBatchFavorite(true)}
-              className="h-7 rounded-md border border-[var(--border-strong)] px-2.5 text-ink-2 hover:bg-hover disabled:opacity-40"
-            >
-              收藏
-            </button>
-            <button
-              type="button"
-              disabled={selectedIds.size === 0 || actions.busy}
-              onClick={() => handleBatchFavorite(false)}
-              className="h-7 rounded-md border border-[var(--border-strong)] px-2.5 text-ink-2 hover:bg-hover disabled:opacity-40"
-            >
-              取消收藏
-            </button>
-            <Select
-              aria-label="批量设置分类"
-              value=""
-              disabled={selectedIds.size === 0 || actions.busy}
-              onChange={(event) => {
-                const value = event.target.value
-                if (value === '') return
-                handleBatchCategory(value === '0' ? null : Number(value))
-              }}
-              className="h-8 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] px-3 text-xs text-ink-2 shadow-xs outline-none disabled:opacity-40"
-            >
-              <option value="">设置分类…</option>
-              <option value="0">未分类</option>
-              {categories.categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </Select>
-            <button
-              type="button"
-              disabled={selectedIds.size === 0 || actions.busy}
-              onClick={handleBatchExport}
-              className="h-7 rounded-md border border-[var(--border-strong)] px-2.5 text-ink-2 hover:bg-hover disabled:opacity-40"
-            >
-              导出…
-            </button>
-            <Select
-              aria-label="转移到档案"
-              value=""
-              disabled={selectedIds.size === 0 || actions.busy}
-              onChange={(event) => {
-                const value = event.target.value
-                if (value) handleBatchAccount(value)
-              }}
-              className="h-8 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] px-3 text-xs text-ink-2 shadow-xs outline-none disabled:opacity-40"
-            >
-              <option value="">转移到档案…</option>
-              {profiles.map((profile) => (
-                <option key={profile.uid} value={profile.uid}>
-                  {profile.nickname || profile.uid}
-                </option>
-              ))}
-            </Select>
-            <button
-              type="button"
-              disabled={selectedIds.size === 0 || actions.busy}
-              onClick={() => handleBatchTransfer('copy')}
-              className="h-7 rounded-md border border-[var(--border-strong)] px-2.5 text-ink-2 hover:bg-hover disabled:opacity-40"
-            >
-              复制到…
-            </button>
-            <button
-              type="button"
-              disabled={selectedIds.size === 0 || actions.busy}
-              onClick={() => handleBatchTransfer('move')}
-              className="h-7 rounded-md border border-[var(--border-strong)] px-2.5 text-ink-2 hover:bg-hover disabled:opacity-40"
-            >
-              移动到…
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedIds(new Set(media.files.map((file) => file.id)))}
-              className="h-8 rounded-full px-3 text-ink-3 hover:bg-hover"
-            >
-              全选本页
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setSelectedIds(
-                  new Set(
-                    media.files.filter((file) => !selectedIds.has(file.id)).map((file) => file.id)
-                  )
-                )
-              }
-              className="h-8 rounded-full px-3 text-ink-3 hover:bg-hover"
-            >
-              反选
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedIds(new Set())}
-              className="h-8 rounded-full px-3 text-ink-3 hover:bg-hover"
-            >
-              清空选择
-            </button>
-          </>
-        )}
-      </div>
       <div>
         {media.loading ? (
           <GridSkeleton />
@@ -476,7 +315,6 @@ export function GalleryPage() {
             onLoadMore={media.loadMore}
             loadingMore={media.loadingMore}
             density={density}
-            selection={selection}
           />
         ) : (
           <div className="flex h-full items-center justify-center text-sm text-ink-3">
@@ -486,6 +324,79 @@ export function GalleryPage() {
       </div>
         </div>
       </div>
+      {toolbarFloating && (
+        <div
+          className="fixed z-40 flex items-center gap-2"
+          style={{
+            bottom: 44,
+            left: 'calc(50vw + var(--shell-inset-left, 0px) * 0.5)',
+            transform: 'translateX(-50%)',
+            maxWidth: 'calc(100vw - var(--shell-inset-left, 0px) - 36px)'
+          }}
+        >
+          <div
+            ref={(node) => {
+              floatingBarRef.current = node
+              glassRef(node)
+            }}
+            className="msm-surface-glass msm-floating-glass relative h-12 shrink-0 overflow-hidden rounded-full"
+            style={{
+              maxWidth: dockMode === 'filters' ? dockWidths.filters || 800 : 48,
+              transition: 'max-width 320ms cubic-bezier(0.2,0,0,1)'
+            }}
+          >
+            <div
+              ref={filtersContentRef}
+              className={`flex h-12 w-max items-center px-1.5 transition-opacity duration-200 ${
+                dockMode === 'filters' ? 'opacity-100' : 'opacity-0'
+              }`}
+            >
+              <GalleryToolbar {...toolbarProps} showLayout={false} variant="floating" />
+            </div>
+            <button
+              type="button"
+              title="筛选"
+              onClick={() => setDockMode('filters')}
+              className={`absolute inset-0 flex items-center justify-center rounded-full text-ink-2 transition-opacity duration-200 hover:text-ink ${
+                dockMode === 'filters' ? 'pointer-events-none opacity-0' : 'opacity-100'
+              }`}
+            >
+              <IconList size={17} />
+            </button>
+          </div>
+          <div
+            className="msm-surface-glass msm-floating-glass relative h-12 shrink-0 overflow-hidden rounded-full"
+            style={{
+              maxWidth: dockMode === 'views' ? dockWidths.views || 520 : 48,
+              transition: 'max-width 320ms cubic-bezier(0.2,0,0,1)'
+            }}
+          >
+            <div
+              ref={viewsContentRef}
+              className={`flex h-12 w-max items-center px-2 transition-opacity duration-200 ${
+                dockMode === 'views' ? 'opacity-100' : 'opacity-0'
+              }`}
+            >
+              <GalleryViewCapsule
+                scanner={scanner}
+                onRefresh={media.reload}
+                density={density}
+                onDensityChange={changeDensity}
+              />
+            </div>
+            <button
+              type="button"
+              title="扫描与视图"
+              onClick={() => setDockMode('views')}
+              className={`absolute inset-0 flex items-center justify-center rounded-full text-ink-2 transition-opacity duration-200 hover:text-ink ${
+                dockMode === 'views' ? 'pointer-events-none opacity-0' : 'opacity-100'
+              }`}
+            >
+              <IconScan size={17} />
+            </button>
+          </div>
+        </div>
+      )}
       {detailFile && (
         <DetailOverlay
           file={detailFile}

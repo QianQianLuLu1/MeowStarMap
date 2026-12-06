@@ -31,19 +31,20 @@ const SORT_OPTIONS: { value: string; label: string; sortBy: GalleryQuery['sortBy
 const selectClass =
   'h-8 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] px-3 text-xs text-ink shadow-xs outline-none transition-shadow focus:shadow-[var(--focus-ring)]'
 
+const floatingSelectClass =
+  'h-9 rounded-full border-0 bg-[var(--hover-bg)] px-3.5 text-xs text-ink-2 shadow-none outline-none transition-colors hover:bg-[var(--hover-bg-strong)] hover:text-ink focus:bg-[var(--hover-bg-strong)]'
+
 interface GalleryToolbarProps {
   query: GalleryQuery
   onChange(patch: Partial<GalleryQuery>): void
-  searchValue: string
-  onSearchChange(value: string): void
-  loadedCount: number
-  total: number | null
-  onRefresh(): void
-  scanner: ScannerController
   categories: CategoryDto[]
   facets: GalleryFacets
   density: GalleryDensity
   onDensityChange(density: GalleryDensity): void
+  /** 悬浮菜单已有独立布局控件，可关闭这里的布局切换 */
+  showLayout?: boolean
+  /** 悬浮栏使用去边框的鸿蒙胶囊控件 */
+  variant?: 'default' | 'floating'
 }
 
 const DENSITY_OPTIONS: { value: GalleryDensity; label: string }[] = [
@@ -52,40 +53,34 @@ const DENSITY_OPTIONS: { value: GalleryDensity; label: string }[] = [
   { value: 'lg', label: '大' }
 ]
 
+/** 搜索/筛选/排序工具栏（顶部与悬浮菜单共用） */
 export function GalleryToolbar({
   query,
   onChange,
-  searchValue,
-  onSearchChange,
-  loadedCount,
-  total,
-  onRefresh,
-  scanner,
   categories,
   facets,
   density,
-  onDensityChange
+  onDensityChange,
+  showLayout = true,
+  variant = 'default'
 }: GalleryToolbarProps) {
   const { views, activeViewId, setActiveViewId } = useGalleryViews()
-  const [scanOpen, setScanOpen] = useState(false)
   const sortValue = `${query.sortBy}:${query.sortOrder}`
-  const status = scanner.status
+  const fieldClass = variant === 'floating' ? floatingSelectClass : selectClass
 
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-2">
-      <input
-        aria-label="搜索"
-        value={searchValue}
-        onChange={(event) => onSearchChange(event.target.value)}
-        placeholder="搜索文件名 / 标签 / 备注"
-        spellCheck={false}
-        className="h-8 w-52 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] px-3 text-xs text-ink shadow-xs outline-none transition-shadow focus:shadow-[var(--focus-ring)]"
-      />
+    <div
+      className={
+        variant === 'floating'
+          ? 'flex flex-nowrap items-center gap-1.5'
+          : 'mb-4 flex flex-wrap items-center gap-2'
+      }
+    >
       <Select
         aria-label="来源"
         value={query.mediaSource}
         onChange={(event) => onChange({ mediaSource: event.target.value as GalleryQuery['mediaSource'] })}
-        className={selectClass}
+        className={fieldClass}
       >
         {SOURCE_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>
@@ -97,7 +92,7 @@ export function GalleryToolbar({
         aria-label="相册"
         value={query.albumKey}
         onChange={(event) => onChange({ albumKey: event.target.value })}
-        className={selectClass}
+        className={fieldClass}
       >
         <option value="all">全部相册</option>
         {ALBUM_KEYS.map((key) => (
@@ -112,7 +107,7 @@ export function GalleryToolbar({
         onChange={(event) =>
           onChange({ categoryId: event.target.value === '' ? null : Number(event.target.value) })
         }
-        className={selectClass}
+        className={fieldClass}
       >
         <option value="">全部分类</option>
         {categories.map((category) => (
@@ -125,11 +120,19 @@ export function GalleryToolbar({
         type="button"
         title={query.favoriteOnly ? '显示全部' : '只看收藏'}
         onClick={() => onChange({ favoriteOnly: !query.favoriteOnly })}
-        className={`flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
-          query.favoriteOnly
-            ? 'border-favorite bg-[var(--bg-tertiary)] text-favorite'
-            : 'border-[var(--border-subtle)] bg-[var(--bg-tertiary)] text-ink-3 shadow-xs hover:text-ink'
-        }`}
+        className={
+          variant === 'floating'
+            ? `flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+                query.favoriteOnly
+                  ? 'bg-accent-soft text-accent-deep'
+                  : 'bg-[var(--hover-bg)] text-ink-3 hover:bg-[var(--hover-bg-strong)] hover:text-ink'
+              }`
+            : `flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
+                query.favoriteOnly
+                  ? 'border-favorite bg-[var(--bg-tertiary)] text-favorite'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-tertiary)] text-ink-3 shadow-xs hover:text-ink'
+              }`
+        }
       >
         <IconStar size={14} fill={query.favoriteOnly ? 'currentColor' : 'none'} />
       </button>
@@ -138,7 +141,7 @@ export function GalleryToolbar({
           aria-label="账号"
           value={query.accountUid}
           onChange={(event) => onChange({ accountUid: event.target.value })}
-          className={selectClass}
+          className={fieldClass}
         >
           <option value="all">全部账号</option>
           {facets.accounts.map((account) => (
@@ -148,27 +151,12 @@ export function GalleryToolbar({
           ))}
         </Select>
       )}
-      {facets.scenes.length > 0 && (
-        <Select
-          aria-label="场景"
-          value={query.sceneCategory}
-          onChange={(event) => onChange({ sceneCategory: event.target.value })}
-          className={selectClass}
-        >
-          <option value="all">全部场景</option>
-          {facets.scenes.map((scene) => (
-            <option key={scene} value={scene}>
-              {scene}
-            </option>
-          ))}
-        </Select>
-      )}
       {facets.outfits.length > 0 && (
         <Select
           aria-label="套装"
           value={query.outfit}
           onChange={(event) => onChange({ outfit: event.target.value })}
-          className={selectClass}
+          className={fieldClass}
         >
           <option value="all">全部套装</option>
           {facets.outfits.map((outfit) => (
@@ -182,7 +170,7 @@ export function GalleryToolbar({
         aria-label="最低评分"
         value={String(query.minRating)}
         onChange={(event) => onChange({ minRating: Number(event.target.value) })}
-        className={selectClass}
+        className={fieldClass}
       >
         <option value="0">全部评分</option>
         {[1, 2, 3, 4, 5].map((value) => (
@@ -198,7 +186,7 @@ export function GalleryToolbar({
           const option = SORT_OPTIONS.find((item) => item.value === event.target.value)
           if (option) onChange({ sortBy: option.sortBy, sortOrder: option.sortOrder })
         }}
-        className={selectClass}
+        className={fieldClass}
       >
         {SORT_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>
@@ -207,48 +195,97 @@ export function GalleryToolbar({
         ))}
       </Select>
 
-      <span className="text-[11px] text-ink-3">
-        {total !== null ? `共 ${total} 项` : ''}
-        {loadedCount > 0 ? ` · 已加载 ${loadedCount}` : ''}
-      </span>
+      {showLayout && (
+        <div className="flex w-full items-center gap-2">
+          {views.length > 1 && (
+            <div className="flex h-8 items-center rounded-full bg-[var(--hover-bg)] p-0.5">
+              {views.map((view) => (
+                <button
+                  key={view.id}
+                  type="button"
+                  onClick={() => setActiveViewId(view.id)}
+                  className={`h-7 rounded-full px-3 text-xs transition-all ${
+                    view.id === activeViewId
+                      ? 'bg-[var(--bg-tertiary)] text-ink shadow-xs'
+                      : 'text-ink-3 hover:text-ink-2'
+                  }`}
+                >
+                  {view.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {activeViewId === 'waterfall' && (
+            <div
+              title="卡片大小"
+              className="flex h-8 items-center rounded-full bg-[var(--hover-bg)] p-0.5"
+            >
+              {DENSITY_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => onDensityChange(option.value)}
+                  className={`h-7 rounded-full px-2.5 text-xs transition-all ${
+                    density === option.value
+                      ? 'bg-[var(--bg-tertiary)] text-ink shadow-xs'
+                      : 'text-ink-3 hover:text-ink-2'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
 
-      <div className="ml-auto flex items-center gap-2">
-        {status?.status === 'running' && (
-          <span className="text-xs text-ink-3">
-            {status.phase === 'integrity'
-              ? '完整性校验中…'
-              : `扫描中 ${status.saved}/${status.found}`}
-          </span>
-        )}
-        {!scanner.running && scanner.lastResult && (
-          <span className={`text-xs ${scanner.lastResult.success ? 'text-ink-3' : 'text-danger'}`}>
-            {scanner.lastResult.message}
-          </span>
-        )}
+interface GalleryViewControlsProps {
+  scanner: ScannerController
+  onRefresh(): void
+  density: GalleryDensity
+  onDensityChange(density: GalleryDensity): void
+}
+
+/** 扫描/刷新/视图/大小的控件内容（状态栏行与悬浮胶囊共用） */
+export function GalleryViewCapsule({
+  scanner,
+  onRefresh,
+  density,
+  onDensityChange
+}: GalleryViewControlsProps) {
+  const { views, activeViewId, setActiveViewId } = useGalleryViews()
+  const [scanOpen, setScanOpen] = useState(false)
+
+  return (
+    <>
+      <div className="flex items-center gap-2">
         <button
           type="button"
           onClick={() => (scanner.running ? scanner.stop() : setScanOpen(true))}
-          className="flex h-8 items-center gap-1.5 rounded-full bg-ink px-4 text-xs font-medium text-white shadow-sm transition-transform hover:-translate-y-px hover:shadow-md"
+          className="flex h-7 items-center gap-1.5 rounded-full bg-ink px-3 text-[11px] font-medium text-white transition-transform hover:-translate-y-px"
         >
-          <IconScan size={14} />
+          <IconScan size={12} />
           {scanner.running ? '停止扫描' : '扫描'}
         </button>
         <button
           type="button"
           title="刷新列表"
           onClick={onRefresh}
-          className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] text-ink-3 shadow-xs hover:text-ink"
+          className="flex h-7 w-7 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-hover hover:text-ink"
         >
-          <IconRefresh size={14} />
+          <IconRefresh size={13} />
         </button>
         {views.length > 1 && (
-          <div className="flex h-8 items-center rounded-full bg-[rgba(20,20,23,0.05)] p-0.5">
+          <div className="flex h-7 items-center rounded-full bg-[var(--hover-bg)] p-0.5">
             {views.map((view) => (
               <button
                 key={view.id}
                 type="button"
                 onClick={() => setActiveViewId(view.id)}
-                className={`h-7 rounded-full px-3 text-xs transition-all ${
+                className={`h-6 rounded-full px-2.5 text-[11px] transition-all ${
                   view.id === activeViewId
                     ? 'bg-[var(--bg-tertiary)] text-ink shadow-xs'
                     : 'text-ink-3 hover:text-ink-2'
@@ -262,14 +299,14 @@ export function GalleryToolbar({
         {activeViewId === 'waterfall' && (
           <div
             title="卡片大小"
-            className="flex h-8 items-center rounded-full bg-[rgba(20,20,23,0.05)] p-0.5"
+            className="flex h-7 items-center rounded-full bg-[var(--hover-bg)] p-0.5"
           >
             {DENSITY_OPTIONS.map((option) => (
               <button
                 key={option.value}
                 type="button"
                 onClick={() => onDensityChange(option.value)}
-                className={`h-7 rounded-full px-2.5 text-xs transition-all ${
+                className={`h-6 rounded-full px-2.5 text-[11px] transition-all ${
                   density === option.value
                     ? 'bg-[var(--bg-tertiary)] text-ink shadow-xs'
                     : 'text-ink-3 hover:text-ink-2'
@@ -282,6 +319,6 @@ export function GalleryToolbar({
         )}
       </div>
       {scanOpen && <ScanDialog scanner={scanner} onClose={() => setScanOpen(false)} />}
-    </div>
+    </>
   )
 }

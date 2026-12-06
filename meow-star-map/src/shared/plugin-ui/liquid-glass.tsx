@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 
 interface GlassMap {
   href: string
@@ -57,22 +57,23 @@ export function useLiquidGlass(
   radius: number,
   strength = 26
 ): { glassRef: (node: HTMLElement | null) => void; glassFilter: ReactNode } {
-  const nodeRef = useRef<HTMLElement | null>(null)
+  // 延迟挂载的元素（如按需出现的悬浮胶囊）也要能触发测量
+  const [node, setNode] = useState<HTMLElement | null>(null)
   // 首帧先放一个中性小图：滤镜 id 必须已存在，否则部分机器会直接丢弃 backdrop-filter
   const [map, setMap] = useState<GlassMap | null>(() => buildNormalMap(2, 2, radius))
 
-  const measure = (): void => {
-    const node = nodeRef.current
+  const measure = useCallback((): void => {
     if (!node) return
     const rect = node.getBoundingClientRect()
     const next = buildNormalMap(rect.width, rect.height, radius)
     if (next) setMap(next)
-  }
+  }, [node, radius])
 
-  useLayoutEffect(measure, [radius])
+  useLayoutEffect(() => {
+    measure()
+  }, [measure])
 
   useEffect(() => {
-    const node = nodeRef.current
     if (!node) return
     let timer = 0
     const observer = new ResizeObserver(() => {
@@ -84,7 +85,9 @@ export function useLiquidGlass(
       window.clearTimeout(timer)
       observer.disconnect()
     }
-  }, [radius])
+  }, [node, measure])
+
+  const glassRef = useCallback((next: HTMLElement | null) => setNode(next), [])
 
   const glassFilter = map ? (
     <svg width="0" height="0" aria-hidden="true" focusable="false" style={{ position: 'absolute' }}>
@@ -110,9 +113,7 @@ export function useLiquidGlass(
   ) : null
 
   return {
-    glassRef: (node: HTMLElement | null) => {
-      nodeRef.current = node
-    },
+    glassRef,
     glassFilter
   }
 }
