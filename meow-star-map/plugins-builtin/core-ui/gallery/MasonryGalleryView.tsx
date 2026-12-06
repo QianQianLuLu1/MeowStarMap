@@ -33,6 +33,8 @@ interface PlacedItem {
 }
 
 const VIEW_OVERSCAN = 600
+/** 窗口上下各多挂载一个视口高度的卡片：缩放时优先复用/召回，避免队列逐帧补挂载 */
+const PRELOAD_VIEWPORTS = 1
 
 function layoutConfig(density: GalleryDensity, width: number): { columns: number; gap: number } {
   if (density === 'sm') {
@@ -191,6 +193,8 @@ export function MasonryGalleryView({
   const [visible, setVisible] = useState<PlacedItem[]>([])
   const [renderedIds, setRenderedIds] = useState<number[]>([])
   const renderedIdsRef = useRef<number[]>([])
+  /** 当前挂载目标（视口 + 预加载带），用于取消已出队但又被召回的卸载 */
+  const targetRef = useRef<Set<number>>(new Set())
   const queueRef = useRef<{ adds: number[]; removes: number[] }>({ adds: [], removes: [] })
   const queueFrame = useRef<number | null>(null)
   const scrollerRef = useRef<HTMLElement | null>(null)
@@ -358,9 +362,10 @@ export function MasonryGalleryView({
     if (!container || !scroller) return
     const containerRect = container.getBoundingClientRect()
     const scrollerRect = scroller.getBoundingClientRect()
-    const top = Math.max(0, scrollerRect.top - containerRect.top) - VIEW_OVERSCAN
+    const margin = Math.max(VIEW_OVERSCAN, scrollerRect.height * PRELOAD_VIEWPORTS)
+    const top = Math.max(0, scrollerRect.top - containerRect.top) - margin
     const bottom =
-      Math.min(containerRect.height, scrollerRect.bottom - containerRect.top) + VIEW_OVERSCAN
+      Math.min(containerRect.height, scrollerRect.bottom - containerRect.top) + margin
     const next: PlacedItem[] = []
     for (const column of layoutRef.current.columns) {
       let lo = 0
@@ -425,8 +430,17 @@ export function MasonryGalleryView({
   const drainQueue = useCallback((): void => {
     queueFrame.current = null
     const queue = queueRef.current
-    const adds = queue.adds.splice(0, 8)
-    const removes = queue.removes.splice(0, 8)
+    const adds: number[] = []
+    while (adds.length < 8 && queue.adds.length > 0) {
+      const id = queue.adds.shift()
+      if (id !== undefined && targetRef.current.has(id)) adds.push(id)
+    }
+    const removes: number[] = []
+    while (removes.length < 8 && queue.removes.length > 0) {
+      const id = queue.removes.shift()
+      // 已出队但重新进入预加载带：取消卸载，直接复用
+      if (id !== undefined && !targetRef.current.has(id)) removes.push(id)
+    }
     if (adds.length > 0 || removes.length > 0) {
       setRenderedIds((prev) => {
         const removeSet = new Set(removes)
@@ -441,9 +455,11 @@ export function MasonryGalleryView({
     }
   }, [])
 
-  // 屏幕当作队列：只对进出视口的照片做分批挂载/卸载，避免一次性整屏挂载
+  // 屏幕当作队列：窗口内即时挂载，窗口上下各预留一个视口作为预加载带；
+  // 预加载带内的卡片保持挂载，只有彻底离开才卸载，缩放时可原地复用
   useEffect(() => {
     const target = new Set(visible.map((item) => item.file.id))
+    targetRef.current = target
     const current = renderedIdsRef.current
     const currentSet = new Set(current)
     queueRef.current = {
