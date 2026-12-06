@@ -48,6 +48,7 @@ import {
   IconSun,
   IconRestore,
   IconSettings,
+  IconSidebar,
   IconStar,
   IconTag,
   IconTrash,
@@ -470,7 +471,7 @@ function Sidebar({
       }}
       className={`msm-sidebar absolute left-3 top-1/2 z-30 flex -translate-y-1/2 flex-col overflow-hidden transition-[width,height,border-radius] duration-normal ${
         showBall
-          ? 'h-14 w-14 rounded-full'
+          ? 'h-[50px] w-[50px] rounded-full'
           : `h-[60vh] ${iconOnly ? 'w-[50px] rounded-[25px]' : 'w-[224px] rounded-[24px]'}`
       }`}
     >
@@ -482,7 +483,7 @@ function Sidebar({
           onClick={onToggleExpanded}
           className="msm-sidebar-content flex h-full w-full items-center justify-center text-ink-2 transition-colors hover:text-ink"
         >
-          <IconList size={20} />
+          <IconSidebar size={20} />
         </button>
       ) : (
         <>
