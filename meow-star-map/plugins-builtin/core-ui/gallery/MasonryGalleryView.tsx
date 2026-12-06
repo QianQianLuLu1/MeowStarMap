@@ -10,7 +10,6 @@ import {
 } from '@shared/plugin-ui/icons'
 
 const TRANSITION_MS = 480
-const REFLOW_DELAY_MS = 50
 const CARD_STAGGER_MS = 10
 const TRANSITION =
   'transition-[transform,width,height] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
@@ -33,6 +32,8 @@ interface PlacedItem {
 }
 
 const VIEW_OVERSCAN = 600
+/** 窗口上下各多挂载一个视口高度的卡片：缩放时优先复用/召回，避免队列逐帧补挂载 */
+const PRELOAD_VIEWPORTS = 1
 
 function layoutConfig(density: GalleryDensity, width: number): { columns: number; gap: number } {
   if (density === 'sm') {
@@ -191,6 +192,8 @@ export function MasonryGalleryView({
   const [visible, setVisible] = useState<PlacedItem[]>([])
   const [renderedIds, setRenderedIds] = useState<number[]>([])
   const renderedIdsRef = useRef<number[]>([])
+  /** 当前挂载目标（视口 + 预加载带），用于取消已出队但又被召回的卸载 */
+  const targetRef = useRef<Set<number>>(new Set())
   const queueRef = useRef<{ adds: number[]; removes: number[] }>({ adds: [], removes: [] })
   const queueFrame = useRef<number | null>(null)
   const scrollerRef = useRef<HTMLElement | null>(null)
@@ -201,23 +204,26 @@ export function MasonryGalleryView({
   })
   const visibleFrame = useRef<number | null>(null)
   const measuredWidth = useRef(0)
-  const reflowTimer = useRef<number | null>(null)
   const staggerTimer = useRef<number | null>(null)
-
-  const scheduleReflow = useCallback((width: number, nextDensity: GalleryDensity): void => {
-    // 窗体操作先完成，50ms 后再开始卡片重排动画
-    if (reflowTimer.current !== null) window.clearTimeout(reflowTimer.current)
-    reflowTimer.current = window.setTimeout(() => {
-      reflowTimer.current = null
-      setLayoutWidth(width)
-      setLayoutDensity(nextDensity)
-      setStaggering(true)
-    }, REFLOW_DELAY_MS)
-  }, [])
+  const densityRef = useRef<GalleryDensity>(density)
+  densityRef.current = density
+  /** 已落位宽度/密度，用于跳过无变化的重复落位 */
+  const appliedWidth = useRef(0)
+  const appliedDensity = useRef<GalleryDensity>(density)
+  /** 缩放/落位状态机：缩放期间冻结，移动结束后再处理积压 */
+  const resizing = useRef(false)
+  const animating = useRef(false)
+  const pendingReflow = useRef(false)
+  const queueDelayTimer = useRef<number | null>(null)
+  /** 最大化/还原的释放信号可能先于 resize 事件到达：等这一批 resize 结束后再落位 */
+  const releaseBeforeResize = useRef(false)
+  const releaseBurstTimer = useRef<number | null>(null)
+  const queueReflowRef = useRef<() => void>(() => {})
 
   useLayoutEffect(() => {
     const width = containerRef.current?.clientWidth ?? 0
     measuredWidth.current = width
+    appliedWidth.current = width
     setLayoutWidth(width)
   }, [])
 
@@ -228,8 +234,9 @@ export function MasonryGalleryView({
 
   useEffect(() => {
     return () => {
-      if (reflowTimer.current !== null) window.clearTimeout(reflowTimer.current)
       if (staggerTimer.current !== null) window.clearTimeout(staggerTimer.current)
+      if (queueDelayTimer.current !== null) window.clearTimeout(queueDelayTimer.current)
+      if (releaseBurstTimer.current !== null) window.clearTimeout(releaseBurstTimer.current)
     }
   }, [])
 
@@ -241,6 +248,16 @@ export function MasonryGalleryView({
       () => {
         staggerTimer.current = null
         setStaggering(false)
+        animating.current = false
+        // 移动过程中积压了新的落位：本轮结束后延迟 30ms 再处理
+        if (pendingReflow.current) {
+          pendingReflow.current = false
+          if (queueDelayTimer.current !== null) window.clearTimeout(queueDelayTimer.current)
+          queueDelayTimer.current = window.setTimeout(() => {
+            queueDelayTimer.current = null
+            queueReflowRef.current()
+          }, 30)
+        }
       },
       Math.max(0, visible.length - 1) * CARD_STAGGER_MS + TRANSITION_MS + 120
     )
@@ -251,29 +268,6 @@ export function MasonryGalleryView({
       }
     }
   }, [staggering, visible.length])
-
-  useEffect(() => {
-    if (layoutDensity === density) return
-    scheduleReflow(measuredWidth.current || layoutWidth, density)
-  }, [density, layoutDensity, layoutWidth, scheduleReflow])
-
-  useEffect(() => {
-    const element = containerRef.current
-    if (!element) return
-    const observer = new ResizeObserver((entries) => {
-      const next = entries[0]?.contentRect.width ?? 0
-      if (Math.abs(measuredWidth.current - next) <= 0.5) return
-      measuredWidth.current = next
-      // 窗体先完成布局，卡片延迟 100ms 后再依次归位
-      if (layoutWidth === 0) {
-        setLayoutWidth(next)
-        return
-      }
-      scheduleReflow(next, layoutDensity)
-    })
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [layoutWidth, layoutDensity, scheduleReflow])
 
   useEffect(() => {
     return () => {
@@ -358,9 +352,10 @@ export function MasonryGalleryView({
     if (!container || !scroller) return
     const containerRect = container.getBoundingClientRect()
     const scrollerRect = scroller.getBoundingClientRect()
-    const top = Math.max(0, scrollerRect.top - containerRect.top) - VIEW_OVERSCAN
+    const margin = Math.max(VIEW_OVERSCAN, scrollerRect.height * PRELOAD_VIEWPORTS)
+    const top = Math.max(0, scrollerRect.top - containerRect.top) - margin
     const bottom =
-      Math.min(containerRect.height, scrollerRect.bottom - containerRect.top) + VIEW_OVERSCAN
+      Math.min(containerRect.height, scrollerRect.bottom - containerRect.top) + margin
     const next: PlacedItem[] = []
     for (const column of layoutRef.current.columns) {
       let lo = 0
@@ -405,12 +400,8 @@ export function MasonryGalleryView({
       })
     }
     scroller.addEventListener('scroll', onScroll, { passive: true })
-    const observer = new ResizeObserver(() => updateVisible())
-    observer.observe(scroller)
-    observer.observe(container)
     return () => {
       scroller.removeEventListener('scroll', onScroll)
-      observer.disconnect()
       if (visibleFrame.current !== null) {
         cancelAnimationFrame(visibleFrame.current)
         visibleFrame.current = null
@@ -422,11 +413,124 @@ export function MasonryGalleryView({
     updateVisible()
   }, [layout, updateVisible])
 
+  const queueReflow = useCallback((): void => {
+    const width = measuredWidth.current
+    if (width <= 0) return
+    const nextDensity = densityRef.current
+    if (
+      Math.abs(width - appliedWidth.current) <= 0.5 &&
+      nextDensity === appliedDensity.current
+    ) {
+      // 仅高度变化或重复通知：只按新视口重算挂载范围
+      updateVisible()
+      return
+    }
+    // 上一轮移动未结束：记下积压，结束后延迟 30ms 再处理
+    if (animating.current) {
+      pendingReflow.current = true
+      return
+    }
+    animating.current = true
+    pendingReflow.current = false
+    appliedWidth.current = width
+    appliedDensity.current = nextDensity
+    setLayoutWidth(width)
+    setLayoutDensity(nextDensity)
+    setStaggering(true)
+  }, [updateVisible])
+  queueReflowRef.current = queueReflow
+
+  useEffect(() => {
+    if (density === appliedDensity.current) return
+    queueReflow()
+  }, [density, queueReflow])
+
+  useEffect(() => {
+    const element = containerRef.current
+    if (!element) return
+    const observer = new ResizeObserver((entries) => {
+      const next = entries[0]?.contentRect.width ?? 0
+      if (Math.abs(measuredWidth.current - next) <= 0.5) return
+      measuredWidth.current = next
+      // 缩放期间只记录宽度；等窗口缩放结束统一落位
+      if (resizing.current) return
+      queueReflow()
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [queueReflow])
+
+  useEffect(() => {
+    // 缩放结束以鼠标释放为准：resized 仅在松开时触发；mouseup/最大化回推作为补充
+    const finishResize = (): void => {
+      if (!resizing.current) return
+      resizing.current = false
+      releaseBeforeResize.current = false
+      queueReflow()
+    }
+    const armReleaseBurst = (): void => {
+      if (releaseBurstTimer.current !== null) window.clearTimeout(releaseBurstTimer.current)
+      releaseBurstTimer.current = window.setTimeout(() => {
+        releaseBurstTimer.current = null
+        // 释放后没有等到 resize 事件：清掉标记，避免影响下一次拖拽
+        if (!resizing.current) {
+          releaseBeforeResize.current = false
+          return
+        }
+        finishResize()
+      }, 120)
+    }
+    const onResize = (): void => {
+      resizing.current = true
+      // 缩放期间积压的落位作废，结束后按最新宽度处理
+      pendingReflow.current = false
+      if (queueDelayTimer.current !== null) {
+        window.clearTimeout(queueDelayTimer.current)
+        queueDelayTimer.current = null
+      }
+      // 释放信号先到（最大化/还原）：等这批 resize 结束后再落位
+      if (releaseBeforeResize.current) armReleaseBurst()
+    }
+    const onRelease = (): void => {
+      if (resizing.current) {
+        finishResize()
+        return
+      }
+      releaseBeforeResize.current = true
+      armReleaseBurst()
+    }
+    window.addEventListener('resize', onResize)
+    window.addEventListener('mouseup', onRelease)
+    const bridge = typeof window === 'undefined' ? undefined : window.msm
+    const offResized = bridge?.on ? bridge.on('window:resized', onRelease) : undefined
+    const offState = bridge?.on ? bridge.on('window:state', onRelease) : undefined
+    return () => {
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('mouseup', onRelease)
+      offResized?.()
+      offState?.()
+      if (releaseBurstTimer.current !== null) {
+        window.clearTimeout(releaseBurstTimer.current)
+        releaseBurstTimer.current = null
+      }
+      releaseBeforeResize.current = false
+    }
+  }, [queueReflow])
+
   const drainQueue = useCallback((): void => {
     queueFrame.current = null
     const queue = queueRef.current
-    const adds = queue.adds.splice(0, 8)
-    const removes = queue.removes.splice(0, 8)
+    const adds: number[] = []
+    while (adds.length < 8 && queue.adds.length > 0) {
+      const id = queue.adds.shift()
+      if (id !== undefined && targetRef.current.has(id)) adds.push(id)
+    }
+    const removes: number[] = []
+    while (removes.length < 8 && queue.removes.length > 0) {
+      const id = queue.removes.shift()
+      // 已出队但重新进入预加载带：取消卸载，直接复用
+      if (id !== undefined && !targetRef.current.has(id)) removes.push(id)
+    }
     if (adds.length > 0 || removes.length > 0) {
       setRenderedIds((prev) => {
         const removeSet = new Set(removes)
@@ -441,9 +545,11 @@ export function MasonryGalleryView({
     }
   }, [])
 
-  // 屏幕当作队列：只对进出视口的照片做分批挂载/卸载，避免一次性整屏挂载
+  // 屏幕当作队列：窗口内即时挂载，窗口上下各预留一个视口作为预加载带；
+  // 预加载带内的卡片保持挂载，只有彻底离开才卸载，缩放时可原地复用
   useEffect(() => {
     const target = new Set(visible.map((item) => item.file.id))
+    targetRef.current = target
     const current = renderedIdsRef.current
     const currentSet = new Set(current)
     queueRef.current = {

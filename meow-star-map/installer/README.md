@@ -44,6 +44,7 @@ installer/
 
 ### 3.2 载荷与安装布局
 
+- 默认安装目录 `%LOCALAPPDATA%\Programs\MeowStarMap`；旧代默认目录（`meow-star-map`、`wxnn-photo-manager`）升级时迁到该目录并清理旧目录，用户自定义目录保持原位；
 - 载荷 = `electron-builder --dir` 产出的 `win-unpacked` 目录打成的 zip（保持原目录树）；
 - 解压后目录必须与 `win-unpacked` 逐字节一致（`resources/app.asar`、`app.asar.unpacked`、`resources/nikkisync`、VC++ DLL 与 exe 同级等）；
 - 用户数据目录 `%APPDATA%\meow-star-map` 永不删除。

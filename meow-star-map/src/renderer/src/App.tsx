@@ -56,12 +56,11 @@ import { BUILTIN_RENDERER_PLUGINS } from './builtin-registry'
 import { evaluatePluginBundle } from './plugin-loader'
 import { PluginErrorBoundary } from './shell/PluginErrorBoundary'
 import { ScrollIndicator } from './shell/ScrollIndicator'
-import { useLiquidGlass } from './theme/LiquidGlass'
+import { useLiquidGlass } from '@shared/plugin-ui/liquid-glass'
 import { buildMenu, firstPageId } from './shell/menu'
 import { closeOverlay, openOverlay, OverlayHost } from './shell/overlay-host'
 import { SlotRegistry, type RegisteredPage } from './shell/slot-registry'
 
-const SIDEBAR_COLLAPSED_KEY = 'msm.ui.sidebar-collapsed'
 
 interface ShellState {
   status: 'loading' | 'ready' | 'failed'
@@ -224,24 +223,16 @@ function BootScreen({ text }: { text: string }) {
   )
 }
 
-function readSidebarCollapsed(): boolean {
-  try {
-    return window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
 function entryIcon(pageId: string): ReactNode {
-  if (pageId === 'core:home') return <IconHome size={18} />
-  if (pageId === 'core:gallery') return <IconGallery size={18} />
-  if (pageId === 'core:categories') return <IconTag size={18} />
-  if (pageId === 'core:trash') return <IconTrash size={18} />
-  if (pageId === 'core:about') return <IconInfo size={18} />
-  if (pageId === 'core:settings.plugins') return <IconList size={18} />
-  if (pageId === 'core:settings.appearance') return <IconPalette size={18} />
-  if (pageId.startsWith('extension:')) return <IconStar size={18} />
-  return <IconList size={18} />
+  if (pageId === 'core:home') return <IconHome size={20} />
+  if (pageId === 'core:gallery') return <IconGallery size={20} />
+  if (pageId === 'core:categories') return <IconTag size={20} />
+  if (pageId === 'core:trash') return <IconTrash size={20} />
+  if (pageId === 'core:about') return <IconInfo size={20} />
+  if (pageId === 'core:settings.plugins') return <IconList size={20} />
+  if (pageId === 'core:settings.appearance') return <IconPalette size={20} />
+  if (pageId.startsWith('extension:')) return <IconStar size={20} />
+  return <IconList size={20} />
 }
 
 function TitleBar({
@@ -351,19 +342,23 @@ function StatusBar({ left, right }: { left: string; right: string }) {
 interface SidebarProps {
   menu: MenuNode[]
   activePageId: string | null
-  collapsed: boolean
-  onToggleCollapsed(): void
+  expanded: boolean
+  onToggleExpanded(): void
   onOpenPage(pageId: string): void
 }
 
 function Sidebar({
   menu,
   activePageId,
-  collapsed,
-  onToggleCollapsed,
+  expanded,
+  onToggleExpanded,
   onOpenPage
 }: SidebarProps) {
   const [collapsedGroups, setCollapsedGroups] = useState<string[]>([])
+  const asideRef = useRef<HTMLElement | null>(null)
+  const home = activePageId === 'core:home'
+  const showBall = home && !expanded
+  const iconOnly = !home && !expanded
   const toggleGroup = (key: string): void => {
     setCollapsedGroups((prev) =>
       prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
@@ -371,8 +366,8 @@ function Sidebar({
   }
 
   const leafClass = (active: boolean): string =>
-    'relative z-10 flex items-center rounded-xl text-[13px] transition-colors duration-normal ' +
-    (collapsed ? 'h-9 w-9 justify-center ' : 'gap-2.5 px-3 py-2.5 ') +
+    'relative z-10 flex items-center rounded-full text-sm transition-colors duration-normal ' +
+    (iconOnly ? 'h-10 w-10 justify-center ' : 'gap-3 px-3 py-2.5 ') +
     (active ? 'text-ink' : 'text-ink-2 hover:bg-hover hover:text-ink')
 
   // 选中指示器是菜单项之间滑动的一块共享底色（鸿蒙规范里的“共享元素”思路），
@@ -413,23 +408,51 @@ function Sidebar({
     const observer = new ResizeObserver(measurePill)
     observer.observe(nav)
     return () => observer.disconnect()
-  }, [measurePill, activePageId, collapsed, menu, collapsedGroups])
+  }, [measurePill, activePageId, expanded, menu, collapsedGroups])
 
   const activeAttr = (pageId: string): string | undefined =>
     pageId === activePageId ? 'true' : undefined
 
   const { glassRef, glassFilter } = useLiquidGlass('msm-glass-sidebar', 22, 16)
 
+  // 首页三级展开时，点击侧栏外部收起为悬浮球
+  useEffect(() => {
+    if (!home || !expanded) return
+    const onPointerDown = (event: PointerEvent): void => {
+      const target = event.target as Node | null
+      if (target instanceof Node && asideRef.current?.contains(target)) return
+      onToggleExpanded()
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+  }, [home, expanded, onToggleExpanded])
+
   return (
     <aside
-      ref={glassRef}
-      className={`msm-sidebar absolute bottom-11 left-3 top-[52px] z-30 flex flex-col overflow-hidden rounded-[22px] transition-[width] duration-normal ${
-        collapsed ? 'w-[68px]' : 'w-[224px]'
+      ref={(node) => {
+        asideRef.current = node
+        glassRef(node)
+      }}
+      className={`msm-sidebar absolute left-3 top-1/2 z-30 flex -translate-y-1/2 flex-col overflow-hidden transition-[width,height,border-radius] duration-normal ${
+        showBall
+          ? 'h-14 w-14 rounded-full'
+          : `h-[60vh] ${iconOnly ? 'w-[50px] rounded-[25px]' : 'w-[224px] rounded-[24px]'}`
       }`}
     >
       {glassFilter}
-      {collapsed ? (
-        <nav ref={navRef} className="relative flex flex-1 flex-col items-center gap-1 py-3">
+      {showBall ? (
+        <button
+          type="button"
+          title="展开侧边栏"
+          onClick={onToggleExpanded}
+          className="msm-sidebar-content flex h-full w-full items-center justify-center text-ink-2 transition-colors hover:text-ink"
+        >
+          <IconList size={20} />
+        </button>
+      ) : (
+        <>
+      {iconOnly ? (
+        <nav ref={navRef} className="msm-sidebar-content relative flex flex-1 flex-col items-center gap-1.5 py-2">
           {pill && (
             <span
               aria-hidden
@@ -437,7 +460,8 @@ function Sidebar({
               style={{
                 transform: `translate(${pill.x}px, ${pill.y}px)`,
                 width: pill.w,
-                height: pill.h
+                height: pill.h,
+                borderRadius: 9999
               }}
             />
           )}
@@ -480,7 +504,7 @@ function Sidebar({
         <>
           <nav
             ref={navRef}
-            className="relative flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 pb-2 pt-2"
+            className="msm-sidebar-content relative flex flex-1 flex-col gap-1 overflow-y-auto px-[5px] pb-2 pt-2"
           >
             {pill && (
               <span
@@ -489,7 +513,8 @@ function Sidebar({
                 style={{
                   transform: `translate(${pill.x}px, ${pill.y}px)`,
                   width: pill.w,
-                  height: pill.h
+                  height: pill.h,
+                  borderRadius: 9999
                 }}
               />
             )}
@@ -505,15 +530,15 @@ function Sidebar({
                       aria-expanded={!isCollapsed}
                       onClick={() => toggleGroup(key)}
                       className={
-                        'flex items-center justify-between rounded-xl px-3 py-2.5 text-left text-[13px] transition-colors duration-fast hover:bg-hover hover:text-ink ' +
+                        'flex items-center justify-between rounded-full px-3.5 py-3 text-left text-sm transition-colors duration-fast hover:bg-hover hover:text-ink ' +
                         (hasActive ? 'text-ink' : 'text-ink-2')
                       }
                     >
                       <span className="flex items-center gap-2.5">
                         {entry.icon === 'settings' ? (
-                          <IconSettings size={18} />
+                          <IconSettings size={20} />
                         ) : (
-                          <IconList size={18} />
+                          <IconList size={20} />
                         )}
                         <span>{entry.label}</span>
                       </span>
@@ -559,19 +584,25 @@ function Sidebar({
       )}
       <button
         type="button"
-        onClick={onToggleCollapsed}
-        title={collapsed ? '展开侧边栏' : '收起侧边栏'}
-        className="mx-auto mb-3 mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+        onClick={onToggleExpanded}
+        title={expanded ? '收起侧边栏' : '展开侧边栏'}
+        className="mx-auto mb-3 mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-hover hover:text-ink"
       >
-        {collapsed ? <IconChevronRight size={16} /> : <IconChevronLeft size={16} />}
+        {expanded ? <IconChevronLeft size={18} /> : <IconChevronRight size={18} />}
       </button>
+        </>
+      )}
     </aside>
   )
 }
 
 export default function App() {
   const [state, setState] = useState<ShellState>(INITIAL_STATE)
-  const [collapsed, setCollapsed] = useState(readSidebarCollapsed)
+  const [sidebarExpanded, setSidebarExpanded] = useState(false)
+  // 只有进入首页才重置层级：首页展示悬浮球；从首页带三级离开则保持三级
+  useEffect(() => {
+    if (state.activePageId === 'core:home') setSidebarExpanded(false)
+  }, [state.activePageId])
   const [chromeRevealed, setChromeRevealed] = useState(false)
   const [maximized, setMaximized] = useState(false)
   const booted = useRef(false)
@@ -649,17 +680,7 @@ export default function App() {
       )
     : undefined
 
-  const toggleCollapsed = (): void => {
-    setCollapsed((prev) => {
-      const next = !prev
-      try {
-        window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? '1' : '0')
-      } catch {
-        // 存储不可用时仅当前会话生效
-      }
-      return next
-    })
-  }
+  const toggleSidebarExpanded = (): void => setSidebarExpanded((prev) => !prev)
 
   const openPage = (pageId: string): void => {
     setState((prev) => ({ ...prev, activePageId: pageId }))
@@ -693,7 +714,8 @@ export default function App() {
           className="msm-canvas-texture relative h-full overflow-hidden bg-canvas text-ink"
           style={
             {
-              '--shell-inset-left': chromeRevealed ? (collapsed ? '92px' : '244px') : '0px'
+              '--shell-inset-left': chromeRevealed ? (sidebarExpanded ? '244px' : '74px') : '0px',
+              transition: '--shell-inset-left 250ms cubic-bezier(0.2, 0, 0, 1)'
             } as CSSProperties
           }
         >
@@ -765,8 +787,8 @@ export default function App() {
             <Sidebar
               menu={state.menu.filter((entry) => entry.id !== 'group:settings')}
               activePageId={state.activePageId}
-              collapsed={collapsed}
-              onToggleCollapsed={toggleCollapsed}
+              expanded={sidebarExpanded}
+              onToggleExpanded={toggleSidebarExpanded}
               onOpenPage={openPage}
             />
           )}

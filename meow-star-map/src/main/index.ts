@@ -17,11 +17,13 @@ import { MediaLifecycleService } from './media/media-lifecycle'
 import { MediaMetadataService } from './media/metadata-service'
 import { MediaFileService } from './media/file-operations'
 import { registerMediaProtocol, registerMediaSchemePrivileges } from './media/protocol'
+import { MediaDimensionBackfill } from './media/dimension-backfill'
 import { ThumbnailService } from './media/thumbnail-service'
 import { BUILTIN_PLUGINS } from './plugins/builtin'
 import { createDialogTimeoutResolver } from './plugins/dialogs'
 import { ExternalPluginStore } from './plugins/external-store'
 import { HealthMonitor, type HealthDecision, type HealthTarget } from './plugins/health'
+import { PluginFilesService } from './plugins/background/files-service'
 import { PluginLibraryService } from './plugins/background/library-service'
 import { PluginBackgroundManager } from './plugins/background/manager'
 import { PluginHost } from './plugins/host'
@@ -108,8 +110,8 @@ function createWindow(): BrowserWindow {
     ...(windowIcon ? { icon: windowIcon } : {}),
     width: 1200,
     height: 800,
-    minWidth: 960,
-    minHeight: 640,
+    minWidth: 1200,
+    minHeight: 800,
     // 顶部完全自绘：去掉系统边框与系统标题栏，窗控走 window:* 契约
     frame: false,
     show: false,
@@ -124,6 +126,13 @@ function createWindow(): BrowserWindow {
   })
 
   win.on('ready-to-show', () => win.show())
+  const notifyResized = (): void => {
+    const [width, height] = win.getContentSize()
+    win.webContents.send(CONTRACT_EVENT, 'window:resized', { width, height })
+  }
+  win.on('resized', notifyResized)
+  // 无边框窗口拖动缩放时 resized 不一定触发；WM_EXITSIZEMOVE 在松开鼠标结束缩放时必发
+  if (process.platform === 'win32') win.hookWindowMessage(0x0232, notifyResized)
   win.on('maximize', () => {
     win.webContents.send(CONTRACT_EVENT, 'window:state', { maximized: true })
   })
@@ -250,6 +259,20 @@ app.whenReady().then(async () => {
     importRoots
   }
 
+  const dimensionBackfill = new MediaDimensionBackfill(database.db, writeBridge, {
+    log: (message) => logger.info('media', message)
+  })
+  if (!SMOKE) {
+    setTimeout(() => {
+      void dimensionBackfill
+        .run()
+        .then((result) => logger.info('media', '图片宽高回填完成', result))
+        .catch((error: unknown) =>
+          logger.warn('media', '图片宽高回填失败', { error: String(error) })
+        )
+    }, 6000)
+  }
+
   let shuttingDown = false
   app.on('before-quit', (event) => {
     quitting = true
@@ -260,6 +283,7 @@ app.whenReady().then(async () => {
       serviceTray?.destroy()
       serviceTray = null
       // 退出前给上报队列一个排空窗口（best-effort，失败也继续退出）
+      dimensionBackfill.dispose()
       await telemetryReporter?.whenIdle().catch(() => {})
       background.dispose()
       await scanner.dispose().catch(() => {})
@@ -288,6 +312,7 @@ app.whenReady().then(async () => {
   const pluginStorage = new PluginStorageStore(
     path.join(app.getPath('userData'), 'plugins', 'storage.json')
   )
+  const pluginFiles = new PluginFilesService(path.join(app.getPath('userData'), 'plugin-files'))
   const tlsIdentity = new TlsIdentityService(path.join(app.getPath('userData'), 'sync'), (message) =>
     logger.info('sync', message)
   )
@@ -302,6 +327,7 @@ app.whenReady().then(async () => {
     storage: pluginStorage,
     tls: tlsIdentity,
     library: new PluginLibraryService(database.db),
+    files: pluginFiles,
     isMediaPath: (filePath) => Boolean(isMediaPathStmt.get(filePath)),
     getManifest: (name) => externalStore.get(name),
     resolveEntry: (name, entry) =>
@@ -480,6 +506,7 @@ app.whenReady().then(async () => {
       network.forget(name)
       listenApprovals.forget(name)
       pluginStorage.forget(name)
+      pluginFiles.forget(name)
       host.forget(name)
       host.refreshExternal()
       refreshServiceTray()

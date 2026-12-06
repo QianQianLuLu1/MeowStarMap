@@ -419,6 +419,46 @@ fn install_lock_recovers_a_stale_owner() {
 }
 
 #[test]
+fn install_target_migrates_default_generation_dirs_to_unified_dir() {
+    let local = Path::new(r"C:\Users\u\AppData\Local");
+    let unified = PathBuf::from(r"C:\Users\u\AppData\Local\Programs\MeowStarMap");
+    // A/B 代默认目录升级时统一收拢到现役目录
+    for dir in [
+        r"C:\Users\u\AppData\Local\Programs\wxnn-photo-manager",
+        r"C:\Users\u\AppData\Local\Programs\meow-star-map",
+    ] {
+        assert_eq!(
+            super::detect::resolve_install_target(None, Some(Path::new(dir)), Some(local)),
+            Some(unified.clone())
+        );
+    }
+    // 用户自定义目录原样保留
+    let custom = Path::new(r"D:\Games\Miao");
+    assert_eq!(
+        super::detect::resolve_install_target(None, Some(custom), Some(local)),
+        Some(custom.to_path_buf())
+    );
+    // 命令行显式指定的目录优先于迁移规则
+    assert_eq!(
+        super::detect::resolve_install_target(
+            Some(PathBuf::from(r"E:\Apps\Miao")),
+            Some(custom),
+            Some(local)
+        ),
+        Some(PathBuf::from(r"E:\Apps\Miao"))
+    );
+    // 全新安装落到统一默认目录
+    assert_eq!(
+        super::detect::resolve_install_target(None, None, Some(local)),
+        Some(unified)
+    );
+    assert_eq!(
+        super::detect::resolve_install_target(None, None, None),
+        None
+    );
+}
+
+#[test]
 fn install_path_validation_accepts_unicode_and_rejects_windows_invalid_chars() {
     assert!(is_sane_install_path(Path::new(r"C:\用户\喵星图")));
     assert!(!is_sane_install_path(Path::new(r"C:\bad?")));

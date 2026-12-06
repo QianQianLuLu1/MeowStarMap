@@ -1,0 +1,47 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { PluginFilesService } from './files-service'
+
+const dirs: string[] = []
+
+function service(): { root: string; files: PluginFilesService } {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'msm-plugin-files-'))
+  dirs.push(root)
+  return { root, files: new PluginFilesService(root) }
+}
+
+afterEach(() => {
+  for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true })
+})
+
+describe('PluginFilesService', () => {
+  it('在插件目录内读写入并列出文件', () => {
+    const { files } = service()
+    files.writeBase64('demo.plugin', 'a/b.txt', Buffer.from('hello').toString('base64'))
+    expect(files.readBase64('demo.plugin', 'a/b.txt')).toBe(
+      Buffer.from('hello').toString('base64')
+    )
+    expect(files.stat('demo.plugin', 'a/b.txt')).toMatchObject({ type: 'file', size: 5 })
+    expect(files.list('demo.plugin', 'a')).toEqual([
+      { name: 'b.txt', path: 'a/b.txt', type: 'file', size: 5 }
+    ])
+    files.remove('demo.plugin', 'a')
+    expect(files.list('demo.plugin')).toEqual([])
+  })
+
+  it('拒绝越出插件目录的路径', () => {
+    const { files } = service()
+    expect(() => files.readBase64('demo.plugin', '../other/x')).toThrow('越出')
+    expect(() => files.writeBase64('demo.plugin', '/abs.txt', '')).toThrow('相对路径')
+    expect(() => files.remove('demo.plugin', '')).toThrow('根目录')
+  })
+
+  it('按插件隔离目录', () => {
+    const { root, files } = service()
+    files.writeBase64('a.plugin', 'x.txt', Buffer.from('a').toString('base64'))
+    expect(files.list('b.plugin')).toEqual([])
+    expect(fs.existsSync(path.join(root, 'a.plugin', 'x.txt'))).toBe(true)
+  })
+})
