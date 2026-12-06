@@ -37,6 +37,9 @@ export class PluginFilesService {
 
   private pluginRoot(plugin: string): string {
     const safeName = plugin.replace(/[^a-z0-9.-]/gi, '_')
+    if (safeName === '' || safeName === '.' || safeName === '..') {
+      throw new Error('非法插件名')
+    }
     return path.join(this.rootDir, safeName)
   }
 

@@ -187,6 +187,16 @@ export function DetailOverlay({
     setSlideshow(true)
   }
 
+  // 幻灯片播放中被外部卸载（如文件被删/被过滤）时补退全屏；
+  // StrictMode 首轮挂载时 slideshow 尚为 false，不会误触发
+  const slideshowRef = useRef(false)
+  slideshowRef.current = slideshow
+  useEffect(() => () => {
+    if (slideshowRef.current) {
+      void invoke('window:set-fullscreen', { fullscreen: false }).catch(() => {})
+    }
+  }, [])
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (slideshow) return
@@ -201,15 +211,18 @@ export function DetailOverlay({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose, onPrev, onNext, hasPrev, hasNext, slideshow])
+  }, [onClose, onPrev, onNext, hasPrev, hasNext, slideshow, startSlideshow])
 
+  // 依赖用内容比较：后台自动 reload 会生成内容相同的新对象，
+  // 引用比较会让正在编辑的备注/重命名草稿被静默重置
+  const tagsKey = file.tags.join('\u0000')
   useEffect(() => {
     setNotesDraft(file.notes)
     setTags(file.tags)
     setRenameDraft(file.fileName)
     setRenaming(false)
     setNotice(null)
-  }, [file.id, file.fileName, file.notes, file.tags])
+  }, [file.id, file.fileName, file.notes, tagsKey])
 
   useEffect(() => {
     setNewTag('')
@@ -553,8 +566,10 @@ export function DetailOverlay({
                 value={renameDraft}
                 onChange={(event) => setRenameDraft(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter') void rename()
-                  else if (event.key === 'Escape') setRenaming(false)
+                  if (event.key === 'Enter') {
+                    if (renameDraft.trim() && renameDraft !== file.fileName) void rename()
+                    else setRenaming(false)
+                  } else if (event.key === 'Escape') setRenaming(false)
                 }}
                 onBlur={() => {
                   if (renameDraft.trim() && renameDraft !== file.fileName) void rename()

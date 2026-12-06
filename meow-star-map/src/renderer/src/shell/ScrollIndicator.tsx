@@ -84,12 +84,17 @@ export function ScrollIndicator() {
     }
 
     const onPointerDown = (event: PointerEvent): void => {
-      if (!s.scroller) return
+      if (!s.scroller || event.button !== 0) return
       event.preventDefault()
-      s.dragging = true
       s.startY = event.clientY
       s.startScrollTop = s.scroller.scrollTop
-      el.setPointerCapture(event.pointerId)
+      try {
+        el.setPointerCapture(event.pointerId)
+      } catch {
+        // capture 失败时指针事件不会路由到本元素，必须不进入拖拽态，避免滚动条常显并拦截指针
+        return
+      }
+      s.dragging = true
       el.style.cursor = 'grabbing'
       show()
       window.clearTimeout(s.idle)

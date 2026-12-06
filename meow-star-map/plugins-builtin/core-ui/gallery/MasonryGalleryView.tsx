@@ -311,6 +311,11 @@ export function MasonryGalleryView({
   }, [onLoadMore, files.length === 0])
 
   const layout = useMemo(() => {
+    // 视图处于 display:none（非激活视图常驻挂载）时 clientWidth 为 0：
+    // 返回空布局，避免全部卡片被判定为"可见"而逐帧挂载成 DOM
+    if (layoutWidth <= 0) {
+      return { columns: [] as PlacedItem[][], byId: new Map<number, PlacedItem>(), height: 0 }
+    }
     const { columns, gap } = layoutConfig(layoutDensity, layoutWidth)
     const cardWidth = layoutWidth > 0 ? (layoutWidth - gap * (columns - 1)) / columns : 0
     const columnHeights = new Array<number>(columns).fill(0)

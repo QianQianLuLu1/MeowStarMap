@@ -178,7 +178,22 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
         loadingRef.current = false
         setLoadingMore(false)
       })
-  }, [mediaSource, albumKey, sortBy, sortOrder, scope, trashOrigin, favoriteOnly, categoryId])
+    // 依赖必须与 queryKey 同口径：缺项会让翻页闭包捕获旧筛选值，第二页与首屏口径不一致
+  }, [
+    mediaSource,
+    albumKey,
+    keyword,
+    accountUid,
+    sceneCategory,
+    outfit,
+    minRating,
+    sortBy,
+    sortOrder,
+    scope,
+    trashOrigin,
+    favoriteOnly,
+    categoryId
+  ])
 
   const reload = useCallback(() => setReloadToken((token) => token + 1), [])
 
