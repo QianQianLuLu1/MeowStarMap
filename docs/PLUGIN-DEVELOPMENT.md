@@ -2,7 +2,7 @@
 
 客户端采用「微内核 + 插件」架构：核心能力留在内核，界面与扩展功能以插件形式接入。本文面向第三方插件开发者，说明注册制加载模型、插件包格式、构建方式与运行时 API。
 
-> 当前为 3.0 首个版本，支持**渲染层扩展插件**（`type: renderer`）、**hybrid 插件**（渲染层 UI + 后台入口）与**纯主进程插件**（`type: main-process`）。插件后台可注册 `main.handlers` 供渲染层 RPC 调用，并可上报长任务进度/取消；插件包支持 Ed25519 作者签名与市场签名离线校验。见文末「能力现状」。
+> 当前为 3.0 首个版本，支持**渲染层扩展插件**（`type: renderer`）、**hybrid 插件**（渲染层 UI + 后台入口）与**纯主进程插件**（`type: main-process`）。插件后台可注册 `main.handlers` 供渲染层 RPC 调用，并可上报长任务进度/取消；插件包支持 Ed25519 作者签名与市场签名离线校验。见文末「能力现状」。 宿主能力的完整清单（契约/插槽/SDK/权限/限额）见 [`docs/HOST-CAPABILITIES.md`](HOST-CAPABILITIES.md)。
 >
 > 可直接构建/打包/安装的示例工程：[`meow-star-map/examples/hello-plugin`](../meow-star-map/examples/hello-plugin/) —— 页面 + 侧边栏 + 图库视图 + 契约调用；hybrid 完整参考：[`meow-star-map/examples/nikkisync-plugin`](../meow-star-map/examples/nikkisync-plugin/) —— 监听、TLS、只读媒体库、配对与鉴权、媒体流与 JPEG 导出；工具型 UI 参考（独立仓库）：[`QianQianLuLu1/MeowStar-Map-Plugin`](https://github.com/QianQianLuLu1/MeowStar-Map-Plugin) —— `media.actions` + `ui.openOverlay` 的模板匹配示例。
 
