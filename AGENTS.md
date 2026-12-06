@@ -1,6 +1,6 @@
 # AGENTS.md
 
-仓库级 Agent 指引：开始任何任务前先读本文件，再按任务读对应文档。`meow-star-map/` 与 `meow-star-map-admin/` 暂无嵌套 AGENTS.md；后续如新增，子目录规则优先。与用户当次指令冲突时以用户指令为准。修改项目结构、脚本或公共约定时，同步更新本文件。
+仓库级 Agent 指引：开始任何任务前先读本文件，再按任务读对应文档。`meow-star-map/` 暂无嵌套 AGENTS.md；后续如新增，子目录规则优先。与用户当次指令冲突时以用户指令为准。修改项目结构、脚本或公共约定时，同步更新本文件。
 
 > 本文档由贡献者@Utaoki-henji根据开发进度随时更新，具备完整的可靠性
 
@@ -8,7 +8,7 @@
 
 - 任何任务：本文件 + `docs/DEVELOPMENT.md`（架构、命令、材质/主题、埋点）。
 - 插件相关：`docs/PLUGIN-DEVELOPMENT.md` + `meow-star-map/examples/hello-plugin/`（renderer 示例）+ `meow-star-map/examples/nikkisync-plugin/`（hybrid 同步参考实现）。
-- 管理后台：`meow-star-map-admin/README.md`。
+- 管理后台：独立私有仓库 `MeowStarMap-Admin`（不在本仓库）。
 - 安装器：`meow-star-map/installer/README.md`。
 
 ## 1. 硬性规则
@@ -30,7 +30,7 @@
 - 验证、测试等非开发产生的脚本与文件禁止纳入 git。
 - 不提交密钥与本地文件：`.env*`（`.env.example` 除外）、`release/`、`out/`、`*.zip`、SQLite 数据库。
 - 先修根因，不用 `--no-verify`、不绕过门禁；类型/测试/格式坏了就修。
-- 提交信息用 Conventional Commits：`feat(client|admin|admin-web|installer|telemetry)`、`fix`、`refactor`、`docs`、`chore`。
+- 提交信息用 Conventional Commits：`feat(client|installer|telemetry)`、`fix`、`refactor`、`docs`、`chore`。
 - `pre-commit` 默认调用同级 `MeowStarMap-Gates`（`docs:links` + `verify:staged`）；只有架构开发者邮箱可自动直通，其他贡献者缺门禁仓或缺依赖一律阻断。
 - 命名：只修正项目名引用（喵星图 / MeowStarMap）；契约字段、通道名、第三方名称与历史文档保持原样，避免全仓改名。
 
@@ -42,7 +42,7 @@
   - `src/shared/` 契约（zod）、插件内核、插件 SDK、主题注册表；
   - `plugins-builtin/` 内置插件；`examples/hello-plugin/` renderer 示例、`examples/nikkisync-plugin/` hybrid 同步参考插件；
   - `installer/` 自研 Tauri v2 安装器（独立构建）。
-- `meow-star-map-admin/`：管理后台。`server/` = Fastify 5 + Drizzle + MySQL 8 + CASL + zod；`web/` = Vue 3 + Vite + Element Plus + CASL。
+- `meow-star-map-admin/`：已拆分至独立私有仓库 `MeowStarMap-Admin`，本仓库不再包含。
 - `docs/DEVELOPMENT.md`：架构、材质/主题、埋点、全部脚本与 Vite 命令的集中说明。
 - `docs/PLUGIN-DEVELOPMENT.md`：插件包格式、构建、运行时 API。
 - `legacy/`：旧项目全量代码，只读。
@@ -58,13 +58,6 @@ npm run rebuild:electron             # 首次安装或升级 Electron 后重建�
 npm run dist:win                     # 发布包；需先设 MSM_TELEMETRY_URL
 npm run test / typecheck / lint
 
-# 管理后台 API（meow-star-map-admin/server，需 MySQL 8）
-npm run dev / build / start / test / typecheck / lint
-npm run seed:admin / export:schema
-
-# 管理后台前端（meow-star-map-admin/web）
-npm run dev / build / preview / test / typecheck / lint
-
 # 安装器（meow-star-map/installer）
 npm run dev / build / dev:web / build:web
 cd src-tauri && cargo test && cargo fmt --check
@@ -75,13 +68,9 @@ cd src-tauri && cargo test && cargo fmt --check
 | 改动范围 | 必跑 |
 | --- | --- |
 | 客户端 | `npm run typecheck`、`npm run lint`、`npm test` |
-| 管理后台 server | `npm run typecheck`、`npm run lint`、`npm test`（本地 MySQL） |
-| 管理后台 web | `npm run typecheck`、`npm run lint`、`npm test` |
 | 安装器 Rust / 前端 | `cargo test`、`cargo fmt --check`（前端跑 build 验证） |
 | 插件 / 示例 | 客户端全量检查 + 示例 `npm run build`；sync 参考插件另跑 `npm run typecheck` 与 `npm run smoke`；清单由 `manifest.test.ts` 校验 |
 | UI 改动 | 尽量实际启动应用验证；无法验证要明确说明 |
-
-后台测试库按 worker 自动派生 `<库名>_test_<worker>`，不要指向生产库。
 
 ## 5. 客户端架构约定
 
@@ -93,12 +82,9 @@ cd src-tauri && cargo test && cargo fmt --check
 - 埋点边界：上报入口不鉴权；服务端有界队列（202 / 429 / 413、`INSERT IGNORE` 幂等、关停前排空队列）。端点必须构建期注入 `MSM_TELEMETRY_URL`（客户端 `electron.vite.config.ts`，安装器 `option_env!` + `build.rs`）。安装异常 payload 必带 `installDir`、错误摘要与日志末行，不做路径脱敏。
 - 项目定位：**喵星图 3.0** —— 全新架构、全新 UI 交互、能力更强；2.x 维护已结束，3.0 是正常的大版本升级而非续作。上游作者 QianLu，改 About/文档时不要突出核心贡献者 henji。
 
-## 6. 管理后台约定
+## 6. 管理后台（独立仓库）
 
-- 所有接口入参/出参用 zod 校验；RBAC 用 CASL，规则由 `GET /api/me` 下发。
-- 新增权限需同步：`server/src/auth/ability.ts`、前端 `web/src/auth/rbac.ts`、对应测试。
-- 看板 `GET /api/admin/metrics/overview` 需要 `Metrics:read`；埋点 `POST /api/v1/telemetry/events` 不鉴权、校验后入队。
-- 聚合口径按 UTC+8 业务日；比率在服务端计算，前端只展示。
+- 管理后台与插件平台已拆分至独立私有仓库 `MeowStarMap-Admin`，本仓库不再包含其代码、命令与接口约定；相关规则见该仓库 README。
 
 ## 7. 安装器约定
 

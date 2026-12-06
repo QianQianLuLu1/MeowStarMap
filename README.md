@@ -33,7 +33,7 @@
 3.0 的定位：
 
 - 以 **插件平台** 为核心，客户端内核提供插槽，界面与功能由插件接管；
-- 配套一个 **远程管理后台**，用于接收客户端与安装器的匿名统计（日活 / 安装 / 卸载 / 安装异常）与账号权限管理；明细上报接口已就绪，客户端尚未接入；
+- 配套一个 **远程管理后台**（独立私有仓库 `MeowStarMap-Admin`），用于接收客户端与安装器的匿名统计（日活 / 安装 / 卸载 / 安装异常）与账号权限管理；明细上报接口已就绪，客户端尚未接入；
 - 2.x 不再接收功能与修复，3.0 稳定后 `legacy/` 会整体删除。
 
 ## 仓库结构
@@ -41,17 +41,16 @@
 | 目录 | 说明 |
 | --- | --- |
 | [`meow-star-map/`](meow-star-map/) | 客户端：Electron + React + TypeScript，插件化桌面框架 |
-| [`meow-star-map-admin/`](meow-star-map-admin/) | 管理后台：Fastify + MySQL + CASL 服务端，Vue 3 + Element Plus 管理前端 |
 | [`legacy/`](legacy/) | 2.x 冻结代码（已结束维护、文档已清理），**只读**，3.0 稳定后删除 |
 
-三个子项目依赖独立，不使用 npm workspaces。详细的目录、架构与启动方式见 [开发指南](docs/DEVELOPMENT.md)。
+各子项目依赖独立，不使用 npm workspaces。详细的目录、架构与启动方式见 [开发指南](docs/DEVELOPMENT.md)。管理后台与插件平台位于独立私有仓库 `MeowStarMap-Admin`。
 
 ## 当前进度与路线图
 
 - [x] 客户端插件内核：Manifest 校验、插槽注册、启停持久化、健康监测与回滚
 - [x] 客户端 Shell：默认 UI 插件（图库 / 分类 / 游戏档案 / 同步 / 回收站 / 设置：通用·导入·历史·诊断·外观·插件·关于）与示例扩展插件
 - [x] 契约层：zod 定义 IPC 通道，主进程 / preload / 渲染三端同源校验
-- [x] 管理后台：数据库驱动 RBAC（用户 / 角色 / 权限）、登录鉴权与系统管理界面
+- [x] 管理后台（独立私有仓库）：数据库驱动 RBAC（用户 / 角色 / 权限）、登录鉴权与系统管理界面
 - [x] 图库核心能力：扫描 / 浏览 / 导入 / 删除 / 收藏 / 回收站 / 分类
 - [x] 核心体验补齐：搜索与筛选、详情评分/标签/备注/EXIF、文件操作与撤销、列表/时间线视图、设置、游戏档案、操作历史、诊断、分类树（i18n 暂缓）
 - [x] 插件化进阶能力：同步宿主能力与 NikkiSync v1 参考插件已提供；插件 handler RPC、后台事件、长任务进度/取消、作者/市场签名校验与纯主进程插件已开放；分享、备份/同步、共鸣以扩展插件实现（分享/共鸣插件待接入）
@@ -64,8 +63,8 @@
 | 模块 | 技术 |
 | --- | --- |
 | 客户端 | Electron 41 · React 19 · TypeScript · Vite / electron-vite · zod · Tailwind CSS |
-| 管理后台 API | Fastify 5 · Drizzle ORM · MySQL 8 · CASL 7 |
-| 管理后台前端 | Vue 3 · Vite · Element Plus · CASL |
+
+管理后台 API（Fastify 5 · Drizzle ORM · MySQL 8 · CASL 7）与管理前端（Vue 3 · Vite · Element Plus）位于独立私有仓库 `MeowStarMap-Admin`。
 
 ## 快速开始
 
