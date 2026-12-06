@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | [`meow-star-map/`](../meow-star-map/) | 客户端（桌面相册应用，插件化框架） | Electron 41 + React 19 + TypeScript + zod |
 | [`meow-star-map-admin/`](../meow-star-map-admin/) | 远程管理控制台（`server/` API + `web/` 管理前端） | Fastify + Drizzle + MySQL 8 + CASL（RBAC）+ Vue 3 / Vite / Element Plus |
-| [`legacy/`](../legacy/) | 2.x 已结束维护的冻结代码（文档已清理），**只读**，3.0 稳定后删除 | Electron + React |
+| [`legacy/`](../legacy/) | 2.x 已结束维护的冻结代码（文档已全部清理，仅留代码与非文档资源），**只读**，3.0 稳定后删除 | Electron + React |
 
 ## 架构方向
 
@@ -274,6 +274,6 @@ npm test            # Vitest
 ## legacy/ 说明
 
 - 2.x（版本线 2.x）已结束维护，代码、配置与脚本原样冻结在 `legacy/`，**不再修改**；3.0 稳定后整体删除。
-- 2.x 文档（`README` / `ARCHITECTURE` / `DEVELOPMENT` / `docs/` / 模块级 `AGENTS.md`）已于 2026-12 清理删除，仓库内不再保留副本。
+- 2.x 文档（`README` / `ARCHITECTURE` / `DEVELOPMENT` / `CHANGELOG` / `docs/` / 模块级 `AGENTS.md` / 示例与安装器 `README`）已于 2026-12 全部删除，仓库内不再保留副本。
 - `legacy/resources/nikkisync/pc/` 下的协议与隐私文本属上游法律文本（非开发文档），本轮保留，随 `legacy/` 整体删除时一并处理。
 - 仅作重构期参考：接口契约、业务逻辑、测试用例可从代码中移植；重构收尾时整目录删除，仓库首页与两个新项目不受影响。

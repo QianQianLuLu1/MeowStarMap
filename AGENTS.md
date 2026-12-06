@@ -1,6 +1,6 @@
 # AGENTS.md
 
-仓库级 Agent 指引：开始任何任务前先读本文件，再按任务读对应文档。当前新项目暂无嵌套 AGENTS.md；后续如新增，子目录规则优先。与用户当次指令冲突时以用户指令为准。修改项目结构、脚本或公共约定时，同步更新本文件。
+仓库级 Agent 指引：开始任何任务前先读本文件，再按任务读对应文档。`meow-star-map/` 与 `meow-star-map-admin/` 暂无嵌套 AGENTS.md；后续如新增，子目录规则优先。与用户当次指令冲突时以用户指令为准。修改项目结构、脚本或公共约定时，同步更新本文件。
 
 > 本文档由贡献者@Utaoki-henji根据开发进度随时更新，具备完整的可靠性
 
@@ -17,15 +17,15 @@
 - 只在被明确要求时提交，绝不主动 push / 合并 / 发布：
   - 「提交」= 在 `dev` 分支 commit，不推送；
   - 「提交推送」= dev commit + 快进 `main` + push 两端。
-- `legacy/` 是 2.x 冻结参考（**2.x 已结束维护**），**只读**，3.0 稳定后整体删除；不要修改。其 2.x 文档（README / ARCHITECTURE / DEVELOPMENT / docs / 模块级 AGENTS.md）已于 2026-12 清理删除，目录内只剩代码、配置与非文档资源。
+- `legacy/` 是 2.x 冻结参考（**2.x 已结束维护**），**只读**，3.0 稳定后整体删除；不要修改。其 2.x 文档（README / ARCHITECTURE / DEVELOPMENT / CHANGELOG / docs / 模块级 AGENTS.md / 示例与安装器 README）已于 2026-12 全部删除，仓库内不再保留副本；目录内只剩代码、配置与非文档资源（`legacy/resources/nikkisync/pc/` 的上游法律文本除外）。
 - **宿主架构只读**：除架构开发者本人（@Utaoki-henji）外，其他人 / AI 禁止直接修改客户端宿主架构代码（`meow-star-map/src/main`、`src/preload`、`src/renderer` Shell、`src/shared` 的契约 / 插件内核 / 插件 SDK / 主题注册表，以及 `plugins-builtin/core-ui` 内置 UI）。新功能一律按 `docs/PLUGIN-DEVELOPMENT.md` 以插件形式实现（参考 `examples/hello-plugin`）；确需宿主改动（新增插槽、契约、内核能力等）时，先向@Utaoki-henji提 issue 说明动机与方案，由@Utaoki-henji本人进行实现。
 - 分享、备份/同步、共鸣一律按插件实现，不进入宿主核心；所需插件面扩展（hybrid/主进程插件、权限契约）先按上一条提 issue。
 - 插件联网必须走主进程 `net:request`，不得放开渲染层 CSP 或让插件直连外网；域名授权、密钥与卸载清理由宿主负责。
 - 插件读取媒体库必须走宿主 `ctx.library`（声明 `library.read`），不得直接打开 SQLite、读取数据库文件或自行扫描图库目录；插件私有文件读写走 `ctx.files`（声明 `files.read` / `files.write`），写入不得越出宿主分配的插件目录。
 - 菜单树由宿主解析：插件只声明页面 `menu` 元数据（parent/label/order/hidden），不得在 UI 插件里写死整棵侧边栏；旧 `sidebar.entry` 仅作兼容。
 - 工具型插件的 UI 用 `media.actions` + `ui.openOverlay` + `settings.section` 接入，不占菜单、不得注入 DOM 伪造入口；需要嵌进宿主页面时用 `page.widget`（声明插槽并指定 `pageId`）；参数用 `storage` 持久化。
-- hybrid 后台代码只能提供 `activate/deactivate` 入口，不得自行 spawn 常驻进程或直接监听端口；入站监听统一走 `ctx.net.serve()`，job/scheduled/service 三类进程由宿主统一管理。
-- `docs/plans/` 是本机进度文件（已被 `.git/info/exclude` 排除，当前为空），不要纳入 git，如涉及多人接力，请先要求用户与其他贡献者进行沟通交接后再纳入git，并在任务完成后及时提醒用户从git中删除，仅保留历史提交记录作为快照。
+- hybrid / main-process 后台代码只提供 `activate/deactivate` 入口，能力一律经宿主注入的 `ctx`（`handlers` / `events` / `task` / `net.serve()` / `storage` 等）暴露；不得自行 spawn 常驻进程或直接监听端口，job/scheduled/service 三类进程由宿主统一管理。
+- `docs/plans/` 是本机进度文件（已被 `.git/info/exclude` 排除，当前不存在），不要纳入 git，如涉及多人接力，请先要求用户与其他贡献者进行沟通交接后再纳入git，并在任务完成后及时提醒用户从git中删除，仅保留历史提交记录作为快照。
 - 验证、测试等非开发产生的脚本与文件禁止纳入 git。
 - 不提交密钥与本地文件：`.env*`（`.env.example` 除外）、`release/`、`out/`、`*.zip`、SQLite 数据库。
 - 先修根因，不用 `--no-verify`、不绕过门禁；类型/测试/格式坏了就修。
@@ -85,7 +85,7 @@ cd src-tauri && cargo test && cargo fmt --check
 ## 5. 客户端架构约定
 
 - 三进程：main / preload / renderer。所有 IPC 走单一通道 `contract:call` + `src/shared/contracts` 的 zod 契约；不要新增旁路通道。
-- 插件注册制：只有安装进 `userData/plugins/registry.json` 的插件会加载，不做目录扫描；manifest `.strict()`，第三方仅允许 `kind: extension`，`type` 可为 `renderer` 或 `hybrid`。
+- 插件注册制：只有安装进 `userData/plugins/registry.json` 的插件会加载，不做目录扫描；manifest `.strict()`，第三方仅允许 `kind: extension`，`type` 可为 `renderer`、`hybrid` 或 `main-process`（后两者必须提供 `background` 入口）。
 - 插件构建：产物 IIFE、全局名 `MSM_PLUGIN`、入口导出 `activate(ctx)`；React / jsx-runtime 由宿主 `MSM_HOST` 注入，不得打进包；页面/视图 id 不得使用 `core:` 前缀；`gallery.view` / `page.widget` 等贡献需在 manifest `slots` 声明；`activate` 只做轻量注册（20s 健康窗口）。
 - 样式只用语义令牌（`text-ink` / `bg-surface` / `border-line` 等），必须同时兼容日间与夜间主题；日间玻璃保持亮色，深色玻璃只属于夜间主题。硬编码颜色会直接破坏主题。
 - 日志：主进程统一 `LogEntry`（time/level/scope/event/message/data）写入 `{userData}/logs/main.log`（JSON Lines）。埋点只由观察者从白名单日志事件（当前 `app.launch`）抽取，经有界队列后台发送；失败只记日志，不阻塞启动。

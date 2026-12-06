@@ -57,7 +57,7 @@ assets/...          # 可选静态文件
   "repository": "https://github.com/example/plugin",
   "entry": "index.js",
   "slots": ["page"],
-  "signatures": { "author": "<预留>", "marketplace": "<预留>" }
+  "signatures": { "author": "msm1:author:<公钥>:<签名>", "marketplace": "msm1:market:<kid>:<签名>" }
 }
 ```
 
