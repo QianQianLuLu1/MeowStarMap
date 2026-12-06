@@ -32,14 +32,25 @@ const renderStep = (overrides: Partial<InstallerState> = {}): void => {
 }
 
 describe('OptionsStep 旧代安装提示', () => {
-  it('B 代（NSIS 喵星图）命中时说明目录与清理动作', () => {
+  it('B 代（NSIS 喵星图）默认目录命中时说明迁移与清理动作', () => {
     renderStep({
+      installDir: 'C:\\Users\\u\\AppData\\Local\\Programs\\MeowStarMap',
       legacyInstallDir: 'C:\\Users\\u\\AppData\\Local\\Programs\\meow-star-map',
       legacyGeneration: 'nsis'
     })
     expect(screen.getByText(/检测到旧版「喵星图」安装/)).toBeInTheDocument()
     expect(screen.getByText(/meow-star-map/)).toBeInTheDocument()
+    expect(screen.getByText(/迁移到/)).toBeInTheDocument()
     expect(screen.getByText(/清理旧目录与卸载项/)).toBeInTheDocument()
+  })
+
+  it('旧代装在自定义目录时保持原目录覆盖升级', () => {
+    renderStep({
+      installDir: 'D:\\Games\\Miao',
+      legacyInstallDir: 'D:\\Games\\Miao',
+      legacyGeneration: 'nsis'
+    })
+    expect(screen.getByText(/将在原目录覆盖升级/)).toBeInTheDocument()
   })
 
   it('A 代（无限暖暖相册管理工具）命中时点名旧产品名', () => {

@@ -113,6 +113,25 @@ pub fn is_known_install_dir(dir: &Path) -> bool {
     generation_for_dir(dir).is_some()
 }
 
+/// 是否是各代默认目录（`%LOCALAPPDATA%\Programs\<已知代目录名>`）。
+/// 只有默认目录升级时迁到统一目录；用户自定义目录始终保留。
+pub fn is_default_install_path(dir: &Path, local_appdata: &Path) -> bool {
+    let programs = local_appdata.join("Programs");
+    let parent_matches = dir
+        .parent()
+        .is_some_and(|parent| same_path(parent, &programs));
+    parent_matches && is_known_install_dir(dir)
+}
+
+fn same_path(left: &Path, right: &Path) -> bool {
+    let normalize = |path: &Path| {
+        path.to_string_lossy()
+            .trim_end_matches(['\\', '/'])
+            .to_string()
+    };
+    normalize(left).eq_ignore_ascii_case(&normalize(right))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -177,6 +196,37 @@ mod tests {
             r"C:\x\Programs\MeowStarMap"
         )));
         assert!(!is_known_install_dir(Path::new(r"C:\x\Programs\other-app")));
+    }
+
+    #[test]
+    fn default_path_covers_all_generations_in_programs_dir_only() {
+        let local = Path::new(r"C:\Users\u\AppData\Local");
+        assert!(is_default_install_path(
+            Path::new(r"C:\Users\u\AppData\Local\Programs\wxnn-photo-manager"),
+            local
+        ));
+        assert!(is_default_install_path(
+            Path::new(r"C:\Users\u\AppData\Local\Programs\meow-star-map"),
+            local
+        ));
+        // Windows 路径大小写不敏感，统一目录的任意写法都算默认目录
+        assert!(is_default_install_path(
+            Path::new(r"C:\Users\u\AppData\Local\Programs\MEOWSTARMAP"),
+            local
+        ));
+        assert!(is_default_install_path(
+            Path::new(r"C:\Users\u\AppData\Local\Programs\MeowStarMap\"),
+            local
+        ));
+        // 自定义目录 / 同名目录但不在 Programs 下，都不算默认目录
+        assert!(!is_default_install_path(
+            Path::new(r"D:\Games\meow-star-map"),
+            local
+        ));
+        assert!(!is_default_install_path(
+            Path::new(r"C:\Users\u\AppData\Local\Programs\custom-app"),
+            local
+        ));
     }
 
     #[test]
