@@ -110,8 +110,8 @@ function createWindow(): BrowserWindow {
     ...(windowIcon ? { icon: windowIcon } : {}),
     width: 1200,
     height: 800,
-    minWidth: 960,
-    minHeight: 640,
+    minWidth: 1200,
+    minHeight: 800,
     // 顶部完全自绘：去掉系统边框与系统标题栏，窗控走 window:* 契约
     frame: false,
     show: false,
@@ -126,6 +126,13 @@ function createWindow(): BrowserWindow {
   })
 
   win.on('ready-to-show', () => win.show())
+  const notifyResized = (): void => {
+    const [width, height] = win.getContentSize()
+    win.webContents.send(CONTRACT_EVENT, 'window:resized', { width, height })
+  }
+  win.on('resized', notifyResized)
+  // 无边框窗口拖动缩放时 resized 不一定触发；WM_EXITSIZEMOVE 在松开鼠标结束缩放时必发
+  if (process.platform === 'win32') win.hookWindowMessage(0x0232, notifyResized)
   win.on('maximize', () => {
     win.webContents.send(CONTRACT_EVENT, 'window:state', { maximized: true })
   })

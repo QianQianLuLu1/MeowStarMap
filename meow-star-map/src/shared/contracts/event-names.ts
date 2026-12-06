@@ -11,7 +11,8 @@ export const CONTRACT_EVENT_NAMES = [
   'scanner:progress',
   'scanner:complete',
   'media:updated',
-  'window:state'
+  'window:state',
+  'window:resized'
 ] as const
 
 export type ContractEventName = (typeof CONTRACT_EVENT_NAMES)[number]
