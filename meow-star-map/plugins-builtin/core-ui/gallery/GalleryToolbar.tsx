@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useTransition } from 'react'
 import { ALBUM_KEYS, albumLabel } from '@shared/media/album-types'
 import type { CategoryDto } from '@shared/contracts/domains/categories'
 import { useGalleryViews } from '@shared/plugin-ui/contexts'
@@ -65,6 +65,7 @@ export function GalleryToolbar({
   variant = 'default'
 }: GalleryToolbarProps) {
   const { views, activeViewId, setActiveViewId } = useGalleryViews()
+  const [, startViewTransition] = useTransition()
   const sortValue = `${query.sortBy}:${query.sortOrder}`
   const fieldClass = variant === 'floating' ? floatingSelectClass : selectClass
 
@@ -203,7 +204,7 @@ export function GalleryToolbar({
                 <button
                   key={view.id}
                   type="button"
-                  onClick={() => setActiveViewId(view.id)}
+                  onClick={() => startViewTransition(() => setActiveViewId(view.id))}
                   className={`h-7 rounded-full px-3 text-xs transition-all ${
                     view.id === activeViewId
                       ? 'bg-[var(--bg-tertiary)] text-ink shadow-xs'
@@ -257,6 +258,7 @@ export function GalleryViewCapsule({
   onDensityChange
 }: GalleryViewControlsProps) {
   const { views, activeViewId, setActiveViewId } = useGalleryViews()
+  const [, startViewTransition] = useTransition()
   const [scanOpen, setScanOpen] = useState(false)
 
   return (
@@ -283,7 +285,7 @@ export function GalleryViewCapsule({
             <button
               key={view.id}
               type="button"
-              onClick={() => setActiveViewId(view.id)}
+              onClick={() => startViewTransition(() => setActiveViewId(view.id))}
               className={`h-9 rounded-full px-3.5 text-xs transition-colors ${
                 view.id === activeViewId
                   ? 'bg-[var(--hover-bg-strong)] text-ink'

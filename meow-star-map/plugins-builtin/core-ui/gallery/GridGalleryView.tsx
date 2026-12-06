@@ -23,7 +23,7 @@ export function GridGalleryView({
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div>
       <VirtualGrid
         items={files}
         onNearEnd={onLoadMore}
