@@ -141,7 +141,7 @@ npm run build:payload # 只生成安装器载荷
 
 ### 渲染层界面与主题
 
-- 窗口为**无边框自绘**：`BrowserWindow({ frame:false })`，标题栏与最小化/最大化/关闭全部自绘，窗控统一走 `window:*` 契约（`window:get-state/minimize/toggle-maximize/close`），最大化状态经 `window:state` 事件回推，手动缩放结束经 `window:resized` 事件回推内容宽高（渲染层据此恢复瀑布流落位）。
+- 窗口为**无边框自绘**：`BrowserWindow({ frame:false })`，标题栏与最小化/最大化/关闭全部自绘，窗控统一走 `window:*` 契约（`window:get-state/minimize/toggle-maximize/close/set-fullscreen`）。`window:set-fullscreen` 由主进程调用 `setFullScreen`，用于详情页幻灯片；全屏下 ESC 由主进程 `before-input-event` 拦截并退出，`window:fullscreen` 事件回推状态。最大化状态经 `window:state` 回推，手动缩放结束经 `window:resized` 回推内容宽高（渲染层据此恢复瀑布流落位）。
 - 壳层（`src/renderer/src/App.tsx`）：主区域铺满整个窗口，顶栏（48px）、悬浮玻璃侧边栏（三级：展开 224px ↔ 紧凑 50px ↔ 首页悬浮球 56px）与 32px 状态栏都是**覆盖层**，不挤占页面布局；页面可用 `PageContribution.edgeToEdge` 声明自行铺满（图库页即如此），否则壳层注入 `--shell-inset-left` 与顶栏内边距，并把页面内容包进一张与图库面板同款的玻璃卡片（`--panel-bg` / `--panel-border`、圆角 + `backdrop-blur`），保证各页底色一致。侧栏默认：首页悬浮球、其他页面二级紧凑胶囊；点击展开三级，进入首页时重置为球，从首页带三级离开则保持三级；首页三级点击侧栏外部收起；宽/高/圆角 250ms 变形、内容 180ms 淡入，`--shell-inset-left` 用 `@property` 同步过渡。页面来自插件插槽；菜单树由宿主解析页面 `menu` 元数据（分组/顺序/图标）后交给 Shell，UI 插件不再写死整棵树，旧 `sidebar.entry` 仅作兼容合并。
 - **首页 / 画廊：同一滚动面，两段菜单**：`core:home`（首页）与 `core:gallery`（画廊）注册的是**同一个组件**（`GalleryPage`，均 `edgeToEdge`），React 按元素类型复用实例，切换 pageId 不重建、滚动位置不丢，所以观感上始终是一个页面：上面是整屏轮播（最多 8 条；向左推进切换 + Ken Burns，视频/Live 静音自动循环，底部渐变固定在窗口），下面是工具栏 + 瀑布流，面板与首屏之间留了等于标题栏高度的安全区（`mt-14`），停在画廊边界时工具栏不会被标题栏盖住；滚动中可以出现「一半首页一半画廊」的中间态。侧边栏两条菜单点按只是 `openPage` + 平滑滚动到对应段落（首页 0 / 画廊 = 首屏高度），滚动动画期间用 `programmaticRef` 屏蔽反写；高亮只在**首屏完全滑出窗口**（`scrollTop >= heroHeight`）后才切到「画廊」，往回滚只要露出一像素首屏就回到「首页」。选中态是一条在菜单项之间滑动的共享指示器（`.msm-nav-indicator`，此前原地淡入淡出被判「太硬」）：按激活项实测矩形定位，`transform/width/height` 过渡 240ms、强调减速曲线 `cubic-bezier(0.2,0,0,1)`，对应鸿蒙动效规范「局部切换约 200ms、连续减速、共享元素」。首次下滑（`scrollTop > 8`）展开菜单/顶栏，本会话常驻。菜单隐藏时没有标题栏，因此顶部另铺一条与标题栏等高的 `app-drag` 拖拽带（48px），窗口仍可拖动、双击最大化；悬浮关闭键与标题栏关闭键同尺寸同位置（46×48、纯图标），展开瞬间不跳动。窗口控件与关闭键的悬停态用语义色半透明底（浅底黑 ≤12%、深底白 18%），不使用 Windows 红。
 - **滚动指示条**：原生滚动条全局隐藏，Shell 的 `ScrollIndicator` 绘制 8px 悬浮圆头条——任意容器滚动时出现、静止 2 秒淡出，**支持按住拖动**（pointer capture，拖动期间常显，覆盖式不占布局）。图库视图是插件贡献：`gallery.view` 插槽注册 `{ id, label, component, order? }`，宿主通过 React 上下文注入 `files` 与打开/收藏/加载更多回调；数据获取（分页、刷新、收藏乐观更新）留在 Shell，视图只负责呈现。内置四个视图均由 `core-ui` 注册：瀑布流 `waterfall`（默认，按原始宽高比、2–5 列响应式，支持小/中/大三档密度）、网格 `grid`、列表 `list`、时间线 `timeline`（按自然日分组）。
@@ -156,7 +156,9 @@ npm run build:payload # 只生成安装器载荷
 - 主题注册表与控制器在 `src/shared/theme`（`registry.ts` / `theme-controller.ts`）：`initTheme` 在渲染前应用 `data-theme`，切换写入 localStorage（`msm.ui.theme`）。主题插件通过 `ctx.registerTheme` 注册，注册后自动出现在「外观」的切换列表里；**用户从未显式选过主题时，启动后默认继承插件注册的第一套主题**（`adoptPluginTheme`，卸载插件后回落内置日间）。UI 插件必须同时适配日间与夜间（见 `docs/PLUGIN-DEVELOPMENT.md` 的主题适配约定）。
 - 内置页面（`meow-star-map.core-ui` 插件贡献；设置入口位于标题栏右上角最小化左侧，进入后顶部标签切换二级设置页，侧边栏不再显示设置分组）：图库（首屏轮播 + 来源/相册/分类/收藏/账号/套装/最低评分/排序筛选 + 详情浮层）、分类管理（树形父子）、游戏档案（一级入口）、同步（一级入口：按提供方分卡展示协议、监听地址/端口、证书指纹与重新授权；插件经 `page.widget` 在卡内嵌入配对/设备面板）、回收站、通用设置/导入/操作历史/诊断、外观与插件管理/关于。
 - 图库视图：瀑布流 `waterfall`（默认）、网格 `grid`、列表 `list`、时间线 `timeline`（按自然日分组）；插件仍可注册更多 `gallery.view`。
-- 详情浮层：全窗口大图（横图按宽、竖图按高占满，不拉伸；同图 85px 模糊背景 + 主题径向渐变），右上角沉浸光感操作排（插件媒体动作、旋转 90°、定位、导出、详情、关闭），左右箭头切图。详情默认收起为右侧 350px 浮动卡片，点「详情」展开时图片区让出 374px 重新居中；卡片内为评分、收藏/回收站、分类、标签（+ 添加胶囊）、备注、两列元数据、EXIF 与路径。点文件名原位重命名（溢出走马灯，末尾铅笔入口），空格开关幻灯片。
+- 详情浮层：全窗口大图（横图按宽、竖图按高占满，不拉伸；同图 85px 模糊背景 + 主题径向渐变），右上角沉浸光感操作排（插件媒体动作、旋转 90°、定位、导出、详情、关闭），左右箭头切图；点击空白不关闭，只有 × 或 ESC 关闭。详情默认收起为右侧 350px 浮动卡片，点「详情」展开时图片区让出 374px 重新居中；卡片内为评分、收藏/回收站、分类、标签（+ 添加胶囊）、备注、两列元数据、EXIF 与路径。点文件名原位重命名（溢出走马灯，末尾铅笔入口）。顶部 48px 空白条是窗口拖拽区，按钮容器显式 `no-drag`，后续加按钮不影响剩余空白拖拽。
+- 幻灯片：点击顶部「幻灯片」进入独立 `z-90` 无 UI 层（只显示图片、隐藏光标），每 3 秒切下一张；通过 `window:set-fullscreen` 进入原生全屏，ESC 由主进程退出全屏并广播结束播放，空格同样可停止；React StrictMode 下 effect 清理不会退出全屏，避免开发环境闪退。
+- 默认 UI 控件：`plugins-builtin/core-ui/components/ui.tsx` 统一提供 `Button`（primary/tonal/ghost/outline/danger，xs–lg，square/dashed/selected）、`TextInput`、`TextArea`（无拖拽把手）、`Checkbox`、`SelectField`；分类、回收站、同步、设置、导入、插件管理、关于、游戏档案、诊断、操作历史等页面均已迁移，新增页面不要再手写同类控件。
 
 ### 删除与回收站
 
