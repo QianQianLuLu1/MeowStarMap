@@ -33,20 +33,25 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconClose,
+  IconFolder,
   IconGallery,
   IconHome,
+  IconImport,
   IconInfo,
   IconList,
   IconMaximize,
   IconMinimize,
   IconMoon,
   IconPalette,
+  IconPulse,
+  IconRefresh,
   IconSun,
   IconRestore,
   IconSettings,
   IconStar,
   IconTag,
-  IconTrash
+  IconTrash,
+  IconUndo
 } from '@shared/plugin-ui/icons'
 import type { PluginInfo } from '@shared/contracts/domains/plugins'
 import { registerTheme, type ThemeDefinition } from '@shared/theme/registry'
@@ -228,6 +233,12 @@ function entryIcon(pageId: string): ReactNode {
   if (pageId === 'core:gallery') return <IconGallery size={20} />
   if (pageId === 'core:categories') return <IconTag size={20} />
   if (pageId === 'core:trash') return <IconTrash size={20} />
+  if (pageId === 'core:settings.profiles') return <IconFolder size={20} />
+  if (pageId === 'core:sync') return <IconRefresh size={20} />
+  if (pageId === 'core:settings.general') return <IconSettings size={20} />
+  if (pageId === 'core:settings.import') return <IconImport size={20} />
+  if (pageId === 'core:settings.history') return <IconUndo size={20} />
+  if (pageId === 'core:settings.diagnostics') return <IconPulse size={20} />
   if (pageId === 'core:about') return <IconInfo size={20} />
   if (pageId === 'core:settings.plugins') return <IconList size={20} />
   if (pageId === 'core:settings.appearance') return <IconPalette size={20} />
