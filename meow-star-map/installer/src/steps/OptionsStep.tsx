@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { pickInstallDir } from '../api'
 import type { InstallOptions, InstallerState } from '../types'
 
 interface OptionsStepProps {
@@ -22,6 +23,7 @@ const OptionsStep = ({
     ? options.installDir
     : (state?.defaultInstallDir ?? '')
   const [installDir, setInstallDir] = useState(initialDir)
+  const [picking, setPicking] = useState(false)
   const [createDesktopShortcut, setCreateDesktopShortcut] = useState(options.createDesktopShortcut)
   const [importCertificate, setImportCertificate] = useState(options.importCertificate)
 
@@ -37,6 +39,18 @@ const OptionsStep = ({
       setInstallDir(fallback)
     }
   }, [options.installDir, state?.defaultInstallDir, installDir])
+
+  const handlePick = (): void => {
+    void (async () => {
+      setPicking(true)
+      try {
+        const picked = await pickInstallDir(installDir)
+        if (picked) setInstallDir(picked)
+      } finally {
+        setPicking(false)
+      }
+    })()
+  }
 
   const disabled = installDir.trim() === ''
   const legacyHint =

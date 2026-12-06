@@ -44,3 +44,14 @@ export function closeInstaller(): Promise<void> {
 export function launchApp(): Promise<void> {
   return invoke<void>('launch_app')
 }
+
+/** 打开系统目录选择器，返回选中的安装目录（取消时为 null）。 */
+export async function pickInstallDir(current: string): Promise<string | null> {
+  const { open } = await import('@tauri-apps/plugin-dialog')
+  const selected = await open({
+    directory: true,
+    multiple: false,
+    defaultPath: current.trim() === '' ? undefined : current
+  })
+  return typeof selected === 'string' ? selected : null
+}

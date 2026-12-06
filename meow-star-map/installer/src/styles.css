@@ -194,6 +194,24 @@ h2 {
   margin-bottom: 6px;
 }
 
+.path-row {
+  display: flex;
+  gap: 8px;
+}
+
+.path-row input[type='text'] {
+  flex: 1;
+  min-width: 0;
+}
+
+.path-row button {
+  flex: none;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+}
+
 .field input[type='text'] {
   width: 100%;
   padding: 10px 12px;
