@@ -104,8 +104,8 @@ export function useLiquidGlass(
         <filter id={filterId} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
           <feImage
             href={map.href}
-            width={map.width}
-            height={map.height}
+            width="100%"
+            height="100%"
             preserveAspectRatio="none"
             result="normalMap"
           />

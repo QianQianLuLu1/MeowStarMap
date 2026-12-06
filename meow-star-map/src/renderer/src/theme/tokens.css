@@ -1,3 +1,10 @@
+/* 壳层左内距可过渡：侧栏层级切换时内容跟着滑 */
+@property --shell-inset-left {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
 /* ============================================
    设计令牌（默认：简约浅色）
    与旧版 CSS 变量口径一致；主题通过 html[data-theme=*] 覆写。
@@ -241,6 +248,19 @@ html[data-hero-tone-muted='true']:not([data-glass='opaque']) .msm-sidebar {
   backdrop-filter: blur(5px) saturate(175%);
 }
 
+/* 侧栏层级切换时内容淡入，配合容器宽高过渡 */
+@keyframes msm-sidebar-content-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.msm-sidebar-content {
+  animation: msm-sidebar-content-in 180ms ease-out;
+}
+
 /* 侧边栏选中指示器：菜单项之间滑动的一块共享底色，
    按鸿蒙动效规范取局部切换 240ms + 强调减速曲线（不原地淡入淡出） */
 .msm-nav-indicator {
@@ -418,9 +438,9 @@ html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
   box-shadow: var(--shadow-lg);
 }
 
-/* 悬浮胶囊：鸿蒙 7 图库的深色玻璃——透明底靠背景模糊成型，
-   内圈 1px 亮边 + 底部内阴影模拟玻璃厚度，文字固定白色 */
-.msm-floating-glass {
+/* 沉浸光感玻璃面：深色透明底 + 独立法线折射 + 内沿杯沿。
+   模糊/折射/饱和度/亮度由 ImmersiveGlass 通过 CSS 变量注入 */
+.msm-immersive-glass {
   --text-primary: #ffffff;
   --text-secondary: rgba(255, 255, 255, 0.9);
   --text-tertiary: rgba(255, 255, 255, 0.64);
@@ -428,44 +448,35 @@ html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
   --hover-bg-strong: rgba(255, 255, 255, 0.2);
   --bg-tertiary: rgba(255, 255, 255, 0.18);
   --border-subtle: rgba(255, 255, 255, 0.2);
+  --divider: rgba(255, 255, 255, 0.12);
+  --nav-active-bg: rgba(255, 255, 255, 0.18);
   --accent-soft: rgba(255, 255, 255, 0.2);
   --accent-deep: #ffffff;
   background: rgba(10, 8, 16, 0.08);
   border-color: transparent;
-  position: relative;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.3),
     inset 0 -1px 1px rgba(255, 255, 255, 0.45),
     inset 0 -14px 24px rgba(0, 0, 0, 0.26),
     0 16px 36px rgba(0, 0, 0, 0.38);
 }
-html[data-glass='full'] .msm-floating-glass {
-  backdrop-filter: blur(6px) url(#msm-glass-floating) saturate(160%) brightness(0.96);
-  -webkit-backdrop-filter: blur(6px) url(#msm-glass-floating) saturate(160%) brightness(0.96);
+html[data-glass='full'] .msm-immersive-glass {
+  backdrop-filter: blur(var(--msm-glass-blur, 6px)) var(--msm-glass-filter)
+    saturate(var(--msm-glass-saturate, 160%)) brightness(var(--msm-glass-brightness, 0.96));
+  -webkit-backdrop-filter: blur(var(--msm-glass-blur, 6px)) var(--msm-glass-filter)
+    saturate(var(--msm-glass-saturate, 160%)) brightness(var(--msm-glass-brightness, 0.96));
 }
-html[data-glass='blur'] .msm-floating-glass {
-  backdrop-filter: blur(8px) saturate(160%) brightness(0.96);
-  -webkit-backdrop-filter: blur(8px) saturate(160%) brightness(0.96);
+html[data-glass='blur'] .msm-immersive-glass {
+  backdrop-filter: blur(calc(var(--msm-glass-blur, 6px) + 2px))
+    saturate(var(--msm-glass-saturate, 160%)) brightness(var(--msm-glass-brightness, 0.96));
+  -webkit-backdrop-filter: blur(calc(var(--msm-glass-blur, 6px) + 2px))
+    saturate(var(--msm-glass-saturate, 160%)) brightness(var(--msm-glass-brightness, 0.96));
 }
-html[data-glass='opaque'] .msm-floating-glass {
+html[data-glass='opaque'] .msm-immersive-glass {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   background: #171320;
   border-color: var(--border-subtle);
-}
-/* 视图胶囊使用自己的法线贴图，避免和筛选球共用一张被拉伸 */
-html[data-glass='full'] .msm-floating-glass-views {
-  backdrop-filter: blur(6px) url(#msm-glass-floating-views) saturate(160%) brightness(0.96);
-  -webkit-backdrop-filter: blur(6px) url(#msm-glass-floating-views) saturate(160%)
-    brightness(0.96);
-}
-html[data-glass='blur'] .msm-floating-glass-views {
-  backdrop-filter: blur(8px) saturate(160%) brightness(0.96);
-  -webkit-backdrop-filter: blur(8px) saturate(160%) brightness(0.96);
-}
-html[data-glass='opaque'] .msm-floating-glass-views {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 
 /* HarmonyOS 风格下拉菜单：大圆角、玻璃面、轻缩放淡入、选中态用强调色 */

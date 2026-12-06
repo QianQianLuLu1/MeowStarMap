@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useGalleryViews, useShellChrome, useShellStatus } from '@shared/plugin-ui/contexts'
 import type { GalleryDensity } from '@shared/plugin-sdk'
-import { useLiquidGlass } from '@shared/plugin-ui/liquid-glass'
+import { ImmersiveGlass } from '@shared/plugin-ui/immersive-glass'
 import { IconList, IconScan } from '@shared/plugin-ui/icons'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
 import { DetailOverlay } from './gallery/DetailOverlay'
@@ -66,14 +66,6 @@ export function GalleryPage() {
   const filtersContentRef = useRef<HTMLDivElement | null>(null)
   const viewsContentRef = useRef<HTMLDivElement | null>(null)
   const [dockWidths, setDockWidths] = useState({ filters: 0, views: 0 })
-  const { glassRef, glassFilter } = useLiquidGlass('msm-glass-floating', 24, 50, 50, true)
-  const { glassRef: viewsGlassRef, glassFilter: viewsGlassFilter } = useLiquidGlass(
-    'msm-glass-floating-views',
-    24,
-    50,
-    50,
-    true
-  )
   const heroRef = useRef<HTMLDivElement | null>(null)
   const programmaticRef = useRef<number | null>(null)
   /** 页面切换由滚动触发时置位：此时不能再补一次程序化滚动，否则会和用户滚动打架 */
@@ -294,8 +286,6 @@ export function GalleryPage() {
 
   return (
     <section className="relative h-full">
-      {glassFilter}
-      {viewsGlassFilter}
       <div ref={scrollRef} data-gallery-scroll className="h-full overflow-y-auto">
         <div ref={heroRef} className="h-full">
           <HeroCarousel files={media.files} scrollRef={scrollRef} />
@@ -342,12 +332,11 @@ export function GalleryPage() {
             maxWidth: 'calc(100vw - var(--shell-inset-left, 0px) - 36px)'
           }}
         >
-          <div
+          <ImmersiveGlass
             ref={(node) => {
               floatingBarRef.current = node
-              glassRef(node)
             }}
-            className="msm-surface-glass msm-floating-glass relative h-12 shrink-0 overflow-hidden rounded-full"
+            className="relative h-12 shrink-0 overflow-hidden rounded-full"
             style={{
               maxWidth: dockMode === 'filters' ? dockWidths.filters || 800 : 48,
               transition: 'max-width 320ms cubic-bezier(0.2,0,0,1)'
@@ -371,10 +360,9 @@ export function GalleryPage() {
             >
               <IconList size={17} />
             </button>
-          </div>
-          <div
-            ref={viewsGlassRef}
-            className="msm-surface-glass msm-floating-glass msm-floating-glass-views relative h-12 shrink-0 overflow-hidden rounded-full"
+          </ImmersiveGlass>
+          <ImmersiveGlass
+            className="relative h-12 shrink-0 overflow-hidden rounded-full"
             style={{
               maxWidth: dockMode === 'views' ? dockWidths.views || 520 : 48,
               transition: 'max-width 320ms cubic-bezier(0.2,0,0,1)'
@@ -403,7 +391,7 @@ export function GalleryPage() {
             >
               <IconScan size={17} />
             </button>
-          </div>
+          </ImmersiveGlass>
         </div>
       )}
       {detailFile && (
