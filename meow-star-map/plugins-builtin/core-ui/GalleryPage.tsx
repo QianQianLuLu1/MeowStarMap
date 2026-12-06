@@ -13,6 +13,7 @@ import {
 } from './gallery/use-gallery-media'
 import { useMediaActions } from './gallery/use-media-actions'
 import { useGalleryFacets } from './gallery/use-gallery-facets'
+import { useWheelScroll } from './gallery/use-wheel-scroll'
 import { useProfiles } from './use-profiles'
 import { useScanner } from './gallery/use-scanner'
 import { Select } from './components/Select'
@@ -58,6 +59,7 @@ export function GalleryPage() {
   const { views, activeViewId } = useGalleryViews()
   const { revealChrome, openPage, activePageId } = useShellChrome()
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  useWheelScroll(scrollRef)
   const heroRef = useRef<HTMLDivElement | null>(null)
   const programmaticRef = useRef<number | null>(null)
   /** 页面切换由滚动触发时置位：此时不能再补一次程序化滚动，否则会和用户滚动打架 */
