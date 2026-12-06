@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { UpdateCheckResult, UpdateSourceDto } from '@shared/contracts/domains/update'
 import { invoke } from '@shared/plugin-sdk'
+import { Select } from './components/Select'
 
 const UPSTREAM_URL = 'https://github.com/QianQianLuLu1/MeowStarMap'
 const ISSUES_URL = `${UPSTREAM_URL}/issues`
@@ -187,7 +188,7 @@ export function AboutPage() {
                 检查更新与安装包校验由应用完成。
               </p>
               <div className="mt-2 flex items-center gap-2">
-                <select
+                <Select
                   aria-label="更新源"
                   value={currentId}
                   disabled={saving || sources.length === 0}
@@ -200,7 +201,7 @@ export function AboutPage() {
                       {source.origin === 'plugin' ? '（插件）' : ''}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <button
                   type="button"
                   disabled={checking || installing || !info}

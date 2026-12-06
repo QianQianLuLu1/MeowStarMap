@@ -121,7 +121,7 @@ export const plugin: RendererPlugin = {
       id: 'core:about',
       title: '关于',
       component: AboutPage,
-      menu: { order: 100 }
+      menu: { parent: 'settings', order: 70 }
     })
   }
 }

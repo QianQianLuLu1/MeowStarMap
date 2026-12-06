@@ -1,13 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { GalleryDensity, GalleryViewProps } from '@shared/plugin-sdk'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
-import { thumbnailUrl } from '@shared/media/media-url'
+import { photoUrl, thumbnailUrl } from '@shared/media/media-url'
 import {
   IconCheck,
   IconImagePlaceholder,
   IconScan,
   IconStar
 } from '@shared/plugin-ui/icons'
+
+const TRANSITION_MS = 480
+const REFLOW_DELAY_MS = 50
+const CARD_STAGGER_MS = 10
+const TRANSITION =
+  'transition-[transform,width,height] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
 
 function boundedRatio(width: number, height: number): number {
   return Math.min(1.7, Math.max(0.6, width / height))
@@ -17,8 +23,33 @@ function fileRatio(file: MediaFileDto): number | null {
   return file.width && file.height ? boundedRatio(file.width, file.height) : null
 }
 
+interface PlacedItem {
+  file: MediaFileDto
+  index: number
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+const VIEW_OVERSCAN = 600
+
+function layoutConfig(density: GalleryDensity, width: number): { columns: number; gap: number } {
+  if (density === 'sm') {
+    const columns = width >= 1536 ? 6 : width >= 1280 ? 5 : width >= 768 ? 4 : 3
+    return { columns, gap: 8 }
+  }
+  if (density === 'lg') {
+    const columns = width >= 1536 ? 4 : width >= 1280 ? 3 : 2
+    return { columns, gap: 12 }
+  }
+  const columns = width >= 1536 ? 5 : width >= 1280 ? 4 : width >= 768 ? 3 : 2
+  return { columns, gap: 12 }
+}
+
 function MasonryCard({
   file,
+  onRatio,
   selectable,
   selected,
   onOpen,
@@ -26,6 +57,7 @@ function MasonryCard({
   onToggleSelect
 }: {
   file: MediaFileDto
+  onRatio(ratio: number): void
   selectable: boolean
   selected: boolean
   onOpen(): void
@@ -33,23 +65,45 @@ function MasonryCard({
   onToggleSelect(): void
 }) {
   const [failed, setFailed] = useState(false)
-  // 元数据缺失时先用占位比例，图片加载后换成真实比例，避免整页看起来像等高网格
-  const [ratio, setRatio] = useState<number>(() => fileRatio(file) ?? 1)
+  const [loaded, setLoaded] = useState(false)
+
+  const reportSize = (width: number, height: number): void => {
+    if (fileRatio(file) === null && width > 0 && height > 0) {
+      onRatio(boundedRatio(width, height))
+    }
+  }
 
   return (
     <button
       type="button"
       onClick={selectable ? onToggleSelect : onOpen}
       title={file.fileName}
-      className={`group relative mb-3 block w-full break-inside-avoid overflow-hidden rounded-2xl bg-surface-strong text-left shadow-xs ring-1 ring-black/[0.04] transition-shadow duration-normal hover:shadow-lg ${
+      className={`group relative block h-full w-full overflow-hidden rounded-2xl bg-surface-strong text-left shadow-xs ring-1 ring-black/[0.04] transition-shadow duration-normal hover:shadow-lg ${
         selected ? 'ring-2 ring-accent' : ''
       }`}
-      style={{ aspectRatio: ratio }}
     >
       {failed ? (
         <span className="flex h-full w-full items-center justify-center text-ink-3">
           <IconImagePlaceholder size={36} />
         </span>
+      ) : file.fileType === 'video' ? (
+        <video
+          src={photoUrl(file.filePath)}
+          muted
+          playsInline
+          preload="metadata"
+          aria-label={file.fileName}
+          onLoadedMetadata={(event) => {
+            const video = event.currentTarget
+            reportSize(video.videoWidth, video.videoHeight)
+            setLoaded(true)
+            video.currentTime = 0.1
+          }}
+          onError={() => setFailed(true)}
+          className={`h-full w-full bg-black object-cover transition-opacity duration-300 ${
+            loaded ? 'opacity-100' : 'opacity-0'
+          }`}
+        />
       ) : (
         <img
           src={thumbnailUrl(file.filePath, 'high')}
@@ -58,14 +112,14 @@ function MasonryCard({
           decoding="async"
           draggable={false}
           onLoad={(event) => {
-            if (fileRatio(file) !== null) return
-            const { naturalWidth, naturalHeight } = event.currentTarget
-            if (naturalWidth > 0 && naturalHeight > 0) {
-              setRatio(boundedRatio(naturalWidth, naturalHeight))
-            }
+            const image = event.currentTarget
+            reportSize(image.naturalWidth, image.naturalHeight)
+            setLoaded(true)
           }}
           onError={() => setFailed(true)}
-          className="h-full w-full object-cover transition-transform duration-slow ease-out group-hover:scale-[1.03]"
+          className={`h-full w-full object-cover transition-[opacity,transform] duration-300 ease-out group-hover:scale-[1.03] ${
+            loaded ? 'opacity-100 scale-100' : 'opacity-0 scale-[1.02]'
+          }`}
         />
       )}
 
@@ -115,13 +169,7 @@ function MasonryCard({
   )
 }
 
-function columnsClass(density: GalleryDensity): string {
-  if (density === 'sm') return 'columns-3 gap-2 md:columns-4 xl:columns-5 2xl:columns-6'
-  if (density === 'lg') return 'columns-2 gap-3 xl:columns-3 2xl:columns-4'
-  return 'columns-2 gap-3 md:columns-3 xl:columns-4 2xl:columns-5'
-}
-
-/** 现代沉浸瀑布流：按原始宽高比排布，列数随窗口与密度设置响应式变化 */
+/** 沉浸瀑布流：真瀑布流绝对布局，加载补比例与响应式重排都走过渡，避免位置瞬跳 */
 export function MasonryGalleryView({
   files,
   onOpen,
@@ -131,7 +179,129 @@ export function MasonryGalleryView({
   density = 'md',
   selection
 }: GalleryViewProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
+  const pendingRatios = useRef(new Map<number, number>())
+  const rafRef = useRef<number | null>(null)
+  const [layoutWidth, setLayoutWidth] = useState(0)
+  const [layoutDensity, setLayoutDensity] = useState<GalleryDensity>(density)
+  const [ratios, setRatios] = useState<Record<number, number>>({})
+  const [animate, setAnimate] = useState(false)
+  const [staggering, setStaggering] = useState(false)
+  const [visible, setVisible] = useState<PlacedItem[]>([])
+  const [renderedIds, setRenderedIds] = useState<number[]>([])
+  const renderedIdsRef = useRef<number[]>([])
+  const queueRef = useRef<{ adds: number[]; removes: number[] }>({ adds: [], removes: [] })
+  const queueFrame = useRef<number | null>(null)
+  const scrollerRef = useRef<HTMLElement | null>(null)
+  const layoutRef = useRef<{ columns: PlacedItem[][]; byId: Map<number, PlacedItem>; height: number }>({
+    columns: [],
+    byId: new Map(),
+    height: 0
+  })
+  const visibleFrame = useRef<number | null>(null)
+  const measuredWidth = useRef(0)
+  const reflowTimer = useRef<number | null>(null)
+  const staggerTimer = useRef<number | null>(null)
+
+  const scheduleReflow = useCallback((width: number, nextDensity: GalleryDensity): void => {
+    // 窗体操作先完成，50ms 后再开始卡片重排动画
+    if (reflowTimer.current !== null) window.clearTimeout(reflowTimer.current)
+    reflowTimer.current = window.setTimeout(() => {
+      reflowTimer.current = null
+      setLayoutWidth(width)
+      setLayoutDensity(nextDensity)
+      setStaggering(true)
+    }, REFLOW_DELAY_MS)
+  }, [])
+
+  useLayoutEffect(() => {
+    const width = containerRef.current?.clientWidth ?? 0
+    measuredWidth.current = width
+    setLayoutWidth(width)
+  }, [])
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setAnimate(true))
+    return () => cancelAnimationFrame(frame)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (reflowTimer.current !== null) window.clearTimeout(reflowTimer.current)
+      if (staggerTimer.current !== null) window.clearTimeout(staggerTimer.current)
+    }
+  }, [])
+
+  // 整批一起重排：可见卡片按 10ms 顺序启动，不再分组等待
+  useEffect(() => {
+    if (!staggering) return
+    if (staggerTimer.current !== null) window.clearTimeout(staggerTimer.current)
+    staggerTimer.current = window.setTimeout(
+      () => {
+        staggerTimer.current = null
+        setStaggering(false)
+      },
+      Math.max(0, visible.length - 1) * CARD_STAGGER_MS + TRANSITION_MS + 120
+    )
+    return () => {
+      if (staggerTimer.current !== null) {
+        window.clearTimeout(staggerTimer.current)
+        staggerTimer.current = null
+      }
+    }
+  }, [staggering, visible.length])
+
+  useEffect(() => {
+    if (layoutDensity === density) return
+    scheduleReflow(measuredWidth.current || layoutWidth, density)
+  }, [density, layoutDensity, layoutWidth, scheduleReflow])
+
+  useEffect(() => {
+    const element = containerRef.current
+    if (!element) return
+    const observer = new ResizeObserver((entries) => {
+      const next = entries[0]?.contentRect.width ?? 0
+      if (Math.abs(measuredWidth.current - next) <= 0.5) return
+      measuredWidth.current = next
+      // 窗体先完成布局，卡片延迟 100ms 后再依次归位
+      if (layoutWidth === 0) {
+        setLayoutWidth(next)
+        return
+      }
+      scheduleReflow(next, layoutDensity)
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [layoutWidth, layoutDensity, scheduleReflow])
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+    }
+  }, [])
+
+  const onRatio = useCallback((id: number, ratio: number): void => {
+    pendingRatios.current.set(id, ratio)
+    if (rafRef.current !== null) return
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null
+      const pending = new Map(pendingRatios.current)
+      pendingRatios.current.clear()
+      if (pending.size === 0) return
+      setRatios((prev) => {
+        let changed = false
+        const next = { ...prev }
+        for (const [key, value] of pending) {
+          if (next[key] !== value) {
+            next[key] = value
+            changed = true
+          }
+        }
+        return changed ? next : prev
+      })
+    })
+  }, [])
 
   useEffect(() => {
     const sentinel = sentinelRef.current
@@ -144,39 +314,210 @@ export function MasonryGalleryView({
     )
     observer.observe(sentinel)
     return () => observer.disconnect()
-  }, [onLoadMore])
+  }, [onLoadMore, files.length === 0])
 
-  if (files.length === 0) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 text-ink-3">
-        <IconScan size={40} />
-        <p className="text-sm">图库为空</p>
-        <p className="text-xs">点击上方「扫描」从游戏目录导入照片与视频</p>
-      </div>
-    )
-  }
+  const layout = useMemo(() => {
+    const { columns, gap } = layoutConfig(layoutDensity, layoutWidth)
+    const cardWidth = layoutWidth > 0 ? (layoutWidth - gap * (columns - 1)) / columns : 0
+    const columnHeights = new Array<number>(columns).fill(0)
+    const placed: PlacedItem[][] = Array.from({ length: columns }, () => [])
+    const byId = new Map<number, PlacedItem>()
+    files.forEach((file, index) => {
+      const ratio =
+        fileRatio(file) ?? ratios[file.id] ?? (file.fileType === 'video' ? 16 / 9 : 1)
+      const cardHeight = cardWidth / ratio
+      let column = 0
+      for (let i = 1; i < columns; i += 1) {
+        if ((columnHeights[i] ?? 0) < (columnHeights[column] ?? 0)) column = i
+      }
+      const top = columnHeights[column] ?? 0
+      const item: PlacedItem = {
+        file,
+        index,
+        left: column * (cardWidth + gap),
+        top,
+        width: cardWidth,
+        height: cardHeight
+      }
+      placed[column]?.push(item)
+      byId.set(file.id, item)
+      columnHeights[column] = top + cardHeight + gap
+    })
+    return {
+      columns: placed,
+      byId,
+      height: Math.max(0, Math.max(...columnHeights) - gap)
+    }
+  }, [files, ratios, layoutDensity, layoutWidth])
+
+  layoutRef.current = layout
+
+  const updateVisible = useCallback((): void => {
+    const container = containerRef.current
+    const scroller = scrollerRef.current
+    if (!container || !scroller) return
+    const containerRect = container.getBoundingClientRect()
+    const scrollerRect = scroller.getBoundingClientRect()
+    const top = Math.max(0, scrollerRect.top - containerRect.top) - VIEW_OVERSCAN
+    const bottom =
+      Math.min(containerRect.height, scrollerRect.bottom - containerRect.top) + VIEW_OVERSCAN
+    const next: PlacedItem[] = []
+    for (const column of layoutRef.current.columns) {
+      let lo = 0
+      let hi = column.length
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1
+        const item = column[mid]
+        if (!item) break
+        if (item.top + item.height < top) lo = mid + 1
+        else hi = mid
+      }
+      for (let i = lo; i < column.length; i += 1) {
+        const item = column[i]
+        if (!item || item.top > bottom) break
+        next.push(item)
+      }
+    }
+    next.sort((a, b) => a.index - b.index)
+    setVisible((prev) => {
+      if (
+        prev.length === next.length &&
+        prev.every((item, position) => item.file.id === next[position]?.file.id)
+      ) {
+        return prev
+      }
+      return next
+    })
+  }, [])
+
+  useLayoutEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    const scroller = container.closest('[data-gallery-scroll]') as HTMLElement | null
+    scrollerRef.current = scroller
+    updateVisible()
+    if (!scroller) return
+    const onScroll = (): void => {
+      if (visibleFrame.current !== null) return
+      visibleFrame.current = requestAnimationFrame(() => {
+        visibleFrame.current = null
+        updateVisible()
+      })
+    }
+    scroller.addEventListener('scroll', onScroll, { passive: true })
+    const observer = new ResizeObserver(() => updateVisible())
+    observer.observe(scroller)
+    observer.observe(container)
+    return () => {
+      scroller.removeEventListener('scroll', onScroll)
+      observer.disconnect()
+      if (visibleFrame.current !== null) {
+        cancelAnimationFrame(visibleFrame.current)
+        visibleFrame.current = null
+      }
+    }
+  }, [updateVisible])
+
+  useLayoutEffect(() => {
+    updateVisible()
+  }, [layout, updateVisible])
+
+  const drainQueue = useCallback((): void => {
+    queueFrame.current = null
+    const queue = queueRef.current
+    const adds = queue.adds.splice(0, 8)
+    const removes = queue.removes.splice(0, 8)
+    if (adds.length > 0 || removes.length > 0) {
+      setRenderedIds((prev) => {
+        const removeSet = new Set(removes)
+        const next = prev.filter((id) => !removeSet.has(id))
+        for (const id of adds) if (!next.includes(id)) next.push(id)
+        renderedIdsRef.current = next
+        return next
+      })
+    }
+    if (queue.adds.length > 0 || queue.removes.length > 0) {
+      queueFrame.current = requestAnimationFrame(drainQueue)
+    }
+  }, [])
+
+  // 屏幕当作队列：只对进出视口的照片做分批挂载/卸载，避免一次性整屏挂载
+  useEffect(() => {
+    const target = new Set(visible.map((item) => item.file.id))
+    const current = renderedIdsRef.current
+    const currentSet = new Set(current)
+    queueRef.current = {
+      adds: visible.filter((item) => !currentSet.has(item.file.id)).map((item) => item.file.id),
+      removes: current.filter((id) => !target.has(id))
+    }
+    if (queueFrame.current === null) queueFrame.current = requestAnimationFrame(drainQueue)
+  }, [visible, drainQueue])
+
+  useEffect(() => {
+    return () => {
+      if (queueFrame.current !== null) {
+        cancelAnimationFrame(queueFrame.current)
+        queueFrame.current = null
+      }
+    }
+  }, [])
+
+  const renderedItems = useMemo(() => {
+    return renderedIds
+      .map((id) => layout.byId.get(id))
+      .filter((item): item is PlacedItem => item !== undefined)
+      .sort((a, b) => a.index - b.index)
+  }, [renderedIds, layout])
 
   const selectable = selection?.enabled === true
 
   return (
-    <div>
-      <div className={`msm-masonry ${columnsClass(density)}`}>
-        {files.map((file) => (
-          <MasonryCard
-            key={file.id}
-            file={file}
-            selectable={selectable}
-            selected={selectable && (selection?.selectedIds.includes(file.id) ?? false)}
-            onOpen={() => onOpen(file)}
-            onToggleFavorite={() => onToggleFavorite(file)}
-            onToggleSelect={() => selection?.onToggle(file.id)}
-          />
+    <div ref={containerRef} className="w-full overflow-x-clip">
+      {files.length === 0 ? (
+        <div className="flex h-full min-h-60 flex-col items-center justify-center gap-3 text-ink-3">
+          <IconScan size={40} />
+          <p className="text-sm">图库为空</p>
+          <p className="text-xs">点击上方「扫描」从游戏目录导入照片与视频</p>
+        </div>
+      ) : (
+        <>
+      <div
+        className={`relative w-full ${
+          animate
+            ? 'transition-[height] duration-[480ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none'
+            : ''
+        }`}
+        style={{ height: layout.height }}
+      >
+        {renderedItems.map((item, position) => (
+          <div
+            key={item.file.id}
+            className={`absolute left-0 top-0 ${animate ? TRANSITION : ''}`}
+            style={{
+              width: item.width,
+              height: item.height,
+              transform: `translate3d(${item.left}px, ${item.top}px, 0)`,
+              transitionDelay: staggering ? `${position * CARD_STAGGER_MS}ms` : '0ms'
+            }}
+          >
+            <MasonryCard
+              file={item.file}
+              onRatio={(ratio) => onRatio(item.file.id, ratio)}
+              selectable={selectable}
+              selected={selectable && (selection?.selectedIds.includes(item.file.id) ?? false)}
+              onOpen={() => onOpen(item.file)}
+              onToggleFavorite={() => onToggleFavorite(item.file)}
+              onToggleSelect={() => selection?.onToggle(item.file.id)}
+            />
+          </div>
         ))}
       </div>
       <div ref={sentinelRef} className="h-8" />
       <div className="py-3 text-center text-xs text-ink-3">
         {loadingMore ? '加载更多…' : ''}
       </div>
+        </>
+      )}
     </div>
   )
 }

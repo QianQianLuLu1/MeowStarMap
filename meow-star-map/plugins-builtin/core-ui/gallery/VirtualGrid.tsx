@@ -105,12 +105,11 @@ export function VirtualGrid<T>({
     visible.push(
       <div
         key={(item as { id?: number }).id ?? index}
-        className="absolute"
+        className="absolute left-0 top-0 transition-[transform,width,height] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
         style={{
           width: layout.cardWidth,
           height: layout.cardWidth,
-          left: column * (layout.cardWidth + gap),
-          top: row * layout.rowHeight
+          transform: `translate3d(${column * (layout.cardWidth + gap)}px, ${row * layout.rowHeight}px, 0)`
         }}
       >
         {renderItem(item, layout.cardWidth)}
