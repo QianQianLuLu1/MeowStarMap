@@ -32,7 +32,7 @@
 - 插件健康监测：加载超时 → ErrorBoundary → 就绪心跳 watchdog → 异常弹窗（超时默认异常）→ 默认 UI 回滚 / 扩展插件禁用。
 - 契约单源：zod schema 定义 IPC 与上报协议，通道注册表驱动主进程校验 / preload 桥 / 渲染类型三端；可导出语言中立 JSON Schema。
 - 客户端细节（插件生命周期、插槽规则、健康监测流程）见 [`meow-star-map/README.md`](../meow-star-map/README.md)。
-- 第三方插件包格式、构建约定与运行时 API 见 [`docs/PLUGIN-DEVELOPMENT.md`](PLUGIN-DEVELOPMENT.md)；可直接构建/打包/安装的示例工程见 [`meow-star-map/examples/hello-plugin`](../meow-star-map/examples/hello-plugin/)；hybrid 同步参考实现见 [`meow-star-map/examples/nikkisync-plugin`](../meow-star-map/examples/nikkisync-plugin/)；工具型 `media.actions` + 浮层示例见独立仓库 [`QianQianLuLu1/MeowStar-Map-Plugin`](https://github.com/QianQianLuLu1/MeowStar-Map-Plugin)。
+- 第三方插件包格式、构建约定与运行时 API 见 [`docs/PLUGIN-DEVELOPMENT.md`](PLUGIN-DEVELOPMENT.md)；可直接构建/打包/安装的示例工程见 [`meow-star-map/plugins/hello-plugin`](../meow-star-map/plugins/hello-plugin/)；hybrid 同步参考实现见 [`meow-star-map/plugins/nikkisync-plugin`](../meow-star-map/plugins/nikkisync-plugin/)；工具型 `media.actions` + 浮层示例见独立仓库 [`QianQianLuLu1/MeowStar-Map-Plugin`](https://github.com/QianQianLuLu1/MeowStar-Map-Plugin)。
 
 ### 管理后台（独立仓库）
 

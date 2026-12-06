@@ -10,7 +10,7 @@
 ## 构建与安装
 
 ```bash
-cd meow-star-map/examples/nikkisync-plugin
+cd meow-star-map/plugins/nikkisync-plugin
 npm install
 npm run build   # dist/index.js + dist/background.js
 npm run pack    # release/nikkisync.companion-1.0.0.zip

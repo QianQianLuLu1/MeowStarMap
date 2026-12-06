@@ -4,7 +4,7 @@
 
 > 当前为 3.0 首个版本，支持**渲染层扩展插件**（`type: renderer`）、**hybrid 插件**（渲染层 UI + 后台入口）与**纯主进程插件**（`type: main-process`）。插件后台可注册 `main.handlers` 供渲染层 RPC 调用，并可上报长任务进度/取消；插件包支持 Ed25519 作者签名与市场签名离线校验。见文末「能力现状」。 宿主能力的完整清单（契约/插槽/SDK/权限/限额）见 [`docs/HOST-CAPABILITIES.md`](HOST-CAPABILITIES.md)。
 >
-> 可直接构建/打包/安装的示例工程：[`meow-star-map/examples/hello-plugin`](../meow-star-map/examples/hello-plugin/) —— 页面 + 侧边栏 + 图库视图 + 契约调用；hybrid 完整参考：[`meow-star-map/examples/nikkisync-plugin`](../meow-star-map/examples/nikkisync-plugin/) —— 监听、TLS、只读媒体库、配对与鉴权、媒体流与 JPEG 导出；工具型 UI 参考（独立仓库）：[`QianQianLuLu1/MeowStar-Map-Plugin`](https://github.com/QianQianLuLu1/MeowStar-Map-Plugin) —— `media.actions` + `ui.openOverlay` 的模板匹配示例。
+> 可直接构建/打包/安装的示例工程：[`meow-star-map/plugins/hello-plugin`](../meow-star-map/plugins/hello-plugin/) —— 页面 + 侧边栏 + 图库视图 + 契约调用；hybrid 完整参考：[`meow-star-map/plugins/nikkisync-plugin`](../meow-star-map/plugins/nikkisync-plugin/) —— 监听、TLS、只读媒体库、配对与鉴权、媒体流与 JPEG 导出；工具型 UI 参考（独立仓库）：[`QianQianLuLu1/MeowStar-Map-Plugin`](https://github.com/QianQianLuLu1/MeowStar-Map-Plugin) —— `media.actions` + `ui.openOverlay` 的模板匹配示例。
 
 ## 加载模型：走注册，不做目录发现
 
@@ -207,7 +207,7 @@ export default {
 
 ### esbuild（示例项目采用）
 
-esbuild 的 IIFE 格式不能把 bare import 映射到任意全局变量，因此用一个虚拟模块把 `react` / `react/jsx-runtime` 指向宿主注入的对象（完整实现见 [`examples/hello-plugin/scripts/build.mjs`](../meow-star-map/examples/hello-plugin/scripts/build.mjs)）：
+esbuild 的 IIFE 格式不能把 bare import 映射到任意全局变量，因此用一个虚拟模块把 `react` / `react/jsx-runtime` 指向宿主注入的对象（完整实现见 [`plugins/hello-plugin/scripts/build.mjs`](../meow-star-map/plugins/hello-plugin/scripts/build.mjs)）：
 
 ```js
 import { build } from 'esbuild'
@@ -287,7 +287,7 @@ export function activate(ctx) {
 | `manifest` | 已校验的完整清单 |
 | `registerPage(page)` | `{ id, title, component, edgeToEdge?, menu? }`；id 不得以保留前缀 `core:` 开头。`edgeToEdge: true` 表示页面自行铺满窗口（沉浸首屏类页面），壳层不再注入顶栏/侧边栏内边距。`menu: { parent?, label?, order?, hidden? }` 只声明导航元数据，菜单树由宿主解析 |
 | `registerSidebarEntry(entry)` | **旧兼容路径**：叶子 `{ pageId, label, order? }` 或分组；新插件不要在 UI 里拼整棵菜单树，改用 `registerPage` 的 `menu` 元数据，宿主会合并旧入口 |
-| `registerGalleryView(view)` | `{ id, label, component, order? }`；需在清单 `slots` 中声明 `gallery.view`；id 不得以 `core:` 开头。`component` 接收 `{ files, onOpen, onToggleFavorite, onLoadMore, loadingMore, density?, selection? }`，只负责渲染，数据与分页由宿主提供：`density` 为卡片密度（`sm`/`md`/`lg`），`selection` 为批量选择模式（不支持可忽略）。示例实现见 [`HelloGalleryView`](../meow-star-map/examples/hello-plugin/src/index.jsx) |
+| `registerGalleryView(view)` | `{ id, label, component, order? }`；需在清单 `slots` 中声明 `gallery.view`；id 不得以 `core:` 开头。`component` 接收 `{ files, onOpen, onToggleFavorite, onLoadMore, loadingMore, density?, selection? }`，只负责渲染，数据与分页由宿主提供：`density` 为卡片密度（`sm`/`md`/`lg`），`selection` 为批量选择模式（不支持可忽略）。示例实现见 [`HelloGalleryView`](../meow-star-map/plugins/hello-plugin/src/index.jsx) |
 | `registerTheme(theme)` | `{ id, label, description?, isDark? }` 注册主题（`isDark` 表示夜间主题）。注册只交付元信息，样式由插件在 `activate` 中注入（如 `document.head.append` 一个 `<style>`，渲染层 CSP 允许内联样式）。**主题切换由宿主接管**：宿主统一写 `html[data-theme]`，因此插件**必须提供日间与夜间两套样式**——默认态一套、`html[data-theme='night']`（或 `html[data-theme='<id>']`）一套，只做一套会在用户切主题时失效；令牌写法可参考内置 `night` 主题。用户从未在「外观」里选过主题时，安装插件后默认继承该插件注册的第一套主题，卸载后回落内置「日间 · 暖暖」 |
 | `invoke(channel, input)` | 契约调用，见下节 |
 | `registerSettingsSection(section)` | `{ id, title, component, order?, description? }`；宿主聚合到「设置 → 插件设置」，不占主菜单 |
@@ -347,7 +347,7 @@ export async function deactivate() {}
 - 宿主按 `mode` 把插件加载进 **job / scheduled / service** 三类共享后台进程；同一进程可承载多个插件，卸载/停用会调用 `deactivate`。
 - 生命周期：`service` 启动后常驻；`job` 在 `activate` 完成后由宿主停用（一次性任务需在 `activate` 内 await 完成）；`scheduled` 可在清单声明 `background.schedule.intervalMinutes`（1–1440），宿主按间隔停用/重启插件，未声明则只启动一次。
 - 后台能力当前提供 `ctx.storage`、`ctx.log`、`ctx.handlers`、`ctx.events`、`ctx.task`、`ctx.tls.identity()`、`ctx.net.serve()` 与 `ctx.files`；TLS 私钥由宿主持有，插件只拿到 `{ fingerprintSha256, certificatePem }`，用于配对二维码/证书固定。
-- **handler RPC（`main.handlers`）**：后台 `activate` 中调用 `ctx.handlers.register(name, fn)` 注册处理器（需在清单 `slots` 声明 `main.handlers`）；渲染层用 `ctx.handlers.call(name, payload)` 直接调用，`await` 得到返回值。handler 名限 `[a-zA-Z0-9._-]`，入参与返回值须可 JSON 序列化且不超过 1MB（大对象走 storage/files），宿主 30s 超时；插件停止/后台退出会让进行中的调用 reject。参考实现：`examples/nikkisync-plugin` 的 `command` handler。
+- **handler RPC（`main.handlers`）**：后台 `activate` 中调用 `ctx.handlers.register(name, fn)` 注册处理器（需在清单 `slots` 声明 `main.handlers`）；渲染层用 `ctx.handlers.call(name, payload)` 直接调用，`await` 得到返回值。handler 名限 `[a-zA-Z0-9._-]`，入参与返回值须可 JSON 序列化且不超过 1MB（大对象走 storage/files），宿主 30s 超时；插件停止/后台退出会让进行中的调用 reject。参考实现：`plugins/nikkisync-plugin` 的 `command` handler。
 - **后台→渲染层事件（`ctx.events`）**：后台 `ctx.events.emit(name, payload)` 推送给本插件的渲染层（同插件的多个窗口都会收到），渲染层用 `ctx.events.on(name, listener)` 订阅；事件名限 `[a-zA-Z0-9._-]`，payload 须可 JSON 序列化且不超过 256KB。跨插件不互通。
 - **长任务（`ctx.task`）**：后台调用 `ctx.task.report({ label, percent, message, state })` 上报进度，宿主在窗口右下角统一展示进度浮层与「取消」按钮；`state` 为 `running` 时更新，`done`/`cancelled` 自动收起，`error` 保留并显示关闭按钮。用户取消时宿主发送取消信号，插件用 `ctx.task.onCancel(fn)` 监听或 `ctx.task.isCancelled()` 轮询，自行停止并上报 `cancelled`。
 - **纯主进程插件（`type: main-process`）**：无渲染层入口，只需要 `background`（entry/mode 同 hybrid），适合只提供 handler/监听/定时任务的插件；可被其他插件通过 `callOther` 调用（调用方需 `handlers.call` 权限）。`service` 模式同样会驻留托盘。
@@ -438,10 +438,10 @@ await ctx.invoke('plugins:set-enabled', { name: 'com.example.other', enabled: fa
 
 ## 开发与调试流程
 
-建议直接从示例工程起步，改 `manifest.json` 的 `name` / `version` 与 `examples/hello-plugin/src/index.jsx`：
+建议直接从示例工程起步，改 `manifest.json` 的 `name` / `version` 与 `plugins/hello-plugin/src/index.jsx`：
 
 ```bash
-cd meow-star-map/examples/hello-plugin
+cd meow-star-map/plugins/hello-plugin
 npm install
 npm run watch     # 监听 src/index.jsx，自动重建 dist/index.js
 npm run pack      # 构建并压成 release/<name>-<version>.zip
