@@ -14,7 +14,8 @@ function buildNormalMap(
   width: number,
   height: number,
   radius: number,
-  bandOverride?: number
+  bandOverride?: number,
+  invert?: boolean
 ): GlassMap | null {
   const w = Math.max(2, Math.round(width))
   const h = Math.max(2, Math.round(height))
@@ -43,8 +44,9 @@ function buildNormalMap(
       const t = ramp * ramp * (3 - 2 * ramp)
       const len = Math.hypot(px, py) || 1
       const i = (y * w + x) * 4
-      data[i] = 128 - (px / len) * t * 127
-      data[i + 1] = 128 - (py / len) * t * 127
+      const dir = invert ? 1 : -1
+      data[i] = 128 + dir * (px / len) * t * 127
+      data[i + 1] = 128 + dir * (py / len) * t * 127
       data[i + 2] = 255
       data[i + 3] = 255
     }
@@ -61,19 +63,20 @@ export function useLiquidGlass(
   filterId: string,
   radius: number,
   strength = 26,
-  band?: number
+  band?: number,
+  invert = false
 ): { glassRef: (node: HTMLElement | null) => void; glassFilter: ReactNode } {
   // 延迟挂载的元素（如按需出现的悬浮胶囊）也要能触发测量
   const [node, setNode] = useState<HTMLElement | null>(null)
   // 首帧先放一个中性小图：滤镜 id 必须已存在，否则部分机器会直接丢弃 backdrop-filter
-  const [map, setMap] = useState<GlassMap | null>(() => buildNormalMap(2, 2, radius, band))
+  const [map, setMap] = useState<GlassMap | null>(() => buildNormalMap(2, 2, radius, band, invert))
 
   const measure = useCallback((): void => {
     if (!node) return
     const rect = node.getBoundingClientRect()
-    const next = buildNormalMap(rect.width, rect.height, radius, band)
+    const next = buildNormalMap(rect.width, rect.height, radius, band, invert)
     if (next) setMap(next)
-  }, [node, radius, band])
+  }, [node, radius, band, invert])
 
   useLayoutEffect(() => {
     measure()

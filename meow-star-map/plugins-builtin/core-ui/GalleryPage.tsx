@@ -66,7 +66,14 @@ export function GalleryPage() {
   const filtersContentRef = useRef<HTMLDivElement | null>(null)
   const viewsContentRef = useRef<HTMLDivElement | null>(null)
   const [dockWidths, setDockWidths] = useState({ filters: 0, views: 0 })
-  const { glassRef, glassFilter } = useLiquidGlass('msm-glass-floating', 24, 54, 16)
+  const { glassRef, glassFilter } = useLiquidGlass('msm-glass-floating', 24, 50, 50, true)
+  const { glassRef: viewsGlassRef, glassFilter: viewsGlassFilter } = useLiquidGlass(
+    'msm-glass-floating-views',
+    24,
+    50,
+    50,
+    true
+  )
   const heroRef = useRef<HTMLDivElement | null>(null)
   const programmaticRef = useRef<number | null>(null)
   /** 页面切换由滚动触发时置位：此时不能再补一次程序化滚动，否则会和用户滚动打架 */
@@ -288,6 +295,7 @@ export function GalleryPage() {
   return (
     <section className="relative h-full">
       {glassFilter}
+      {viewsGlassFilter}
       <div ref={scrollRef} data-gallery-scroll className="h-full overflow-y-auto">
         <div ref={heroRef} className="h-full">
           <HeroCarousel files={media.files} scrollRef={scrollRef} />
@@ -365,7 +373,8 @@ export function GalleryPage() {
             </button>
           </div>
           <div
-            className="msm-surface-glass msm-floating-glass relative h-12 shrink-0 overflow-hidden rounded-full"
+            ref={viewsGlassRef}
+            className="msm-surface-glass msm-floating-glass msm-floating-glass-views relative h-12 shrink-0 overflow-hidden rounded-full"
             style={{
               maxWidth: dockMode === 'views' ? dockWidths.views || 520 : 48,
               transition: 'max-width 320ms cubic-bezier(0.2,0,0,1)'
