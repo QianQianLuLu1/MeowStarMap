@@ -13,7 +13,7 @@ ROOT=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 GATES="${MSM_GATES_DIR:-$(cd "$ROOT/.." && pwd)/MeowStarMap-Gates}"
 
 # 只有架构开发者本人可以本地直通；其他邮箱一律走门禁
-OWNER_EMAILS='julys08@163.com utaoki-henji@users.noreply.github.com 61659526+utaoki-henji@users.noreply.github.com'
+OWNER_EMAILS='julys08@163.com utaoki-henji@users.noreply.github.com 61659526+utaoki-henji@users.noreply.github.com qianqianlulu1@users.noreply.github.com'
 CURRENT_EMAIL=$(git config user.email 2>/dev/null | tr '[:upper:]' '[:lower:]')
 for owner in $OWNER_EMAILS; do
   if [ "$CURRENT_EMAIL" = "$owner" ]; then
