@@ -140,6 +140,19 @@ function createWindow(): BrowserWindow {
   win.on('unmaximize', () => {
     win.webContents.send(CONTRACT_EVENT, 'window:state', { maximized: false })
   })
+  win.on('enter-full-screen', () => {
+    win.webContents.send(CONTRACT_EVENT, 'window:fullscreen', { fullscreen: true })
+  })
+  win.on('leave-full-screen', () => {
+    win.webContents.send(CONTRACT_EVENT, 'window:fullscreen', { fullscreen: false })
+  })
+  // 全屏下的 ESC 由主进程退出，渲染层据广播结束幻灯片，避免浏览器吞掉首次 ESC
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type === 'keyDown' && input.key === 'Escape' && win.isFullScreen()) {
+      event.preventDefault()
+      win.setFullScreen(false)
+    }
+  })
   win.on('close', (event) => {
     if (quitting || !backgroundServiceActive()) return
     event.preventDefault()
@@ -582,7 +595,12 @@ app.whenReady().then(async () => {
         return mainWindow.isMaximized()
       },
       close: () => mainWindow?.close(),
-      isMaximized: () => mainWindow?.isMaximized() ?? false
+      isMaximized: () => mainWindow?.isMaximized() ?? false,
+      setFullscreen: (fullscreen) => {
+        if (!mainWindow) return false
+        mainWindow.setFullScreen(fullscreen)
+        return mainWindow.isFullScreen()
+      }
     },
     onPluginsChanged: () => refreshServiceTray(),
     backgroundState: (name) => {

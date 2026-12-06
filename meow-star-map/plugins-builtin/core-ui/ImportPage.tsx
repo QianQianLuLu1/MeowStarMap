@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { invoke } from '@shared/plugin-sdk'
+import { Button, TextInput } from './components/ui'
 import { IconFolder } from '@shared/plugin-ui/icons'
 import { ConfirmDialog } from './gallery/ConfirmDialog'
 import { useImportRoots } from './gallery/use-import-roots'
@@ -131,7 +132,7 @@ export function ImportPage() {
       </header>
 
       <div className="flex items-center gap-2">
-        <input
+        <TextInput
           type="text"
           value={manualPath}
           placeholder="粘贴目录路径，或点右侧按钮选择"
@@ -139,25 +140,19 @@ export function ImportPage() {
           onKeyDown={(event) => {
             if (event.key === 'Enter') addRoot(manualPath)
           }}
-          className="h-9 min-w-0 flex-1 rounded-md border border-[var(--border-strong)] bg-surface px-3 text-sm text-ink outline-none focus:shadow-[var(--focus-ring)]"
+          className="flex-1"
         />
-        <button
-          type="button"
+        <Button
+          variant="primary"
           disabled={busy || manualPath.trim() === ''}
           onClick={() => addRoot(manualPath)}
-          className="h-9 shrink-0 rounded-md bg-accent px-4 text-sm text-white disabled:opacity-40"
         >
           添加
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={pickDirectory}
-          className="flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-[var(--border-strong)] px-4 text-sm text-ink-2 hover:bg-hover disabled:opacity-40"
-        >
-          <IconFolder size={15} />
+        </Button>
+        <Button variant="outline" disabled={busy} onClick={pickDirectory}>
+          <IconFolder size={14} />
           选择目录
-        </button>
+        </Button>
       </div>
 
       {(loadError ?? error) && (
@@ -185,14 +180,15 @@ export function ImportPage() {
                   </div>
                   <div className="mt-0.5 break-all text-xs text-ink-3">{suggestedPath}</div>
                 </div>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="xs"
                   title="仅从列表移除；游戏目录仍由扫描器自动发现"
                   onClick={hideDefault}
-                  className="shrink-0 rounded px-2 py-0.5 text-xs text-ink-2 hover:bg-hover hover:text-danger"
+                  className="hover:text-danger"
                 >
                   移除
-                </button>
+                </Button>
               </li>
             )}
             {roots.map((root) => (
@@ -203,26 +199,24 @@ export function ImportPage() {
                 <span className="min-w-0 flex-1 break-all text-sm text-ink-2">
                   {root.rootPath}
                 </span>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="xs"
                   disabled={busy}
                   onClick={() => toggleRoot(root.rootPath, !root.enabled)}
-                  className={`shrink-0 rounded px-2 py-0.5 text-xs ${
-                    root.enabled
-                      ? 'text-accent-deep hover:bg-hover'
-                      : 'text-ink-3 hover:bg-hover'
-                  }`}
+                  className={root.enabled ? 'text-accent-deep' : 'text-ink-3'}
                 >
                   {root.enabled ? '已启用' : '已停用'}
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="xs"
                   disabled={busy}
                   onClick={() => setPendingRemove(root.rootPath)}
-                  className="shrink-0 rounded px-2 py-0.5 text-xs text-ink-2 hover:bg-hover hover:text-danger"
+                  className="hover:text-danger"
                 >
                   移除
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -230,13 +224,9 @@ export function ImportPage() {
       </div>
 
       {canRestoreDefault && (
-        <button
-          type="button"
-          onClick={restoreDefault}
-          className="mt-2 rounded border border-[var(--border-strong)] px-2.5 py-1 text-xs text-ink-2 hover:bg-hover"
-        >
+        <Button variant="outline" size="sm" className="mt-2" onClick={restoreDefault}>
           恢复默认游戏目录
-        </button>
+        </Button>
       )}
 
       <p className="mt-4 border-t border-line pt-3 text-xs leading-relaxed text-ink-3">

@@ -3,7 +3,7 @@ import type { CategoryDto } from '@shared/contracts/domains/categories'
 import { invoke } from '@shared/plugin-sdk'
 import { ConfirmDialog } from './gallery/ConfirmDialog'
 import { useCategories } from './gallery/use-categories'
-import { Select } from './components/Select'
+import { Button, SelectField, TextInput } from './components/ui'
 
 const COLOR_PRESETS = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899']
 
@@ -132,7 +132,7 @@ export function CategoriesPage() {
       </p>
 
       <div className="mt-4 flex max-w-md items-center gap-2">
-        <input
+        <TextInput
           type="text"
           value={name}
           placeholder="新分类名称"
@@ -141,16 +141,11 @@ export function CategoriesPage() {
           onKeyDown={(event) => {
             if (event.key === 'Enter') handleCreate()
           }}
-          className="h-8 flex-1 rounded-md border border-[var(--border-strong)] bg-surface px-2 text-xs text-ink outline-none focus:shadow-[var(--focus-ring)]"
+          className="flex-1"
         />
-        <button
-          type="button"
-          disabled={busy || name.trim() === ''}
-          onClick={handleCreate}
-          className="h-8 rounded-md bg-accent px-3 text-xs text-white disabled:opacity-40"
-        >
+        <Button variant="primary" disabled={busy || name.trim() === ''} onClick={handleCreate}>
           新建分类
-        </button>
+        </Button>
       </div>
 
       {(loadError ?? error) && (
@@ -200,7 +195,7 @@ export function CategoriesPage() {
                 </span>
 
                 {editingId === category.id ? (
-                  <input
+                  <TextInput
                     autoFocus
                     type="text"
                     value={editingName}
@@ -211,36 +206,38 @@ export function CategoriesPage() {
                       if (event.key === 'Enter') handleRename(category)
                       if (event.key === 'Escape') setEditingId(null)
                     }}
-                    className="h-7 min-w-0 flex-1 rounded border border-[var(--border-strong)] bg-surface px-2 text-xs text-ink outline-none"
+                    size="sm"
+                    className="flex-1"
                   />
                 ) : (
                   <span className="min-w-0 flex-1 truncate text-xs text-ink">{category.name}</span>
                 )}
 
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
                   disabled={busy || index === 0}
                   onClick={() => handleMove(index, -1)}
-                  className="rounded px-1.5 py-0.5 text-xs text-ink-3 hover:bg-hover disabled:opacity-30"
                 >
                   上移
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
                   disabled={busy || index === flat.length - 1}
                   onClick={() => handleMove(index, 1)}
-                  className="rounded px-1.5 py-0.5 text-xs text-ink-3 hover:bg-hover disabled:opacity-30"
                 >
                   下移
-                </button>
-                <Select
+                </Button>
+                <SelectField
                   aria-label={`${category.name} 的父分类`}
                   value={category.parentId ?? ''}
                   disabled={busy}
+                  size="xs"
                   onChange={(event) =>
                     handleParent(category, event.target.value === '' ? null : Number(event.target.value))
                   }
-                  className="h-6 max-w-36 rounded border border-[var(--border-strong)] bg-surface px-1 text-[11px] text-ink-2 outline-none"
+                  className="max-w-36"
                 >
                   <option value="">顶级分类</option>
                   {categories
@@ -254,26 +251,27 @@ export function CategoriesPage() {
                         {candidate.name}
                       </option>
                     ))}
-                </Select>
-                <button
-                  type="button"
+                </SelectField>
+                <Button
+                  variant="ghost"
+                  size="sm"
                   disabled={busy}
                   onClick={() => {
                     setEditingId(category.id)
                     setEditingName(category.name)
                   }}
-                  className="rounded px-1.5 py-0.5 text-xs text-ink-2 hover:bg-hover"
                 >
                   改名
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
                   disabled={busy}
                   onClick={() => setPendingDelete(category)}
-                  className="rounded px-1.5 py-0.5 text-xs text-ink-2 hover:bg-hover hover:text-danger"
+                  className="hover:text-danger"
                 >
                   删除
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

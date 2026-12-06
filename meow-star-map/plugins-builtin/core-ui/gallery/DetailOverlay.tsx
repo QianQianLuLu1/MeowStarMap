@@ -21,7 +21,8 @@ import { useShellChrome } from '@shared/plugin-ui/contexts'
 import { useTheme } from '@shared/theme/theme-controller'
 import { DialogPortal } from './DialogPortal'
 import { GlassButton, GlassTag } from './GlassControls'
-import { Select } from '../components/Select'
+import { Slideshow } from './Slideshow'
+import { Button, SelectField, TextArea, TextInput } from '../components/ui'
 
 const SOURCE_LABELS: Record<MediaFileDto['mediaSource'], string> = {
   game: '游戏目录',
@@ -176,31 +177,31 @@ export function DetailOverlay({
     setRotation(0)
   }, [file.id])
 
+  const exitSlideshow = (): void => {
+    setSlideshow(false)
+    void invoke('window:set-fullscreen', { fullscreen: false }).catch(() => {})
+  }
+
+  const startSlideshow = (): void => {
+    setInfoOpen(false)
+    setSlideshow(true)
+  }
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
+      if (slideshow) return
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
       if (event.key === 'Escape') onClose()
       else if (event.key === 'ArrowLeft' && hasPrev) onPrev()
       else if (event.key === 'ArrowRight' && hasNext) onNext()
       else if (event.key === ' ') {
         event.preventDefault()
-        setSlideshow((value) => !value)
+        startSlideshow()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose, onPrev, onNext, hasPrev, hasNext])
-
-  // 幻灯片：每 3 秒切下一张；到末尾自动停止
-  useEffect(() => {
-    if (!slideshow) return
-    if (!hasNext) {
-      setSlideshow(false)
-      return
-    }
-    const timer = window.setTimeout(onNext, 3000)
-    return () => window.clearTimeout(timer)
-  }, [slideshow, hasNext, file.id, onNext])
+  }, [onClose, onPrev, onNext, hasPrev, hasNext, slideshow])
 
   useEffect(() => {
     setNotesDraft(file.notes)
@@ -352,7 +353,6 @@ export function DetailOverlay({
         className="fixed inset-0 z-50 overflow-hidden bg-black"
         role="dialog"
         aria-modal="true"
-        onClick={onClose}
       >
         {file.fileType === 'image' && (
           <img
@@ -421,6 +421,7 @@ export function DetailOverlay({
             onClick={(event) => event.stopPropagation()}
           />
         )}
+        <>
         <GlassButton
           radius={20}
           title="上一张"
@@ -445,28 +446,31 @@ export function DetailOverlay({
         >
           <IconChevronRight size={20} />
         </GlassButton>
+        </>
         </div>
 
-        <div className="pointer-events-none absolute left-4 top-4 flex max-w-[70%] items-center gap-2">
+        {/* 顶部空白区域作为窗口拖拽判定；按钮容器显式 no-drag，剩余空白仍可拖动 */}
+        <div className="app-drag absolute inset-x-0 top-0 h-12" />
+
+        <div className="app-no-drag absolute left-4 top-4 flex max-w-[70%] items-center gap-2">
           <GlassTag className="flex h-9 min-w-0 items-center rounded-full px-3.5 text-xs text-white/90">
             <span className="truncate">{file.fileName}</span>
           </GlassTag>
           {file.fileType === 'image' && (
             <GlassButton
-              title={slideshow ? '停止幻灯片' : '幻灯片播放（空格）'}
-              aria-pressed={slideshow}
+              title="幻灯片播放（空格）"
               onClick={(event) => {
                 event.stopPropagation()
-                setSlideshow((value) => !value)
+                startSlideshow()
               }}
-              className="pointer-events-auto h-9 shrink-0 rounded-full px-3.5 text-xs text-white/90"
+              className="h-9 shrink-0 rounded-full px-3.5 text-xs text-white/90"
             >
-              {slideshow ? '停止' : '幻灯片'}
+              幻灯片
             </GlassButton>
           )}
         </div>
 
-        <div className="absolute right-4 top-4 flex items-center gap-2">
+        <div className="app-no-drag absolute right-4 top-4 flex items-center gap-2">
             {applicableActions.map((action) => (
               <GlassButton
                 key={action.id}
@@ -544,7 +548,7 @@ export function DetailOverlay({
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-1">
             {renaming ? (
-              <input
+              <TextInput
                 autoFocus
                 value={renameDraft}
                 onChange={(event) => setRenameDraft(event.target.value)}
@@ -556,8 +560,7 @@ export function DetailOverlay({
                   if (renameDraft.trim() && renameDraft !== file.fileName) void rename()
                   else setRenaming(false)
                 }}
-                spellCheck={false}
-                className="h-8 min-w-0 flex-1 rounded-full border border-[var(--border-strong)] bg-surface px-3 text-sm font-semibold text-ink outline-none"
+                className="flex-1 font-semibold"
               />
             ) : (
               <>
@@ -568,29 +571,26 @@ export function DetailOverlay({
                     setRenameDraft(file.fileName)
                   }}
                 />
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  square
                   title="重命名"
                   onClick={() => {
                     setRenaming(true)
                     setRenameDraft(file.fileName)
                   }}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+                  className="text-ink-3"
                 >
                   <IconPencil size={12} />
-                </button>
+                </Button>
               </>
             )}
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              title="关闭详情"
-              onClick={() => setInfoOpen(false)}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-2 hover:bg-hover"
-            >
+            <Button variant="ghost" square title="关闭详情" onClick={() => setInfoOpen(false)}>
               <IconClose size={16} />
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -619,28 +619,21 @@ export function DetailOverlay({
         {(onToggleFavorite || onDelete) && (
           <div className="mt-3 flex gap-2">
             {onToggleFavorite && (
-              <button
-                type="button"
+              <Button
+                variant="tonal"
+                selected={file.isFavorite}
                 onClick={onToggleFavorite}
-                className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full text-xs transition-colors ${
-                file.isFavorite
-                  ? 'bg-accent-soft text-accent-deep'
-                  : 'bg-[var(--hover-bg)] text-ink-2 hover:bg-[var(--hover-bg-strong)] hover:text-ink'
-              }`}
+                className="flex-1"
               >
                 <IconStar size={14} fill={file.isFavorite ? 'currentColor' : 'none'} />
                 {file.isFavorite ? '已收藏' : '收藏'}
-              </button>
+              </Button>
             )}
             {onDelete && (
-              <button
-                type="button"
-                onClick={onDelete}
-                className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--hover-bg)] text-xs text-ink-2 transition-colors hover:bg-[var(--hover-bg-strong)] hover:text-danger"
-              >
+              <Button variant="danger" onClick={onDelete} className="flex-1">
                 <IconTrash size={14} />
                 移到回收站
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -650,13 +643,13 @@ export function DetailOverlay({
         {onSetCategory && (
           <label className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] px-3 py-2.5 text-xs">
             <span className="shrink-0 text-ink-3">分类</span>
-            <Select
+            <SelectField
               aria-label="分类"
               value={file.categoryId ?? ''}
               onChange={(event) =>
                 onSetCategory(event.target.value === '' ? null : Number(event.target.value))
               }
-              className="h-8 min-w-0 flex-1 rounded-full border-0 bg-surface px-3 text-xs text-ink outline-none"
+              className="flex-1"
             >
               <option value="">未分类</option>
               {(categories ?? []).map((category) => (
@@ -664,7 +657,7 @@ export function DetailOverlay({
                   {category.name}
                 </option>
               ))}
-            </Select>
+            </SelectField>
           </label>
         )}
 
@@ -727,7 +720,7 @@ export function DetailOverlay({
 
         <section className="mt-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] p-3">
           <h3 className="text-[11px] font-medium text-ink-3">备注</h3>
-          <textarea
+          <TextArea
             value={notesDraft}
             onChange={(event) => setNotesDraft(event.target.value)}
             onBlur={() => {
@@ -736,19 +729,14 @@ export function DetailOverlay({
             rows={3}
             maxLength={4000}
             placeholder="记录这张照片的故事…"
-            className="mt-2 w-full resize-y rounded-xl border-0 bg-surface px-3 py-2 text-xs text-ink outline-none"
+            className="mt-2"
           />
           <div className="mt-1 flex items-center justify-between">
             <span className="text-[10px] text-ink-3">{notesDraft.length}/4000</span>
             {notesDraft !== file.notes && (
-              <button
-                type="button"
-                disabled={notesSaving}
-                onClick={() => void saveNotes()}
-                className="h-7 rounded-full border border-[var(--border-strong)] px-2.5 text-[11px] text-ink-2 hover:bg-hover disabled:opacity-50"
-              >
+              <Button variant="outline" size="sm" disabled={notesSaving} onClick={() => void saveNotes()}>
                 {notesSaving ? '保存中…' : '保存备注'}
-              </button>
+              </Button>
             )}
           </div>
         </section>
@@ -801,6 +789,9 @@ export function DetailOverlay({
       </aside>
         )}
       </div>
+      {slideshow && (
+        <Slideshow file={file} hasNext={hasNext} onNext={onNext} onExit={exitSlideshow} />
+      )}
     </DialogPortal>
   )
 }
