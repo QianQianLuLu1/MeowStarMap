@@ -7,6 +7,7 @@
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
+import sharp from 'sharp'
 import { isImageExt, isVideoExt, mediaKindOfExt } from '../../shared/media/media-types'
 import { classifyMediaPath, resolveNativeThumbnailPath } from '../../shared/media/path-classifier'
 import {
@@ -203,14 +204,26 @@ async function walk(
     const fileType = mediaKindOfExt(ext)
     if (!fileType) continue
 
+    let width: number | null = null
+    let height: number | null = null
+    if (fileType === 'image') {
+      try {
+        const metadata = await sharp(fullPath).metadata()
+        width = metadata.width ?? null
+        height = metadata.height ?? null
+      } catch {
+        // 损坏/格式不支持时保留空尺寸，由渲染层占位
+      }
+    }
+
     await batch.add({
       filePath: databasePath,
       fileName: entry.name,
       fileType,
       fileExt: ext,
       fileSize: stats.size,
-      width: null,
-      height: null,
+      width,
+      height,
       duration: null,
       createdAt: stats.birthtime.toISOString(),
       modifiedAt: stats.mtime.toISOString(),

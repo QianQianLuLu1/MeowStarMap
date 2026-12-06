@@ -99,6 +99,23 @@ describe('background', () => {
       validateManifest({ ...base, type: 'renderer', background: { entry: 'background.js' } })
     ).toThrow()
   })
+
+  it('scheduled 模式接受调度间隔', () => {
+    const manifest = validateManifest({
+      ...base,
+      background: { mode: 'scheduled', schedule: { intervalMinutes: 15 } }
+    })
+    expect(manifest.background?.schedule).toEqual({ intervalMinutes: 15 })
+  })
+
+  it('非 scheduled 模式声明 schedule 时拒绝', () => {
+    expect(() =>
+      validateManifest({
+        ...base,
+        background: { mode: 'service', schedule: { intervalMinutes: 15 } }
+      })
+    ).toThrow()
+  })
 })
 
 describe('network', () => {

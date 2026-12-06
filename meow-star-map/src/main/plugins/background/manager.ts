@@ -4,6 +4,7 @@ import { listLanAddresses } from '../../sync/lan-addresses'
 import { LocalSyncServer } from '../../sync/local-server'
 import type { TlsIdentityService } from '../../sync/tls-identity'
 import type { PluginStorageStore } from '../plugin-storage'
+import type { PluginFilesService } from './files-service'
 import type { PluginLibraryService } from './library-service'
 import type {
   BackgroundClass,
@@ -26,6 +27,7 @@ interface ManagerOptions {
   storage: PluginStorageStore
   tls: TlsIdentityService
   library: PluginLibraryService
+  files: PluginFilesService
   isMediaPath(filePath: string): boolean
   getManifest(name: string): PluginManifest | undefined
   resolveEntry(name: string, entry: string): string
@@ -48,6 +50,7 @@ export class PluginBackgroundManager {
     service: emptyState()
   }
   private pluginClass = new Map<string, BackgroundClass>()
+  private scheduleTimers = new Map<string, NodeJS.Timeout>()
   private server: LocalSyncServer | null = null
   private serverPlugin: string | null = null
   private disposed = false
@@ -69,12 +72,26 @@ export class PluginBackgroundManager {
     this.pluginClass.set(manifest.name, mode)
     this.ensureProcess(mode)
     this.send(mode, { type: 'start', plugin: descriptor })
+    const schedule = manifest.background.schedule
+    if (mode === 'scheduled' && schedule) {
+      const timer = setInterval(
+        () => this.restartScheduled(descriptor),
+        schedule.intervalMinutes * 60_000
+      )
+      timer.unref()
+      this.scheduleTimers.set(manifest.name, timer)
+    }
   }
 
   stop(name: string): void {
     const mode = this.pluginClass.get(name)
     if (!mode) return
     this.pluginClass.delete(name)
+    const timer = this.scheduleTimers.get(name)
+    if (timer) {
+      clearInterval(timer)
+      this.scheduleTimers.delete(name)
+    }
     const state = this.states[mode]
     state.plugins.delete(name)
     if (this.serverPlugin === name) this.closeServer()
@@ -116,7 +133,19 @@ export class PluginBackgroundManager {
   dispose(): void {
     this.disposed = true
     this.closeServer()
+    for (const timer of this.scheduleTimers.values()) clearInterval(timer)
+    this.scheduleTimers.clear()
     for (const mode of CLASSES) this.disposeClass(mode)
+  }
+
+  private restartScheduled(plugin: BackgroundPluginDescriptor): void {
+    const mode = this.pluginClass.get(plugin.name)
+    if (mode !== 'scheduled') return
+    this.send(mode, { type: 'stop', name: plugin.name })
+    setTimeout(() => {
+      if (this.pluginClass.get(plugin.name) !== 'scheduled') return
+      this.send(mode, { type: 'start', plugin })
+    }, 100).unref()
   }
 
   private ensureProcess(mode: BackgroundClass): void {
@@ -167,6 +196,9 @@ export class PluginBackgroundManager {
           }
         }
         return
+      case 'activated':
+        if (this.pluginClass.get(message.plugin) === 'job') this.stop(message.plugin)
+        return
       case 'log':
         this.options.log(
           `[plugin-bg:${mode}]${message.plugin ? `[${message.plugin}]` : ''} ${message.message}`
@@ -186,6 +218,9 @@ export class PluginBackgroundManager {
         return
       case 'library-request':
         this.handleLibrary(mode, message)
+        return
+      case 'files-request':
+        this.handleFiles(mode, message)
         return
       case 'http-response':
         this.server?.handleResponse(message.id, message.response)
@@ -276,6 +311,43 @@ export class PluginBackgroundManager {
     } catch (error) {
       state.worker?.postMessage({
         type: 'library-result',
+        id: message.id,
+        error: error instanceof Error ? error.message : String(error)
+      } satisfies HostToRuntimeMessage)
+    }
+  }
+
+  private handleFiles(
+    mode: BackgroundClass,
+    message: Extract<RuntimeToHostMessage, { type: 'files-request' }>
+  ): void {
+    const state = this.states[mode]
+    try {
+      const manifest = this.options.getManifest(message.plugin)
+      if (!manifest) throw new Error(`插件未注册：${message.plugin}`)
+      const write = message.op === 'write' || message.op === 'remove'
+      if (!manifest.permissions.includes(write ? 'files.write' : 'files.read')) {
+        throw new Error(write ? '插件未声明 files.write 权限' : '插件未声明 files.read 权限')
+      }
+      const rel = message.path ?? ''
+      let value: unknown
+      if (message.op === 'list') value = this.options.files.list(message.plugin, rel)
+      else if (message.op === 'stat') value = this.options.files.stat(message.plugin, rel)
+      else if (message.op === 'read') value = this.options.files.readBase64(message.plugin, rel)
+      else if (message.op === 'write') {
+        if (typeof message.dataBase64 !== 'string') throw new Error('缺少写入数据')
+        this.options.files.writeBase64(message.plugin, rel, message.dataBase64)
+      } else {
+        this.options.files.remove(message.plugin, rel)
+      }
+      state.worker?.postMessage({
+        type: 'files-result',
+        id: message.id,
+        value
+      } satisfies HostToRuntimeMessage)
+    } catch (error) {
+      state.worker?.postMessage({
+        type: 'files-result',
         id: message.id,
         error: error instanceof Error ? error.message : String(error)
       } satisfies HostToRuntimeMessage)

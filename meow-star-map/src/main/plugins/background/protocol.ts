@@ -28,6 +28,21 @@ export interface BackgroundHttpResponse {
   file?: string
 }
 
+export type BackgroundFilesOp = 'list' | 'stat' | 'read' | 'write' | 'remove'
+
+export interface BackgroundPluginFile {
+  name: string
+  path: string
+  type: 'file' | 'directory'
+  size: number
+}
+
+export interface BackgroundPluginFileStat {
+  type: 'file' | 'directory'
+  size: number
+  modifiedAt: string
+}
+
 export interface BackgroundLibraryCursor {
   /** COALESCE(updated_at, modified_at)，ISO 时间 */
   updatedAt: string
@@ -102,6 +117,7 @@ export type HostToRuntimeMessage =
       error?: string
     }
   | { type: 'library-result'; id: number; value?: unknown; error?: string }
+  | { type: 'files-result'; id: number; value?: unknown; error?: string }
   | { type: 'http-request'; id: number; plugin: string; request: BackgroundHttpRequest }
   | {
       type: 'ws-open'
@@ -115,6 +131,7 @@ export type HostToRuntimeMessage =
   | { type: 'dispose' }
 
 export type RuntimeToHostMessage =
+  | { type: 'activated'; plugin: string }
   | { type: 'ready' }
   | { type: 'log'; level: 'info' | 'warn' | 'error'; plugin?: string; message: string }
   | {
@@ -133,6 +150,14 @@ export type RuntimeToHostMessage =
       plugin: string
       op: 'list' | 'get' | 'count'
       input?: unknown
+    }
+  | {
+      type: 'files-request'
+      id: number
+      plugin: string
+      op: BackgroundFilesOp
+      path?: string
+      dataBase64?: string
     }
   | { type: 'http-response'; id: number; response: BackgroundHttpResponse }
   | { type: 'ws-send'; connectionId: number; data: string }

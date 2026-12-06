@@ -26,7 +26,7 @@
 - hybrid 插件：manifest `type: "hybrid"` + `background` 入口；宿主按 `job/scheduled/service` 三类共享 utilityProcess 加载后台代码，进程生命周期、崩溃重启与存储 RPC 归宿主，插件只提供 `activate/deactivate`。
 - 局域网 TLS 身份：宿主在 `{userData}/sync/` 生成并持久化自签证书/私钥（损坏自动重建），通过后台 RPC 只暴露证书 PEM 与 SHA-256 指纹；私钥不出宿主。
 - 局域网监听：宿主托管 HTTPS + WebSocket（默认 27124，占用 +1 重试），插件经 `ctx.net.serve()` 处理请求/WS，并拿到局域网 IPv4 列表；插件须声明 `net.listen` 权限，首次监听弹窗授权（按插件版本持久化）。Windows 打包环境可在同一授权窗内经 UAC 添加防火墙放行规则（专用/私有网络）。媒体文件只允许已入库路径，宿主负责 Range/206；同一时间一个插件占用监听。存在启用的 `service` 类 hybrid 插件时宿主显示托盘，关闭窗口仅隐藏，托盘菜单可显示主窗口或退出。
-- 分享、备份/同步、共鸣不进入宿主核心：3.0 以扩展插件实现；网络、`net.request`/`net.listen`/`library.read` 权限校验、宿主托管密钥、插件存储、设置分区、媒体动作、宿主浮层、hybrid 后台运行时、TLS 身份、入站 HTTPS/WS、媒体流与只读媒体库 `ctx.library` 已提供；仍需补文件写入、长任务与任务调度，核心只提供通道与插槽。
+- 分享、备份/同步、共鸣不进入宿主核心：3.0 以扩展插件实现；网络、`net.request`/`net.listen`/`library.read` 权限校验、宿主托管密钥、插件存储、设置分区、媒体动作、宿主浮层、hybrid 后台运行时、TLS 身份、入站 HTTPS/WS、媒体流与只读媒体库 `ctx.library` 已提供；插件文件目录与 job/scheduled 调度已提供；仍需补长任务与每插件隔离（共享进程为既定设计）。
 - 工具型插件不占菜单：`media.actions` 提供上下文入口，`ui.openOverlay` 显示自带 UI，`settings.section` 把设置挂到设置页，`storage` 持久化参数；卸载统一清理。
 - 插件网络统一走主进程 `net:request`：固定域名安装时授权，用户端点配置时探测保存；仅 https、公网 IP、DNS 固定解析、无重定向、限额与审计；密钥 safeStorage 只写不读。插件卸载同时清理网络授权与密钥。
 - 插件健康监测：加载超时 → ErrorBoundary → 就绪心跳 watchdog → 异常弹窗（超时默认异常）→ 默认 UI 回滚 / 扩展插件禁用。

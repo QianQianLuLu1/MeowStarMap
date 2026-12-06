@@ -11,6 +11,8 @@ import type {
   BackgroundLibraryListInput,
   BackgroundLibraryListResult,
   BackgroundPluginDescriptor,
+  BackgroundPluginFile,
+  BackgroundPluginFileStat,
   HostToRuntimeMessage,
   RuntimeToHostMessage
 } from './protocol'
@@ -67,6 +69,14 @@ interface BackgroundContext {
     get(id: number): Promise<BackgroundLibraryItem | null>
     count(): Promise<BackgroundLibraryCount>
   }
+  /** 插件私有文件目录（宿主管控，需 files.read/files.write 权限） */
+  files: {
+    list(path?: string): Promise<BackgroundPluginFile[]>
+    stat(path: string): Promise<BackgroundPluginFileStat | null>
+    readBase64(path: string): Promise<string>
+    writeBase64(path: string, dataBase64: string): Promise<void>
+    remove(path: string): Promise<void>
+  }
 }
 
 interface LoadedPlugin {
@@ -79,6 +89,10 @@ const storagePending = new Map<
   { resolve: (value: unknown) => void; reject: (error: Error) => void }
 >()
 const tlsPending = new Map<
+  number,
+  { resolve: (value: unknown) => void; reject: (error: Error) => void }
+>()
+const filesPending = new Map<
   number,
   { resolve: (value: unknown) => void; reject: (error: Error) => void }
 >()
@@ -131,6 +145,19 @@ function requestTls(plugin: string): Promise<unknown> {
   return new Promise((resolve, reject) => {
     tlsPending.set(id, { resolve, reject })
     post({ type: 'tls-request', id, plugin })
+  })
+}
+
+function requestFiles(
+  plugin: string,
+  op: 'list' | 'stat' | 'read' | 'write' | 'remove',
+  pathValue?: string,
+  dataBase64?: string
+): Promise<unknown> {
+  const id = ++requestSeq
+  return new Promise((resolve, reject) => {
+    filesPending.set(id, { resolve, reject })
+    post({ type: 'files-request', id, plugin, op, path: pathValue, dataBase64 })
   })
 }
 
@@ -197,6 +224,20 @@ function contextFor(plugin: BackgroundPluginDescriptor): BackgroundContext {
       get: async (id) =>
         (await requestLibrary(plugin.name, 'get', { id })) as BackgroundLibraryItem | null,
       count: async () => (await requestLibrary(plugin.name, 'count')) as BackgroundLibraryCount
+    },
+    files: {
+      list: async (pathValue) =>
+        (await requestFiles(plugin.name, 'list', pathValue)) as BackgroundPluginFile[],
+      stat: async (pathValue) =>
+        (await requestFiles(plugin.name, 'stat', pathValue)) as BackgroundPluginFileStat | null,
+      readBase64: async (pathValue) =>
+        (await requestFiles(plugin.name, 'read', pathValue)) as string,
+      writeBase64: async (pathValue, dataBase64) => {
+        await requestFiles(plugin.name, 'write', pathValue, dataBase64)
+      },
+      remove: async (pathValue) => {
+        await requestFiles(plugin.name, 'remove', pathValue)
+      }
     }
   }
 }
@@ -214,6 +255,7 @@ async function startPlugin(plugin: BackgroundPluginDescriptor): Promise<void> {
     loaded.set(plugin.name, {
       ...(typeof deactivate === 'function' ? { deactivate } : {})
     })
+    post({ type: 'activated', plugin: plugin.name })
     logFor(plugin.name, 'info', '后台插件已启动')
   } catch (error) {
     netHandlers.delete(plugin.name)
@@ -306,6 +348,14 @@ process.parentPort?.on('message', (event: { data: unknown }) => {
       tlsPending.delete(message.id)
       if (message.error) pending.reject(new Error(message.error))
       else pending.resolve(message.identity)
+      return
+    }
+    case 'files-result': {
+      const pending = filesPending.get(message.id)
+      if (!pending) return
+      filesPending.delete(message.id)
+      if (message.error) pending.reject(new Error(message.error))
+      else pending.resolve(message.value)
       return
     }
     case 'library-result': {

@@ -79,9 +79,9 @@ hello-plugin.zip
 | `engines.meowStarMap` | 是 | `^x.y.z`（caret；`0.x` 锁次版本）或 `x.y.z`（完全相等） |
 | `entry` | 否 | 包内相对路径，默认 `index.js`；拒绝绝对路径、盘符、`\`、`.`、`..` |
 | `slots` | 否 | 声明需要的插槽，默认 `[]` |
-| `permissions` | 否 | 权限声明，默认 `[]`；声明 `net.request` 时必须同时提供 `network`，网络请求会校验该权限；hybrid 调用入站监听必须声明 `net.listen`，读取媒体库必须声明 `library.read` |
+| `permissions` | 否 | 权限声明，默认 `[]`；声明 `net.request` 时必须同时提供 `network`，网络请求会校验该权限；hybrid 调用入站监听必须声明 `net.listen`，读取媒体库必须声明 `library.read`，插件文件能力必须声明 `files.read` / `files.write` |
 | `network` | 否 | 网络能力声明：`hosts`（固定域名）、`methods`、`userEndpoint`（用户配置端点）、`probe`（只读探测路径）；详见「网络权限」 |
-| `background` | hybrid 必填 | `{ entry, mode, protocol? }`；`entry` 为包内后台入口（默认 `background.js`），`mode` 为 `job` / `scheduled` / `service`，`protocol` 为对端互通协议标识（如 `NikkiSync v1`，展示在「同步」页卡片） |
+| `background` | hybrid 必填 | `{ entry, mode, protocol?, schedule? }`；`entry` 为包内后台入口（默认 `background.js`），`mode` 为 `job` / `scheduled` / `service`，`protocol` 为对端互通协议标识（如 `NikkiSync v1`，展示在「同步」页卡片），`schedule.intervalMinutes` 仅供 `scheduled` 使用 |
 | `updateProviders` | 否 | 更新源声明（最多 5 个）：`{ id, label, feedUrl?, configurable? }`；`id` 为小写字母/数字/`.`/`-`（2–32），不得占用内置 `atomgit`；`feedUrl` 必须为 `https://`，返回 electron-updater 兼容的 `latest.yml`（或等价 JSON：`version` + `files[0].url/sha512(base64)/size`）。`configurable: true` 允许不声明地址，由用户在「关于」页填写（https，持久化覆盖初始值） |
 | `signatures.author` | 否 | 作者对插件包的签名；3.0 仅保留字段、不校验 |
 | `signatures.marketplace` | 否 | 插件市场校验安全性后签发的签名，作用同白名单；3.0 仅保留字段 |
@@ -327,8 +327,8 @@ export async function deactivate() {}
 ```
 
 - 宿主按 `mode` 把插件加载进 **job / scheduled / service** 三类共享后台进程；同一进程可承载多个插件，卸载/停用会调用 `deactivate`。
-- 当前启用即启动：`job` / `scheduled` 的任务调度 API 尚未开放，先按常驻使用；后续补按需拉起与空闲回收。
-- 后台能力当前提供 `ctx.storage`、`ctx.log`、`ctx.tls.identity()` 与 `ctx.net.serve()`；TLS 私钥由宿主持有，插件只拿到 `{ fingerprintSha256, certificatePem }`，用于配对二维码/证书固定。
+- 生命周期：`service` 启动后常驻；`job` 在 `activate` 完成后由宿主停用（一次性任务需在 `activate` 内 await 完成）；`scheduled` 可在清单声明 `background.schedule.intervalMinutes`（1–1440），宿主按间隔停用/重启插件，未声明则只启动一次。
+- 后台能力当前提供 `ctx.storage`、`ctx.log`、`ctx.tls.identity()`、`ctx.net.serve()` 与 `ctx.files`；TLS 私钥由宿主持有，插件只拿到 `{ fingerprintSha256, certificatePem }`，用于配对二维码/证书固定。
 - `ctx.net.serve({ port?, onRequest, onWebSocket })` 由宿主启动 HTTPS + WebSocket 监听（默认端口 27124，占用时 +1 重试），返回 `{ port, addresses }`；`addresses` 为局域网 IPv4，可直接用于配对二维码，插件只处理协议：
   - 必须在清单 `permissions` 声明 `net.listen`；首次监听由宿主弹出授权窗并持久化结果，拒绝后不再询问；插件升级版本或卸载重装会重新征求。
   - Windows 打包环境若未找到放行规则，授权窗提供「允许并添加防火墙规则」（UAC 提权，仅放行专用/私有网络的入站）；用户取消 UAC 不影响监听，只是局域网设备可能无法连接。
@@ -343,6 +343,7 @@ export async function deactivate() {}
   - `get(id)`：单条记录；`count()`：总数与回收站数量。
   - 字段含 `filePath/fileName/fileType/fileSize/width/height/duration`、`createdAt/modifiedAt/updatedAt/sha256`、`favorite/rating/tags/notes/albumKey`、删除与异常标记、`editorMetadata` 原文与缓存缩略图路径；仅读，不提供任意 SQL 或写操作。
   - 插件不得直接打开 SQLite 数据库或自行扫描图库目录；媒体库访问统一经此接口，宿主负责边界。文件路径仅用于按需读取/导出源文件，HTTP 输出仍由宿主校验。
+- `ctx.files` 提供宿主托管的插件私有目录（`{userData}/plugin-files/<插件名>`）：`list(path?)`、`stat(path)`、`readBase64(path)`、`writeBase64(path, dataBase64)`、`remove(path)`；路径必须是目录内相对路径，读 16MB / 写 8MB 上限；`write/remove` 需 `files.write`，其余需 `files.read`；卸载时整体删除。
 - hybrid 的渲染层入口仍按普通插件加载；后台代码在 utilityProcess 中运行，拥有 Node 能力，**只安装可信插件**。
 - 插件不得自行 spawn 常驻进程或直接 `https.createServer`；入站监听统一走 `ctx.net.serve()`，进程生命周期由宿主管理。
 
@@ -463,16 +464,17 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | 宿主浮层 `ui.openOverlay` | 已支持（单层，ESC/遮罩关闭） |
 | 插件存储 `ctx.storage` | 已支持（JSON、限额、卸载清理） |
 | `main.handlers` 插槽 | 仅清单可声明，注册不生效 |
-| `permissions` 声明与强制 | `net.request` / `net.listen` / `library.read` 已强制；其余仅记录 |
+| `permissions` 声明与强制 | `net.request` / `net.listen` / `library.read` / `files.read` / `files.write` 已强制；其余仅记录 |
 | 网络请求（`ctx.net.request`） | 已支持：https、固定域名授权、用户端点探测、SSRF 防护、限额、审计 |
 | 宿主托管密钥（`ctx.secrets`） | 已支持：safeStorage 加密、只写不读、请求时注入 |
 | 插件卸载 | 已支持：删除插件文件、网络/监听授权、密钥与存储（整窗重载生效） |
 | 作者签名 / 市场签名校验（离线公私钥） | 仅保留字段 |
-| hybrid 插件（渲染层 + 后台入口） | 已支持（按 job/scheduled/service 三类宿主进程加载；任务调度 API 待补） |
+| hybrid 插件（渲染层 + 后台入口） | 已支持：service 常驻、job 一次性、scheduled 支持 intervalMinutes 周期重启 |
 | 后台 TLS 身份 `ctx.tls.identity()` | 已支持（宿主生成/持久化自签证书，插件只拿指纹与证书） |
 | 入站 HTTPS/WS `ctx.net.serve()` | 已支持（宿主监听、端口回退、HTTP/WS 桥、局域网地址；同时间一个监听插件） |
 | 监听权限 `net.listen` | 已支持（清单声明；首次监听弹窗授权并持久化到插件版本） |
 | 只读媒体库 `ctx.library` | 已支持（`library.read` 权限；分页/单条/计数，含删除墓碑与元数据原文） |
+| 插件私有文件 `ctx.files` | 已支持（`files.read`/`files.write`；受控目录、配额、卸载清理） |
 | Windows 防火墙 | 已支持（授权窗内显式添加规则，UAC 提权；卸载不自动删除规则） |
 | 后台驻留 | 已支持（存在启用的 `service` 类 hybrid 插件时显示托盘；关闭窗口仅隐藏，托盘可显示主窗口或退出） |
 | 媒体流（Range/文件响应） | 已支持（仅已入库路径）；JPEG/EXIF 导出由插件实现（参考插件已提供），宿主不提供通用转码 |
@@ -483,5 +485,5 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 ### 插件化规划
 
 - 分享、备份/同步、共鸣计划以扩展插件提供，不并入宿主核心。
-- 网络、权限校验、宿主托管密钥、插件存储、设置分区、页面小组件、媒体动作、宿主浮层、hybrid 后台进程、TLS 身份、入站 HTTPS/WS、监听授权、局域网地址、Windows 防火墙授权、托盘驻留、只读媒体库与已入库文件 Range 流已经提供；媒体转码/导出归插件实现（参考插件已自带 JPEG/EXIF），宿主不另做通用转码；任务调度、每插件 worker 隔离与文件写入仍待补齐。
+- 网络、权限校验、宿主托管密钥、插件存储、插件文件目录、设置分区、页面小组件、媒体动作、宿主浮层、hybrid 后台进程与 job/scheduled 调度、TLS 身份、入站 HTTPS/WS、监听授权、局域网地址、Windows 防火墙授权、托盘驻留、只读媒体库与已入库文件 Range 流已经提供；媒体转码/导出归插件实现（参考插件已自带 JPEG/EXIF），宿主不另做通用转码。后台进程按既定设计共享（不做每插件 worker 隔离，插件代码非安全沙箱）。
 - 在剩余能力面就绪前，核心不内置这些功能，避免把文件权限直接塞进宿主。

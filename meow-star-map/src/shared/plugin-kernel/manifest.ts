@@ -32,7 +32,14 @@ const pluginBackgroundSchema = z
     /** job=一次性任务；scheduled=短周期；service=常驻 */
     mode: z.enum(PLUGIN_BACKGROUND_MODES).default('service'),
     /** 对端互通协议标识（如 NikkiSync v1），用于同步页展示与配对提示 */
-    protocol: z.string().min(1).max(40).optional()
+    protocol: z.string().min(1).max(40).optional(),
+    /** scheduled 模式下由宿主按间隔停用/重启插件；单位分钟 */
+    schedule: z
+      .object({
+        intervalMinutes: z.number().int().min(1).max(1440)
+      })
+      .strict()
+      .optional()
   })
   .strict()
 
@@ -206,6 +213,13 @@ export const pluginManifestSchema = z
         code: 'custom',
         path: ['background'],
         message: '只有 hybrid 插件可以声明 background'
+      })
+    }
+    if (manifest.background?.schedule && manifest.background.mode !== 'scheduled') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['background', 'schedule'],
+        message: '只有 scheduled 模式可以声明 schedule'
       })
     }
   })
