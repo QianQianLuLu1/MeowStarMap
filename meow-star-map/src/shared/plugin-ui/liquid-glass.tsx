@@ -10,7 +10,12 @@ interface GlassMap {
  * 圆角矩形 SDF → 法线贴图：中心保持 0 位移（背景原样透出），
  * 越靠近边缘位移越大，backdrop-filter 用它做真实折射而不是白纱。
  */
-function buildNormalMap(width: number, height: number, radius: number): GlassMap | null {
+function buildNormalMap(
+  width: number,
+  height: number,
+  radius: number,
+  bandOverride?: number
+): GlassMap | null {
   const w = Math.max(2, Math.round(width))
   const h = Math.max(2, Math.round(height))
   const canvas = document.createElement('canvas')
@@ -25,7 +30,7 @@ function buildNormalMap(width: number, height: number, radius: number): GlassMap
   const innerW = Math.max(0, halfW - radius)
   const innerH = Math.max(0, halfH - radius)
   // 折射只发生在边缘窄带内：带太宽会把整块玻璃拉糊，看起来像塑料而不是玻璃
-  const band = Math.min(Math.max(6, radius), 10)
+  const band = bandOverride ?? Math.min(Math.max(6, radius), 10)
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const px = Math.abs(x + 0.5 - halfW) - innerW
@@ -55,19 +60,20 @@ function buildNormalMap(width: number, height: number, radius: number): GlassMap
 export function useLiquidGlass(
   filterId: string,
   radius: number,
-  strength = 26
+  strength = 26,
+  band?: number
 ): { glassRef: (node: HTMLElement | null) => void; glassFilter: ReactNode } {
   // 延迟挂载的元素（如按需出现的悬浮胶囊）也要能触发测量
   const [node, setNode] = useState<HTMLElement | null>(null)
   // 首帧先放一个中性小图：滤镜 id 必须已存在，否则部分机器会直接丢弃 backdrop-filter
-  const [map, setMap] = useState<GlassMap | null>(() => buildNormalMap(2, 2, radius))
+  const [map, setMap] = useState<GlassMap | null>(() => buildNormalMap(2, 2, radius, band))
 
   const measure = useCallback((): void => {
     if (!node) return
     const rect = node.getBoundingClientRect()
-    const next = buildNormalMap(rect.width, rect.height, radius)
+    const next = buildNormalMap(rect.width, rect.height, radius, band)
     if (next) setMap(next)
-  }, [node, radius])
+  }, [node, radius, band])
 
   useLayoutEffect(() => {
     measure()

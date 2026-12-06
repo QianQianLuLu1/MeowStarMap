@@ -418,39 +418,40 @@ html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
   box-shadow: var(--shadow-lg);
 }
 
-/* 悬浮胶囊的沉浸光感：复用 LiquidGlass 折射，与顶栏/侧栏同一配方 */
-/* 薄薄一层稳定底：混合明暗照片下保证文字始终有对比，不改变玻璃质感 */
+/* 悬浮胶囊：鸿蒙 7 图库的深色玻璃——透明底靠背景模糊成型，
+   内圈 1px 亮边 + 底部内阴影模拟玻璃厚度，文字固定白色 */
 .msm-floating-glass {
-  background-color: rgba(255, 255, 255, 0.2);
-}
-html[data-theme='night'] .msm-floating-glass {
-  background-color: rgba(20, 16, 28, 0.26);
+  --text-primary: #ffffff;
+  --text-secondary: rgba(255, 255, 255, 0.9);
+  --text-tertiary: rgba(255, 255, 255, 0.64);
+  --hover-bg: rgba(255, 255, 255, 0.12);
+  --hover-bg-strong: rgba(255, 255, 255, 0.2);
+  --bg-tertiary: rgba(255, 255, 255, 0.18);
+  --border-subtle: rgba(255, 255, 255, 0.2);
+  --accent-soft: rgba(255, 255, 255, 0.2);
+  --accent-deep: #ffffff;
+  background: rgba(10, 8, 16, 0.08);
+  border-color: transparent;
+  position: relative;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.45),
+    inset 0 -14px 24px rgba(0, 0, 0, 0.26),
+    0 16px 36px rgba(0, 0, 0, 0.38);
 }
 html[data-glass='full'] .msm-floating-glass {
-  backdrop-filter: url(#msm-glass-floating) blur(5px) saturate(175%);
-  -webkit-backdrop-filter: url(#msm-glass-floating) blur(5px) saturate(175%);
+  backdrop-filter: blur(10px) url(#msm-glass-floating) saturate(160%) brightness(0.96);
+  -webkit-backdrop-filter: blur(10px) url(#msm-glass-floating) saturate(160%) brightness(0.96);
 }
 html[data-glass='blur'] .msm-floating-glass {
-  backdrop-filter: blur(12px) saturate(170%);
-  -webkit-backdrop-filter: blur(12px) saturate(170%);
+  backdrop-filter: blur(12px) saturate(160%) brightness(0.96);
+  -webkit-backdrop-filter: blur(12px) saturate(160%) brightness(0.96);
 }
 html[data-glass='opaque'] .msm-floating-glass {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-}
-
-/* 悬浮胶囊按背后照片明暗翻转前景色：与侧边栏深底口径一致，只改字色/悬停底色 */
-.msm-dock-tone-dark {
-  --text-primary: #ffffff;
-  --text-secondary: rgba(255, 255, 255, 0.88);
-  --text-tertiary: rgba(255, 255, 255, 0.66);
-  --hover-bg: rgba(255, 255, 255, 0.16);
-  --hover-bg-strong: rgba(255, 255, 255, 0.26);
-  --bg-tertiary: rgba(255, 255, 255, 0.24);
-  --border-subtle: rgba(255, 255, 255, 0.22);
-  --accent-soft: rgba(255, 255, 255, 0.24);
-  --accent-deep: #ffffff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  background: #171320;
+  border-color: var(--border-subtle);
 }
 
 /* HarmonyOS 风格下拉菜单：大圆角、玻璃面、轻缩放淡入、选中态用强调色 */

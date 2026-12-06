@@ -29,46 +29,6 @@ function readDensity(): GalleryDensity {
   }
 }
 
-const toneCache = new Map<string, number | null>()
-
-/** 取样缩略图平均亮度：media:// 已开 CORS，画到小 canvas 不会污染 */
-function sampleImageLuminance(src: string): Promise<number | null> {
-  if (toneCache.has(src)) return Promise.resolve(toneCache.get(src) ?? null)
-  return new Promise((resolve) => {
-    const image = new Image()
-    image.crossOrigin = 'anonymous'
-    image.onload = () => {
-      try {
-        const canvas = document.createElement('canvas')
-        canvas.width = 8
-        canvas.height = 8
-        const context = canvas.getContext('2d')
-        if (!context) {
-          resolve(null)
-          return
-        }
-        context.drawImage(image, 0, 0, 8, 8)
-        const { data } = context.getImageData(0, 0, 8, 8)
-        let sum = 0
-        for (let index = 0; index < data.length; index += 4) {
-          const r = data[index] ?? 0
-          const g = data[index + 1] ?? 0
-          const b = data[index + 2] ?? 0
-          sum += 0.2126 * r + 0.7152 * g + 0.0722 * b
-        }
-        const value = sum / 64 / 255
-        if (toneCache.size > 300) toneCache.clear()
-        toneCache.set(src, value)
-        resolve(value)
-      } catch {
-        resolve(null)
-      }
-    }
-    image.onerror = () => resolve(null)
-    image.src = src
-  })
-}
-
 function GridSkeleton() {
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3">
@@ -103,12 +63,10 @@ export function GalleryPage() {
   const [toolbarFloating, setToolbarFloating] = useState(false)
   const [barEntering, setBarEntering] = useState(false)
   const [dockMode, setDockMode] = useState<'filters' | 'views'>('filters')
-  const dockRef = useRef<HTMLDivElement | null>(null)
-  const [dockTone, setDockTone] = useState<'light' | 'dark'>('light')
   const filtersContentRef = useRef<HTMLDivElement | null>(null)
   const viewsContentRef = useRef<HTMLDivElement | null>(null)
   const [dockWidths, setDockWidths] = useState({ filters: 0, views: 0 })
-  const { glassRef, glassFilter } = useLiquidGlass('msm-glass-floating', 24, 14)
+  const { glassRef, glassFilter } = useLiquidGlass('msm-glass-floating', 24, 54, 16)
   const heroRef = useRef<HTMLDivElement | null>(null)
   const programmaticRef = useRef<number | null>(null)
   /** 页面切换由滚动触发时置位：此时不能再补一次程序化滚动，否则会和用户滚动打架 */
@@ -201,54 +159,6 @@ export function GalleryPage() {
         : { filters, views }
     )
   })
-
-  // 取样胶囊背后的缩略图亮度：暗底时翻转前景色（与侧边栏同一口径）
-  useEffect(() => {
-    if (!toolbarFloating) {
-      setDockTone('light')
-      return
-    }
-    const dock = dockRef.current
-    if (!dock) return
-    const scroller = scrollRef.current
-    let cancelled = false
-    let timer: number | null = null
-
-    const sample = (): void => {
-      const rect = dock.getBoundingClientRect()
-      if (rect.width <= 0 || rect.height <= 0) return
-      const sources = new Set<string>()
-      const images = document.querySelectorAll<HTMLImageElement>('[data-gallery-scroll] img')
-      for (const image of images) {
-        const box = image.getBoundingClientRect()
-        if (box.bottom < rect.top - 40 || box.top > rect.bottom + 40 || box.width <= 0) continue
-        if (image.currentSrc) sources.add(image.currentSrc)
-        if (sources.size >= 4) break
-      }
-      if (sources.size === 0) return
-      void Promise.all([...sources].slice(0, 4).map(sampleImageLuminance)).then((values) => {
-        if (cancelled) return
-        const valid = values.filter((value): value is number => value !== null)
-        if (valid.length === 0) return
-        const average = valid.reduce((sum, value) => sum + value, 0) / valid.length
-        setDockTone(average < 0.52 ? 'dark' : 'light')
-      })
-    }
-    const schedule = (): void => {
-      if (timer !== null) window.clearTimeout(timer)
-      timer = window.setTimeout(sample, 140)
-    }
-
-    schedule()
-    scroller?.addEventListener('scroll', schedule, { passive: true })
-    window.addEventListener('resize', schedule)
-    return () => {
-      cancelled = true
-      if (timer !== null) window.clearTimeout(timer)
-      scroller?.removeEventListener('scroll', schedule)
-      window.removeEventListener('resize', schedule)
-    }
-  }, [toolbarFloating, dockMode])
 
   // 点菜单切页（首页/画廊共用同一个滚动面）：平滑滚到对应段落，动画期间不反写高亮
   useEffect(() => {
@@ -416,10 +326,7 @@ export function GalleryPage() {
       </div>
       {toolbarFloating && (
         <div
-          ref={dockRef}
-          className={`fixed z-40 flex items-center gap-2 ${
-            dockTone === 'dark' ? 'msm-dock-tone-dark' : ''
-          }`}
+          className="fixed z-40 flex items-center gap-2"
           style={{
             bottom: 44,
             left: 'calc(50vw + var(--shell-inset-left, 0px) * 0.5)',
