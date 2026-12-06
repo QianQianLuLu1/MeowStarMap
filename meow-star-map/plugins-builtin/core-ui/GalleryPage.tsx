@@ -213,8 +213,7 @@ export function GalleryPage() {
     }
   }, [revealChrome, openPage, activePageId])
 
-  const activeView = views.find((view) => view.id === activeViewId) ?? views[0]
-  const ViewComponent = activeView?.component
+
 
   const changeDensity = (next: GalleryDensity): void => {
     setDensity(next)
@@ -305,19 +304,26 @@ export function GalleryPage() {
       <div>
         {media.loading ? (
           <GridSkeleton />
-        ) : ViewComponent ? (
-          <ViewComponent
-            files={media.files}
-            onOpen={handleOpen}
-            onToggleFavorite={handleToggleFavorite}
-            onLoadMore={media.loadMore}
-            loadingMore={media.loadingMore}
-            density={density}
-          />
-        ) : (
+        ) : views.length === 0 ? (
           <div className="flex h-full items-center justify-center text-sm text-ink-3">
             未注册任何图库视图
           </div>
+        ) : (
+          views.map((view) => {
+            const ViewComponent = view.component
+            return (
+              <div key={view.id} className={view.id === activeViewId ? '' : 'hidden'}>
+                <ViewComponent
+                  files={media.files}
+                  onOpen={handleOpen}
+                  onToggleFavorite={handleToggleFavorite}
+                  onLoadMore={media.loadMore}
+                  loadingMore={media.loadingMore}
+                  density={density}
+                />
+              </div>
+            )
+          })
         )}
       </div>
         </div>
