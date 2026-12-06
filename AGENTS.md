@@ -17,7 +17,7 @@
 - 只在被明确要求时提交，绝不主动 push / 合并 / 发布：
   - 「提交」= 在 `dev` 分支 commit，不推送；
   - 「提交推送」= dev commit + 快进 `main` + push 两端。
-- **禁止强推主仓库**：任何 agent 不得对上游主仓库（`QianQianLuLu1/MeowStarMap`）的 `main` 分支执行 force push、`--force-with-lease`、`git reset --hard` 后推送等任何历史改写操作，也不得建议或代为执行；即使工作区 / fork 是本人仓库也一律禁止。上游历史确需修正时，只能提出 revert、新提交或正常合并方案，由架构开发者决定并明确授权后才可操作。
+- **禁止强推主仓库**：任何 agent 不得对上游主仓库（`QianQianLuLu1/MeowStarMap`）的 `main` 分支执行 force push、`--force-with-lease`、`git reset --hard` 后推送等任何历史改写操作，也不得建议或代为执行。**自己的 fork（`Utaoki-henji/*`）不受此限**：需要整理 fork 历史时可按用户明确指示强推 fork 分支，但不得借此影响上游。上游历史确需修正时，只能提出 revert、新提交或正常合并方案，由架构开发者决定并明确授权后才可操作。
 - `legacy/` 是 2.x 冻结参考（**2.x 已结束维护**），**只读**，3.0 稳定后整体删除；不要修改。
 - **宿主架构只读**：除架构开发者本人（@Utaoki-henji）外，其他人 / AI 禁止直接修改客户端宿主架构代码（`meow-star-map/src/main`、`src/preload`、`src/renderer` Shell、`src/shared` 的契约 / 插件内核 / 插件 SDK / 主题注册表，以及 `plugins-builtin/core-ui` 内置 UI）。新功能一律按 `docs/PLUGIN-DEVELOPMENT.md` 以插件形式实现（参考 `examples/hello-plugin`）；确需宿主改动（新增插槽、契约、内核能力等）时，先向@Utaoki-henji提 issue 说明动机与方案，由@Utaoki-henji本人进行实现。
 - 分享、备份/同步、共鸣一律按插件实现，不进入宿主核心；所需插件面扩展（hybrid/主进程插件、权限契约）先按上一条提 issue。
