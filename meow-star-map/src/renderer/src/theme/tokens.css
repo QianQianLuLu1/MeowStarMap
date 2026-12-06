@@ -546,3 +546,18 @@ html[data-font-size='large'] {
 html[data-font-size='xlarge'] {
   font-size: 20px;
 }
+
+/* 详情标题走马灯：溢出时两份文本交替平移 */
+@keyframes msm-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.msm-marquee {
+  display: inline-flex;
+  min-width: max-content;
+  white-space: nowrap;
+  animation: msm-marquee 14s linear infinite;
+}
+.msm-marquee > span {
+  padding-right: 32px;
+}
