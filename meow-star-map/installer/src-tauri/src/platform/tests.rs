@@ -124,7 +124,9 @@ fn child_output_is_drained_while_process_runs() {
     let cancelled = Arc::new(AtomicBool::new(false));
     let timer_flag = Arc::clone(&cancelled);
     thread::spawn(move || {
-        thread::sleep(Duration::from_secs(3));
+        // 保险超时只用于防止测试挂死；powershell 冷启动在高负载机器上可能超过
+        // 数秒，过短会把"输出被排空"的正向断言误报为取消
+        thread::sleep(Duration::from_secs(30));
         timer_flag.store(true, Ordering::SeqCst);
     });
     let mut child = hidden_command("powershell")
