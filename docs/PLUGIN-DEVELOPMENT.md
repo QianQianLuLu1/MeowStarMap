@@ -97,6 +97,8 @@ hello-plugin.zip
 | `signatures.author` | 插件作者 | 证明包内容完整；首次安装记录公钥指纹，同名插件换钥会被拒绝 |
 | `signatures.marketplace` | 插件市场 | 市场审核后签发，客户端用构建期内置公钥（`MSM_MARKETPLACE_PUBKEYS`）验证，等价白名单准入 |
 
+市场公钥默认固化在 `meow-star-map/config/marketplace-pubkeys.ts`（公开信息，随仓库提供），本地与 CI 构建都会注入；轮换时把新旧 kid 一起写入并先发布客户端，再用环境变量 `MSM_MARKETPLACE_PUBKEYS` 临时覆盖。私钥只保存在管理后台，不入客户端仓库。
+
 签名对象是**包内容摘要**：除 `manifest.json` 外所有文件按相对路径排序取 `路径\0sha256\n`，再拼上 `manifest\0<去掉 signatures 的规范化 JSON>`。因此签名写回 manifest 不会改变摘要。
 
 令牌格式：
