@@ -33,20 +33,25 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconClose,
+  IconFolder,
   IconGallery,
   IconHome,
+  IconImport,
   IconInfo,
   IconList,
   IconMaximize,
   IconMinimize,
   IconMoon,
   IconPalette,
+  IconPulse,
+  IconRefresh,
   IconSun,
   IconRestore,
   IconSettings,
   IconStar,
   IconTag,
-  IconTrash
+  IconTrash,
+  IconUndo
 } from '@shared/plugin-ui/icons'
 import type { PluginInfo } from '@shared/contracts/domains/plugins'
 import { registerTheme, type ThemeDefinition } from '@shared/theme/registry'
@@ -55,7 +60,9 @@ import { adoptPluginTheme, useTheme } from '@shared/theme/theme-controller'
 import { BUILTIN_RENDERER_PLUGINS } from './builtin-registry'
 import { evaluatePluginBundle } from './plugin-loader'
 import { PluginErrorBoundary } from './shell/PluginErrorBoundary'
+import { onPluginEvent } from './shell/plugin-events'
 import { ScrollIndicator } from './shell/ScrollIndicator'
+import { TaskOverlay } from './shell/TaskOverlay'
 import { useLiquidGlass } from '@shared/plugin-ui/liquid-glass'
 import { buildMenu, firstPageId } from './shell/menu'
 import { closeOverlay, openOverlay, OverlayHost } from './shell/overlay-host'
@@ -177,6 +184,28 @@ async function activatePlugins(): Promise<ActivatedShell> {
                 secretId
               })
             ).exists
+        },
+        handlers: {
+          call: async (name, payload) =>
+            (
+              await invoke('plugins:handler-call', {
+                plugin: plugin.manifest.name,
+                name,
+                payload
+              })
+            ).value,
+          callOther: async (target, name, payload) =>
+            (
+              await invoke('plugins:handler-call', {
+                plugin: target,
+                caller: plugin.manifest.name,
+                name,
+                payload
+              })
+            ).value
+        },
+        events: {
+          on: (name, listener) => onPluginEvent(plugin.manifest.name, name, listener)
         }
       }
       await plugin.activate(ctx)
@@ -228,6 +257,12 @@ function entryIcon(pageId: string): ReactNode {
   if (pageId === 'core:gallery') return <IconGallery size={20} />
   if (pageId === 'core:categories') return <IconTag size={20} />
   if (pageId === 'core:trash') return <IconTrash size={20} />
+  if (pageId === 'core:settings.profiles') return <IconFolder size={20} />
+  if (pageId === 'core:sync') return <IconRefresh size={20} />
+  if (pageId === 'core:settings.general') return <IconSettings size={20} />
+  if (pageId === 'core:settings.import') return <IconImport size={20} />
+  if (pageId === 'core:settings.history') return <IconUndo size={20} />
+  if (pageId === 'core:settings.diagnostics') return <IconPulse size={20} />
   if (pageId === 'core:about') return <IconInfo size={20} />
   if (pageId === 'core:settings.plugins') return <IconList size={20} />
   if (pageId === 'core:settings.appearance') return <IconPalette size={20} />
@@ -797,6 +832,7 @@ export default function App() {
           {!chromeRevealed && <div className="app-drag fixed inset-x-0 top-0 z-40 h-12" />}
           {!chromeRevealed && <FloatingClose onClose={closeWindow} />}
           <ScrollIndicator />
+          <TaskOverlay />
           <OverlayHost />
         </div>
       </ShellStatusProvider>

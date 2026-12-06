@@ -208,11 +208,25 @@ export const pluginManifestSchema = z
         message: 'hybrid 插件必须声明 background 后台入口'
       })
     }
-    if (manifest.type !== 'hybrid' && manifest.background) {
+    if (manifest.type === 'main-process' && !manifest.background) {
       ctx.addIssue({
         code: 'custom',
         path: ['background'],
-        message: '只有 hybrid 插件可以声明 background'
+        message: 'main-process 插件必须声明 background 后台入口'
+      })
+    }
+    if (manifest.type === 'renderer' && manifest.background) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['background'],
+        message: '只有 hybrid / main-process 插件可以声明 background'
+      })
+    }
+    if (manifest.slots.includes('main.handlers') && manifest.type === 'renderer') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['slots'],
+        message: 'main.handlers 需要后台入口：请使用 hybrid 或 main-process 类型'
       })
     }
     if (manifest.background?.schedule && manifest.background.mode !== 'scheduled') {

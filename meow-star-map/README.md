@@ -22,7 +22,7 @@ main（主进程）                  preload                  renderer（Shell +
 
 ## 插槽与插件规则
 
-- 插槽：`page`、`sidebar.entry`（旧兼容）、`gallery.view`、`settings.section`、`media.actions`、`main.handlers`（`main.handlers` 仅清单可声明，注册暂不生效）
+- 插槽：`page`、`sidebar.entry`（旧兼容）、`gallery.view`、`settings.section`、`media.actions`、`main.handlers`（后台 handler RPC）
 - 菜单树由宿主解析：插件在 `registerPage` 的 `menu` 里声明 `parent/label/order/hidden`，默认 UI 只渲染 `useShellChrome().menu`，不再写死整棵侧边栏
 - 工具型插件不占菜单：`media.actions` 提供入口、`ui.openOverlay` 显示自带 UI、`settings.section` 挂设置、`storage` 持久化参数
 - 页面 id / 视图 id 前缀 `core:` 保留给 `core-ui` 类型插件
@@ -63,7 +63,7 @@ assets/...          # 可选静态文件
 
 限制：
 
-- `type` 支持 `renderer` 与 `hybrid`（hybrid 需额外提供 `background` 后台入口）；纯 `main-process` 暂不支持。`kind` 不得为 `core-ui`，名称不得与内置插件冲突，不可重复安装
+- `type` 支持 `renderer`、`hybrid` 与 `main-process`（hybrid/main-process 需提供 `background` 后台入口）。`kind` 不得为 `core-ui`，名称不得与内置插件冲突，不可重复安装
 - zip ≤ 20MB，单文件 ≤ 20MB，解压总量 ≤ 100MB，条目 ≤ 1000；拒绝绝对路径、`..`、反斜杠与盘符
 - 入口源码 ≤ 10MB；安装先写临时目录再改名，失败回滚
 
@@ -151,7 +151,7 @@ examples/          第三方插件示例（hello-plugin renderer；nikkisync-plu
 
 ## 当前阶段（3.0）
 
-- 3.0 架构：契约层 + 插件宿主 + Shell + 默认 UI 插件 + 示例扩展；`gallery.view`、`settings.section`、`media.actions`、插件存储与宿主浮层已开放；`main.handlers` 仅清单可声明。
+- 3.0 架构：契约层 + 插件宿主 + Shell + 默认 UI 插件 + 示例扩展；`gallery.view`、`settings.section`、`media.actions`、插件存储与宿主浮层已开放；`main.handlers` 后台 RPC、`ctx.task` 长任务与插件签名校验已开放。
 - 数据底座：`{userData}/database/meow_star_map.db` 加法式原地升级、媒体/分类/导入根仓储、写 worker；启动时自动合并旧版 wxnn 数据（源库快照 → 目标库备份 → ATTACH 合并 → 幂等标记，失败不阻塞启动）。
 - 扫描链路：游戏根发现 + 启用的导入目录、官方相册/次级通道、增量扫描与全量重扫、完整性校验、缩略图按需生成与 `media://` 读取。
 - 图库 UI：沉浸玻璃外壳（标题栏/可折叠侧边栏/状态栏）、首页与画廊同一滚动面两段、四种内置视图（瀑布流 `waterfall` 默认、网格 `grid`、列表 `list`、时间线 `timeline`）、搜索与账号/场景/套装/评分筛选、游标分页、详情（评分/标签/备注/EXIF）、分类赋值、收藏、日间/夜间主题切换。

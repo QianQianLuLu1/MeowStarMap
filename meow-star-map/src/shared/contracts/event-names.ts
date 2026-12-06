@@ -11,6 +11,8 @@ export const CONTRACT_EVENT_NAMES = [
   'scanner:progress',
   'scanner:complete',
   'media:updated',
+  'plugins:task',
+  'plugins:event',
   'window:state',
   'window:resized'
 ] as const

@@ -67,6 +67,9 @@ export class PluginHost {
           : enabled
             ? undefined
             : (entry?.disabledReason ?? '已被用户禁用')
+    const signature = this.builtinNames.has(manifest.name)
+      ? undefined
+      : this.external?.signatureOf?.(manifest.name)
     return {
       name: manifest.name,
       version: manifest.version,
@@ -77,8 +80,14 @@ export class PluginHost {
       slots: manifest.slots,
       ...(manifest.description ? { description: manifest.description } : {}),
       ...(manifest.author ? { author: manifest.author } : {}),
-      ...(disabledReason ? { disabledReason } : {})
+      ...(disabledReason ? { disabledReason } : {}),
+      ...(signature ? { signature } : {})
     }
+  }
+
+  /** 插件是否在清单中声明了某项权限（跨插件 handler 调用等宿主侧校验） */
+  hasPermission(name: string, permission: string): boolean {
+    return this.manifests.get(name)?.permissions.includes(permission) ?? false
   }
 
   list(): PluginInfo[] {
