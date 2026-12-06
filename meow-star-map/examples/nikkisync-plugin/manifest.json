@@ -8,6 +8,6 @@
   "engines": { "meowStarMap": "^3.0.0" },
   "entry": "index.js",
   "permissions": ["net.listen", "library.read"],
-  "slots": ["page.widget"],
+  "slots": ["page.widget", "main.handlers"],
   "background": { "entry": "background.js", "mode": "service", "protocol": "NikkiSync v1" }
 }

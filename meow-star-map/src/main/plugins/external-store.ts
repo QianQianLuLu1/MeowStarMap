@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import type { PluginSignatureInfo } from '../../shared/contracts/domains/plugins'
 import {
   validateManifest,
   type PluginManifest
@@ -8,6 +9,8 @@ import {
 export interface ExternalPluginRecord {
   manifest: PluginManifest
   installedAt: string
+  /** 安装时的签名校验结果 */
+  signature?: PluginSignatureInfo
 }
 
 interface RegistryFile {
@@ -18,6 +21,7 @@ interface RegistryFile {
 export interface ExternalRegistry {
   list(): PluginManifest[]
   get(name: string): PluginManifest | undefined
+  signatureOf?(name: string): PluginSignatureInfo | undefined
 }
 
 /**
@@ -53,12 +57,18 @@ export class ExternalPluginStore implements ExternalRegistry {
             (record as ExternalPluginRecord).manifest
           )
           if (manifest.name !== name) continue
+          const signature = (record as ExternalPluginRecord).signature
           result[name] = {
             manifest,
             installedAt:
               typeof (record as ExternalPluginRecord).installedAt === 'string'
                 ? (record as ExternalPluginRecord).installedAt
-                : ''
+                : '',
+            ...(signature &&
+            (signature.author === 'valid' || signature.author === 'missing') &&
+            (signature.marketplace === 'valid' || signature.marketplace === 'missing')
+              ? { signature }
+              : {})
           }
         } catch {
           // 单条损坏不影响其它插件
@@ -84,6 +94,10 @@ export class ExternalPluginStore implements ExternalRegistry {
 
   get(name: string): PluginManifest | undefined {
     return this.registry[name]?.manifest
+  }
+
+  signatureOf(name: string): PluginSignatureInfo | undefined {
+    return this.registry[name]?.signature
   }
 
   add(record: ExternalPluginRecord): void {

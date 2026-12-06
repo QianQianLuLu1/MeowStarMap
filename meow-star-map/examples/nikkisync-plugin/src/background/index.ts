@@ -8,13 +8,10 @@ import { PROTOCOL_VERSION, type WsEvent } from '../shared/protocol'
 
 const STATUS_KEY = 'sync.status'
 const PAIRING_KEY = 'sync.pairing'
-const COMMAND_KEY = 'sync.command'
 const DEVICES_KEY = 'sync.devices'
-const COMMAND_POLL_MS = 1500
 const LIBRARY_REFRESH_MS = 20_000
 
 interface SyncCommand {
-  nonce: string
   action: 'pair' | 'revoke' | 'refresh'
   deviceId?: string
 }
@@ -79,10 +76,20 @@ export async function activate(ctx: PluginContext): Promise<void> {
     deviceCount: pairing.listDevices().filter((device) => !device.revokedAt).length,
     updatedAt: new Date().toISOString()
   }
+  const notifyUi = (): void => {
+    try {
+      ctx.events.emit('change')
+    } catch (error) {
+      logFor(ctx, 'warn', `UI 事件推送失败: ${String(error)}`)
+    }
+  }
   const writeStatus = (): Promise<void> =>
-    ctx.storage.set(STATUS_KEY, current).catch((error) => {
-      logFor(ctx, 'warn', `状态写入失败: ${String(error)}`)
-    })
+    ctx.storage
+      .set(STATUS_KEY, current)
+      .then(notifyUi)
+      .catch((error) => {
+        logFor(ctx, 'warn', `状态写入失败: ${String(error)}`)
+      })
   await writeStatus()
   let devicesSignature = ''
   const syncDevicesSnapshot = async (): Promise<void> => {
@@ -91,6 +98,7 @@ export async function activate(ctx: PluginContext): Promise<void> {
     if (signature === devicesSignature) return
     devicesSignature = signature
     await ctx.storage.set(DEVICES_KEY, list).catch(() => {})
+    notifyUi()
     const deviceCount = list.filter((device) => !device.revokedAt).length
     if (deviceCount !== current.deviceCount) {
       current = { ...current, deviceCount, updatedAt: new Date().toISOString() }
@@ -173,8 +181,6 @@ export async function activate(ctx: PluginContext): Promise<void> {
   if (lastChanges.length > 0) broadcastChanges(lastChanges)
   lastChanges = []
 
-  const storedCommand = await ctx.storage.get<SyncCommand>(COMMAND_KEY)
-  let lastNonce = storedCommand?.nonce ?? ''
   let pairingBusy = false
 
   const handleCommand = async (command: SyncCommand): Promise<void> => {
@@ -188,6 +194,7 @@ export async function activate(ctx: PluginContext): Promise<void> {
           fingerprintSha256: tls.fingerprintSha256
         })
         await ctx.storage.set(PAIRING_KEY, offer)
+        notifyUi()
         logFor(ctx, 'info', `配对码已生成: host=${offer.host} port=${offer.port}`)
       } else if (command.action === 'revoke' && command.deviceId) {
         await pairing.revoke(command.deviceId)
@@ -206,20 +213,23 @@ export async function activate(ctx: PluginContext): Promise<void> {
     }
   }
 
-  timers.push(
-    setInterval(() => {
-      void ctx.storage
-        .get<SyncCommand>(COMMAND_KEY)
-        .then((command) => {
-          if (!command || command.nonce === lastNonce) {
-            return syncDevicesSnapshot()
-          }
-          lastNonce = command.nonce
-          return handleCommand(command)
-        })
-        .catch(() => {})
-    }, COMMAND_POLL_MS)
-  )
+  // 渲染层通过 ctx.handlers.call 直接读取快照/触发命令，状态变化经 ctx.events 推送
+  ctx.handlers.register('snapshot', async () => ({
+    status: await ctx.storage.get(STATUS_KEY),
+    pairing: await ctx.storage.get(PAIRING_KEY),
+    devices: (await ctx.storage.get(DEVICES_KEY)) ?? []
+  }))
+  ctx.handlers.register('command', async (payload) => {
+    const command = payload as SyncCommand | undefined
+    if (
+      !command ||
+      (command.action !== 'pair' && command.action !== 'revoke' && command.action !== 'refresh')
+    ) {
+      throw new Error('无效的同步命令')
+    }
+    await handleCommand(command)
+    return { ok: true }
+  })
 
   timers.push(
     setInterval(() => {

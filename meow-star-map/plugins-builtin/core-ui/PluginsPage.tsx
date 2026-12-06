@@ -189,6 +189,26 @@ export function PluginsPage() {
                       第三方
                     </span>
                   )}
+                  {info.type === 'main-process' && (
+                    <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
+                      主进程
+                    </span>
+                  )}
+                  {info.signature?.author === 'valid' && (
+                    <span className="rounded bg-accent-soft px-2 py-0.5 text-xs text-accent-deep">
+                      已签名
+                    </span>
+                  )}
+                  {info.signature?.marketplace === 'valid' && (
+                    <span className="rounded bg-accent-soft px-2 py-0.5 text-xs text-accent-deep">
+                      市场认证
+                    </span>
+                  )}
+                  {!info.builtin && info.signature?.author !== 'valid' && (
+                    <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-3">
+                      未签名
+                    </span>
+                  )}
                 </div>
                 {info.description && (
                   <div className="mt-1 text-xs text-ink-2">{info.description}</div>

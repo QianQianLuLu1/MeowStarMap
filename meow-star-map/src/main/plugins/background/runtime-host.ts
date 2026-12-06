@@ -43,9 +43,30 @@ interface BackgroundSocket {
   onClose(listener: () => void): void
 }
 
+interface BackgroundTaskReport {
+  label?: string
+  percent?: number | null
+  message?: string | null
+  state?: 'running' | 'done' | 'error' | 'cancelled'
+}
+
 interface BackgroundContext {
   manifest: PluginManifest
   log(level: 'info' | 'warn' | 'error', message: string): void
+  /** 供渲染层 RPC 调用的处理器（需声明 main.handlers 插槽） */
+  handlers: {
+    register(name: string, handler: (payload: unknown) => unknown | Promise<unknown>): void
+  }
+  /** 向本插件的渲染层推送事件（无需轮询 storage） */
+  events: {
+    emit(name: string, payload?: unknown): void
+  }
+  /** 长任务进度与取消（宿主统一展示进度浮层） */
+  task: {
+    report(update: BackgroundTaskReport): void
+    onCancel(listener: () => void): void
+    isCancelled(): boolean
+  }
   storage: {
     get<T = unknown>(key: string): Promise<T | null>
     set(key: string, value: unknown): Promise<void>
@@ -83,7 +104,17 @@ interface LoadedPlugin {
   deactivate?: () => void | Promise<void>
 }
 
+interface TaskState {
+  cancelled: boolean
+  listeners: Set<() => void>
+}
+
+const HANDLER_NAME = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/
+const MAX_HANDLER_RESULT_BYTES = 1024 * 1024
+
 const loaded = new Map<string, LoadedPlugin>()
+const handlerMaps = new Map<string, Map<string, (payload: unknown) => unknown | Promise<unknown>>>()
+const taskStates = new Map<string, TaskState>()
 const storagePending = new Map<
   number,
   { resolve: (value: unknown) => void; reject: (error: Error) => void }
@@ -185,9 +216,73 @@ function requestServer(
 }
 
 function contextFor(plugin: BackgroundPluginDescriptor): BackgroundContext {
+  let handlers = handlerMaps.get(plugin.name)
+  if (!handlers) {
+    handlers = new Map()
+    handlerMaps.set(plugin.name, handlers)
+  }
+  let task = taskStates.get(plugin.name)
+  if (!task) {
+    task = { cancelled: false, listeners: new Set() }
+    taskStates.set(plugin.name, task)
+  }
+  const taskState = task
   return {
     manifest: plugin.manifest,
     log: (level, message) => logFor(plugin.name, level, message),
+    handlers: {
+      register: (name, handler) => {
+        if (!plugin.manifest.slots.includes('main.handlers')) {
+          throw new Error('注册 handler 需在清单 slots 中声明 main.handlers')
+        }
+        if (!HANDLER_NAME.test(name)) throw new Error(`非法的 handler 名: ${name}`)
+        if (typeof handler !== 'function') throw new Error('handler 必须是函数')
+        const map = handlers as Map<string, (payload: unknown) => unknown | Promise<unknown>>
+        map.set(name, handler)
+        post({ type: 'handlers', plugin: plugin.name, names: [...map.keys()] })
+      }
+    },
+    events: {
+      emit: (name, payload) => {
+        if (!HANDLER_NAME.test(name)) throw new Error(`非法的事件名: ${name}`)
+        let data: unknown = null
+        if (payload !== undefined) {
+          let json: string
+          try {
+            json = JSON.stringify(payload)
+          } catch {
+            throw new Error('事件 payload 无法序列化为 JSON')
+          }
+          if (Buffer.byteLength(json, 'utf8') > 256 * 1024) {
+            throw new Error('事件 payload 超过 256KB，请改用 files/storage')
+          }
+          data = JSON.parse(json)
+        }
+        post({ type: 'plugin-event', plugin: plugin.name, name, payload: data })
+      }
+    },
+    task: {
+      report: (update) => {
+        const percent =
+          typeof update.percent === 'number' && Number.isFinite(update.percent)
+            ? Math.min(100, Math.max(0, update.percent))
+            : null
+        post({
+          type: 'task-update',
+          task: {
+            plugin: plugin.name,
+            label: update.label ?? '插件任务',
+            percent,
+            message: update.message ?? null,
+            state: update.state ?? 'running'
+          }
+        })
+      },
+      onCancel: (listener) => {
+        taskState.listeners.add(listener)
+      },
+      isCancelled: () => taskState.cancelled
+    },
     storage: {
       get: async <T = unknown>(key: string) =>
         (await requestStorage(plugin.name, 'get', key)) as T | null,
@@ -244,6 +339,8 @@ function contextFor(plugin: BackgroundPluginDescriptor): BackgroundContext {
 
 async function startPlugin(plugin: BackgroundPluginDescriptor): Promise<void> {
   if (loaded.has(plugin.name)) return
+  handlerMaps.delete(plugin.name)
+  taskStates.delete(plugin.name)
   try {
     const module = await import(pathToFileURL(plugin.entry).href)
     const activate = module.activate ?? module.default?.activate
@@ -259,6 +356,8 @@ async function startPlugin(plugin: BackgroundPluginDescriptor): Promise<void> {
     logFor(plugin.name, 'info', '后台插件已启动')
   } catch (error) {
     netHandlers.delete(plugin.name)
+    handlerMaps.delete(plugin.name)
+    taskStates.delete(plugin.name)
     post({
       type: 'error',
       plugin: plugin.name,
@@ -277,6 +376,54 @@ async function stopPlugin(name: string): Promise<void> {
   }
   loaded.delete(name)
   netHandlers.delete(name)
+  handlerMaps.delete(name)
+  taskStates.delete(name)
+}
+
+/** handler 结果必须可 JSON 序列化并受大小限制，避免拖垮 IPC */
+function serializeHandlerResult(value: unknown): unknown {
+  if (value === undefined) return null
+  let json: string
+  try {
+    json = JSON.stringify(value)
+  } catch {
+    throw new Error('handler 返回值无法序列化为 JSON')
+  }
+  if (json === undefined) return null
+  if (Buffer.byteLength(json, 'utf8') > MAX_HANDLER_RESULT_BYTES) {
+    throw new Error('handler 返回值超过 1MB，请改用 files/storage 传递大对象')
+  }
+  return JSON.parse(json)
+}
+
+async function handleHandlerCall(
+  message: Extract<HostToRuntimeMessage, { type: 'handler-call' }>
+): Promise<void> {
+  try {
+    const handler = handlerMaps.get(message.plugin)?.get(message.name)
+    if (!handler) throw new Error(`handler 未注册: ${message.name}`)
+    const value = serializeHandlerResult(await handler(message.payload))
+    post({ type: 'handler-result', id: message.id, value })
+  } catch (error) {
+    post({
+      type: 'handler-result',
+      id: message.id,
+      error: error instanceof Error ? error.message : String(error)
+    })
+  }
+}
+
+function handleTaskCancel(plugin: string): void {
+  const state = taskStates.get(plugin)
+  if (!state) return
+  state.cancelled = true
+  for (const listener of state.listeners) {
+    try {
+      listener()
+    } catch (error) {
+      logFor(plugin, 'warn', `任务取消回调失败: ${String(error)}`)
+    }
+  }
 }
 
 async function handleHttpRequest(
@@ -333,6 +480,12 @@ process.parentPort?.on('message', (event: { data: unknown }) => {
       return
     case 'stop':
       void stopPlugin(message.name)
+      return
+    case 'handler-call':
+      void handleHandlerCall(message)
+      return
+    case 'task-cancel':
+      handleTaskCancel(message.plugin)
       return
     case 'storage-result': {
       const pending = storagePending.get(message.id)

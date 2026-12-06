@@ -6,10 +6,30 @@ export { CONTRACT_EVENT }
 export type { ContractEventName }
 
 /** 所有主进程推送统一走这一个 IPC 通道，事件名在信封内传递 */
+export const pluginTaskEventSchema = z.object({
+  plugin: z.string(),
+  label: z.string(),
+  percent: z.number().min(0).max(100).nullable(),
+  message: z.string().nullable(),
+  state: z.enum(['running', 'done', 'error', 'cancelled'])
+})
+
+export type PluginTaskEvent = z.infer<typeof pluginTaskEventSchema>
+
+export const pluginEventSchema = z.object({
+  plugin: z.string(),
+  name: z.string(),
+  payload: z.unknown()
+})
+
+export type PluginEventMessage = z.infer<typeof pluginEventSchema>
+
 export const contractEvents = {
   'scanner:progress': scannerStatusSchema,
   'scanner:complete': scanCompleteSchema,
   'media:updated': z.object({ reason: z.string() }),
+  'plugins:task': pluginTaskEventSchema,
+  'plugins:event': pluginEventSchema,
   'window:state': z.object({ maximized: z.boolean() }),
   'window:resized': z.object({ width: z.number(), height: z.number() })
 } satisfies Record<ContractEventName, z.ZodType>

@@ -75,6 +75,22 @@ export interface Socket {
 export interface PluginContext {
   manifest: PluginManifest
   log(level: 'info' | 'warn' | 'error', message: string): void
+  handlers: {
+    register(name: string, handler: (payload: unknown) => unknown | Promise<unknown>): void
+  }
+  events: {
+    emit(name: string, payload?: unknown): void
+  }
+  task: {
+    report(update: {
+      label?: string
+      percent?: number | null
+      message?: string | null
+      state?: 'running' | 'done' | 'error' | 'cancelled'
+    }): void
+    onCancel(listener: () => void): void
+    isCancelled(): boolean
+  }
   storage: {
     get<T = unknown>(key: string): Promise<T | null>
     set(key: string, value: unknown): Promise<void>

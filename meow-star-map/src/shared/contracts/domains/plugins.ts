@@ -11,6 +11,13 @@ export const PLUGIN_TYPES = ['renderer', 'main-process', 'hybrid'] as const
 export const pluginKindSchema = z.enum(PLUGIN_KINDS)
 export const pluginTypeSchema = z.enum(PLUGIN_TYPES)
 
+export const pluginSignatureInfoSchema = z.object({
+  author: z.enum(['valid', 'missing']),
+  marketplace: z.enum(['valid', 'missing'])
+})
+
+export type PluginSignatureInfo = z.infer<typeof pluginSignatureInfoSchema>
+
 export const pluginInfoSchema = z.object({
   name: z.string(),
   version: z.string(),
@@ -21,7 +28,9 @@ export const pluginInfoSchema = z.object({
   slots: z.array(z.string()),
   description: z.string().optional(),
   author: z.string().optional(),
-  disabledReason: z.string().optional()
+  disabledReason: z.string().optional(),
+  /** 安装时的签名校验结果（内置插件无此项） */
+  signature: pluginSignatureInfoSchema.optional()
 })
 
 export type PluginInfo = z.infer<typeof pluginInfoSchema>
@@ -67,6 +76,8 @@ export const MAX_PLUGIN_ENTRY_BYTES = 10 * 1024 * 1024
 /** 网络请求体与响应体上限（大文件走后续流式通道） */
 export const MAX_NETWORK_BODY_BYTES = 5 * 1024 * 1024
 export const MAX_NETWORK_RESPONSE_BYTES = 10 * 1024 * 1024
+/** handler 调用入参/出参 JSON 上限（大结果走 storage/files） */
+export const MAX_HANDLER_PAYLOAD_BYTES = 1024 * 1024
 
 const networkMethodSchema = z.enum(NETWORK_METHODS)
 
@@ -225,6 +236,26 @@ export const pluginsChannels = {
   'plugins:secret-has': {
     input: secretInput,
     output: z.object({ exists: z.boolean() })
+  },
+  /** 调用插件后台注册的 handler（渲染层 ↔ 后台 RPC） */
+  'plugins:handler-call': {
+    input: z.object({
+      plugin: z.string().min(1).max(128),
+      /** 调用方插件名；跨插件调用时宿主校验 handlers.call 权限 */
+      caller: z.string().min(1).max(128).optional(),
+      name: z
+        .string()
+        .min(1)
+        .max(64)
+        .regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/, 'handler 名只能包含字母/数字/._-'),
+      payload: z.unknown().optional()
+    }),
+    output: z.object({ value: z.unknown() })
+  },
+  /** 取消插件后台任务（宿主转发给运行时） */
+  'plugins:task-cancel': {
+    input: pluginNameInput,
+    output: z.object({ ok: z.literal(true) })
   },
   'net:request': {
     input: netRequestInputSchema,

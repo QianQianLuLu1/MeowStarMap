@@ -10,6 +10,7 @@ import type {
   BackgroundClass,
   BackgroundLibraryListInput,
   BackgroundPluginDescriptor,
+  BackgroundTaskUpdate,
   HostToRuntimeMessage,
   RuntimeToHostMessage
 } from './protocol'
@@ -33,11 +34,16 @@ interface ManagerOptions {
   resolveEntry(name: string, entry: string): string
   /** 首次监听前征求用户同意；结果按插件版本持久化 */
   approveListen(name: string, version: string): Promise<boolean>
+  /** 插件长任务进度（宿主转发到渲染层进度浮层） */
+  onTask(task: BackgroundTaskUpdate): void
+  /** 插件后台主动推送给自身渲染层的事件 */
+  onPluginEvent(event: { plugin: string; name: string; payload: unknown }): void
   log(message: string): void
 }
 
 const CLASSES: BackgroundClass[] = ['job', 'scheduled', 'service']
 const RESTART_DELAY_MS = 1000
+const HANDLER_TIMEOUT_MS = 30_000
 
 /**
  * hybrid 插件后台进程管理：按 job / scheduled / service 三类共享进程，
@@ -54,11 +60,27 @@ export class PluginBackgroundManager {
   private server: LocalSyncServer | null = null
   private serverPlugin: string | null = null
   private disposed = false
+  private handlerSeq = 0
+  private readonly pendingHandlers = new Map<
+    number,
+    {
+      plugin: string
+      resolve: (value: unknown) => void
+      reject: (error: Error) => void
+      timer: NodeJS.Timeout
+    }
+  >()
+  private readonly lastTasks = new Map<string, BackgroundTaskUpdate>()
 
   constructor(private readonly options: ManagerOptions) {}
 
   start(manifest: PluginManifest): void {
-    if (manifest.type !== 'hybrid' || !manifest.background) return
+    if (
+      (manifest.type !== 'hybrid' && manifest.type !== 'main-process') ||
+      !manifest.background
+    ) {
+      return
+    }
     if (this.pluginClass.has(manifest.name)) return
     const mode = manifest.background.mode
     const entry = manifest.background.entry
@@ -87,6 +109,8 @@ export class PluginBackgroundManager {
     const mode = this.pluginClass.get(name)
     if (!mode) return
     this.pluginClass.delete(name)
+    this.rejectHandlers(name, '插件已停止')
+    this.lastTasks.delete(name)
     const timer = this.scheduleTimers.get(name)
     if (timer) {
       clearInterval(timer)
@@ -102,6 +126,37 @@ export class PluginBackgroundManager {
   isRunning(name: string): boolean {
     const mode = this.pluginClass.get(name)
     return mode ? this.states[mode].plugins.has(name) : false
+  }
+
+  /** 调用后台插件注册的 handler；超时或插件停止都会 reject */
+  callHandler(plugin: string, name: string, payload?: unknown): Promise<unknown> {
+    const mode = this.pluginClass.get(plugin)
+    if (!mode) return Promise.reject(new Error(`插件后台未运行：${plugin}`))
+    const id = ++this.handlerSeq
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pendingHandlers.delete(id)
+        reject(new Error(`handler 调用超时（${HANDLER_TIMEOUT_MS / 1000}s）：${name}`))
+      }, HANDLER_TIMEOUT_MS)
+      timer.unref()
+      this.pendingHandlers.set(id, { plugin, resolve, reject, timer })
+      this.send(mode, { type: 'handler-call', id, plugin, name, payload })
+    })
+  }
+
+  /** 请求插件取消当前长任务，并立即向 UI 标记为已取消 */
+  cancelTask(name: string): void {
+    const mode = this.pluginClass.get(name)
+    if (!mode) return
+    this.send(mode, { type: 'task-cancel', plugin: name })
+    const last = this.lastTasks.get(name)
+    this.options.onTask({
+      plugin: name,
+      label: last?.label ?? '插件任务',
+      percent: last?.percent ?? null,
+      message: '已取消',
+      state: 'cancelled'
+    })
   }
 
   listenInfo(name: string): {
@@ -133,9 +188,20 @@ export class PluginBackgroundManager {
   dispose(): void {
     this.disposed = true
     this.closeServer()
+    this.rejectHandlers(null, '插件后台已关闭')
+    this.lastTasks.clear()
     for (const timer of this.scheduleTimers.values()) clearInterval(timer)
     this.scheduleTimers.clear()
     for (const mode of CLASSES) this.disposeClass(mode)
+  }
+
+  private rejectHandlers(plugin: string | null, message: string): void {
+    for (const [id, pending] of this.pendingHandlers) {
+      if (plugin !== null && pending.plugin !== plugin) continue
+      clearTimeout(pending.timer)
+      this.pendingHandlers.delete(id)
+      pending.reject(new Error(message))
+    }
   }
 
   private restartScheduled(plugin: BackgroundPluginDescriptor): void {
@@ -206,6 +272,29 @@ export class PluginBackgroundManager {
         return
       case 'error':
         this.options.log(`[plugin-bg:${mode}][${message.plugin}] ${message.message}`)
+        return
+      case 'handlers':
+        this.options.log(`[plugin-bg:${mode}][${message.plugin}] handlers: ${message.names.join(', ')}`)
+        return
+      case 'handler-result': {
+        const pending = this.pendingHandlers.get(message.id)
+        if (!pending) return
+        this.pendingHandlers.delete(message.id)
+        clearTimeout(pending.timer)
+        if (message.error) pending.reject(new Error(message.error))
+        else pending.resolve(message.value)
+        return
+      }
+      case 'task-update':
+        this.lastTasks.set(message.task.plugin, message.task)
+        this.options.onTask(message.task)
+        return
+      case 'plugin-event':
+        this.options.onPluginEvent({
+          plugin: message.plugin,
+          name: message.name,
+          payload: message.payload
+        })
         return
       case 'storage-request':
         void this.handleStorage(mode, message)
@@ -414,6 +503,10 @@ export class PluginBackgroundManager {
     state.worker = null
     state.ready = false
     state.queue = []
+    for (const name of state.plugins.keys()) {
+      this.rejectHandlers(name, '插件后台进程已退出')
+      this.lastTasks.delete(name)
+    }
     if (this.disposed || state.plugins.size === 0) return
     this.options.log(`[plugin-bg:${mode}] exited (${code})，准备重启`)
     state.restartTimer = setTimeout(() => {

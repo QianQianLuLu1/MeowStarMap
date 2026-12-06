@@ -22,8 +22,8 @@ npm run pack    # release/nikkisync.companion-1.0.0.zip
 ## 结构
 
 ```
-manifest.json               清单（hybrid + net.listen + library.read）
-src/background/index.ts     后台入口：监听、图库缓存、状态快照、UI 命令轮询
+manifest.json               清单（hybrid + net.listen + library.read + main.handlers）
+src/background/index.ts     后台入口：监听、图库缓存、状态快照、UI 命令 handler
 src/background/router.ts    v1 路由与响应
 src/background/auth.ts      Ed25519 请求签名校验（移植自 legacy）
 src/background/pairing.ts   配对令牌/设备（ctx.storage 持久化）
@@ -38,4 +38,4 @@ src/renderer/index.jsx      设置分区：状态、配对二维码、设备列�
 - 变更记录由图库 `updated_at` 推导（无独立 journal），同毫秒批量更新的游标可能合并；
 - 只读协议：元数据 PATCH 返回 `bad_request`（与 legacy 一致）；
 - 服装/套装搜索与统计返回空结果；动态照片（motion）未接入；
-- 渲染层与后台通过 `ctx.storage` 快照/命令轮询协作（宿主暂未提供插件内 RPC）。
+- 渲染层通过 `ctx.handlers.call('command'/'snapshot')` 直达后台，后台状态变化经 `ctx.events.emit('change')` 推送（远端 HTTP 配对/撤销保留 15s 低频兜底）。

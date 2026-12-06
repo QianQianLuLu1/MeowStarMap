@@ -60,7 +60,9 @@ import { adoptPluginTheme, useTheme } from '@shared/theme/theme-controller'
 import { BUILTIN_RENDERER_PLUGINS } from './builtin-registry'
 import { evaluatePluginBundle } from './plugin-loader'
 import { PluginErrorBoundary } from './shell/PluginErrorBoundary'
+import { onPluginEvent } from './shell/plugin-events'
 import { ScrollIndicator } from './shell/ScrollIndicator'
+import { TaskOverlay } from './shell/TaskOverlay'
 import { useLiquidGlass } from '@shared/plugin-ui/liquid-glass'
 import { buildMenu, firstPageId } from './shell/menu'
 import { closeOverlay, openOverlay, OverlayHost } from './shell/overlay-host'
@@ -182,6 +184,28 @@ async function activatePlugins(): Promise<ActivatedShell> {
                 secretId
               })
             ).exists
+        },
+        handlers: {
+          call: async (name, payload) =>
+            (
+              await invoke('plugins:handler-call', {
+                plugin: plugin.manifest.name,
+                name,
+                payload
+              })
+            ).value,
+          callOther: async (target, name, payload) =>
+            (
+              await invoke('plugins:handler-call', {
+                plugin: target,
+                caller: plugin.manifest.name,
+                name,
+                payload
+              })
+            ).value
+        },
+        events: {
+          on: (name, listener) => onPluginEvent(plugin.manifest.name, name, listener)
         }
       }
       await plugin.activate(ctx)
@@ -808,6 +832,7 @@ export default function App() {
           {!chromeRevealed && <div className="app-drag fixed inset-x-0 top-0 z-40 h-12" />}
           {!chromeRevealed && <FloatingClose onClose={closeWindow} />}
           <ScrollIndicator />
+          <TaskOverlay />
           <OverlayHost />
         </div>
       </ShellStatusProvider>

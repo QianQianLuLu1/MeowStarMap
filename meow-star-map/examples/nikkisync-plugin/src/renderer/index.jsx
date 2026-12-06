@@ -4,14 +4,9 @@ import qrcode from 'qrcode-generator'
 const STATUS_KEY = 'sync.status'
 const PAIRING_KEY = 'sync.pairing'
 const DEVICES_KEY = 'sync.devices'
-const COMMAND_KEY = 'sync.command'
 
 function sendCommand(ctx, action, deviceId) {
-  return ctx.storage.set(COMMAND_KEY, {
-    nonce: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-    action,
-    ...(deviceId ? { deviceId } : {})
-  })
+  return ctx.handlers.call('command', { action, ...(deviceId ? { deviceId } : {}) })
 }
 
 function qrSvg(content) {
@@ -34,6 +29,18 @@ function SyncSection({ ctx }) {
 
   const load = async () => {
     try {
+      let snapshot = null
+      try {
+        snapshot = await ctx.handlers.call('snapshot')
+      } catch {
+        // 后台未运行时回落到快照存储
+      }
+      if (snapshot) {
+        setStatus(snapshot.status ?? null)
+        setPairing(snapshot.pairing ?? null)
+        setDevices(Array.isArray(snapshot.devices) ? snapshot.devices : [])
+        return
+      }
       const [nextStatus, nextPairing, nextDevices] = await Promise.all([
         ctx.storage.get(STATUS_KEY),
         ctx.storage.get(PAIRING_KEY),
@@ -49,8 +56,13 @@ function SyncSection({ ctx }) {
 
   useEffect(() => {
     void load()
-    const timer = window.setInterval(() => void load(), 2000)
-    return () => window.clearInterval(timer)
+    const off = ctx.events.on('change', () => void load())
+    // 远端设备经 HTTP 配对/撤销时后台不经过 handler，保留低频兜底
+    const timer = window.setInterval(() => void load(), 15000)
+    return () => {
+      off()
+      window.clearInterval(timer)
+    }
   }, [])
 
   const pairContent = useMemo(() => {

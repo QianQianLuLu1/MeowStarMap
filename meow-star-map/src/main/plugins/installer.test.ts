@@ -5,9 +5,23 @@ import { strToU8, zipSync } from 'fflate'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ExternalPluginStore } from './external-store'
 import { installFromZip, readPluginEntry, uninstallPlugin } from './installer'
+import { PluginAuthorKeyStore } from './signature'
 
 const NAME = 'com.example.hello'
 const RESERVED = new Set(['meow-star-map.core-ui'])
+
+function options(): {
+  reservedNames: ReadonlySet<string>
+  signature: { authorKeys: PluginAuthorKeyStore; marketplaceKeys: Map<string, Buffer> }
+} {
+  return {
+    reservedNames: RESERVED,
+    signature: {
+      authorKeys: new PluginAuthorKeyStore(path.join(root, 'author-keys.json')),
+      marketplaceKeys: new Map()
+    }
+  }
+}
 
 let root: string
 let store: ExternalPluginStore
@@ -48,7 +62,7 @@ const VALID = {
 
 describe('installer', () => {
   it('安装合法 zip：落盘、写入注册表、可读入口', () => {
-    const installed = installFromZip(makeZip(VALID), store, { reservedNames: RESERVED })
+    const installed = installFromZip(makeZip(VALID), store, options())
     expect(installed.name).toBe(NAME)
     expect(store.get(NAME)?.version).toBe('1.0.0')
     expect(fs.existsSync(path.join(root, NAME, 'index.js'))).toBe(true)
@@ -64,51 +78,51 @@ describe('installer', () => {
       [`${NAME}/index.js`]: 'var MSM_PLUGIN = {};',
       [`${NAME}/assets/logo.txt`]: 'x'
     })
-    installFromZip(zip, store, { reservedNames: RESERVED })
+    installFromZip(zip, store, options())
     expect(fs.existsSync(path.join(root, NAME, 'assets', 'logo.txt'))).toBe(true)
   })
 
   it('拒绝重复安装与内置名冲突', () => {
     const zip = makeZip(VALID)
-    installFromZip(zip, store, { reservedNames: RESERVED })
-    expect(() => installFromZip(zip, store, { reservedNames: RESERVED })).toThrow('插件已安装')
+    installFromZip(zip, store, options())
+    expect(() => installFromZip(zip, store, options())).toThrow('插件已安装')
     const clash = makeZip({
       'manifest.json': manifest({ name: 'meow-star-map.core-ui' }),
       'index.js': 'var MSM_PLUGIN = {};'
     })
-    expect(() => installFromZip(clash, store, { reservedNames: RESERVED })).toThrow(
+    expect(() => installFromZip(clash, store, options())).toThrow(
       '与内置插件冲突'
     )
   })
 
   it('拒绝越界路径', () => {
     const zip = makeZip({ ...VALID, '../evil.js': 'x' })
-    expect(() => installFromZip(zip, store, { reservedNames: RESERVED })).toThrow('非法路径')
+    expect(() => installFromZip(zip, store, options())).toThrow('非法路径')
   })
 
   it('拒绝缺失/重复 manifest、非渲染层与 core-ui', () => {
     expect(() =>
-      installFromZip(makeZip({ 'index.js': 'x' }), store, { reservedNames: RESERVED })
+      installFromZip(makeZip({ 'index.js': 'x' }), store, options())
     ).toThrow('缺少 manifest.json')
     expect(() =>
       installFromZip(
         makeZip({ ...VALID, 'sub/manifest.json': manifest() }),
         store,
-        { reservedNames: RESERVED }
+        options()
       )
     ).toThrow('多个 manifest.json')
     expect(() =>
       installFromZip(
         makeZip({ ...VALID, 'manifest.json': manifest({ type: 'main-process' }) }),
         store,
-        { reservedNames: RESERVED }
+        options()
       )
-    ).toThrow('当前版本仅支持 renderer / hybrid 插件')
+    ).toThrow('main-process 插件必须声明 background')
     expect(() =>
       installFromZip(
         makeZip({ ...VALID, 'manifest.json': manifest({ kind: 'core-ui' }) }),
         store,
-        { reservedNames: RESERVED }
+        options()
       )
     ).toThrow('不可声明为 core-ui')
   })
@@ -121,7 +135,7 @@ describe('installer', () => {
     const installed = installFromZip(
       makeZip({ ...VALID, 'manifest.json': hybrid, 'background.js': 'export function activate() {}' }),
       store,
-      { reservedNames: RESERVED }
+      options()
     )
     expect(installed.type).toBe('hybrid')
 
@@ -134,9 +148,27 @@ describe('installer', () => {
       installFromZip(
         makeZip({ ...VALID, 'manifest.json': missingBackground }),
         store,
-        { reservedNames: RESERVED }
+        options()
       )
     ).toThrow('缺少后台入口')
+  })
+
+  it('接受纯主进程插件（无需渲染层入口）', () => {
+    const mainOnly = manifest({
+      type: 'main-process',
+      slots: ['main.handlers'],
+      background: { entry: 'background.js', mode: 'service' }
+    })
+    const installed = installFromZip(
+      makeZip({
+        'manifest.json': mainOnly,
+        'background.js': 'export function activate() {}'
+      }),
+      store,
+      options()
+    )
+    expect(installed.type).toBe('main-process')
+    expect(fs.existsSync(path.join(root, NAME, 'background.js'))).toBe(true)
   })
 
   it('拒绝缺失入口文件', () => {
@@ -144,13 +176,13 @@ describe('installer', () => {
       installFromZip(
         makeZip({ 'manifest.json': manifest() }),
         store,
-        { reservedNames: RESERVED }
+        options()
       )
     ).toThrow('缺少入口文件')
   })
 
   it('卸载删除目录并注销注册表', () => {
-    installFromZip(makeZip(VALID), store, { reservedNames: RESERVED })
+    installFromZip(makeZip(VALID), store, options())
     uninstallPlugin(store, NAME)
     expect(store.get(NAME)).toBeUndefined()
     expect(fs.existsSync(path.join(root, NAME))).toBe(false)
