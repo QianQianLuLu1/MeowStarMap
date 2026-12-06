@@ -16,7 +16,7 @@
 | --- | --- | --- |
 | [`meow-star-map/`](../meow-star-map/) | 客户端（桌面相册应用，插件化框架） | Electron 41 + React 19 + TypeScript + zod |
 | [`meow-star-map-admin/`](../meow-star-map-admin/) | 远程管理控制台（`server/` API + `web/` 管理前端） | Fastify + Drizzle + MySQL 8 + CASL（RBAC）+ Vue 3 / Vite / Element Plus |
-| [`legacy/`](../legacy/) | 2.x 已结束维护的冻结参考，**只读**，3.0 稳定后删除 | Electron + React |
+| [`legacy/`](../legacy/) | 2.x 已结束维护的冻结代码（文档已全部清理，仅留代码与非文档资源），**只读**，3.0 稳定后删除 | Electron + React |
 
 ## 架构方向
 
@@ -199,11 +199,11 @@ npm run build:payload # 只生成安装器载荷
 
 - 核心只内置 **AtomGit** 一个更新源（发布坐标 `gcw_UrA9sdDn/MeowStarMap`）；其他更新源由插件在 manifest 的 `updateProviders` 中声明（`id/label/https feed`）。
 - 主进程 `UpdateSourceRegistry` 合并“内置源 + 已启用插件源”（按 id 去重、内置优先），选择持久化在 `app_settings.update.source`；插件被禁用/卸载时自动回落内置源。
-- 元数据格式为 electron-updater 兼容的 `latest.yml`（也接受等价 JSON）：`version` + `files[0].url/sha512(base64)/size`。内置 AtomGit 源经 GitCode API v5 `releases/latest` 解析资产里的 `latest.yml`；插件源直接拉取声明的 `feedUrl`。
+- 元数据格式为 electron-updater 兼容的 `latest.yml`（也接受等价 JSON）：`version` + `files[0].url/sha512(base64)/size`。内置 AtomGit 源经 GitCode API v5 `releases/latest` 解析资产里的 `latest.yml`（兼容同名的 `latest.json` / `latest-installer.yml`）；插件源直接拉取声明的 `feedUrl`。
 - 边界：插件只提供元数据地址，元数据拉取、版本比较与安装包校验留在主进程，插件无法指定任意安装包。
 - 内置插件 `meow-star-map.custom-update-source` 声明一个 `configurable` 更新源「自定义地址」：manifest 不带地址，用户在「关于」页填写并保存（`update:set-feed-url`，仅 https、持久化在 `app_settings.update.feed.<id>`，留空回落到声明值）。
 - 检查/安装流程：`update:check` 比较版本；`update:install` 通过 https 下载安装包到临时目录，流式计算 sha512 并与元数据逐字节比较，校验通过才启动安装器并退出应用，失败即丢弃文件。安装包在构建期做 Authenticode 签名，sha512 仍是更新器的强制完整性校验。
-- 目前 AtomGit 尚无 Release，检查会返回 `no-release`；首次发布时需带上 `latest.yml` 与 `MeowStarMap-Installer-<版本>.exe`。
+- AtomGit 项目未发布 Release（或资产里缺上述元数据）时，`update:check` 返回 `no-release`；发布时需同时上传 `latest.yml` 与 `MeowStarMap-Installer-<版本>.exe`。
 
 ### 埋点与数据看板
 
@@ -271,10 +271,11 @@ npm test            # Vitest
 - 构建时自动签名（无证书则保持未签名并提示）：先签 `win-unpacked/喵星图.exe` 再打载荷，最后签内嵌后的安装器；`latest.yml` 在签名后生成，sha512 与最终文件一致。`MSM_SIGN_REQUIRED=1` 可要求必须签名。
 - CI 发布使用 secrets `WINDOWS_SIGN_PFX_BASE64` 与 `WINDOWS_SIGN_PFX_PASSWORD`；证书必须与仓库内的 `root.cer` 一致，否则构建直接失败。`MSM_SIGN_TIMESTAMP=0` 可关闭时间戳（时间戳服务默认 `http://timestamp.digicert.com`）。
 - 安装结束时把 `root.cer` 导入当前用户根证书库；外部 `root.cer` 可覆盖内嵌证书。自签名首次运行仍会提示未知发布者，只有公共 CA 证书能消除首次提示；安装目录内的 `Uninstall.exe` 由安装器截取 PE 本体生成，不带签名。
-- 签名后的安装器证书表位于 footer 之后，安装器与 `verify:release` 均同时兼容“footer 在文件末尾”和“footer 位于证书表之前”的布局。
+- 签名后的安装器证书表位于 footer 之后，安装器与 `scripts/verify-release-artifacts.mjs` 均同时兼容“footer 在文件末尾”和“footer 位于证书表之前”的布局。
 
 ## legacy/ 说明
 
-- 2.x（版本线 2.x）已结束维护，全部代码、配置、文档与脚本原样冻结在 `legacy/`，**不再修改**；3.0 稳定后整体删除。
-- 仅作重构期参考：接口契约、业务逻辑、测试用例可从其中移植。
-- 重构收尾时整目录删除，仓库首页与两个新项目不受影响。
+- 2.x（版本线 2.x）已结束维护，代码、配置与脚本原样冻结在 `legacy/`，**不再修改**；3.0 稳定后整体删除。
+- 2.x 文档（`README` / `ARCHITECTURE` / `DEVELOPMENT` / `CHANGELOG` / `docs/` / 模块级 `AGENTS.md` / 示例与安装器 `README`）已于 2026-12 全部删除，仓库内不再保留副本。
+- `legacy/resources/nikkisync/pc/` 下的协议与隐私文本属上游法律文本（非开发文档），本轮保留，随 `legacy/` 整体删除时一并处理。
+- 仅作重构期参考：接口契约、业务逻辑、测试用例可从代码中移植；重构收尾时整目录删除，仓库首页与两个新项目不受影响。
