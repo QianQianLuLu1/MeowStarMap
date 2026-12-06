@@ -17,7 +17,7 @@
 
 <p align="center">
   <a href="docs/DEVELOPMENT.md">开发指南</a> ·
-  <a href="meow-star-map/">客户端下载</a> ·
+  <a href="meow-star-map/">客户端源码</a> ·
   <a href="#贡献">贡献</a> ·
   <a href="#支持作者">支持作者</a>
 </p>
@@ -26,14 +26,14 @@
 
 ## 项目简介
 
-喵星图是一款面向《无限暖暖》玩家的 **Windows 桌面相册管理软件**：自动扫描游戏截图与录屏，提供浏览、整理、检索与分享能力。**照片与图库数据始终只保存在本机**；唯一离机的是**匿名的日志**，用于分析改进（安装异常会带安装目录、错误摘要与日志末行；不含账号或图片内容，可用 `MSM_TELEMETRY_DISABLED=1` 关闭，详见 [开发指南](docs/DEVELOPMENT.md)）。
+喵星图是一款面向《无限暖暖》玩家的 **Windows 桌面相册管理软件**：自动扫描游戏截图与录屏，提供浏览、整理、检索与分享能力。**照片与图库数据始终只保存在本机**；唯一离机的是**匿名日志与统计**（客户端日活、安装器安装 / 卸载 / 安装异常计数，安装异常附带安装目录、错误摘要与日志末行；不含账号或图片内容）。可用 `MSM_TELEMETRY_DISABLED=1` 关闭，详见 [开发指南](docs/DEVELOPMENT.md)。
 
-当前仓库为 **喵星图 3.0**：全新架构、全新 UI 交互、能力更强的桌面客户端。**2.x 维护已结束**，旧代码冻结在 [`legacy/`](legacy/) 仅作迁移参考。
+当前仓库为 **喵星图 3.0**：全新架构、全新 UI 交互、能力更强的桌面客户端。**2.x 维护已结束**，旧代码冻结在 [`legacy/`](legacy/)（2.x 文档已清理，仅留代码与非文档资源），只作迁移参考。
 
 3.0 的定位：
 
 - 以 **插件平台** 为核心，客户端内核提供插槽，界面与功能由插件接管；
-- 配套一个 **远程管理后台**，用于接收客户端上报数据（埋点 / 明细上报）与账号权限管理；
+- 配套一个 **远程管理后台**，用于接收客户端与安装器的匿名统计（日活 / 安装 / 卸载 / 安装异常）与账号权限管理；明细上报接口已就绪，客户端尚未接入；
 - 2.x 不再接收功能与修复，3.0 稳定后 `legacy/` 会整体删除。
 
 ## 仓库结构
@@ -42,7 +42,7 @@
 | --- | --- |
 | [`meow-star-map/`](meow-star-map/) | 客户端：Electron + React + TypeScript，插件化桌面框架 |
 | [`meow-star-map-admin/`](meow-star-map-admin/) | 管理后台：Fastify + MySQL + CASL 服务端，Vue 3 + Element Plus 管理前端 |
-| [`legacy/`](legacy/) | 2.x 冻结参考（已结束维护），**只读**，3.0 稳定后删除 |
+| [`legacy/`](legacy/) | 2.x 冻结代码（已结束维护、文档已清理），**只读**，3.0 稳定后删除 |
 
 三个子项目依赖独立，不使用 npm workspaces。详细的目录、架构与启动方式见 [开发指南](docs/DEVELOPMENT.md)。
 
@@ -78,7 +78,7 @@
 - 提交信息遵循 [Conventional Commits](https://www.conventionalcommits.org/)；
 - 改动后请在各子项目内运行 `lint` / `typecheck` / `test`；
 - `legacy/` 目录为只读参考，请勿在其中提交改动；
-- 向主仓库提交 PR 前，请在可选门禁仓 [Utaoki-henji/MeowStarMap-Gates](https://github.com/Utaoki-henji/MeowStarMap-Gates) 内运行 `npm run gate:all`。首次使用：
+- 向主仓库提交 PR 前，请在可选门禁仓 [Utaoki-henji/MeowStarMap-Gates](https://github.com/Utaoki-henji/MeowStarMap-Gates) 内跑完整门禁：在门禁仓根执行 `node src/cli.mjs gate:all`（与 `pre-commit` 调用的是同一个 CLI）。首次使用：
 
   ```bash
   # 与本仓库同级检出，默认目录名 MeowStarMap-Gates
@@ -103,7 +103,7 @@
 ## 致谢
 
 - 《无限暖暖》游戏素材版权归叠纸游戏（Papergames）所有，本项目仅提供本地管理工具；
-- 旧版实现与第三方资源授权说明见 [`legacy/`](legacy/)（THIRD_PARTY_NOTICES）；
+- 旧版实现与第三方资源授权说明见 [`legacy/THIRD_PARTY_NOTICES`](legacy/THIRD_PARTY_NOTICES)；
 
 ## 许可证
 

@@ -93,7 +93,7 @@ Desktop.ini
 .workbuddy-ai/
 .codegraph/
 
-# ===== legacy/ 冻结参考（旧项目历史产物，不入仓；legacy 最终会整体删除） =====
+# ===== legacy/ 冻结参考（代码仍受跟踪；下列本地产物不入仓；legacy 最终会整体删除） =====
 legacy/preview.html
 legacy/preview-worker-*.js
 legacy/installer/Microsoft/

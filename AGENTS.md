@@ -17,7 +17,7 @@
 - 只在被明确要求时提交，绝不主动 push / 合并 / 发布：
   - 「提交」= 在 `dev` 分支 commit，不推送；
   - 「提交推送」= dev commit + 快进 `main` + push 两端。
-- `legacy/` 是 2.x 冻结参考（**2.x 已结束维护**），**只读**，3.0 稳定后整体删除；不要修改。
+- `legacy/` 是 2.x 冻结参考（**2.x 已结束维护**），**只读**，3.0 稳定后整体删除；不要修改。其 2.x 文档（README / ARCHITECTURE / DEVELOPMENT / docs / 模块级 AGENTS.md）已于 2026-12 清理删除，目录内只剩代码、配置与非文档资源。
 - **宿主架构只读**：除架构开发者本人（@Utaoki-henji）外，其他人 / AI 禁止直接修改客户端宿主架构代码（`meow-star-map/src/main`、`src/preload`、`src/renderer` Shell、`src/shared` 的契约 / 插件内核 / 插件 SDK / 主题注册表，以及 `plugins-builtin/core-ui` 内置 UI）。新功能一律按 `docs/PLUGIN-DEVELOPMENT.md` 以插件形式实现（参考 `examples/hello-plugin`）；确需宿主改动（新增插槽、契约、内核能力等）时，先向@Utaoki-henji提 issue 说明动机与方案，由@Utaoki-henji本人进行实现。
 - 分享、备份/同步、共鸣一律按插件实现，不进入宿主核心；所需插件面扩展（hybrid/主进程插件、权限契约）先按上一条提 issue。
 - 插件联网必须走主进程 `net:request`，不得放开渲染层 CSP 或让插件直连外网；域名授权、密钥与卸载清理由宿主负责。
@@ -25,7 +25,7 @@
 - 菜单树由宿主解析：插件只声明页面 `menu` 元数据（parent/label/order/hidden），不得在 UI 插件里写死整棵侧边栏；旧 `sidebar.entry` 仅作兼容。
 - 工具型插件的 UI 用 `media.actions` + `ui.openOverlay` + `settings.section` 接入，不占菜单、不得注入 DOM 伪造入口；需要嵌进宿主页面时用 `page.widget`（声明插槽并指定 `pageId`）；参数用 `storage` 持久化。
 - hybrid 后台代码只能提供 `activate/deactivate` 入口，不得自行 spawn 常驻进程或直接监听端口；入站监听统一走 `ctx.net.serve()`，job/scheduled/service 三类进程由宿主统一管理。
-- `docs/plans/` 是本机进度文件（已被 `.git/info/exclude` 排除），不要纳入 git，如涉及多人接力，请先要求用户与其他贡献者进行沟通交接后再纳入git，并在任务完成后及时提醒用户从git中删除，仅保留历史提交记录作为快照。
+- `docs/plans/` 是本机进度文件（已被 `.git/info/exclude` 排除，当前为空），不要纳入 git，如涉及多人接力，请先要求用户与其他贡献者进行沟通交接后再纳入git，并在任务完成后及时提醒用户从git中删除，仅保留历史提交记录作为快照。
 - 验证、测试等非开发产生的脚本与文件禁止纳入 git。
 - 不提交密钥与本地文件：`.env*`（`.env.example` 除外）、`release/`、`out/`、`*.zip`、SQLite 数据库。
 - 先修根因，不用 `--no-verify`、不绕过门禁；类型/测试/格式坏了就修。
