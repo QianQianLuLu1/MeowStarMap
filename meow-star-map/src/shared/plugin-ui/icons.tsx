@@ -187,6 +187,35 @@ export function IconImport(props: IconProps) {
   )
 }
 
+export function IconRotate(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M20 11a8 8 0 1 0-2.3 5.7" />
+      <path d="M20 4v7h-7" />
+    </Icon>
+  )
+}
+
+export function IconExport(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 15.5V3.5" />
+      <path d="m7.5 8 4.5-4.5L16.5 8" />
+      <path d="M4.5 20.5h15" />
+      <path d="M4.5 20.5v-3M19.5 20.5v-3" />
+    </Icon>
+  )
+}
+
+export function IconPencil(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 20h4L20 8l-4-4L4 16v4Z" />
+      <path d="m13.5 6.5 4 4" />
+    </Icon>
+  )
+}
+
 export function IconPulse(props: IconProps) {
   return (
     <Icon {...props}>
