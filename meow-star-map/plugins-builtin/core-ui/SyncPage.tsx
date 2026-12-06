@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { PluginBackgroundState, PluginInfo } from '@shared/contracts/domains/plugins'
 import { invoke } from '@shared/plugin-sdk'
+import { Button } from './components/ui'
 import { useShellChrome } from '@shared/plugin-ui/contexts'
 
 const PERMISSION_LABEL: Record<string, string> = {
@@ -155,27 +156,28 @@ export function SyncPage() {
                 )}
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    size="sm"
                     disabled={busy !== null}
                     onClick={() => {
                       void refresh(info.name).catch((err: unknown) =>
                         setError(err instanceof Error ? err.message : String(err))
                       )
                     }}
-                    className="rounded border border-[var(--border-strong)] px-2 py-1 text-xs text-ink-2 hover:bg-hover-strong disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     刷新状态
-                  </button>
+                  </Button>
                   {state?.listenDeclared && state.listenPermission !== 'unknown' && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="outline"
+                      size="sm"
                       disabled={busy !== null}
                       onClick={() => void resetListen(info)}
-                      className="rounded border border-[var(--border-strong)] px-2 py-1 text-xs text-danger hover:bg-hover-strong disabled:cursor-not-allowed disabled:opacity-50"
+                      className="text-danger hover:text-danger"
                     >
                       重新授权
-                    </button>
+                    </Button>
                   )}
                 </div>
 

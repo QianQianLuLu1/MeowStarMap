@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { invoke } from '@shared/plugin-sdk'
+import { Button } from './components/ui'
 
 interface DiagnosticsPaths {
   logsDir: string
@@ -42,13 +43,9 @@ export function DiagnosticsPage() {
         <p className="text-xs text-ink">{label}</p>
         <p className="mt-0.5 break-all text-[11px] text-ink-3">{value}</p>
       </div>
-      <button
-        type="button"
-        onClick={() => void open(target)}
-        className="h-7 shrink-0 rounded-md border border-[var(--border-strong)] px-2 text-[11px] text-ink-2 hover:bg-hover"
-      >
+      <Button variant="outline" size="sm" onClick={() => void open(target)}>
         打开
-      </button>
+      </Button>
     </div>
   )
 
@@ -77,13 +74,9 @@ export function DiagnosticsPage() {
       )}
 
       <div>
-        <button
-          type="button"
-          onClick={() => void clearCrashes()}
-          className="h-7 rounded-md border border-[var(--border-strong)] px-2 text-[11px] text-ink-2 hover:bg-hover hover:text-danger"
-        >
+        <Button variant="outline" size="sm" onClick={() => void clearCrashes()} className="hover:text-danger">
           清空崩溃转储
-        </button>
+        </Button>
       </div>
     </section>
   )

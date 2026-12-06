@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { MediaFileDto, MediaMetadata } from '@shared/contracts/domains/media'
 import type { CategoryDto } from '@shared/contracts/domains/categories'
 import { albumLabel } from '@shared/media/album-types'
@@ -9,12 +9,20 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconClose,
+  IconExport,
+  IconFolder,
+  IconInfo,
+  IconPencil,
+  IconRotate,
   IconStar,
   IconTrash
 } from '@shared/plugin-ui/icons'
 import { useShellChrome } from '@shared/plugin-ui/contexts'
+import { useTheme } from '@shared/theme/theme-controller'
 import { DialogPortal } from './DialogPortal'
-import { Select } from '../components/Select'
+import { GlassButton, GlassTag } from './GlassControls'
+import { Slideshow } from './Slideshow'
+import { Button, SelectField, TextArea, TextInput } from '../components/ui'
 
 const SOURCE_LABELS: Record<MediaFileDto['mediaSource'], string> = {
   game: '游戏目录',
@@ -40,11 +48,66 @@ interface DetailOverlayProps {
   onPatch?(patch: Partial<MediaFileDto>): void
 }
 
+function MarqueeTitle({ text, onClick }: { text: string; onClick(): void }) {
+  const outerRef = useRef<HTMLDivElement | null>(null)
+  const measureRef = useRef<HTMLSpanElement | null>(null)
+  const [overflow, setOverflow] = useState(false)
+
+  useLayoutEffect(() => {
+    const outer = outerRef.current
+    const measure = measureRef.current
+    if (!outer || !measure) return
+    const update = (): void => {
+      setOverflow(measure.scrollWidth > outer.clientWidth + 1)
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(outer)
+    return () => observer.disconnect()
+  }, [text])
+
+  return (
+    <div
+      ref={outerRef}
+      className="relative min-w-0 max-w-full overflow-hidden cursor-text break-all text-sm font-semibold text-ink hover:text-accent-deep"
+      title={text}
+      onClick={onClick}
+    >
+      <span
+        ref={measureRef}
+        aria-hidden
+        className="pointer-events-none invisible absolute left-0 top-0 whitespace-nowrap"
+      >
+        {text}
+      </span>
+      {overflow ? (
+        <div className="msm-marquee">
+          <span>{text}</span>
+          <span aria-hidden>{text}</span>
+        </div>
+      ) : (
+        <span className="block truncate">{text}</span>
+      )}
+    </div>
+  )
+}
+
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-4 py-1.5 text-xs">
       <span className="shrink-0 text-ink-3">{label}</span>
       <span className="break-all text-right text-ink-2">{value}</span>
+    </div>
+  )
+}
+
+function InfoCell({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex min-w-0 items-baseline gap-1.5 text-[11px]">
+      <span className="shrink-0 text-ink-3">{label}</span>
+      <span className="truncate text-ink-2" title={value}>
+        {value}
+      </span>
     </div>
   )
 }
@@ -76,10 +139,13 @@ export function DetailOverlay({
   const [notesSaving, setNotesSaving] = useState(false)
   const [tags, setTags] = useState<string[]>(file.tags)
   const [newTag, setNewTag] = useState('')
+  const [tagAdding, setTagAdding] = useState(false)
   const [tagSaving, setTagSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [renaming, setRenaming] = useState(false)
   const { mediaActions } = useShellChrome()
+  const { themeId, themes } = useTheme()
+  const isNightTheme = themes.find((theme) => theme.id === themeId)?.isDark === true
   const applicableActions = mediaActions.filter((action) => {
     const when = action.when
     if (when?.fileTypes && !when.fileTypes.includes(file.fileType)) return false
@@ -91,32 +157,51 @@ export function DetailOverlay({
   const [fileBusy, setFileBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [slideshow, setSlideshow] = useState(false)
+  const [infoOpen, setInfoOpen] = useState(false)
+  const [rotation, setRotation] = useState(0)
+  const stageRef = useRef<HTMLDivElement | null>(null)
+  const [stageSize, setStageSize] = useState({ width: 0, height: 0 })
+
+  useLayoutEffect(() => {
+    const stage = stageRef.current
+    if (!stage) return
+    const observer = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect
+      if (rect) setStageSize({ width: rect.width, height: rect.height })
+    })
+    observer.observe(stage)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    setRotation(0)
+  }, [file.id])
+
+  const exitSlideshow = (): void => {
+    setSlideshow(false)
+    void invoke('window:set-fullscreen', { fullscreen: false }).catch(() => {})
+  }
+
+  const startSlideshow = (): void => {
+    setInfoOpen(false)
+    setSlideshow(true)
+  }
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
+      if (slideshow) return
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
       if (event.key === 'Escape') onClose()
       else if (event.key === 'ArrowLeft' && hasPrev) onPrev()
       else if (event.key === 'ArrowRight' && hasNext) onNext()
       else if (event.key === ' ') {
         event.preventDefault()
-        setSlideshow((value) => !value)
+        startSlideshow()
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose, onPrev, onNext, hasPrev, hasNext])
-
-  // 幻灯片：每 3 秒切下一张；到末尾自动停止
-  useEffect(() => {
-    if (!slideshow) return
-    if (!hasNext) {
-      setSlideshow(false)
-      return
-    }
-    const timer = window.setTimeout(onNext, 3000)
-    return () => window.clearTimeout(timer)
-  }, [slideshow, hasNext, file.id, onNext])
+  }, [onClose, onPrev, onNext, hasPrev, hasNext, slideshow])
 
   useEffect(() => {
     setNotesDraft(file.notes)
@@ -128,6 +213,7 @@ export function DetailOverlay({
 
   useEffect(() => {
     setNewTag('')
+    setTagAdding(false)
     setVideoDuration(null)
     setMetadata(null)
     setError(null)
@@ -170,8 +256,12 @@ export function DetailOverlay({
 
   const addTag = (): void => {
     const value = newTag.trim()
-    if (!value || tags.includes(value) || tags.length >= 20) return
+    if (!value) {
+      setTagAdding(false)
+      return
+    }
     setNewTag('')
+    if (tags.includes(value) || tags.length >= 20) return
     void saveTags([...tags, value.slice(0, 32)])
   }
 
@@ -244,23 +334,64 @@ export function DetailOverlay({
         ? `${file.width} × ${file.height}`
         : '未知分辨率'
   const duration = file.fileType === 'video' ? videoDuration ?? file.duration : null
+  const naturalWidth = file.width ?? metadata?.width ?? 0
+  const naturalHeight = file.height ?? metadata?.height ?? 0
+  const rotated = rotation % 180 !== 0
+  const fitWidth = rotated ? stageSize.height : stageSize.width
+  const fitHeight = rotated ? stageSize.width : stageSize.height
+  let displayWidth = 0
+  let displayHeight = 0
+  if (naturalWidth > 0 && naturalHeight > 0 && fitWidth > 0 && fitHeight > 0) {
+    const scale = Math.min(fitWidth / naturalWidth, fitHeight / naturalHeight)
+    displayWidth = naturalWidth * scale
+    displayHeight = naturalHeight * scale
+  }
 
   return (
     <DialogPortal>
       <div
-        className="fixed inset-0 z-50 flex bg-black/70"
-      role="dialog"
-      aria-modal="true"
-      onClick={onClose}
-    >
-      <div className="relative flex min-w-0 flex-1 items-center justify-center p-8">
+        className="fixed inset-0 z-50 overflow-hidden bg-black"
+        role="dialog"
+        aria-modal="true"
+      >
+        {file.fileType === 'image' && (
+          <img
+            key={`${file.id}-ambient`}
+            src={photoUrl(file.filePath)}
+            alt=""
+            aria-hidden
+            draggable={false}
+            className="pointer-events-none absolute inset-0 h-full w-full scale-150 object-cover blur-[85px]"
+          />
+        )}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: `radial-gradient(ellipse at ${
+              infoOpen ? 'calc(50% - 187px)' : '50%'
+            } 50%, ${
+              isNightTheme
+                ? 'rgba(255, 255, 255, 0.02) 0%, rgba(255, 255, 255, 0.14) 55%, rgba(255, 255, 255, 0.28) 100%'
+                : 'rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.45) 100%'
+            })`
+          }}
+        />
+        <div
+          ref={stageRef}
+          className="absolute inset-y-0 left-0 flex items-center justify-center"
+          style={{
+            right: infoOpen ? 374 : 0,
+            transition: 'right 260ms cubic-bezier(0.2, 0, 0, 1)'
+          }}
+        >
         {file.fileType === 'video' ? (
           <video
             key={file.id}
             src={photoUrl(file.filePath)}
             controls
             autoPlay
-            className="max-h-full max-w-full rounded-md"
+            className="relative max-h-full max-w-full"
             onLoadedMetadata={(event) => {
               const value = event.currentTarget.duration
               if (Number.isFinite(value)) setVideoDuration(value)
@@ -273,63 +404,193 @@ export function DetailOverlay({
             src={photoUrl(file.filePath)}
             alt={file.fileName}
             draggable={false}
-            className="max-h-full max-w-full rounded-md object-contain shadow-xl"
+            className="object-contain transition-transform duration-200"
+            style={
+              displayWidth > 0
+                ? {
+                    width: displayWidth,
+                    height: displayHeight,
+                    transform: `rotate(${rotation}deg)`
+                  }
+                : {
+                    maxWidth: '100%',
+                    maxHeight: '100%',
+                    transform: `rotate(${rotation}deg)`
+                  }
+            }
             onClick={(event) => event.stopPropagation()}
           />
         )}
-        <button
-          type="button"
+        <>
+        <GlassButton
+          radius={20}
           title="上一张"
           disabled={!hasPrev}
           onClick={(event) => {
             event.stopPropagation()
             onPrev()
           }}
-          className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-white disabled:opacity-30"
-          style={{ background: 'var(--overlay-control-bg)' }}
+          className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-white/90 disabled:opacity-30"
         >
           <IconChevronLeft size={20} />
-        </button>
-        <button
-          type="button"
+        </GlassButton>
+        <GlassButton
+          radius={20}
           title="下一张"
           disabled={!hasNext}
           onClick={(event) => {
             event.stopPropagation()
             onNext()
           }}
-          className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-white disabled:opacity-30"
-          style={{ background: 'var(--overlay-control-bg)' }}
+          className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-white/90 disabled:opacity-30"
         >
           <IconChevronRight size={20} />
-        </button>
-      </div>
+        </GlassButton>
+        </>
+        </div>
+
+        {/* 顶部空白区域作为窗口拖拽判定；按钮容器显式 no-drag，剩余空白仍可拖动 */}
+        <div className="app-drag absolute inset-x-0 top-0 h-12" />
+
+        <div className="app-no-drag absolute left-4 top-4 flex max-w-[70%] items-center gap-2">
+          <GlassTag className="flex h-9 min-w-0 items-center rounded-full px-3.5 text-xs text-white/90">
+            <span className="truncate">{file.fileName}</span>
+          </GlassTag>
+          {file.fileType === 'image' && (
+            <GlassButton
+              title="幻灯片播放（空格）"
+              onClick={(event) => {
+                event.stopPropagation()
+                startSlideshow()
+              }}
+              className="h-9 shrink-0 rounded-full px-3.5 text-xs text-white/90"
+            >
+              幻灯片
+            </GlassButton>
+          )}
+        </div>
+
+        <div className="app-no-drag absolute right-4 top-4 flex items-center gap-2">
+            {applicableActions.map((action) => (
+              <GlassButton
+                key={action.id}
+                title={action.label}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  void Promise.resolve(action.run([file])).catch((err: unknown) => {
+                    console.error(`[media-action] ${action.plugin}:${action.id}`, err)
+                  })
+                }}
+                className="h-9 shrink-0 rounded-full px-3.5 text-xs text-white/90"
+              >
+                {action.label}
+              </GlassButton>
+            ))}
+            <GlassButton
+              title={file.fileType === 'video' ? '视频暂不支持旋转' : `旋转（当前 ${rotation}°）`}
+              disabled={file.fileType === 'video'}
+              onClick={(event) => {
+                event.stopPropagation()
+                setRotation((value) => (value + 90) % 360)
+              }}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-white/90 disabled:opacity-40"
+            >
+              <IconRotate size={15} />
+            </GlassButton>
+            <GlassButton
+              title="在文件夹中显示"
+              onClick={(event) => {
+                event.stopPropagation()
+                void reveal()
+              }}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-white/90"
+            >
+              <IconFolder size={15} />
+            </GlassButton>
+            <GlassButton
+              title="导出"
+              disabled={fileBusy}
+              onClick={(event) => {
+                event.stopPropagation()
+                void exportFile()
+              }}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-white/90 disabled:opacity-40"
+            >
+              <IconExport size={15} />
+            </GlassButton>
+            <GlassButton
+              title="详情"
+              onClick={(event) => {
+                event.stopPropagation()
+                setInfoOpen((value) => !value)
+              }}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-white/90"
+            >
+              <IconInfo size={15} />
+            </GlassButton>
+            <GlassButton
+              title="关闭"
+              onClick={(event) => {
+                event.stopPropagation()
+                onClose()
+              }}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-white/90"
+            >
+              <IconClose size={16} />
+            </GlassButton>
+        </div>
+
+        {infoOpen && (
       <aside
-        className="flex w-80 shrink-0 flex-col overflow-y-auto bg-surface p-5 shadow-xl backdrop-blur"
+        className="absolute right-4 top-[60px] bottom-4 flex w-[350px] flex-col overflow-y-auto rounded-[22px] border border-[var(--border-subtle)] bg-surface p-4"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-2">
-          <h2 className="break-all text-sm font-semibold text-ink">{file.fileName}</h2>
+          <div className="flex min-w-0 flex-1 items-center gap-1">
+            {renaming ? (
+              <TextInput
+                autoFocus
+                value={renameDraft}
+                onChange={(event) => setRenameDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') void rename()
+                  else if (event.key === 'Escape') setRenaming(false)
+                }}
+                onBlur={() => {
+                  if (renameDraft.trim() && renameDraft !== file.fileName) void rename()
+                  else setRenaming(false)
+                }}
+                className="flex-1 font-semibold"
+              />
+            ) : (
+              <>
+                <MarqueeTitle
+                  text={file.fileName}
+                  onClick={() => {
+                    setRenaming(true)
+                    setRenameDraft(file.fileName)
+                  }}
+                />
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  square
+                  title="重命名"
+                  onClick={() => {
+                    setRenaming(true)
+                    setRenameDraft(file.fileName)
+                  }}
+                  className="text-ink-3"
+                >
+                  <IconPencil size={12} />
+                </Button>
+              </>
+            )}
+          </div>
           <div className="flex shrink-0 items-center gap-1">
-            <button
-              type="button"
-              title={slideshow ? '停止幻灯片' : '幻灯片播放（空格）'}
-              aria-pressed={slideshow}
-              onClick={() => setSlideshow((value) => !value)}
-              className={`flex h-8 items-center rounded px-2 text-[11px] transition-colors ${
-                slideshow ? 'bg-accent-soft text-accent-deep' : 'text-ink-2 hover:bg-hover'
-              }`}
-            >
-              {slideshow ? '停止' : '幻灯片'}
-            </button>
-            <button
-              type="button"
-              title="关闭"
-              onClick={onClose}
-              className="flex h-8 w-8 items-center justify-center rounded text-ink-2 hover:bg-hover"
-            >
+            <Button variant="ghost" square title="关闭详情" onClick={() => setInfoOpen(false)}>
               <IconClose size={16} />
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -358,115 +619,37 @@ export function DetailOverlay({
         {(onToggleFavorite || onDelete) && (
           <div className="mt-3 flex gap-2">
             {onToggleFavorite && (
-              <button
-                type="button"
+              <Button
+                variant="tonal"
+                selected={file.isFavorite}
                 onClick={onToggleFavorite}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-xs transition-colors ${
-                  file.isFavorite
-                    ? 'border-favorite text-favorite'
-                    : 'border-[var(--border-strong)] text-ink-2 hover:bg-hover'
-                }`}
+                className="flex-1"
               >
                 <IconStar size={14} fill={file.isFavorite ? 'currentColor' : 'none'} />
                 {file.isFavorite ? '已收藏' : '收藏'}
-              </button>
+              </Button>
             )}
             {onDelete && (
-              <button
-                type="button"
-                onClick={onDelete}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-[var(--border-strong)] px-3 py-1.5 text-xs text-ink-2 hover:bg-hover hover:text-danger"
-              >
+              <Button variant="danger" onClick={onDelete} className="flex-1">
                 <IconTrash size={14} />
                 移到回收站
-              </button>
+              </Button>
             )}
-          </div>
-        )}
-
-        {applicableActions.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {applicableActions.map((action) => (
-              <button
-                key={action.id}
-                type="button"
-                onClick={() => {
-                  void Promise.resolve(action.run([file])).catch((err: unknown) => {
-                    console.error(`[media-action] ${action.plugin}:${action.id}`, err)
-                  })
-                }}
-                className="rounded-md border border-[var(--border-strong)] px-3 py-1.5 text-xs text-ink-2 hover:bg-hover hover:text-ink"
-              >
-                {action.label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div className="mt-2 flex gap-2 text-xs">
-          <button
-            type="button"
-            onClick={() => void reveal()}
-            className="flex-1 rounded-md border border-[var(--border-strong)] px-2 py-1.5 text-ink-2 hover:bg-hover"
-          >
-            在文件夹中显示
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setRenaming((value) => !value)
-              setRenameDraft(file.fileName)
-            }}
-            className="flex-1 rounded-md border border-[var(--border-strong)] px-2 py-1.5 text-ink-2 hover:bg-hover"
-          >
-            重命名
-          </button>
-          <button
-            type="button"
-            disabled={fileBusy}
-            onClick={() => void exportFile()}
-            className="flex-1 rounded-md border border-[var(--border-strong)] px-2 py-1.5 text-ink-2 hover:bg-hover disabled:opacity-50"
-          >
-            导出…
-          </button>
-        </div>
-
-        {renaming && (
-          <div className="mt-2 flex gap-2">
-            <input
-              autoFocus
-              value={renameDraft}
-              onChange={(event) => setRenameDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') void rename()
-                else if (event.key === 'Escape') setRenaming(false)
-              }}
-              spellCheck={false}
-              className="h-7 min-w-0 flex-1 rounded-md border border-[var(--border-strong)] bg-surface px-2 text-xs text-ink outline-none"
-            />
-            <button
-              type="button"
-              disabled={fileBusy}
-              onClick={() => void rename()}
-              className="h-7 shrink-0 rounded-md border border-[var(--border-strong)] px-2 text-[11px] text-ink-2 hover:bg-hover disabled:opacity-50"
-            >
-              {fileBusy ? '保存中…' : '保存'}
-            </button>
           </div>
         )}
 
         {notice && <p className="mt-2 text-[11px] text-accent-deep">{notice}</p>}
 
         {onSetCategory && (
-          <label className="mt-3 flex items-center justify-between gap-3 text-xs">
+          <label className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] px-3 py-2.5 text-xs">
             <span className="shrink-0 text-ink-3">分类</span>
-            <Select
+            <SelectField
               aria-label="分类"
               value={file.categoryId ?? ''}
               onChange={(event) =>
                 onSetCategory(event.target.value === '' ? null : Number(event.target.value))
               }
-              className="h-7 min-w-0 flex-1 rounded-md border border-[var(--border-strong)] bg-surface px-2 text-xs text-ink outline-none"
+              className="flex-1"
             >
               <option value="">未分类</option>
               {(categories ?? []).map((category) => (
@@ -474,17 +657,17 @@ export function DetailOverlay({
                   {category.name}
                 </option>
               ))}
-            </Select>
+            </SelectField>
           </label>
         )}
 
-        <section className="mt-4 border-t border-line pt-3">
+        <section className="mt-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] p-3">
           <h3 className="text-[11px] font-medium text-ink-3">标签</h3>
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {tags.map((tag) => (
               <span
                 key={tag}
-                className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-strong px-2 py-0.5 text-[11px] text-ink-2"
+                className="inline-flex h-6 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-surface px-2.5 text-[11px] text-ink-2"
               >
                 {tag}
                 <button
@@ -499,26 +682,45 @@ export function DetailOverlay({
                 </button>
               </span>
             ))}
-            {tags.length === 0 && <span className="text-[11px] text-ink-3">暂无标签</span>}
+            {tagAdding ? (
+              <input
+                autoFocus
+                value={newTag}
+                onChange={(event) => setNewTag(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ',') {
+                    event.preventDefault()
+                    addTag()
+                  } else if (event.key === 'Escape') {
+                    setNewTag('')
+                    setTagAdding(false)
+                  }
+                }}
+                onBlur={() => {
+                  if (newTag.trim()) addTag()
+                  else setTagAdding(false)
+                }}
+                placeholder="标签名"
+                spellCheck={false}
+                className="h-6 w-28 rounded-full border border-[var(--border-strong)] bg-surface px-2.5 text-[11px] text-ink outline-none"
+              />
+            ) : (
+              tags.length < 20 && (
+                <button
+                  type="button"
+                  onClick={() => setTagAdding(true)}
+                  className="inline-flex h-6 items-center rounded-full border border-dashed border-[var(--border-strong)] px-2.5 text-[11px] text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+                >
+                  + 添加标签
+                </button>
+              )
+            )}
           </div>
-          <input
-            value={newTag}
-            onChange={(event) => setNewTag(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ',') {
-                event.preventDefault()
-                addTag()
-              }
-            }}
-            placeholder="输入标签后回车"
-            spellCheck={false}
-            className="mt-2 h-7 w-full rounded-md border border-[var(--border-strong)] bg-surface px-2 text-xs text-ink outline-none"
-          />
         </section>
 
-        <section className="mt-4 border-t border-line pt-3">
+        <section className="mt-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] p-3">
           <h3 className="text-[11px] font-medium text-ink-3">备注</h3>
-          <textarea
+          <TextArea
             value={notesDraft}
             onChange={(event) => setNotesDraft(event.target.value)}
             onBlur={() => {
@@ -527,43 +729,40 @@ export function DetailOverlay({
             rows={3}
             maxLength={4000}
             placeholder="记录这张照片的故事…"
-            className="mt-2 w-full resize-y rounded-md border border-[var(--border-strong)] bg-surface px-2 py-1.5 text-xs text-ink outline-none"
+            className="mt-2"
           />
           <div className="mt-1 flex items-center justify-between">
             <span className="text-[10px] text-ink-3">{notesDraft.length}/4000</span>
             {notesDraft !== file.notes && (
-              <button
-                type="button"
-                disabled={notesSaving}
-                onClick={() => void saveNotes()}
-                className="h-6 rounded border border-[var(--border-strong)] px-2 text-[11px] text-ink-2 hover:bg-hover disabled:opacity-50"
-              >
+              <Button variant="outline" size="sm" disabled={notesSaving} onClick={() => void saveNotes()}>
                 {notesSaving ? '保存中…' : '保存备注'}
-              </button>
+              </Button>
             )}
           </div>
         </section>
 
         {error && <p className="mt-2 text-[11px] text-danger">{error}</p>}
 
-        <div className="mt-4 border-t border-line pt-2">
-          <InfoRow label="相册" value={albumLabel(file.albumKey)} />
-          <InfoRow label="来源" value={SOURCE_LABELS[file.mediaSource]} />
-          <InfoRow label="分辨率" value={resolution} />
-          {duration !== null && <InfoRow label="时长" value={formatDuration(duration)} />}
-          <InfoRow label="大小" value={formatFileSize(file.fileSize)} />
-          <InfoRow label="时间" value={formatDateTime(file.createdAt)} />
+        <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] p-3">
+          <InfoCell label="相册" value={albumLabel(file.albumKey)} />
+          <InfoCell label="来源" value={SOURCE_LABELS[file.mediaSource]} />
+          <InfoCell label="分辨率" value={resolution} />
+          {duration !== null && <InfoCell label="时长" value={formatDuration(duration)} />}
+          <InfoCell label="大小" value={formatFileSize(file.fileSize)} />
+          <InfoCell label="时间" value={formatDateTime(file.createdAt)} />
+          <InfoCell label="格式" value={(metadata?.format ?? file.fileExt).toUpperCase()} />
           {file.deletedAt && (
-            <InfoRow
-              label={file.deleteOrigin === 'root' ? '隐藏时间' : '删除时间'}
-              value={formatDateTime(file.deletedAt)}
-            />
+            <div className="col-span-2">
+              <InfoCell
+                label={file.deleteOrigin === 'root' ? '隐藏时间' : '删除时间'}
+                value={formatDateTime(file.deletedAt)}
+              />
+            </div>
           )}
-          <InfoRow label="格式" value={(metadata?.format ?? file.fileExt).toUpperCase()} />
         </div>
 
         {metadata?.exif && (
-          <div className="mt-3 border-t border-line pt-2">
+          <div className="mt-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] p-3">
             <h3 className="mb-1 text-[11px] font-medium text-ink-3">拍摄信息</h3>
             {metadata.exif.make && (
               <InfoRow
@@ -586,9 +785,13 @@ export function DetailOverlay({
           </div>
         )}
 
-        <p className="mt-4 break-all text-[11px] leading-relaxed text-ink-3">{file.filePath}</p>
+        <p className="mt-3 break-all rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] p-3 text-[10px] leading-relaxed text-ink-3">{file.filePath}</p>
       </aside>
+        )}
       </div>
+      {slideshow && (
+        <Slideshow file={file} hasNext={hasNext} onNext={onNext} onExit={exitSlideshow} />
+      )}
     </DialogPortal>
   )
 }

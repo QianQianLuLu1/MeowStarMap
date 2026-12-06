@@ -17,5 +17,10 @@ export const windowChannels = {
   'window:close': {
     input: z.void(),
     output: z.object({ ok: z.literal(true) })
+  },
+  /** 原生全屏（用于幻灯片播放），ESC 由主进程退出全屏并广播回渲染层 */
+  'window:set-fullscreen': {
+    input: z.object({ fullscreen: z.boolean() }),
+    output: z.object({ fullscreen: z.boolean() })
   }
 }

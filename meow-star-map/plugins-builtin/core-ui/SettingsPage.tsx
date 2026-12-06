@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { invoke } from '@shared/plugin-sdk'
 import { useShellChrome } from '@shared/plugin-ui/contexts'
-import { Select } from './components/Select'
+import { Button, Checkbox, SelectField, TextInput } from './components/ui'
 
 type FontSize = 'small' | 'normal' | 'large' | 'xlarge'
 
@@ -40,9 +40,6 @@ function Row({
     </div>
   )
 }
-
-const inputClass =
-  'h-7 rounded-md border border-[var(--border-strong)] bg-surface px-2 text-xs text-ink outline-none'
 
 export function SettingsPage() {
   const { settingsSections } = useShellChrome()
@@ -108,22 +105,19 @@ export function SettingsPage() {
 
       <div className="rounded-xl border border-line bg-surface px-4">
         <Row label="启动时自动扫描" description="打开应用后立即按默认增量扫描已启用的根目录。">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={settings.autoScanOnLaunch}
             onChange={(event) => update({ autoScanOnLaunch: event.target.checked })}
           />
         </Row>
         <Row label="开机自启" description="仅安装版生效；开发实例不改系统启动项。">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={settings.launchAtLogin}
             onChange={(event) => update({ launchAtLogin: event.target.checked })}
           />
         </Row>
         <Row label="扫描默认使用增量" description="扫描弹层初始选中的模式。">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={settings.incrementalScan}
             onChange={(event) => update({ incrementalScan: event.target.checked })}
           />
@@ -136,27 +130,25 @@ export function SettingsPage() {
             <span className="max-w-52 truncate text-[11px] text-ink-3" title={settings.exportDir}>
               {settings.exportDir || '未设置'}
             </span>
-            <button
-              type="button"
-              onClick={() => void pickExportDir()}
-              className="h-7 rounded-md border border-[var(--border-strong)] px-2 text-[11px] text-ink-2 hover:bg-hover"
-            >
+            <Button variant="outline" size="sm" onClick={() => void pickExportDir()}>
               选择…
-            </button>
+            </Button>
             {settings.exportDir && (
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => update({ exportDir: '' })}
-                className="h-7 rounded-md border border-[var(--border-strong)] px-2 text-[11px] text-ink-3 hover:bg-hover"
+                className="text-ink-3"
               >
                 清除
-              </button>
+              </Button>
             )}
           </div>
         </Row>
         <Row label="导出命名规则" description="支持 {name} {ext} {date} {album}。">
           <div className="flex items-center gap-2">
-            <input
+            <TextInput
+              size="sm"
               value={pattern}
               onChange={(event) => setPattern(event.target.value)}
               onBlur={() => {
@@ -164,8 +156,7 @@ export function SettingsPage() {
                   update({ exportNamingPattern: pattern.trim() })
                 }
               }}
-              className={`${inputClass} w-52`}
-              spellCheck={false}
+              className="w-52"
             />
           </div>
         </Row>
@@ -173,17 +164,18 @@ export function SettingsPage() {
 
       <div className="rounded-xl border border-line bg-surface px-4">
         <Row label="界面字号" description="基于 rem 缩放全局文字。">
-          <Select
+          <SelectField
+            size="sm"
             value={settings.fontSize}
             onChange={(event) => update({ fontSize: event.target.value as FontSize })}
-            className={inputClass}
+            className="w-28"
           >
             {FONT_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
             ))}
-          </Select>
+          </SelectField>
         </Row>
       </div>
 

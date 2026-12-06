@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { invoke } from '@shared/plugin-sdk'
+import { Button, TextInput } from './components/ui'
 import { useProfiles } from './use-profiles'
 
 export function ProfilesPage() {
@@ -59,31 +60,27 @@ export function ProfilesPage() {
       <div className="flex flex-wrap items-end gap-2 rounded-xl border border-line bg-surface p-3">
         <label className="text-[11px] text-ink-3">
           UID
-          <input
+          <TextInput
+            size="sm"
             value={uid}
             onChange={(event) => setUid(event.target.value)}
             placeholder="如 10086"
-            spellCheck={false}
-            className="mt-1 block h-7 w-40 rounded-md border border-[var(--border-strong)] bg-surface px-2 text-xs text-ink outline-none"
+            className="mt-1 block w-40"
           />
         </label>
         <label className="text-[11px] text-ink-3">
           昵称
-          <input
+          <TextInput
+            size="sm"
             value={nickname}
             onChange={(event) => setNickname(event.target.value)}
             placeholder="可选"
-            className="mt-1 block h-7 w-40 rounded-md border border-[var(--border-strong)] bg-surface px-2 text-xs text-ink outline-none"
+            className="mt-1 block w-40"
           />
         </label>
-        <button
-          type="button"
-          disabled={!uid.trim()}
-          onClick={add}
-          className="h-7 rounded-md bg-accent px-3 text-[11px] text-white disabled:opacity-50"
-        >
+        <Button variant="primary" size="sm" disabled={!uid.trim()} onClick={add}>
           添加/保存
-        </button>
+        </Button>
       </div>
 
       <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
@@ -96,46 +93,40 @@ export function ProfilesPage() {
               </p>
               <p className="mt-0.5 text-[11px] text-ink-3">{profile.mediaCount} 项媒体</p>
             </div>
-            <button
-              type="button"
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => {
                 setEditingUid(profile.uid)
                 setEditNickname(profile.nickname)
               }}
-              className="h-7 rounded-md border border-[var(--border-strong)] px-2 text-[11px] text-ink-2 hover:bg-hover"
             >
               改名
-            </button>
+            </Button>
             {confirmUid === profile.uid ? (
               <>
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="sm"
                   onClick={() => void remove(profile.uid)}
-                  className="h-7 rounded-md border border-danger/50 px-2 text-[11px] text-danger"
+                  className="text-danger hover:text-danger"
                 >
                   确认删除昵称
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmUid(null)}
-                  className="h-7 rounded-md px-2 text-[11px] text-ink-3"
-                >
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setConfirmUid(null)}>
                   取消
-                </button>
+                </Button>
               </>
             ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmUid(profile.uid)}
-                className="h-7 rounded-md border border-[var(--border-strong)] px-2 text-[11px] text-ink-3 hover:bg-hover"
-              >
+              <Button variant="outline" size="sm" onClick={() => setConfirmUid(profile.uid)}>
                 删除
-              </button>
+              </Button>
             )}
             {editingUid === profile.uid && (
               <div className="flex w-full items-center gap-2 border-t border-line pt-2">
-                <input
+                <TextInput
                   autoFocus
+                  size="sm"
                   value={editNickname}
                   onChange={(event) => setEditNickname(event.target.value)}
                   onKeyDown={(event) => {
@@ -145,24 +136,20 @@ export function ProfilesPage() {
                       setEditingUid(null)
                     }
                   }}
-                  className="h-7 min-w-0 flex-1 rounded-md border border-[var(--border-strong)] bg-surface px-2 text-xs text-ink outline-none"
+                  className="flex-1"
                 />
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="sm"
                   onClick={() => {
                     void save(profile.uid, editNickname.trim()).then(() => setEditingUid(null))
                   }}
-                  className="h-7 rounded-md bg-accent px-2 text-[11px] text-white"
                 >
                   保存
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditingUid(null)}
-                  className="h-7 rounded-md px-2 text-[11px] text-ink-3"
-                >
+                </Button>
+                <Button variant="ghost" size="sm" onClick={() => setEditingUid(null)}>
                   取消
-                </button>
+                </Button>
               </div>
             )}
           </div>

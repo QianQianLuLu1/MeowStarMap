@@ -14,6 +14,7 @@ export const CONTRACT_EVENT_NAMES = [
   'plugins:task',
   'plugins:event',
   'window:state',
+  'window:fullscreen',
   'window:resized'
 ] as const
 

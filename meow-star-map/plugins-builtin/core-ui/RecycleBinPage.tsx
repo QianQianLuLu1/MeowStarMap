@@ -3,6 +3,7 @@ import type { MediaFileDto } from '@shared/contracts/domains/media'
 import { formatDateTime } from '@shared/media/format'
 import { useShellStatus } from '@shared/plugin-ui/contexts'
 import { IconRefresh, IconTrash, IconUndo } from '@shared/plugin-ui/icons'
+import { Button } from './components/ui'
 import { ConfirmDialog } from './gallery/ConfirmDialog'
 import { DetailOverlay } from './gallery/DetailOverlay'
 import { MediaCard } from './gallery/MediaCard'
@@ -103,14 +104,16 @@ export function RecycleBinPage() {
   return (
     <section className="flex h-full flex-col p-5">
       <div className="flex flex-wrap items-center gap-2 pb-3">
-        <div className="flex rounded-md border border-line p-0.5">
+        <div className="flex items-center rounded-full bg-[var(--hover-bg)] p-0.5">
           {SECTIONS.map((item) => (
             <button
               key={item}
               type="button"
               onClick={() => setSection(item)}
-              className={`rounded px-3 py-1 text-xs transition-colors ${
-                section === item ? 'bg-accent-soft text-accent' : 'text-ink-2 hover:bg-hover'
+              className={`h-7 rounded-full px-3 text-xs transition-colors ${
+                section === item
+                  ? 'bg-[var(--bg-tertiary)] text-ink shadow-xs'
+                  : 'text-ink-3 hover:text-ink-2'
               }`}
             >
               {SECTION_LABELS[item]}
@@ -120,50 +123,49 @@ export function RecycleBinPage() {
             </button>
           ))}
         </div>
-        <button
-          type="button"
+        <Button
+          variant="outline"
           disabled={selectionIds.length === 0 || actions.busy}
           onClick={() => void handleRestore()}
-          className="flex items-center gap-1.5 rounded-md border border-[var(--border-strong)] px-3 py-1.5 text-xs text-ink-2 hover:bg-hover disabled:opacity-40"
         >
           <IconUndo size={14} />
           恢复
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="outline"
           disabled={selectionIds.length === 0 || actions.busy}
           onClick={() => setPendingConfirm('selection')}
-          className="flex items-center gap-1.5 rounded-md border border-[var(--border-strong)] px-3 py-1.5 text-xs text-ink-2 hover:bg-hover hover:text-danger disabled:opacity-40"
+          className="hover:text-danger"
         >
           <IconTrash size={14} />
           彻底删除
-        </button>
+        </Button>
         {section === 'user' && (
-          <button
-            type="button"
+          <Button
+            variant="outline"
             disabled={media.total === 0 || actions.busy}
             onClick={() => setPendingConfirm('empty')}
-            className="rounded-md border border-[var(--border-strong)] px-3 py-1.5 text-xs text-ink-2 hover:bg-hover hover:text-danger disabled:opacity-40"
+            className="hover:text-danger"
           >
             清空回收站
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
+        <Button
+          variant="ghost"
           disabled={selectionIds.length === 0}
           onClick={() => setSelected(new Set(media.files.map((file) => file.id)))}
-          className="rounded-md px-2 py-1.5 text-xs text-ink-3 hover:bg-hover disabled:opacity-40"
         >
           全选本页
-        </button>
-        <button
-          type="button"
-          onClick={media.reload}
+        </Button>
+        <Button
+          variant="ghost"
+          square
           title="刷新"
-          className="ml-auto flex h-8 w-8 items-center justify-center rounded-md text-ink-2 hover:bg-hover"
+          onClick={media.reload}
+          className="ml-auto"
         >
           <IconRefresh size={16} />
-        </button>
+        </Button>
       </div>
 
       {(media.error ?? actions.error) && (
