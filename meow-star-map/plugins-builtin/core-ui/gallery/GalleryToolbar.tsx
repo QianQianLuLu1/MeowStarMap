@@ -196,7 +196,7 @@ export function GalleryToolbar({
       </Select>
 
       {showLayout && (
-        <div className="flex w-full items-center gap-2">
+        <div className="flex items-center gap-2">
           {views.length > 1 && (
             <div className="flex h-8 items-center rounded-full bg-[var(--hover-bg)] p-0.5">
               {views.map((view) => (

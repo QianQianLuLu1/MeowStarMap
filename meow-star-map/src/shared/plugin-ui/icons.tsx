@@ -176,6 +176,25 @@ export function IconRefresh(props: IconProps) {
   )
 }
 
+export function IconImport(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3.5v11" />
+      <path d="m7.5 10 4.5 4.5 4.5-4.5" />
+      <path d="M4.5 20.5h15" />
+      <path d="M4.5 20.5v-3M19.5 20.5v-3" />
+    </Icon>
+  )
+}
+
+export function IconPulse(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M2.5 12h4l2.5-6 4.5 12 2.5-6h5.5" />
+    </Icon>
+  )
+}
+
 export function IconScan(props: IconProps) {
   return (
     <Icon {...props}>
