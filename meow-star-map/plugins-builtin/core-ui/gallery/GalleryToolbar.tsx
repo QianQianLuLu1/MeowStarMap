@@ -32,7 +32,7 @@ const selectClass =
   'h-8 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] px-3 text-xs text-ink shadow-xs outline-none transition-shadow focus:shadow-[var(--focus-ring)]'
 
 const floatingSelectClass =
-  'h-9 rounded-full border-0 bg-[var(--hover-bg)] px-3.5 text-xs text-ink-2 shadow-none outline-none transition-colors hover:bg-[var(--hover-bg-strong)] hover:text-ink focus:bg-[var(--hover-bg-strong)]'
+  'h-9 rounded-full border-0 bg-[var(--hover-bg)] px-3.5 text-xs text-ink shadow-none outline-none transition-colors hover:bg-[var(--hover-bg-strong)] focus:bg-[var(--hover-bg-strong)]'
 
 interface GalleryToolbarProps {
   query: GalleryQuery
@@ -261,62 +261,54 @@ export function GalleryViewCapsule({
 
   return (
     <>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <button
           type="button"
           onClick={() => (scanner.running ? scanner.stop() : setScanOpen(true))}
-          className="flex h-7 items-center gap-1.5 rounded-full bg-ink px-3 text-[11px] font-medium text-white transition-transform hover:-translate-y-px"
+          className="flex h-9 items-center gap-1.5 rounded-full bg-[var(--hover-bg)] px-3.5 text-xs text-ink transition-colors hover:bg-[var(--hover-bg-strong)]"
         >
-          <IconScan size={12} />
+          <IconScan size={14} />
           {scanner.running ? '停止扫描' : '扫描'}
         </button>
         <button
           type="button"
           title="刷新列表"
           onClick={onRefresh}
-          className="flex h-7 w-7 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hover-bg)] text-ink transition-colors hover:bg-[var(--hover-bg-strong)]"
         >
-          <IconRefresh size={13} />
+          <IconRefresh size={14} />
         </button>
-        {views.length > 1 && (
-          <div className="flex h-7 items-center rounded-full bg-[var(--hover-bg)] p-0.5">
-            {views.map((view) => (
-              <button
-                key={view.id}
-                type="button"
-                onClick={() => setActiveViewId(view.id)}
-                className={`h-6 rounded-full px-2.5 text-[11px] transition-all ${
-                  view.id === activeViewId
-                    ? 'bg-[var(--bg-tertiary)] text-ink shadow-xs'
-                    : 'text-ink-3 hover:text-ink-2'
-                }`}
-              >
-                {view.label}
-              </button>
-            ))}
-          </div>
-        )}
-        {activeViewId === 'waterfall' && (
-          <div
-            title="卡片大小"
-            className="flex h-7 items-center rounded-full bg-[var(--hover-bg)] p-0.5"
-          >
-            {DENSITY_OPTIONS.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => onDensityChange(option.value)}
-                className={`h-6 rounded-full px-2.5 text-[11px] transition-all ${
-                  density === option.value
-                    ? 'bg-[var(--bg-tertiary)] text-ink shadow-xs'
-                    : 'text-ink-3 hover:text-ink-2'
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-        )}
+        {views.length > 1 &&
+          views.map((view) => (
+            <button
+              key={view.id}
+              type="button"
+              onClick={() => setActiveViewId(view.id)}
+              className={`h-9 rounded-full px-3.5 text-xs transition-colors ${
+                view.id === activeViewId
+                  ? 'bg-[var(--hover-bg-strong)] text-ink'
+                  : 'bg-[var(--hover-bg)] text-ink'
+              }`}
+            >
+              {view.label}
+            </button>
+          ))}
+        {activeViewId === 'waterfall' &&
+          DENSITY_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              title="卡片大小"
+              onClick={() => onDensityChange(option.value)}
+              className={`h-9 rounded-full px-3.5 text-xs transition-colors ${
+                density === option.value
+                  ? 'bg-[var(--hover-bg-strong)] text-ink'
+                  : 'bg-[var(--hover-bg)] text-ink'
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
       </div>
       {scanOpen && <ScanDialog scanner={scanner} onClose={() => setScanOpen(false)} />}
     </>
