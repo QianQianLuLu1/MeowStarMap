@@ -3,9 +3,10 @@ import path from 'node:path'
 import { app, ipcMain, shell } from 'electron'
 import { z } from 'zod'
 import { channels, isKnownChannel, type ChannelName } from '../shared/contracts/index'
-import type {
-  PluginBackgroundState,
-  PluginInstallResult
+import {
+  MAX_HANDLER_PAYLOAD_BYTES,
+  type PluginBackgroundState,
+  type PluginInstallResult
 } from '../shared/contracts/domains/plugins'
 import {
   DEFAULT_APP_SETTINGS,
@@ -109,6 +110,15 @@ export interface IpcDeps {
   backgroundState: (name: string) => PluginBackgroundState
   /** 清除监听授权并重启后台插件，使下次监听重新征求同意 */
   resetListenApproval: (name: string) => void
+  /** 渲染层 → 后台 handler RPC（宿主校验启用状态与跨插件权限） */
+  callHandler(input: {
+    target: string
+    caller?: string
+    name: string
+    payload?: unknown
+  }): Promise<unknown>
+  /** 取消插件当前长任务 */
+  cancelTask: (name: string) => void
 }
 
 function normalizeRootPath(value: string): string {
@@ -201,6 +211,21 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
     case 'plugins:secret-has': {
       const { plugin, secretId } = input as ParsedInput<'plugins:secret-has'>
       return { exists: deps.network.secretHas(plugin, secretId) }
+    }
+    case 'plugins:handler-call': {
+      const { plugin, caller, name, payload } = input as ParsedInput<'plugins:handler-call'>
+      if (payload !== undefined) {
+        const size = Buffer.byteLength(JSON.stringify(payload) ?? '', 'utf8')
+        if (size > MAX_HANDLER_PAYLOAD_BYTES) {
+          throw new Error('handler 入参超过 1MB，请改用 storage/files 传递大对象')
+        }
+      }
+      return { value: await deps.callHandler({ target: plugin, caller, name, payload }) }
+    }
+    case 'plugins:task-cancel': {
+      const { name } = input as ParsedInput<'plugins:task-cancel'>
+      deps.cancelTask(name)
+      return { ok: true as const }
     }
     case 'net:request':
       return deps.network.request(input as ParsedInput<'net:request'>)

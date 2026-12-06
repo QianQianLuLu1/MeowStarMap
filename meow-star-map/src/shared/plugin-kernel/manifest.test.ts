@@ -100,6 +100,25 @@ describe('background', () => {
     ).toThrow()
   })
 
+  it('main-process 必须声明 background 且可声明 main.handlers', () => {
+    expect(() => validateManifest({ ...base, type: 'main-process' })).toThrow(
+      'main-process 插件必须声明 background'
+    )
+    const manifest = validateManifest({
+      ...base,
+      type: 'main-process',
+      slots: ['main.handlers'],
+      background: { entry: 'background.js', mode: 'service' }
+    })
+    expect(manifest.type).toBe('main-process')
+  })
+
+  it('renderer 声明 main.handlers 时拒绝', () => {
+    expect(() =>
+      validateManifest({ ...base, type: 'renderer', slots: ['main.handlers'] })
+    ).toThrow('main.handlers 需要后台入口')
+  })
+
   it('scheduled 模式接受调度间隔', () => {
     const manifest = validateManifest({
       ...base,

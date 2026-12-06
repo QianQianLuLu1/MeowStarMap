@@ -182,6 +182,16 @@ export interface RendererPluginContext {
     remove(secretId: string): Promise<void>
     has(secretId: string): Promise<boolean>
   }
+  /** 调用后台 handler（本插件后台注册；无需轮询 storage） */
+  handlers: {
+    call(name: string, payload?: unknown): Promise<unknown>
+    /** 跨插件调用：调用方清单须声明 handlers.call 权限 */
+    callOther(plugin: string, name: string, payload?: unknown): Promise<unknown>
+  }
+  /** 订阅本插件后台经 ctx.events.emit 推送的事件 */
+  events: {
+    on(name: string, listener: (payload: unknown) => void): () => void
+  }
 }
 
 export interface RendererPlugin {

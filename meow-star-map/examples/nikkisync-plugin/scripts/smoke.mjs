@@ -46,10 +46,26 @@ const items = files.map((filePath, index) => ({
 }))
 
 const storage = new Map()
+const handlers = new Map()
 let httpHandler = null
 const ctx = {
   manifest: { name: 'nikkisync.companion', version: '1.0.0' },
   log: () => {},
+  handlers: {
+    register(name, handler) {
+      handlers.set(name, handler)
+    }
+  },
+  events: {
+    emit() {}
+  },
+  task: {
+    report() {},
+    onCancel() {},
+    isCancelled() {
+      return false
+    }
+  },
   storage: {
     async get(key) {
       return storage.has(key) ? storage.get(key) : null
@@ -116,8 +132,9 @@ assert.equal(server.status, 200)
 assert.equal(server.json.protocolVersion, 1)
 assert.ok(server.json.libraryRevision > 0)
 
-storage.set('sync.command', { nonce: 'pair-1', action: 'pair' })
-await new Promise((resolve) => setTimeout(resolve, 1800))
+assert.ok(handlers.has('command'), '后台应注册 command handler')
+const commandResult = await handlers.get('command')({ action: 'pair' })
+assert.equal(commandResult.ok, true)
 const offer = storage.get('sync.pairing')
 assert.ok(offer?.content?.startsWith('NS1|'), `unexpected pairing content: ${offer?.content}`)
 const [, , , , token] = offer.content.split('|')

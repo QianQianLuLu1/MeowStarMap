@@ -28,6 +28,7 @@ import { PluginLibraryService } from './plugins/background/library-service'
 import { PluginBackgroundManager } from './plugins/background/manager'
 import { PluginHost } from './plugins/host'
 import { installFromZip, readPluginEntry, uninstallPlugin } from './plugins/installer'
+import { configuredMarketplaceKeys, PluginAuthorKeyStore } from './plugins/signature'
 import { PluginNetworkService } from './plugins/network'
 import { NetworkApprovalStore } from './plugins/network-store'
 import { ListenApprovalStore } from './plugins/listen-store'
@@ -297,6 +298,10 @@ app.whenReady().then(async () => {
     path.join(app.getPath('userData'), 'plugins-state.json')
   )
   const externalStore = new ExternalPluginStore(path.join(app.getPath('userData'), 'plugins'))
+  const authorKeys = new PluginAuthorKeyStore(
+    path.join(app.getPath('userData'), 'plugins', 'author-keys.json')
+  )
+  const marketplaceKeys = configuredMarketplaceKeys()
   const host = new PluginHost(
     stateStore,
     {
@@ -377,6 +382,8 @@ app.whenReady().then(async () => {
       })
       return approved
     },
+    onTask: (task) => broadcast('plugins:task', task),
+    onPluginEvent: (event) => broadcast('plugins:event', event),
     log: (message) => logger.info('plugins', message)
   })
 
@@ -394,14 +401,14 @@ app.whenReady().then(async () => {
   })
 
   for (const info of host.list()) {
-    if (!info.enabled || info.type !== 'hybrid') continue
+    if (!info.enabled || (info.type !== 'hybrid' && info.type !== 'main-process')) continue
     const manifest = externalStore.get(info.name)
     if (manifest) background.start(manifest)
   }
 
   const hasServiceBackground = (): boolean =>
     host.list().some((info) => {
-      if (!info.enabled || info.type !== 'hybrid') return false
+      if (!info.enabled || (info.type !== 'hybrid' && info.type !== 'main-process')) return false
       return externalStore.get(info.name)?.background?.mode === 'service'
     })
   const showMainWindow = (): void => {
@@ -477,12 +484,15 @@ app.whenReady().then(async () => {
         return { status: 'cancelled' }
       }
       const manifest = installFromZip(zipPath, externalStore, {
-        reservedNames: BUILTIN_NAMES
+        reservedNames: BUILTIN_NAMES,
+        signature: { authorKeys, marketplaceKeys }
       })
       host.refreshExternal()
       const info = host.get(manifest.name)
       if (!info) throw new Error(`安装后未找到插件：${manifest.name}`)
-      if (info.enabled && info.type === 'hybrid') background.start(manifest)
+      if (info.enabled && (info.type === 'hybrid' || info.type === 'main-process')) {
+        background.start(manifest)
+      }
       refreshServiceTray()
       const pending = network.pendingHosts(manifest)
       if (pending.length > 0 && mainWindow && !SMOKE) {
@@ -598,7 +608,18 @@ app.whenReady().then(async () => {
       background.start(manifest)
       refreshServiceTray()
       logger.info('plugins', '已重置局域网监听授权，等待重新确认', { name })
-    }
+    },
+    callHandler: async ({ target, caller, name, payload }) => {
+      if (!host.get(target)?.enabled) throw new Error(`插件未启用：${target}`)
+      if (caller && caller !== target) {
+        if (!host.get(caller)?.enabled) throw new Error(`调用方插件未启用：${caller}`)
+        if (!host.hasPermission(caller, 'handlers.call')) {
+          throw new Error('调用方未在清单中声明 handlers.call 权限')
+        }
+      }
+      return background.callHandler(target, name, payload)
+    },
+    cancelTask: (name) => background.cancelTask(name)
   })
 
   mainWindow = createWindow()

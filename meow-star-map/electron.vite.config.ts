@@ -14,13 +14,16 @@ const alias = {
 
 // 发布包端点必须构建期固化（终端用户不会设置环境变量）；dev 仍可用运行时 env 覆盖
 const telemetryUrl = (process.env.MSM_TELEMETRY_URL ?? '').trim()
+// 插件市场公钥（kid:base64url，逗号分隔）同样构建期固化，用于离线校验市场签名
+const marketplacePubkeys = (process.env.MSM_MARKETPLACE_PUBKEYS ?? '').trim()
 
 export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin()],
     resolve: { alias },
     define: {
-      __MSM_TELEMETRY_URL__: JSON.stringify(telemetryUrl)
+      __MSM_TELEMETRY_URL__: JSON.stringify(telemetryUrl),
+      __MSM_MARKETPLACE_PUBKEYS__: JSON.stringify(marketplacePubkeys)
     },
     build: {
       rollupOptions: {

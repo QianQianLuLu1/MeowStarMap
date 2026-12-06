@@ -2,7 +2,7 @@
 
 客户端采用「微内核 + 插件」架构：核心能力留在内核，界面与扩展功能以插件形式接入。本文面向第三方插件开发者，说明注册制加载模型、插件包格式、构建方式与运行时 API。
 
-> 当前为 3.0 首个版本，支持**渲染层扩展插件**（`type: renderer`）与**hybrid 插件**（渲染层 UI + 后台入口）；纯主进程插件、`main.handlers` 插槽尚未实现。`settings.section`、`media.actions`、`storage`、宿主浮层已可用，见文末「能力现状」。
+> 当前为 3.0 首个版本，支持**渲染层扩展插件**（`type: renderer`）、**hybrid 插件**（渲染层 UI + 后台入口）与**纯主进程插件**（`type: main-process`）。插件后台可注册 `main.handlers` 供渲染层 RPC 调用，并可上报长任务进度/取消；插件包支持 Ed25519 作者签名与市场签名离线校验。见文末「能力现状」。
 >
 > 可直接构建/打包/安装的示例工程：[`meow-star-map/examples/hello-plugin`](../meow-star-map/examples/hello-plugin/) —— 页面 + 侧边栏 + 图库视图 + 契约调用；hybrid 完整参考：[`meow-star-map/examples/nikkisync-plugin`](../meow-star-map/examples/nikkisync-plugin/) —— 监听、TLS、只读媒体库、配对与鉴权、媒体流与 JPEG 导出。
 
@@ -60,8 +60,8 @@ hello-plugin.zip
     }
   ],
   "signatures": {
-    "author": "<作者签名，预留>",
-    "marketplace": "<插件市场签名，预留>"
+    "author": "msm1:author:<公钥>:<签名>",
+    "marketplace": "msm1:market:<kid>:<签名>"
   }
 }
 ```
@@ -71,33 +71,46 @@ hello-plugin.zip
 | `name` | 是 | 小写字母/数字/`.`/`-`，3–64 字符；不得与内置插件重名 |
 | `version` | 是 | `x.y.z` |
 | `kind` | 是 | 仅允许 `extension`（第三方不得声明 `core-ui`） |
-| `type` | 是 | `renderer` 或 `hybrid`；纯 `main-process` 暂不支持 |
+| `type` | 是 | `renderer` / `hybrid` / `main-process`；`hybrid` 与 `main-process` 必须声明 `background` |
 | `description` | 否 | ≤ 200 字符，显示在插件管理页 |
 | `author` | 否 | ≤ 100 字符 |
 | `homepage` | 否 | 合法 URL |
 | `repository` | 否 | 原作者代码仓库地址，合法 URL；仅作展示溯源，**不参与签名校验**，缺失或不符不会导致签名驳回 |
 | `engines.meowStarMap` | 是 | `^x.y.z`（caret；`0.x` 锁次版本）或 `x.y.z`（完全相等） |
 | `entry` | 否 | 包内相对路径，默认 `index.js`；拒绝绝对路径、盘符、`\`、`.`、`..` |
-| `slots` | 否 | 声明需要的插槽，默认 `[]` |
+| `slots` | 否 | 声明需要的插槽，默认 `[]`；`main.handlers` 仅 hybrid / main-process 可声明 |
 | `permissions` | 否 | 权限声明，默认 `[]`；声明 `net.request` 时必须同时提供 `network`，网络请求会校验该权限；hybrid 调用入站监听必须声明 `net.listen`，读取媒体库必须声明 `library.read`，插件文件能力必须声明 `files.read` / `files.write` |
 | `network` | 否 | 网络能力声明：`hosts`（固定域名）、`methods`、`userEndpoint`（用户配置端点）、`probe`（只读探测路径）；详见「网络权限」 |
-| `background` | hybrid 必填 | `{ entry, mode, protocol?, schedule? }`；`entry` 为包内后台入口（默认 `background.js`），`mode` 为 `job` / `scheduled` / `service`，`protocol` 为对端互通协议标识（如 `NikkiSync v1`，展示在「同步」页卡片），`schedule.intervalMinutes` 仅供 `scheduled` 使用 |
+| `background` | hybrid / main-process 必填 | `{ entry, mode, protocol?, schedule? }`；`entry` 为包内后台入口（默认 `background.js`），`mode` 为 `job` / `scheduled` / `service`，`protocol` 为对端互通协议标识（如 `NikkiSync v1`，展示在「同步」页卡片），`schedule.intervalMinutes` 仅供 `scheduled` 使用 |
 | `updateProviders` | 否 | 更新源声明（最多 5 个）：`{ id, label, feedUrl?, configurable? }`；`id` 为小写字母/数字/`.`/`-`（2–32），不得占用内置 `atomgit`；`feedUrl` 必须为 `https://`，返回 electron-updater 兼容的 `latest.yml`（或等价 JSON：`version` + `files[0].url/sha512(base64)/size`）。`configurable: true` 允许不声明地址，由用户在「关于」页填写（https，持久化覆盖初始值） |
-| `signatures.author` | 否 | 作者对插件包的签名；3.0 仅保留字段、不校验 |
-| `signatures.marketplace` | 否 | 插件市场校验安全性后签发的签名，作用同白名单；3.0 仅保留字段 |
+| `signatures.author` | 否 | 作者 Ed25519 签名（`msm1:author:公钥:签名`）；安装时校验，公钥指纹按插件名固定 |
+| `signatures.marketplace` | 否 | 市场 Ed25519 签名（`msm1:market:kid:签名`）；用构建期内置公钥校验，未配置公钥时拒绝 |
 
 引擎不匹配的插件不会在加载时直接删除，而是被禁用并在管理页标注「与当前应用版本不兼容」；升级应用后自动重新评估。
 
-### 签名设计（预留）
+### 插件签名（Ed25519，离线）
 
-清单预留两个签名位，方向是**离线校验、不依赖网络**：
+清单支持两个签名位，安装时校验、不联网：
 
 | 签名 | 签发方 | 作用 |
 | --- | --- | --- |
-| `signatures.author` | 插件作者 | 证明包内容完整、来源可追溯 |
-| `signatures.marketplace` | 插件市场 | 市场完成安全审核后签发，等价白名单准入 |
+| `signatures.author` | 插件作者 | 证明包内容完整；首次安装记录公钥指纹，同名插件换钥会被拒绝 |
+| `signatures.marketplace` | 插件市场 | 市场审核后签发，客户端用构建期内置公钥（`MSM_MARKETPLACE_PUBKEYS`）验证，等价白名单准入 |
 
-客户端计划内置市场公钥，安装时用公私钥验证市场签名（离线可用）；作者签名用于内容校验与作者身份确认。3.0 尚未实现校验，字段仅随清单保存到注册表。
+签名对象是**包内容摘要**：除 `manifest.json` 外所有文件按相对路径排序取 `路径\0sha256\n`，再拼上 `manifest\0<去掉 signatures 的规范化 JSON>`。因此签名写回 manifest 不会改变摘要。
+
+令牌格式：
+
+- 作者：`msm1:author:<base64url(公钥32B)>:<base64url(签名64B)>`
+- 市场：`msm1:market:<kid>:<base64url(签名64B)>`
+
+签名无效直接拒绝安装；未签名的插件仍可安装，管理页标注「未签名」。声明了市场签名但宿主未配置公钥时同样拒绝，避免「看起来已验证」。签名工具：
+
+```bash
+node scripts/sign-plugin.mjs --gen-key my-key.pem        # 生成 Ed25519 私钥
+node scripts/sign-plugin.mjs <插件目录> --key my-key.pem  # 写入作者签名
+node scripts/sign-plugin.mjs <插件目录> --key my-key.pem --kid msm --market-key market.pem
+```
 
 `homepage`、`repository` 等展示/溯源字段不参与签名内容，地址缺失或与实际仓库不一致都不会导致签名驳回。第三方重新分发他人插件时建议保留原 `repository`。
 
@@ -105,7 +118,7 @@ hello-plugin.zip
 
 - zip ≤ 20MB，单文件 ≤ 20MB，解压总量 ≤ 100MB，条目 ≤ 1000
 - 全部路径须为安全相对路径，越界条目（`..`、绝对路径、反斜杠、盘符）整包拒绝
-- 包内必须恰好一份 `manifest.json`，且 `entry` 指向的文件必须存在
+- 包内必须恰好一份 `manifest.json`；`renderer`/`hybrid` 的 `entry`、`hybrid`/`main-process` 的 `background.entry` 必须存在
 - 与内置插件重名、同版本重复安装均拒绝；**升级需先卸载再安装**
 - 安装先写临时目录、成功后改名，任何一步失败回滚；中断遗留目录会被移到 `.orphan-*`，不会永久阻塞重装
 
@@ -282,6 +295,9 @@ export function activate(ctx) {
 | `ui.openOverlay(descriptor)` / `ui.closeOverlay(id?)` | 宿主浮层；用于解码器这类没有菜单入口的工具 UI |
 | `net.request(input)` | 宿主代理网络；只能访问已授权域名/端点，见「网络权限」 |
 | `secrets.set/remove/has` | 宿主托管密钥，只写不读；供 `net.request` 的 `auth` 引用 |
+| `handlers.call(name, payload?)` | 调用本插件后台注册的 handler（渲染层 ↔ 后台 RPC），返回 JSON 值；无需轮询 storage |
+| `handlers.callOther(plugin, name, payload?)` | 跨插件调用：调用方清单须声明 `handlers.call` 权限；被调用插件须在 `main.handlers` 插槽下注册 |
+| `events.on(name, listener)` | 订阅本插件后台 `ctx.events.emit(name, payload)` 推送的事件；返回取消订阅函数 |
 
 主题令牌约定：插件页面**只能用语义令牌**（`text-ink` / `bg-surface` / `border-line` 等）或 `var(--*)`，不要写死颜色；硬编码白色/黑色会让夜间主题失效。
 
@@ -328,7 +344,11 @@ export async function deactivate() {}
 
 - 宿主按 `mode` 把插件加载进 **job / scheduled / service** 三类共享后台进程；同一进程可承载多个插件，卸载/停用会调用 `deactivate`。
 - 生命周期：`service` 启动后常驻；`job` 在 `activate` 完成后由宿主停用（一次性任务需在 `activate` 内 await 完成）；`scheduled` 可在清单声明 `background.schedule.intervalMinutes`（1–1440），宿主按间隔停用/重启插件，未声明则只启动一次。
-- 后台能力当前提供 `ctx.storage`、`ctx.log`、`ctx.tls.identity()`、`ctx.net.serve()` 与 `ctx.files`；TLS 私钥由宿主持有，插件只拿到 `{ fingerprintSha256, certificatePem }`，用于配对二维码/证书固定。
+- 后台能力当前提供 `ctx.storage`、`ctx.log`、`ctx.handlers`、`ctx.events`、`ctx.task`、`ctx.tls.identity()`、`ctx.net.serve()` 与 `ctx.files`；TLS 私钥由宿主持有，插件只拿到 `{ fingerprintSha256, certificatePem }`，用于配对二维码/证书固定。
+- **handler RPC（`main.handlers`）**：后台 `activate` 中调用 `ctx.handlers.register(name, fn)` 注册处理器（需在清单 `slots` 声明 `main.handlers`）；渲染层用 `ctx.handlers.call(name, payload)` 直接调用，`await` 得到返回值。handler 名限 `[a-zA-Z0-9._-]`，入参与返回值须可 JSON 序列化且不超过 1MB（大对象走 storage/files），宿主 30s 超时；插件停止/后台退出会让进行中的调用 reject。参考实现：`examples/nikkisync-plugin` 的 `command` handler。
+- **后台→渲染层事件（`ctx.events`）**：后台 `ctx.events.emit(name, payload)` 推送给本插件的渲染层（同插件的多个窗口都会收到），渲染层用 `ctx.events.on(name, listener)` 订阅；事件名限 `[a-zA-Z0-9._-]`，payload 须可 JSON 序列化且不超过 256KB。跨插件不互通。
+- **长任务（`ctx.task`）**：后台调用 `ctx.task.report({ label, percent, message, state })` 上报进度，宿主在窗口右下角统一展示进度浮层与「取消」按钮；`state` 为 `running` 时更新，`done`/`cancelled` 自动收起，`error` 保留并显示关闭按钮。用户取消时宿主发送取消信号，插件用 `ctx.task.onCancel(fn)` 监听或 `ctx.task.isCancelled()` 轮询，自行停止并上报 `cancelled`。
+- **纯主进程插件（`type: main-process`）**：无渲染层入口，只需要 `background`（entry/mode 同 hybrid），适合只提供 handler/监听/定时任务的插件；可被其他插件通过 `callOther` 调用（调用方需 `handlers.call` 权限）。`service` 模式同样会驻留托盘。
 - `ctx.net.serve({ port?, onRequest, onWebSocket })` 由宿主启动 HTTPS + WebSocket 监听（默认端口 27124，占用时 +1 重试），返回 `{ port, addresses }`；`addresses` 为局域网 IPv4，可直接用于配对二维码，插件只处理协议：
   - 必须在清单 `permissions` 声明 `net.listen`；首次监听由宿主弹出授权窗并持久化结果，拒绝后不再询问；插件升级版本或卸载重装会重新征求。
   - Windows 打包环境若未找到放行规则，授权窗提供「允许并添加防火墙规则」（UAC 提权，仅放行专用/私有网络的入站）；用户取消 UAC 不影响监听，只是局域网设备可能无法连接。
@@ -400,7 +420,7 @@ const plugins = await ctx.invoke('plugins:list', undefined)
 await ctx.invoke('plugins:set-enabled', { name: 'com.example.other', enabled: false })
 ```
 
-当前可用通道：`plugins:*`、`net:request`、`health:*`，以及业务域 `media:*`、`categories:*`、`profiles:*`、`history:*`、`settings:*`、`diagnostics:*`、`scanner:*`、`import:*`、`app:get-info`、`update:*`（通道表见 `src/shared/contracts/index.ts`）。第三方插件不能自行注册新通道；插件间协作请通过公开通道或未来 `main.handlers` 插槽（未实现）。
+当前可用通道：`plugins:*`、`net:request`、`health:*`，以及业务域 `media:*`、`categories:*`、`profiles:*`、`history:*`、`settings:*`、`diagnostics:*`、`scanner:*`、`import:*`、`app:get-info`、`update:*`（通道表见 `src/shared/contracts/index.ts`）。第三方插件不能自行注册新通道；插件间协作请通过公开通道或 `main.handlers`（`callOther`，需 `handlers.call` 权限）。
 
 ### 生命周期与健康监测
 
@@ -445,8 +465,8 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 - 为执行插件 IIFE，渲染层 CSP 放开了 `'unsafe-eval'`；这是当前动态加载方案的必要代价，后续若改为受限沙箱会同步收紧
 - `permissions` 中的 `net.request`、`net.listen` 与 `library.read` 已在主进程强制校验；其余权限仍只记录，插件代码仍在渲染进程内，不能视为安全沙箱
 - hybrid 后台代码运行在宿主管理的 utilityProcess 中，拥有 Node 能力；目前按“可信插件”处理，不是强隔离沙箱
-- `signatures` 字段已预留但 3.0 不校验；落地后：市场签名作白名单准入（内置公钥离线验证），作者签名作内容完整性校验
-- 主进程插件（需要 Node 能力）尚不支持，以免第三方代码直接获得主进程权限
+- `signatures` 已实际校验：作者签名保证内容完整并钉住公钥，市场签名用构建期内置公钥离线验证；未签名插件仍允许安装（管理页标注）
+- `main-process` 插件不进入 Electron 主进程，而是运行在宿主管理的共享 utilityProcess 后台中（与 hybrid 后台同类），只通过 `main.handlers` 暴露 JSON handler；跨插件调用需调用方声明 `handlers.call`，仍按可信插件模型处理，不是强沙箱
 
 ## 能力现状
 
@@ -463,12 +483,15 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | `media.actions` 媒体动作 | 已支持（详情浮层） |
 | 宿主浮层 `ui.openOverlay` | 已支持（单层，ESC/遮罩关闭） |
 | 插件存储 `ctx.storage` | 已支持（JSON、限额、卸载清理） |
-| `main.handlers` 插槽 | 仅清单可声明，注册不生效 |
-| `permissions` 声明与强制 | `net.request` / `net.listen` / `library.read` / `files.read` / `files.write` 已强制；其余仅记录 |
+| `main.handlers` 插槽 | 已支持：后台注册 handler，渲染层 `ctx.handlers.call` 直调；跨插件 `callOther` 需 `handlers.call` 权限 |
+| 长任务进度/取消 `ctx.task` | 已支持：宿主右下角进度浮层、取消信号、取消监听 |
+| 后台→渲染层事件 `ctx.events` | 已支持：同一插件内推送，256KB 上限，按事件名订阅 |
+| 纯主进程插件 `type: main-process` | 已支持：无渲染入口，后台常驻/定时/一次性运行，可暴露 handler |
+| `permissions` 声明与强制 | `net.request` / `net.listen` / `library.read` / `files.read` / `files.write` / `handlers.call` 已强制；其余仅记录 |
 | 网络请求（`ctx.net.request`） | 已支持：https、固定域名授权、用户端点探测、SSRF 防护、限额、审计 |
 | 宿主托管密钥（`ctx.secrets`） | 已支持：safeStorage 加密、只写不读、请求时注入 |
 | 插件卸载 | 已支持：删除插件文件、网络/监听授权、密钥与存储（整窗重载生效） |
-| 作者签名 / 市场签名校验（离线公私钥） | 仅保留字段 |
+| 作者签名 / 市场签名校验（离线 Ed25519） | 已支持：安装时校验；作者公钥首次记录，市场公钥构建期内置 |
 | hybrid 插件（渲染层 + 后台入口） | 已支持：service 常驻、job 一次性、scheduled 支持 intervalMinutes 周期重启 |
 | 后台 TLS 身份 `ctx.tls.identity()` | 已支持（宿主生成/持久化自签证书，插件只拿指纹与证书） |
 | 入站 HTTPS/WS `ctx.net.serve()` | 已支持（宿主监听、端口回退、HTTP/WS 桥、局域网地址；同时间一个监听插件） |
@@ -476,7 +499,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | 只读媒体库 `ctx.library` | 已支持（`library.read` 权限；分页/单条/计数，含删除墓碑与元数据原文） |
 | 插件私有文件 `ctx.files` | 已支持（`files.read`/`files.write`；受控目录、配额、卸载清理） |
 | Windows 防火墙 | 已支持（授权窗内显式添加规则，UAC 提权；卸载不自动删除规则） |
-| 后台驻留 | 已支持（存在启用的 `service` 类 hybrid 插件时显示托盘；关闭窗口仅隐藏，托盘可显示主窗口或退出） |
+| 后台驻留 | 已支持（存在启用的 `service` 类 hybrid / main-process 插件时显示托盘；关闭窗口仅隐藏，托盘可显示主窗口或退出） |
 | 媒体流（Range/文件响应） | 已支持（仅已入库路径）；JPEG/EXIF 导出由插件实现（参考插件已提供），宿主不提供通用转码 |
 | 纯主进程插件 | 不支持（安装时拒绝） |
 | 运行时热卸载 | 不支持（整窗重载） |

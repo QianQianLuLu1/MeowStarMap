@@ -99,9 +99,21 @@ export interface BackgroundLibraryCount {
   deleted: number
 }
 
+export type BackgroundTaskState = 'running' | 'done' | 'error' | 'cancelled'
+
+export interface BackgroundTaskUpdate {
+  plugin: string
+  label: string
+  percent: number | null
+  message: string | null
+  state: BackgroundTaskState
+}
+
 export type HostToRuntimeMessage =
   | { type: 'start'; plugin: BackgroundPluginDescriptor }
   | { type: 'stop'; name: string }
+  | { type: 'handler-call'; id: number; plugin: string; name: string; payload?: unknown }
+  | { type: 'task-cancel'; plugin: string }
   | { type: 'storage-result'; id: number; value?: unknown; error?: string }
   | {
       type: 'tls-result'
@@ -134,6 +146,10 @@ export type RuntimeToHostMessage =
   | { type: 'activated'; plugin: string }
   | { type: 'ready' }
   | { type: 'log'; level: 'info' | 'warn' | 'error'; plugin?: string; message: string }
+  | { type: 'handlers'; plugin: string; names: string[] }
+  | { type: 'handler-result'; id: number; value?: unknown; error?: string }
+  | { type: 'task-update'; task: BackgroundTaskUpdate }
+  | { type: 'plugin-event'; plugin: string; name: string; payload: unknown }
   | {
       type: 'storage-request'
       id: number

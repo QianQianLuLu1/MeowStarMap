@@ -9,6 +9,7 @@ import {
 } from '../../shared/plugin-kernel/manifest'
 import { MAX_PLUGIN_ENTRY_BYTES } from '../../shared/contracts/domains/plugins'
 import type { ExternalPluginStore } from './external-store'
+import { verifyPluginSignature, type VerifySignatureOptions } from './signature'
 
 const MAX_ZIP_BYTES = 20 * 1024 * 1024
 const MAX_ENTRY_BYTES = 20 * 1024 * 1024
@@ -18,6 +19,8 @@ const MAX_FILE_COUNT = 1000
 export interface InstallOptions {
   /** 已占用的插件名（内置插件），禁止第三方复用 */
   reservedNames: ReadonlySet<string>
+  /** 离线签名校验（作者密钥连续性 + 市场公钥） */
+  signature: VerifySignatureOptions
 }
 
 /** 从 zip 包安装第三方插件：校验通过后落盘并写入注册表 */
@@ -56,23 +59,27 @@ export function installFromZip(
   if (!manifestBytes) throw new Error('无法读取 manifest.json')
 
   const base = manifestPath.slice(0, manifestPath.length - 'manifest.json'.length)
+  let rawManifest: Record<string, unknown>
   let manifest: PluginManifest
   try {
-    manifest = validateManifest(JSON.parse(new TextDecoder().decode(manifestBytes)))
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(manifestBytes))
+    rawManifest = parsed as Record<string, unknown>
+    manifest = validateManifest(parsed)
   } catch (error) {
     throw new Error(`manifest.json 无效：${errMessage(error)}`)
   }
 
-  if (manifest.type !== 'renderer' && manifest.type !== 'hybrid') {
-    throw new Error('当前版本仅支持 renderer / hybrid 插件')
-  }
   if (manifest.kind === 'core-ui') throw new Error('第三方插件不可声明为 core-ui')
   if (options.reservedNames.has(manifest.name)) throw new Error(`插件名与内置插件冲突：${manifest.name}`)
   if (store.get(manifest.name)) throw new Error(`插件已安装：${manifest.name}`)
 
-  const entryName = `${base}${manifest.entry}`
-  if (!files[entryName]) throw new Error(`插件包缺少入口文件：${manifest.entry}`)
-  if (manifest.type === 'hybrid') {
+  const hasRenderer = manifest.type === 'renderer' || manifest.type === 'hybrid'
+  const hasBackground = manifest.type === 'hybrid' || manifest.type === 'main-process'
+  if (hasRenderer) {
+    const entryName = `${base}${manifest.entry}`
+    if (!files[entryName]) throw new Error(`插件包缺少入口文件：${manifest.entry}`)
+  }
+  if (hasBackground) {
     const backgroundEntry = `${base}${manifest.background?.entry ?? 'background.js'}`
     if (!files[backgroundEntry]) {
       throw new Error(`插件包缺少后台入口：${manifest.background?.entry ?? 'background.js'}`)
@@ -89,6 +96,15 @@ export function installFromZip(
     if (!bytes) throw new Error(`插件包条目无法读取：${name}`)
     payload.set(rel, bytes)
   }
+
+  const signatureFiles = new Map(payload)
+  signatureFiles.set('manifest.json', manifestBytes)
+  const signature = verifyPluginSignature(
+    signatureFiles,
+    rawManifest,
+    manifest,
+    options.signature
+  )
 
   fs.mkdirSync(store.rootDir, { recursive: true })
   const staging = path.join(store.rootDir, `.installing-${randomUUID()}`)
@@ -111,7 +127,7 @@ export function installFromZip(
   }
 
   try {
-    store.add({ manifest, installedAt: new Date().toISOString() })
+    store.add({ manifest, installedAt: new Date().toISOString(), signature })
   } catch (error) {
     fs.rmSync(target, { recursive: true, force: true })
     throw error
