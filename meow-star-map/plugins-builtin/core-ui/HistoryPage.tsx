@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { invoke } from '@shared/plugin-sdk'
+import { Button } from './components/ui'
 import { formatDateTime } from '@shared/media/format'
 
 interface HistoryEntry {
@@ -83,14 +84,14 @@ export function HistoryPage() {
               {formatDateTime(entry.createdAt)}
             </span>
             {!entry.undone && (
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="sm"
                 disabled={busy === entry.id}
                 onClick={() => void undo(entry.id)}
-                className="h-7 shrink-0 rounded-md border border-[var(--border-strong)] px-2 text-[11px] text-ink-2 hover:bg-hover disabled:opacity-50"
               >
                 {busy === entry.id ? '撤销中…' : '撤销'}
-              </button>
+              </Button>
             )}
           </div>
         ))}

@@ -5,6 +5,7 @@ import type {
   PluginInfo
 } from '@shared/contracts/domains/plugins'
 import { invoke } from '@shared/plugin-sdk'
+import { Button, TextInput } from './components/ui'
 
 const INSTALL_BUSY = '__install__'
 
@@ -159,14 +160,9 @@ export function PluginsPage() {
             扩展插件可停启用，内置插件不可禁用；第三方插件须经安装注册后才会加载。
           </p>
         </div>
-        <button
-          type="button"
-          disabled={busy !== null}
-          onClick={() => void install()}
-          className="shrink-0 rounded bg-accent px-3 py-1.5 text-xs text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-        >
+        <Button variant="primary" disabled={busy !== null} onClick={() => void install()}>
           {busy === INSTALL_BUSY ? '安装中…' : '安装插件'}
-        </button>
+        </Button>
       </header>
       {error && <p className="text-sm text-danger">{error}</p>}
       {plugins === null ? (
@@ -239,21 +235,23 @@ export function PluginsPage() {
                             )
                             .join('、')}
                           {pending.length > 0 && (
-                            <button
-                              type="button"
+                            <Button
+                              variant="outline"
+                              size="xs"
                               disabled={busy !== null}
                               onClick={() => void approveNetwork(info)}
-                              className="ml-2 rounded border border-[var(--border-strong)] px-2 py-0.5 text-xs text-accent hover:bg-hover-strong disabled:cursor-not-allowed disabled:opacity-50"
+                              className="ml-2 text-accent"
                             >
                               授权
-                            </button>
+                            </Button>
                           )}
                         </div>
                       )}
                       {net.userEndpoint && (
                         <div className="flex flex-wrap items-center gap-2 text-xs">
                           <span className="text-ink-3">{net.userEndpoint.label}</span>
-                          <input
+                          <TextInput
+                            size="sm"
                             value={endpointInput[info.name] ?? ''}
                             disabled={busy !== null}
                             onChange={(event) =>
@@ -263,24 +261,24 @@ export function PluginsPage() {
                               }))
                             }
                             placeholder="https://example.com"
-                            className="min-w-[220px] rounded border border-[var(--border-strong)] bg-transparent px-2 py-1 text-xs"
+                            className="min-w-[220px]"
                           />
-                          <button
-                            type="button"
+                          <Button
+                            variant="outline"
+                            size="sm"
                             disabled={busy !== null}
                             onClick={() => void testEndpoint(info)}
-                            className="rounded border border-[var(--border-strong)] px-2 py-1 text-xs hover:bg-hover-strong disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             测试连接
-                          </button>
-                          <button
-                            type="button"
+                          </Button>
+                          <Button
+                            variant="primary"
+                            size="sm"
                             disabled={busy !== null}
                             onClick={() => void saveEndpoint(info)}
-                            className="rounded bg-accent px-2 py-1 text-xs text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             保存端点
-                          </button>
+                          </Button>
                           {probe && (
                             <span className={probe.ok ? 'text-success' : 'text-danger'}>
                               {probe.message}
@@ -299,26 +297,27 @@ export function PluginsPage() {
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {!info.builtin && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    size="sm"
                     disabled={busy !== null}
                     onClick={() => void uninstall(info)}
-                    className="rounded border border-[var(--border-strong)] px-3 py-1.5 text-xs text-danger hover:bg-hover-strong disabled:cursor-not-allowed disabled:opacity-50"
+                    className="text-danger hover:text-danger"
                   >
                     卸载
-                  </button>
+                  </Button>
                 )}
                 {info.kind === 'core-ui' ? (
                   <span className="text-xs text-ink-3">不可禁用</span>
                 ) : (
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
+                    size="sm"
                     disabled={busy !== null}
                     onClick={() => void toggle(info)}
-                    className="rounded bg-accent px-3 py-1.5 text-xs text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {info.enabled ? '禁用' : '启用'}
-                  </button>
+                  </Button>
                 )}
               </div>
             </li>

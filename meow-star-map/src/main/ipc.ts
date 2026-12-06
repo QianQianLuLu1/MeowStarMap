@@ -80,6 +80,7 @@ export interface WindowControlServices {
   toggleMaximize(): boolean
   close(): void
   isMaximized(): boolean
+  setFullscreen(fullscreen: boolean): boolean
 }
 
 export interface IpcDeps {
@@ -139,6 +140,10 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
     case 'window:close':
       deps.windowControl.close()
       return { ok: true as const }
+    case 'window:set-fullscreen': {
+      const { fullscreen } = input as ParsedInput<'window:set-fullscreen'>
+      return { fullscreen: deps.windowControl.setFullscreen(fullscreen) }
+    }
     case 'plugins:list':
       return deps.host.list()
     case 'plugins:set-enabled': {

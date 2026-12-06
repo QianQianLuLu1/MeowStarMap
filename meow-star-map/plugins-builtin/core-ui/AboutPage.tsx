@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { UpdateCheckResult, UpdateSourceDto } from '@shared/contracts/domains/update'
 import { invoke } from '@shared/plugin-sdk'
-import { Select } from './components/Select'
+import { Button, SelectField, TextInput } from './components/ui'
 
 const UPSTREAM_URL = 'https://github.com/QianQianLuLu1/MeowStarMap'
 const ISSUES_URL = `${UPSTREAM_URL}/issues`
@@ -96,6 +96,7 @@ export function AboutPage() {
   }, [currentSource?.configurable, currentSource?.feedUrl])
 
   const handleSaveFeed = (): void => {
+    if (!feedDraft.trim()) return
     setSavingFeed(true)
     setError(null)
     setNotice(null)
@@ -188,12 +189,12 @@ export function AboutPage() {
                 检查更新与安装包校验由应用完成。
               </p>
               <div className="mt-2 flex items-center gap-2">
-                <Select
+                <SelectField
                   aria-label="更新源"
                   value={currentId}
                   disabled={saving || sources.length === 0}
                   onChange={(event) => handleSourceChange(event.target.value)}
-                  className="h-8 min-w-0 flex-1 rounded-md border border-[var(--border-strong)] bg-surface px-2 text-xs text-ink outline-none"
+                  className="flex-1"
                 >
                   {sources.map((source) => (
                     <option key={source.id} value={source.id}>
@@ -201,38 +202,35 @@ export function AboutPage() {
                       {source.origin === 'plugin' ? '（插件）' : ''}
                     </option>
                   ))}
-                </Select>
-                <button
-                  type="button"
+                </SelectField>
+                <Button
+                  variant="outline"
                   disabled={checking || installing || !info}
                   onClick={handleCheck}
-                  className="h-8 shrink-0 rounded-md border border-[var(--border-strong)] px-3 text-xs text-ink disabled:opacity-60"
                 >
                   {checking ? '检查中…' : '检查更新'}
-                </button>
+                </Button>
               </div>
               {currentSource?.configurable && (
                 <div className="mt-2">
                   <div className="flex items-center gap-2">
-                    <input
+                    <TextInput
                       aria-label="自定义更新源地址"
                       value={feedDraft}
                       onChange={(event) => setFeedDraft(event.target.value)}
                       placeholder="https://…/latest.yml"
-                      spellCheck={false}
-                      className="h-8 min-w-0 flex-1 rounded-md border border-[var(--border-strong)] bg-surface px-2 text-xs text-ink outline-none"
+                      className="flex-1"
                     />
-                    <button
-                      type="button"
-                      disabled={savingFeed}
+                    <Button
+                      variant="outline"
+                      disabled={savingFeed || feedDraft.trim() === ''}
                       onClick={handleSaveFeed}
-                      className="h-8 shrink-0 rounded-md border border-[var(--border-strong)] px-3 text-xs text-ink disabled:opacity-60"
                     >
                       {savingFeed ? '保存中…' : '保存地址'}
-                    </button>
+                    </Button>
                   </div>
                   <p className="mt-1 text-[11px] text-ink-3">
-                    由插件「{currentSource.plugin ?? ''}」声明，可自定义；留空回落到插件初始地址，仅支持 https。
+                    由插件「{currentSource.plugin ?? ''}」声明，可自定义；必须填写 https 地址。
                   </p>
                 </div>
               )}
@@ -240,14 +238,9 @@ export function AboutPage() {
                 <div className="mt-2 flex items-center gap-2 text-xs">
                   <span className="text-ink-2">{updateHint()}</span>
                   {checkResult?.status === 'available' && (
-                    <button
-                      type="button"
-                      disabled={installing}
-                      onClick={handleInstall}
-                      className="h-7 shrink-0 rounded-md bg-accent px-2.5 text-[11px] text-white disabled:opacity-60"
-                    >
+                    <Button variant="primary" size="sm" disabled={installing} onClick={handleInstall}>
                       {installing ? '下载校验中…' : '下载并安装'}
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}

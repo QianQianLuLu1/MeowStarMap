@@ -31,6 +31,7 @@ export const contractEvents = {
   'plugins:task': pluginTaskEventSchema,
   'plugins:event': pluginEventSchema,
   'window:state': z.object({ maximized: z.boolean() }),
+  'window:fullscreen': z.object({ fullscreen: z.boolean() }),
   'window:resized': z.object({ width: z.number(), height: z.number() })
 } satisfies Record<ContractEventName, z.ZodType>
 
