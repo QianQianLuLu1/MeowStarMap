@@ -61,9 +61,12 @@
 | `tls.identity()` | 已支持 | 返回 `{ fingerprintSha256, certificatePem }`，私钥宿主保管 |
 | `net.serve({ port?, browser?, origins?, strictPort?, onRequest, onWebSocket })` | 已支持 | 宿主 HTTPS+WS 监听（默认 27124，占用 +1），需 `net.listen` 并在首次监听时授权；`browser: true` 使用本地 CA 证书；`origins` 由宿主统一处理 CORS/PNA，`strictPort` 禁止端口回退 |
 | 浏览器本地服务证书 | 已支持 | 独立本地 CA + 叶子证书（SAN `localhost` / `127.0.0.1` / `wxnn.local`），仅监听 `127.0.0.1`；根证书装入 CurrentUser 受信任根，不影响 NikkiSync 自签证书 |
+| 浏览器服务发现 | 已支持 | `GET https://127.0.0.1:27126/.well-known/meowstarmap/services`，仅在实际有浏览器服务时监听；只返回 endpoint 元数据，不含 token，鉴权仍由插件负责 |
 | `library.list/get/count` | 已支持 | 只读媒体库分页/单条/计数，需 `library.read` |
 | `library.trash(ids)` / `restore(ids)` | 已支持 | 宿主软删除/恢复媒体记录（1–500 个），需 `library.write`；文件仍由宿主管理 |
-| `files.list/stat/readBase64/writeBase64/remove` | 已支持 | 插件私有目录；读取 ≤ 16MB，写入 ≤ 8MB；需 `files.read` / `files.write` |
+| `library.rename(id, fileName)` / `transfer(ids, mode, targetDir)` | 已支持 | 宿主重命名/复制/移动文件并维护库内路径与撤销历史，需 `library.write` |
+| `library.permanentDelete(ids)` / `emptyTrash()` | 已支持 | 宿主物理删除/清空回收站，需 `library.delete`；带失败熔断与记录保留 |
+| `files.list/stat/readBase64/writeBase64/appendBase64/remove` | 已支持 | 插件私有目录；读取 ≤ 16MB，单次写入/追加 ≤ 8MB，暂存文件 ≤ 2GB；需 `files.read` / `files.write` |
 
 ## 5. 权限
 
@@ -72,7 +75,8 @@
 | `net.request` | 是 | 必须同时声明 `network`；域名/端点授权后可用 |
 | `net.listen` | 是 | 首次监听弹窗授权，按插件版本持久化；`browser: true` 另需一次根证书安装授权 |
 | `library.read` | 是 | 只读媒体库 |
-| `library.write` | 是 | 软删除/恢复媒体记录；不包含物理删除、导入或任意文件写入 |
+| `library.write` | 是 | 软删除/恢复、重命名、复制/移动媒体文件 |
+| `library.delete` | 是 | 物理删除/清空回收站；比 `library.write` 更危险 |
 | `files.read` / `files.write` | 是 | 插件私有文件目录 |
 | `handlers.call` | 是 | 跨插件 handler 调用 |
 | 其他声明 | 否 | 仅记录，不代表能力存在；权限不是安全沙箱 |

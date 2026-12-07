@@ -79,7 +79,7 @@ hello-plugin.zip
 | `engines.meowStarMap` | 是 | `^x.y.z`（caret；`0.x` 锁次版本）或 `x.y.z`（完全相等） |
 | `entry` | 否 | 包内相对路径，默认 `index.js`；拒绝绝对路径、盘符、`\`、`.`、`..` |
 | `slots` | 否 | 声明需要的插槽，默认 `[]`；`main.handlers` 仅 hybrid / main-process 可声明 |
-| `permissions` | 否 | 权限声明，默认 `[]`；声明 `net.request` 时必须同时提供 `network`，网络请求会校验该权限；hybrid 调用入站监听必须声明 `net.listen`，读取媒体库必须声明 `library.read`，软删除/恢复必须声明 `library.write`，插件文件能力必须声明 `files.read` / `files.write` |
+| `permissions` | 否 | 权限声明，默认 `[]`；声明 `net.request` 时必须同时提供 `network`，网络请求会校验该权限；hybrid 调用入站监听必须声明 `net.listen`，读取媒体库必须声明 `library.read`，软删除/恢复/重命名/移动必须声明 `library.write`，物理删除必须声明 `library.delete`，插件文件能力必须声明 `files.read` / `files.write` |
 | `network` | 否 | 网络能力声明：`hosts`（固定域名）、`methods`、`userEndpoint`（用户配置端点）、`probe`（只读探测路径）；详见「网络权限」 |
 | `background` | hybrid / main-process 必填 | `{ entry, mode, protocol?, schedule? }`；`entry` 为包内后台入口（默认 `background.js`），`mode` 为 `job` / `scheduled` / `service`，`protocol` 为对端互通协议标识（如 `NikkiSync v1`，展示在「同步」页卡片），`schedule.intervalMinutes` 仅供 `scheduled` 使用 |
 | `updateProviders` | 否 | 更新源声明（最多 5 个）：`{ id, label, feedUrl?, configurable? }`；`id` 为小写字母/数字/`.`/`-`（2–32），不得占用内置 `atomgit`；`feedUrl` 必须为 `https://`，返回 electron-updater 兼容的 `latest.yml`（或等价 JSON：`version` + `files[0].url/sha512(base64)/size`）。`configurable: true` 允许不声明地址，由用户在「关于」页填写（https，持久化覆盖初始值） |
@@ -406,6 +406,7 @@ export async function deactivate() {}
   - Chrome/Edge 读取 Windows 根证书库；Firefox 使用独立证书库，不保证自动信任。浏览器可能要求重启后才能识别新根证书；同一时间仍只允许一个监听插件，端口回退后需要把实际 `port` 告知用户/网页。CORS、Private Network Access、配对 token、来源校验和限流仍需插件自行处理。
   - 开发机独立 mock/服务：在客户端仓库运行 `npm run dev-cert`，生成 `~/.meowstarmap/dev-cert` 下的 Dev CA 与 `localhost` / `127.0.0.1` 叶子证书并安装 CurrentUser 根信任；`--no-install` 只生成证书，`--reset` 重建。该 Dev CA 仅用于开发机，不得分发；正式运行时仍使用 `browser: true` 的宿主本地 CA。
   - 面向固定网页时传 `origins` 与 `strictPort`：`origins` 只写 `https://host[:port]`，不带路径或尾斜杠；宿主只对这些 Origin 返回 CORS 头并处理 `OPTIONS`/Private Network Access 预检，其他浏览器 Origin 直接 403；`strictPort: true` 端口占用时启动失败，不再 +1 漂移。示例：`ctx.net.serve({ browser: true, port: 27125, strictPort: true, origins: ['https://nikkicube.pages.dev'], onRequest })`。
+  - 宿主提供固定发现端点 `https://127.0.0.1:27126/.well-known/meowstarmap/services`：只在有浏览器服务运行时监听，返回当前服务的 `{ plugin, version, title, url, transports, origins, auth:'plugin' }`，不包含 token。网页先发现 `url`，再由插件完成配对鉴权；没有服务时发现端口会停止监听。
   - 网页媒体服务仍由插件定义：建议 `GET /v1/catalog` 返回带 `sources` 的媒体目录（`protocol` + `url` + `priority`），`GET /v1/media/:id` 直接返回 `{ file: mediaPath }` 复用宿主 Range；Bearer token/配对码由插件校验，`origins` 不能代替鉴权。Phase 1 先只提供 `https` source，后续再加 `moq` source，由插件按 `priority` 决定顺序。
 
 #### 网页媒体服务 Phase 1（只读契约）
@@ -468,11 +469,12 @@ await ctx.net.serve({
 })
 ```
 
-- 网页只访问 `https://127.0.0.1:27125`；`origins` 只允许暖立方域名，宿主自动处理 `OPTIONS`/PNA。
+- 网页先请求 `https://127.0.0.1:27126/.well-known/meowstarmap/services` 发现插件实际 `url`（端口回退时也能拿到），再访问该 URL；发现接口不含 token，`origins` 仍由各插件服务声明。
+- 网页只访问插件返回的 `https://127.0.0.1:<port>`；`origins` 只允许暖立方域名，宿主自动处理 `OPTIONS`/PNA。
 - 配对 token 由插件自己的 UI 生成/展示，存 `ctx.storage`；每请求校验 Bearer，不依赖 Origin。
 - `sources` 顺序由插件决定；Phase 1 只有 `https`，后续可加 `moq` 并调整 `priority`。
 - `GET /v1/media/:id` 返回 `{ file }`，Range、路径校验和实际文件读取由宿主完成；插件需给 `content-type`。
-- Phase 1 浏览/读取已可用；软删除/恢复已提供 `ctx.library.trash/restore`（需 `library.write`）。导入、物理删除、写回图库和大文件上传仍待宿主补齐。
+- Phase 1 浏览/读取已可用；软删除/恢复、重命名、移动、物理删除/清空回收站已提供（`library.write` / `library.delete`）。导入、写回图库和大文件上传仍待宿主补齐。
   - Windows 打包环境若未找到放行规则，授权窗提供「允许并添加防火墙规则」（UAC 提权，仅放行专用/私有网络的入站）；用户取消 UAC 不影响监听，只是局域网设备可能无法连接。
   - 内置 UI 的「同步」一级页面按提供方分卡：每张卡展示运行状态、监听地址/端口与证书指纹，并可「重新授权」；插件可经 `page.widget` 在所属卡片内嵌入配对/设备等界面，便于同时接入多个同步平台。
   - 请求体上限 1MB：超限立即返回 413 和明确错误，不自动重试/放大；插件应减少分页或批量参数。`onRequest` 返回 `{ status, headers?, body?, bodyEncoding?, file? }`。
@@ -484,9 +486,12 @@ await ctx.net.serve({
   - `list({ cursor?, limit?, includeDeleted? })`：按有效更新时间（`updated_at`，缺失时回退 `modified_at`）+ id 稳定分页，默认 200、最大 500；返回 `nextCursor`，默认排除回收站，`includeDeleted` 可取删除墓碑。
   - `get(id)`：单条记录；`count()`：总数与回收站数量。
   - `trash(ids)` / `restore(ids)`：宿主软删除/恢复 1–500 条记录并广播 `media:updated`；只改数据库状态，不移动或删除物理文件。
+  - `rename(id, fileName)`：宿主校验文件名并保留扩展名，更新库内路径与撤销历史。
+  - `transfer(ids, mode, targetDir)`：`copy`/`move` 到目标目录；移动会更新库内路径并记录撤销历史。
+  - `permanentDelete(ids, skipSystemTrash?)` / `emptyTrash(skipSystemTrash?)`：物理删除/清空回收站，需 `library.delete`；宿主处理系统回收站失败与记录保留。
   - 字段含 `filePath/fileName/fileType/fileSize/width/height/duration`、`createdAt/modifiedAt/updatedAt/sha256`、`favorite/rating/tags/notes/albumKey`、删除与异常标记、`editorMetadata` 原文与缓存缩略图路径；不提供任意 SQL、物理删除或导入。
   - 插件不得直接打开 SQLite 数据库或自行扫描图库目录；媒体库访问统一经此接口，宿主负责边界。文件路径仅用于按需读取/导出源文件，HTTP 输出仍由宿主校验。
-- `ctx.files` 提供宿主托管的插件私有目录（`{userData}/plugin-files/<插件名>`）：`list(path?)`、`stat(path)`、`readBase64(path)`、`writeBase64(path, dataBase64)`、`remove(path)`；路径必须是目录内相对路径，读 16MB / 写 8MB 上限；`write/remove` 需 `files.write`，其余需 `files.read`；卸载时整体删除。
+- `ctx.files` 提供宿主托管的插件私有目录（`{userData}/plugin-files/<插件名>`）：`list(path?)`、`stat(path)`、`readBase64(path)`、`writeBase64(path, dataBase64)`、`appendBase64(path, dataBase64)`、`remove(path)`；路径必须是目录内相对路径，读 16MB / 单次写或追加 8MB / 单个暂存文件 2GB 上限；`write/append/remove` 需 `files.write`，其余需 `files.read`；卸载时整体删除。`appendBase64` 只做分块暂存，不等于导入图库，也不会绕过 1MB HTTP 请求体上限。
 - hybrid 的渲染层入口仍按普通插件加载；后台代码在 utilityProcess 中运行，拥有 Node 能力，**只安装可信插件**。
 - 插件不得自行 spawn 常驻进程或直接 `https.createServer`；入站监听统一走 `ctx.net.serve()`，进程生命周期由宿主管理。
 
@@ -586,7 +591,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 
 - 注册制阻断了「往目录里丢文件即执行」的注入路径，但插件代码在渲染进程内运行，**拥有与主界面同等的应用权限**（可调用全部已注册契约通道）。只安装可信来源的插件包
 - 为执行插件 IIFE，渲染层 CSP 放开了 `'unsafe-eval'`；这是当前动态加载方案的必要代价，后续若改为受限沙箱会同步收紧
-- `permissions` 中的 `net.request`、`net.listen`、`library.read`、`library.write` 与 `files.*` 已在主进程强制校验；其余权限仍只记录，插件代码仍在渲染进程内，不能视为安全沙箱
+- `permissions` 中的 `net.request`、`net.listen`、`library.read`、`library.write`、`library.delete` 与 `files.*` 已在主进程强制校验；其余权限仍只记录，插件代码仍在渲染进程内，不能视为安全沙箱
 - hybrid 后台代码运行在宿主管理的 utilityProcess 中，拥有 Node 能力；目前按“可信插件”处理，不是强隔离沙箱
 - `signatures` 已实际校验：作者签名保证内容完整并钉住公钥，市场签名用构建期内置公钥离线验证；未签名插件仍允许安装（管理页标注）
 - `main-process` 插件不进入 Electron 主进程，而是运行在宿主管理的共享 utilityProcess 后台中（与 hybrid 后台同类），只通过 `main.handlers` 暴露 JSON handler；跨插件调用需调用方声明 `handlers.call`，仍按可信插件模型处理，不是强沙箱
@@ -610,7 +615,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | 长任务进度/取消 `ctx.task` | 已支持：宿主右下角进度浮层、取消信号、取消监听 |
 | 后台→渲染层事件 `ctx.events` | 已支持：同一插件内推送，256KB 上限，按事件名订阅 |
 | 纯主进程插件 `type: main-process` | 已支持：无渲染入口，后台常驻/定时/一次性运行，可暴露 handler |
-| `permissions` 声明与强制 | `net.request` / `net.listen` / `library.read` / `library.write` / `files.read` / `files.write` / `handlers.call` 已强制；其余仅记录 |
+| `permissions` 声明与强制 | `net.request` / `net.listen` / `library.read` / `library.write` / `library.delete` / `files.read` / `files.write` / `handlers.call` 已强制；其余仅记录 |
 | 网络请求（`ctx.net.request`） | 已支持：https、固定域名授权、用户端点探测、SSRF 防护、限额、审计 |
 | 宿主托管密钥（`ctx.secrets`） | 已支持：safeStorage 加密、只写不读、请求时注入 |
 | 插件卸载 | 已支持：删除插件文件、网络/监听授权、密钥与存储（整窗重载生效） |
@@ -620,7 +625,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | 入站 HTTPS/WS `ctx.net.serve()` | 已支持（宿主监听、端口回退、HTTP/WS 桥、局域网地址；同时间一个监听插件） |
 | 浏览器本地服务 `web serve` | 已支持（`browser: true` 本地 CA 可信证书、CurrentUser 根信任、独立浏览器授权；CORS/PNA/鉴权仍归插件） |
 | 监听权限 `net.listen` | 已支持（清单声明；首次监听弹窗授权并持久化到插件版本） |
-| 媒体库 `ctx.library` | 已支持（`library.read` 读写元数据；`library.write` 软删除/恢复；无物理删除/导入） |
+| 媒体库 `ctx.library` | 已支持（`library.read` 元数据；`library.write` 软删除/恢复/重命名/移动；`library.delete` 物理删除；导入待补） |
 | 插件私有文件 `ctx.files` | 已支持（`files.read`/`files.write`；受控目录、配额、卸载清理） |
 | Windows 防火墙 | 已支持（授权窗内显式添加规则，UAC 提权；卸载不自动删除规则） |
 | 后台驻留 | 已支持（存在启用的 `service` 类 hybrid / main-process 插件时显示托盘；关闭窗口仅隐藏，托盘可显示主窗口或退出） |
