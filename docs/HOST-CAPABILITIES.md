@@ -26,7 +26,7 @@
 | 插槽 | 用途 | 状态 |
 | --- | --- | --- |
 | `page` | 注册页面，`menu` 元数据由宿主解析菜单树 | 已支持 |
-| `sidebar.entry` | 旧侧边栏入口（兼容路径） | 已支持，逐步弃用 |
+| `sidebar.entry` | 旧侧边栏入口（兼容路径） | **@deprecated**：可用但弃用中，宿主输出警告 |
 | `gallery.view` | 图库布局切换（`{ id, label, component }`） | 已支持 |
 | `settings.section` | 设置分区，宿主聚合到设置页 | 已支持 |
 | `page.widget` | 嵌入指定宿主页面（`core:sync`、`core:settings.plugins`） | 已支持 |
@@ -59,11 +59,16 @@
 | `task.report({ label, percent, message, state })` | 已支持 | 宿主右下角进度浮层；`done/cancelled` 自动收起，`error` 保留 |
 | `task.onCancel(fn)` / `task.isCancelled()` | 已支持 | 用户取消信号 |
 | `tls.identity()` | 已支持 | 返回 `{ fingerprintSha256, certificatePem }`，私钥宿主保管 |
-| `net.serve({ port?, browser?, origins?, strictPort?, onRequest, onWebSocket })` | 已支持 | 宿主 HTTPS+WS 监听（默认 27124，占用 +1），需 `net.listen` 并在首次监听时授权；`browser: true` 使用本地 CA 证书；`origins` 由宿主统一处理 CORS/PNA，`strictPort` 禁止端口回退 |
-| 浏览器本地服务证书 | 已支持 | 独立本地 CA + 叶子证书（SAN `localhost` / `127.0.0.1` / `wxnn.local`），仅监听 `127.0.0.1`；根证书装入 CurrentUser 受信任根，不影响 NikkiSync 自签证书 |
+| `net.serve({ id?, port?, browser?, bind?, origins?, strictPort?, onRequest, onWebSocket })` | 已支持 | 多 Listener HTTPS+WS 监听；`id` 区分同一插件监听器，`bind` 选 `lan`/`loopback`；`browser: true` 使用本地 CA；`origins` 由宿主处理 CORS/PNA，`strictPort` 禁止端口回退 |
+| 浏览器本地服务证书 | 已支持 | 独立本地 CA + 叶子证书（SAN `localhost` / `127.0.0.1` / `wxnn.local`），仅监听 `127.0.0.1`；根证书装入 CurrentUser 受信任根，不影响 NikkiSync 自签证书；卸载不自动删除该根证书 |
+| 插件 HTTP 缩略图响应 | 已支持 | `onRequest` 返回 `{ thumbnail: { mediaId, quality? } }`；宿主优先原生缩略图/内存映射/磁盘 hash 缓存，全部未命中才生成，插件不接触缩略图路径；`file`/`thumbnail` 均需 `library.read` |
+| 浏览器服务发现 | 已支持 | `GET https://127.0.0.1:27126/.well-known/meowstarmap/services`，仅在实际有浏览器服务时监听；只返回 endpoint 元数据，不含 token，鉴权仍由插件负责；27126 被占用时只提示，不切换端口 |
+| Listener 声明 | 已支持 | manifest `listeners` 声明 id/transport/bind/port/strictPort/tls/origins/discoverable；运行时 `ctx.net.serve({ id })` 绑定 handler，同一插件可多 Listener |
 | `library.list/get/count` | 已支持 | 只读媒体库分页/单条/计数，需 `library.read` |
 | `library.trash(ids)` / `restore(ids)` | 已支持 | 宿主软删除/恢复媒体记录（1–500 个），需 `library.write`；文件仍由宿主管理 |
-| `files.list/stat/readBase64/writeBase64/remove` | 已支持 | 插件私有目录；读取 ≤ 16MB，写入 ≤ 8MB；需 `files.read` / `files.write` |
+| `library.rename(id, fileName)` / `transfer(ids, mode, targetDir)` | 已支持 | 宿主重命名/复制/移动文件并维护库内路径与撤销历史，需 `library.write` |
+| `library.permanentDelete(ids)` / `emptyTrash()` | 已支持 | 宿主物理删除/清空回收站，需 `library.delete`；带失败熔断与记录保留 |
+| `files.list/stat/readBase64/writeBase64/appendBase64/remove` | 已支持 | 插件私有目录；读取 ≤ 16MB，单次写入/追加 ≤ 8MB，暂存文件 ≤ 2GB；需 `files.read` / `files.write` |
 
 ## 5. 权限
 
@@ -72,7 +77,8 @@
 | `net.request` | 是 | 必须同时声明 `network`；域名/端点授权后可用 |
 | `net.listen` | 是 | 首次监听弹窗授权，按插件版本持久化；`browser: true` 另需一次根证书安装授权 |
 | `library.read` | 是 | 只读媒体库 |
-| `library.write` | 是 | 软删除/恢复媒体记录；不包含物理删除、导入或任意文件写入 |
+| `library.write` | 是 | 软删除/恢复、重命名、复制/移动媒体文件 |
+| `library.delete` | 是 | 物理删除/清空回收站；比 `library.write` 更危险 |
 | `files.read` / `files.write` | 是 | 插件私有文件目录 |
 | `handlers.call` | 是 | 跨插件 handler 调用 |
 | 其他声明 | 否 | 仅记录，不代表能力存在；权限不是安全沙箱 |
@@ -115,7 +121,8 @@
 | `ctx.storage` | 单值/单插件总量 512KB |
 | handler 入参/返回值 | 各 1MB；调用超时 30s |
 | 插件事件 payload | 256KB |
-| 网络请求体/响应体 | 5MB / 20MB |
+| 网络请求体/响应体 | 5MB / 20MB；超限直接失败，不自动重试或放大，插件应减少分页/批量 |
+| 入站 HTTP 请求体（`net.serve`） | 1MB；超限立即 413，插件应减少分页/批量 |
 | `ctx.files` 单文件读取/写入 | 16MB / 8MB |
 
 ## 9. 签名与来源

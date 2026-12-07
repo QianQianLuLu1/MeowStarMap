@@ -31,6 +31,7 @@ interface BackgroundHttpResponse {
   body?: string
   bodyEncoding?: 'utf8' | 'base64'
   file?: string
+  thumbnail?: { mediaId: number; quality?: 'low' | 'standard' | 'high' }
 }
 
 interface BackgroundSocket {
@@ -77,9 +78,13 @@ interface BackgroundContext {
   }
   net: {
     serve(options: {
+      /** 监听器 id；同一插件可声明多个，默认 default */
+      id?: string
       port?: number
       /** true = 使用本地 CA 签发的浏览器可信证书；否则沿用局域网同步自签证书 */
       browser?: boolean
+      /** 绑定入口；默认 browser=true 时 loopback，否则 lan */
+      bind?: 'lan' | 'loopback'
       /** 浏览器服务允许的 Web Origin；配置后宿主统一处理 CORS 预检 */
       origins?: string[]
       /** 端口被占用时失败，不回退 +1 */
@@ -88,7 +93,7 @@ interface BackgroundContext {
         request: BackgroundHttpRequest
       ) => BackgroundHttpResponse | Promise<BackgroundHttpResponse>
       onWebSocket?: (socket: BackgroundSocket) => void
-    }): Promise<{ port: number; addresses: string[] }>
+    }): Promise<{ listenerId: string; port: number; addresses: string[] }>
   }
   /** 只读媒体库（manifest 需声明 library.read）；不含写操作与任意 SQL */
   library: {
@@ -98,6 +103,13 @@ interface BackgroundContext {
     /** 软删除/恢复媒体记录；需 library.write；文件本身由宿主管理 */
     trash(ids: number[]): Promise<number>
     restore(ids: number[]): Promise<number>
+    /** 重命名文件；需 library.write */
+    rename(id: number, fileName: string): Promise<unknown>
+    /** 复制/移动文件到目录；需 library.write */
+    transfer(ids: number[], mode: 'copy' | 'move', targetDir: string): Promise<unknown>
+    /** 物理删除/清空回收站；需 library.delete */
+    permanentDelete(ids: number[], skipSystemTrash?: boolean): Promise<unknown>
+    emptyTrash(skipSystemTrash?: boolean): Promise<unknown>
   }
   /** 插件私有文件目录（宿主管控，需 files.read/files.write 权限） */
   files: {
@@ -105,6 +117,8 @@ interface BackgroundContext {
     stat(path: string): Promise<BackgroundPluginFileStat | null>
     readBase64(path: string): Promise<string>
     writeBase64(path: string, dataBase64: string): Promise<void>
+    /** 分块上传暂存：单次 ≤8MB，最终文件 ≤2GB；超限直接失败 */
+    appendBase64(path: string, dataBase64: string): Promise<void>
     remove(path: string): Promise<void>
   }
 }
@@ -143,21 +157,33 @@ const libraryPending = new Map<
 const serverPending = new Map<
   number,
   {
-    resolve: (value: { port: number; addresses: string[] }) => void
+    resolve: (value: { listenerId: string; port: number; addresses: string[] }) => void
     reject: (error: Error) => void
   }
 >()
-const netHandlers = new Map<
-  string,
-  {
-    onRequest?: (
-      request: BackgroundHttpRequest
-    ) => BackgroundHttpResponse | Promise<BackgroundHttpResponse>
-    onWebSocket?: (socket: BackgroundSocket) => void
-    sockets: Map<number, { message: Array<(data: string) => void>; close: Array<() => void> }>
-  }
->()
+interface NetHandler {
+  onRequest?: (
+    request: BackgroundHttpRequest
+  ) => BackgroundHttpResponse | Promise<BackgroundHttpResponse>
+  onWebSocket?: (socket: BackgroundSocket) => void
+  sockets: Map<number, { message: Array<(data: string) => void>; close: Array<() => void> }>
+}
+
+/** key = plugin + listenerId；同一插件可有多个监听器 */
+const netHandlers = new Map<string, NetHandler>()
+const legacyListenerWarned = new Set<string>()
 let requestSeq = 0
+
+function listenerKey(plugin: string, listenerId: string): string {
+  return `${plugin}\u0000${listenerId}`
+}
+
+function removePluginListeners(plugin: string): void {
+  const prefix = `${plugin}\u0000`
+  for (const key of [...netHandlers.keys()]) {
+    if (key.startsWith(prefix)) netHandlers.delete(key)
+  }
+}
 
 function post(message: RuntimeToHostMessage): void {
   process.parentPort?.postMessage(message)
@@ -190,7 +216,7 @@ function requestTls(plugin: string): Promise<unknown> {
 
 function requestFiles(
   plugin: string,
-  op: 'list' | 'stat' | 'read' | 'write' | 'remove',
+  op: 'list' | 'stat' | 'read' | 'write' | 'append' | 'remove',
   pathValue?: string,
   dataBase64?: string
 ): Promise<unknown> {
@@ -203,7 +229,16 @@ function requestFiles(
 
 function requestLibrary(
   plugin: string,
-  op: 'list' | 'get' | 'count' | 'trash' | 'restore',
+  op:
+    | 'list'
+    | 'get'
+    | 'count'
+    | 'trash'
+    | 'restore'
+    | 'rename'
+    | 'transfer'
+    | 'permanent-delete'
+    | 'empty-trash',
   input?: unknown
 ): Promise<unknown> {
   const id = ++requestSeq
@@ -215,8 +250,15 @@ function requestLibrary(
 
 function requestServer(
   plugin: string,
-  options: { port?: number; browser: boolean; origins?: string[]; strictPort?: boolean }
-): Promise<{ port: number; addresses: string[] }> {
+  options: {
+    listenerId: string
+    port?: number
+    browser: boolean
+    bind?: 'lan' | 'loopback'
+    origins?: string[]
+    strictPort?: boolean
+  }
+): Promise<{ listenerId: string; port: number; addresses: string[] }> {
   const requestId = ++requestSeq
   return new Promise((resolve, reject) => {
     serverPending.set(requestId, { resolve, reject })
@@ -311,15 +353,30 @@ function contextFor(plugin: BackgroundPluginDescriptor): BackgroundContext {
     },
     net: {
       serve: async (options) => {
-        if (netHandlers.has(plugin.name)) throw new Error('该插件已经启动过监听服务')
+        if (plugin.manifest.listeners.length === 0 && !legacyListenerWarned.has(plugin.name)) {
+          legacyListenerWarned.add(plugin.name)
+          logFor(
+            plugin.name,
+            'warn',
+            '未在 manifest.listeners 声明监听器，使用运行时 serve 参数仅为兼容；建议迁移到 manifest 声明 + serve({ id })'
+          )
+        }
+        const listenerId = options.id ?? 'default'
+        if (!/^[a-zA-Z0-9._-]{1,32}$/.test(listenerId)) {
+          throw new Error('监听器 id 只允许字母/数字/._-，最长 32 字符')
+        }
+        const key = listenerKey(plugin.name, listenerId)
+        if (netHandlers.has(key)) throw new Error(`该监听器已启动：${listenerId}`)
         // 宿主确认监听成功后再登记 handler；授权失败/端口错误时不留下残留状态
         const result = await requestServer(plugin.name, {
+          listenerId,
           port: options.port,
           browser: options.browser === true,
+          ...(options.bind ? { bind: options.bind } : {}),
           ...(options.origins ? { origins: options.origins } : {}),
           ...(options.strictPort ? { strictPort: true } : {})
         })
-        netHandlers.set(plugin.name, {
+        netHandlers.set(key, {
           onRequest: options.onRequest,
           onWebSocket: options.onWebSocket,
           sockets: new Map()
@@ -336,7 +393,15 @@ function contextFor(plugin: BackgroundPluginDescriptor): BackgroundContext {
       trash: async (ids) =>
         (await requestLibrary(plugin.name, 'trash', { ids })) as number,
       restore: async (ids) =>
-        (await requestLibrary(plugin.name, 'restore', { ids })) as number
+        (await requestLibrary(plugin.name, 'restore', { ids })) as number,
+      rename: async (id, fileName) =>
+        await requestLibrary(plugin.name, 'rename', { id, fileName }),
+      transfer: async (ids, mode, targetDir) =>
+        await requestLibrary(plugin.name, 'transfer', { ids, mode, targetDir }),
+      permanentDelete: async (ids, skipSystemTrash = false) =>
+        await requestLibrary(plugin.name, 'permanent-delete', { ids, skipSystemTrash }),
+      emptyTrash: async (skipSystemTrash = false) =>
+        await requestLibrary(plugin.name, 'empty-trash', { skipSystemTrash })
     },
     files: {
       list: async (pathValue) =>
@@ -347,6 +412,9 @@ function contextFor(plugin: BackgroundPluginDescriptor): BackgroundContext {
         (await requestFiles(plugin.name, 'read', pathValue)) as string,
       writeBase64: async (pathValue, dataBase64) => {
         await requestFiles(plugin.name, 'write', pathValue, dataBase64)
+      },
+      appendBase64: async (pathValue, dataBase64) => {
+        await requestFiles(plugin.name, 'append', pathValue, dataBase64)
       },
       remove: async (pathValue) => {
         await requestFiles(plugin.name, 'remove', pathValue)
@@ -373,7 +441,7 @@ async function startPlugin(plugin: BackgroundPluginDescriptor): Promise<void> {
     post({ type: 'activated', plugin: plugin.name })
     logFor(plugin.name, 'info', '后台插件已启动')
   } catch (error) {
-    netHandlers.delete(plugin.name)
+    removePluginListeners(plugin.name)
     handlerMaps.delete(plugin.name)
     taskStates.delete(plugin.name)
     post({
@@ -393,7 +461,7 @@ async function stopPlugin(name: string): Promise<void> {
     logFor(name, 'warn', `后台插件停用失败: ${String(error)}`)
   }
   loaded.delete(name)
-  netHandlers.delete(name)
+  removePluginListeners(name)
   handlerMaps.delete(name)
   taskStates.delete(name)
 }
@@ -447,32 +515,47 @@ function handleTaskCancel(plugin: string): void {
 async function handleHttpRequest(
   message: Extract<HostToRuntimeMessage, { type: 'http-request' }>
 ): Promise<void> {
-  const handler = netHandlers.get(message.plugin)
+  const handler = netHandlers.get(listenerKey(message.plugin, message.listenerId))
   if (!handler?.onRequest) {
     post({
       type: 'http-response',
       id: message.id,
+      plugin: message.plugin,
+      listenerId: message.listenerId,
       response: { status: 404, body: 'not found' }
     })
     return
   }
   try {
     const response = await handler.onRequest(message.request)
-    post({ type: 'http-response', id: message.id, response })
+    post({
+      type: 'http-response',
+      id: message.id,
+      plugin: message.plugin,
+      listenerId: message.listenerId,
+      response
+    })
   } catch (error) {
     logFor(message.plugin, 'warn', `HTTP 处理失败: ${String(error)}`)
     post({
       type: 'http-response',
       id: message.id,
+      plugin: message.plugin,
+      listenerId: message.listenerId,
       response: { status: 500, body: 'internal error' }
     })
   }
 }
 
 function handleWsOpen(message: Extract<HostToRuntimeMessage, { type: 'ws-open' }>): void {
-  const handler = netHandlers.get(message.plugin)
+  const handler = netHandlers.get(listenerKey(message.plugin, message.listenerId))
   if (!handler?.onWebSocket) {
-    post({ type: 'ws-close', connectionId: message.connectionId })
+    post({
+      type: 'ws-close',
+      plugin: message.plugin,
+      listenerId: message.listenerId,
+      connectionId: message.connectionId
+    })
     return
   }
   const listeners: {
@@ -483,8 +566,21 @@ function handleWsOpen(message: Extract<HostToRuntimeMessage, { type: 'ws-open' }
   handler.onWebSocket({
     url: message.url,
     headers: message.headers,
-    send: (data) => post({ type: 'ws-send', connectionId: message.connectionId, data }),
-    close: () => post({ type: 'ws-close', connectionId: message.connectionId }),
+    send: (data) =>
+      post({
+        type: 'ws-send',
+        plugin: message.plugin,
+        listenerId: message.listenerId,
+        connectionId: message.connectionId,
+        data
+      }),
+    close: () =>
+      post({
+        type: 'ws-close',
+        plugin: message.plugin,
+        listenerId: message.listenerId,
+        connectionId: message.connectionId
+      }),
     onMessage: (listener) => listeners.message.push(listener),
     onClose: (listener) => listeners.close.push(listener)
   })
@@ -543,7 +639,13 @@ process.parentPort?.on('message', (event: { data: unknown }) => {
       serverPending.delete(message.requestId)
       if (message.error) pending.reject(new Error(message.error))
       else if (message.port === undefined) pending.reject(new Error('监听服务未返回端口'))
-      else pending.resolve({ port: message.port, addresses: message.addresses ?? [] })
+      else {
+        pending.resolve({
+          listenerId: message.listenerId ?? 'default',
+          port: message.port,
+          addresses: message.addresses ?? []
+        })
+      }
       return
     }
     case 'http-request':
@@ -553,18 +655,14 @@ process.parentPort?.on('message', (event: { data: unknown }) => {
       handleWsOpen(message)
       return
     case 'ws-message': {
-      const target = [...netHandlers.values()].find((handler) =>
-        handler.sockets.has(message.connectionId)
-      )
+      const target = netHandlers.get(listenerKey(message.plugin, message.listenerId))
       for (const listener of target?.sockets.get(message.connectionId)?.message ?? []) {
         listener(message.data)
       }
       return
     }
     case 'ws-close': {
-      const target = [...netHandlers.values()].find((handler) =>
-        handler.sockets.has(message.connectionId)
-      )
+      const target = netHandlers.get(listenerKey(message.plugin, message.listenerId))
       const listeners = target?.sockets.get(message.connectionId)
       for (const listener of listeners?.close ?? []) listener()
       target?.sockets.delete(message.connectionId)

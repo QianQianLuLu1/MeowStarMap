@@ -3,10 +3,11 @@ import type { PluginManifest } from '../../../shared/plugin-kernel/manifest'
 import { listLanAddresses } from '../../sync/lan-addresses'
 import { LocalSyncServer } from '../../sync/local-server'
 import type { BrowserTlsIdentityService } from '../../sync/browser-tls-identity'
+import type { BrowserServiceRegistry } from '../browser-services'
 import type { TlsIdentityService } from '../../sync/tls-identity'
 import type { PluginStorageStore } from '../plugin-storage'
 import type { PluginFilesService } from './files-service'
-import type { PluginLibraryService } from './library-service'
+import type { PluginMediaService } from './media-service'
 import type {
   BackgroundClass,
   BackgroundLibraryListInput,
@@ -29,11 +30,8 @@ interface ManagerOptions {
   storage: PluginStorageStore
   tls: TlsIdentityService
   browserTls: BrowserTlsIdentityService
-  library: PluginLibraryService
-  libraryWriter: {
-    trash(ids: number[]): Promise<number>
-    restore(ids: number[]): Promise<number>
-  }
+  browserServices: BrowserServiceRegistry
+  mediaService: PluginMediaService
   files: PluginFilesService
   isMediaPath(filePath: string): boolean
   getManifest(name: string): PluginManifest | undefined
@@ -67,6 +65,10 @@ function normalizeOrigins(values: string[] | undefined): string[] {
   return [...origins]
 }
 
+function listenerKey(plugin: string, listenerId: string): string {
+  return `${plugin}\u0000${listenerId}`
+}
+
 function normalizeLibraryIds(value: unknown): number[] {
   if (!Array.isArray(value) || value.length === 0 || value.length > 500) {
     throw new Error('媒体 id 列表不合法（1–500 个）')
@@ -95,9 +97,16 @@ export class PluginBackgroundManager {
   }
   private pluginClass = new Map<string, BackgroundClass>()
   private scheduleTimers = new Map<string, NodeJS.Timeout>()
-  private server: LocalSyncServer | null = null
-  private serverPlugin: string | null = null
-  private serverUsesBrowserTls = false
+  private readonly listeners = new Map<
+    string,
+    {
+      server: LocalSyncServer
+      plugin: string
+      listenerId: string
+      browser: boolean
+      loopback: boolean
+    }
+  >()
   private disposed = false
   private handlerSeq = 0
   private readonly pendingHandlers = new Map<
@@ -157,7 +166,7 @@ export class PluginBackgroundManager {
     }
     const state = this.states[mode]
     state.plugins.delete(name)
-    if (this.serverPlugin === name) this.closeServer()
+    this.closePluginListeners(name)
     this.send(mode, { type: 'stop', name })
     if (state.plugins.size === 0) this.disposeClass(mode)
   }
@@ -198,22 +207,32 @@ export class PluginBackgroundManager {
     })
   }
 
-  listenInfo(name: string): {
+  listenInfo(name: string): Array<{
+    listenerId: string
+    transport: 'https'
+    tls: 'sync' | 'browser'
     port: number
     addresses: string[]
     fingerprintSha256: string
-  } | null {
-    if (!this.server || this.serverPlugin !== name) return null
-    try {
-      const tls = this.serverUsesBrowserTls ? this.options.browserTls : this.options.tls
-      return {
-        port: this.server.listenPort,
-        addresses: this.serverUsesBrowserTls ? ['127.0.0.1'] : lanAddresses(),
-        fingerprintSha256: tls.getOrCreate().fingerprintSha256
+  }> {
+    const result = []
+    for (const entry of this.listeners.values()) {
+      if (entry.plugin !== name) continue
+      try {
+        const tls = entry.browser ? this.options.browserTls : this.options.tls
+        result.push({
+          listenerId: entry.listenerId,
+          transport: 'https' as const,
+          tls: entry.browser ? ('browser' as const) : ('sync' as const),
+          port: entry.server.listenPort,
+          addresses: entry.loopback ? ['127.0.0.1'] : lanAddresses(),
+          fingerprintSha256: tls.getOrCreate().fingerprintSha256
+        })
+      } catch {
+        // TLS 初始化失败时跳过该监听器
       }
-    } catch {
-      return null
     }
+    return result
   }
 
   setEnabled(name: string, enabled: boolean): void {
@@ -227,7 +246,7 @@ export class PluginBackgroundManager {
 
   dispose(): void {
     this.disposed = true
-    this.closeServer()
+    this.closeAllListeners()
     this.rejectHandlers(null, '插件后台已关闭')
     this.lastTasks.clear()
     for (const timer of this.scheduleTimers.values()) clearInterval(timer)
@@ -352,13 +371,19 @@ export class PluginBackgroundManager {
         this.handleFiles(mode, message)
         return
       case 'http-response':
-        this.server?.handleResponse(message.id, message.response)
+        this.listeners
+          .get(listenerKey(message.plugin, message.listenerId))
+          ?.server.handleResponse(message.id, message.response)
         return
       case 'ws-send':
-        this.server?.wsSend(message.connectionId, message.data)
+        this.listeners
+          .get(listenerKey(message.plugin, message.listenerId))
+          ?.server.wsSend(message.connectionId, message.data)
         return
       case 'ws-close':
-        this.server?.wsClose(message.connectionId)
+        this.listeners
+          .get(listenerKey(message.plugin, message.listenerId))
+          ?.server.wsClose(message.connectionId)
         return
     }
   }
@@ -374,7 +399,18 @@ export class PluginBackgroundManager {
       if (!manifest.permissions.includes('net.listen')) {
         throw new Error('插件未声明 net.listen 权限')
       }
-      const browser = message.browser === true
+      const listenerId = message.listenerId || 'default'
+      if (!/^[a-zA-Z0-9._-]{1,32}$/.test(listenerId)) {
+        throw new Error('监听器 id 只允许字母/数字/._-，最长 32 字符')
+      }
+      const declared =
+        manifest.listeners.length > 0
+          ? manifest.listeners.find((listener) => listener.id === listenerId)
+          : undefined
+      if (manifest.listeners.length > 0 && !declared) {
+        throw new Error(`Listener 未在 manifest 中声明：${listenerId}`)
+      }
+      const browser = declared ? declared.tls === 'browser' : message.browser === true
       const approved = browser
         ? await this.options.approveBrowserListen(message.plugin, manifest.version)
         : await this.options.approveListen(message.plugin, manifest.version)
@@ -382,37 +418,63 @@ export class PluginBackgroundManager {
         throw new Error(browser ? '用户未授权浏览器本地服务' : '用户未授权局域网监听')
       }
       if (browser) await this.options.browserTls.ensure()
-      const origins = normalizeOrigins(message.origins)
-      if (this.server) {
-        if (this.serverPlugin !== message.plugin) throw new Error('监听端口已被其他插件占用')
-        if (this.serverUsesBrowserTls !== browser) throw new Error('插件监听的证书类型不一致')
+      const origins = normalizeOrigins(declared ? declared.origins : message.origins)
+      const key = listenerKey(message.plugin, listenerId)
+      const existing = this.listeners.get(key)
+      if (existing) {
         state.worker?.postMessage({
           type: 'server-result',
           requestId: message.requestId,
-          port: this.server.listenPort,
-          addresses: lanAddresses()
+          listenerId,
+          port: existing.server.listenPort,
+          addresses: existing.loopback ? ['127.0.0.1'] : lanAddresses()
         } satisfies HostToRuntimeMessage)
         return
       }
+      const bind = declared?.bind ?? message.bind ?? (browser ? 'loopback' : 'lan')
+      const loopback = bind === 'loopback'
+      const strictPort = declared?.strictPort ?? message.strictPort === true
+      const requestedPort = declared?.port ?? message.port
       const server = new LocalSyncServer({
         plugin: message.plugin,
+        listenerId,
         tls: browser ? this.options.browserTls : this.options.tls,
-        ...(browser ? { host: '127.0.0.1' } : {}),
+        ...(loopback ? { host: '127.0.0.1' } : {}),
         ...(origins.length > 0 ? { corsOrigins: new Set(origins) } : {}),
-        ...(message.strictPort ? { strictPort: true } : {}),
+        ...(strictPort ? { strictPort: true } : {}),
         isMediaPath: (filePath) => this.options.isMediaPath(filePath),
+        allowMedia: manifest.permissions.includes('library.read'),
+        resolveThumbnail: (mediaId, quality) =>
+          this.options.mediaService.thumbnail(mediaId, quality),
         sendToPlugin: (event) => this.send(mode, event),
         log: (line) => this.options.log(line)
       })
-      const port = await server.start(message.port)
-      this.server = server
-      this.serverPlugin = message.plugin
-      this.serverUsesBrowserTls = browser
+      const port = await server.start(requestedPort)
+      this.listeners.set(key, {
+        server,
+        plugin: message.plugin,
+        listenerId,
+        browser,
+        loopback
+      })
+      if (browser && (declared?.discoverable ?? true)) {
+        this.options.browserServices.register({
+          plugin: message.plugin,
+          listenerId,
+          version: manifest.version,
+          title: manifest.description ?? manifest.name,
+          url: `https://${loopback ? '127.0.0.1' : (lanAddresses()[0] ?? '127.0.0.1')}:${port}`,
+          transports: ['https'],
+          origins,
+          auth: 'plugin'
+        })
+      }
       state.worker?.postMessage({
         type: 'server-result',
         requestId: message.requestId,
+        listenerId,
         port,
-        addresses: browser ? ['127.0.0.1'] : lanAddresses()
+        addresses: loopback ? ['127.0.0.1'] : lanAddresses()
       } satisfies HostToRuntimeMessage)
     } catch (error) {
       state.worker?.postMessage({
@@ -431,25 +493,45 @@ export class PluginBackgroundManager {
     try {
       const manifest = this.options.getManifest(message.plugin)
       if (!manifest) throw new Error(`插件未注册：${message.plugin}`)
-      const write = message.op === 'trash' || message.op === 'restore'
-      if (!manifest.permissions.includes(write ? 'library.write' : 'library.read')) {
-        throw new Error(`插件未声明 ${write ? 'library.write' : 'library.read'} 权限`)
+      const destructive = message.op === 'permanent-delete' || message.op === 'empty-trash'
+      const write = message.op !== 'list' && message.op !== 'get' && message.op !== 'count'
+      const permission = destructive ? 'library.delete' : write ? 'library.write' : 'library.read'
+      if (!manifest.permissions.includes(permission)) {
+        throw new Error(`插件未声明 ${permission} 权限`)
       }
+      const input = (message.input ?? {}) as Record<string, unknown>
       let value: unknown
       if (message.op === 'list') {
-        value = this.options.library.list((message.input ?? {}) as BackgroundLibraryListInput)
+        value = this.options.mediaService.list(input as BackgroundLibraryListInput)
       } else if (message.op === 'get') {
-        const id = (message.input as { id?: unknown } | undefined)?.id
-        if (typeof id !== 'number') throw new Error('无效的媒体 id')
-        value = this.options.library.get(id)
+        if (typeof input.id !== 'number') throw new Error('无效的媒体 id')
+        value = this.options.mediaService.get(input.id)
+      } else if (message.op === 'count') {
+        value = this.options.mediaService.count()
       } else if (message.op === 'trash') {
-        const ids = normalizeLibraryIds((message.input as { ids?: unknown } | undefined)?.ids)
-        value = await this.options.libraryWriter.trash(ids)
+        value = await this.options.mediaService.trash(normalizeLibraryIds(input.ids))
       } else if (message.op === 'restore') {
-        const ids = normalizeLibraryIds((message.input as { ids?: unknown } | undefined)?.ids)
-        value = await this.options.libraryWriter.restore(ids)
+        value = await this.options.mediaService.restore(normalizeLibraryIds(input.ids))
+      } else if (message.op === 'rename') {
+        if (!Number.isSafeInteger(input.id) || (input.id as number) <= 0) {
+          throw new Error('无效的媒体 id')
+        }
+        if (typeof input.fileName !== 'string') throw new Error('无效的文件名')
+        value = await this.options.mediaService.rename(input.id as number, input.fileName)
+      } else if (message.op === 'transfer') {
+        const ids = normalizeLibraryIds(input.ids)
+        if (input.mode !== 'copy' && input.mode !== 'move') throw new Error('无效的移动模式')
+        if (typeof input.targetDir !== 'string' || input.targetDir.length === 0 || input.targetDir.length > 4096) {
+          throw new Error('无效的目标目录')
+        }
+        value = await this.options.mediaService.transfer(ids, input.mode, input.targetDir)
+      } else if (message.op === 'permanent-delete') {
+        value = await this.options.mediaService.permanentDelete(
+          normalizeLibraryIds(input.ids),
+          input.skipSystemTrash === true
+        )
       } else {
-        value = this.options.library.count()
+        value = await this.options.mediaService.emptyTrash(input.skipSystemTrash === true)
       }
       state.worker?.postMessage({
         type: 'library-result',
@@ -473,7 +555,8 @@ export class PluginBackgroundManager {
     try {
       const manifest = this.options.getManifest(message.plugin)
       if (!manifest) throw new Error(`插件未注册：${message.plugin}`)
-      const write = message.op === 'write' || message.op === 'remove'
+      const write =
+        message.op === 'write' || message.op === 'append' || message.op === 'remove'
       if (!manifest.permissions.includes(write ? 'files.write' : 'files.read')) {
         throw new Error(write ? '插件未声明 files.write 权限' : '插件未声明 files.read 权限')
       }
@@ -485,6 +568,9 @@ export class PluginBackgroundManager {
       else if (message.op === 'write') {
         if (typeof message.dataBase64 !== 'string') throw new Error('缺少写入数据')
         this.options.files.writeBase64(message.plugin, rel, message.dataBase64)
+      } else if (message.op === 'append') {
+        if (typeof message.dataBase64 !== 'string') throw new Error('缺少追加数据')
+        this.options.files.appendBase64(message.plugin, rel, message.dataBase64)
       } else {
         this.options.files.remove(message.plugin, rel)
       }
@@ -502,12 +588,23 @@ export class PluginBackgroundManager {
     }
   }
 
-  private closeServer(): void {
-    const server = this.server
-    this.server = null
-    this.serverPlugin = null
-    this.serverUsesBrowserTls = false
-    void server?.close()
+  private closePluginListeners(plugin: string): void {
+    for (const [key, entry] of [...this.listeners]) {
+      if (entry.plugin !== plugin) continue
+      this.listeners.delete(key)
+      if (entry.browser) this.options.browserServices.unregister(plugin, entry.listenerId)
+      void entry.server.close()
+    }
+  }
+
+  private closeAllListeners(): void {
+    for (const [key, entry] of [...this.listeners]) {
+      this.listeners.delete(key)
+      if (entry.browser) {
+        this.options.browserServices.unregister(entry.plugin, entry.listenerId)
+      }
+      void entry.server.close()
+    }
   }
 
   private handleTls(

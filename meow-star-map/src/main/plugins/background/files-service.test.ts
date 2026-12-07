@@ -31,6 +31,23 @@ describe('PluginFilesService', () => {
     expect(files.list('demo.plugin')).toEqual([])
   })
 
+  it('appendBase64 分块追加且单次写入超限直接失败', () => {
+    const { files } = service()
+    files.appendBase64('demo.plugin', 'upload/part.bin', Buffer.from('abc').toString('base64'))
+    files.appendBase64('demo.plugin', 'upload/part.bin', Buffer.from('def').toString('base64'))
+    expect(files.readBase64('demo.plugin', 'upload/part.bin')).toBe(
+      Buffer.from('abcdef').toString('base64')
+    )
+    expect(files.stat('demo.plugin', 'upload/part.bin')).toMatchObject({ size: 6 })
+    expect(() =>
+      files.appendBase64(
+        'demo.plugin',
+        'upload/part.bin',
+        Buffer.alloc(8 * 1024 * 1024 + 1).toString('base64')
+      )
+    ).toThrow('8MB')
+  })
+
   it('拒绝越出插件目录的路径', () => {
     const { files } = service()
     expect(() => files.readBase64('demo.plugin', '../other/x')).toThrow('越出')

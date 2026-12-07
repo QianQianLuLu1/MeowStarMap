@@ -20,7 +20,8 @@ import {
   type RendererPlugin,
   type RendererPluginContext,
   type SettingsSectionContribution,
-  type SidebarEntryContribution
+  type SidebarEntryContribution,
+  warnDeprecated
 } from '@shared/plugin-sdk'
 import {
   GalleryViewsProvider,
@@ -117,6 +118,13 @@ async function activatePlugins(): Promise<ActivatedShell> {
     if (!info.enabled || (info.type !== 'renderer' && info.type !== 'hybrid')) continue
     try {
       const plugin = await loadRendererPlugin(info)
+      if (plugin.manifest.slots.includes('sidebar.entry')) {
+        warnDeprecated(
+          plugin.manifest.name,
+          'manifest.slots:sidebar.entry',
+          'sidebar.entry 插槽仅保留兼容；请在 registerPage 的 menu 元数据中声明入口'
+        )
+      }
       const stagedPages: PageContribution[] = []
       const stagedEntries: SidebarEntryContribution[] = []
       const stagedViews: GalleryViewContribution[] = []
@@ -127,7 +135,14 @@ async function activatePlugins(): Promise<ActivatedShell> {
       const ctx: RendererPluginContext = {
         manifest: plugin.manifest,
         registerPage: (page) => stagedPages.push(page),
-        registerSidebarEntry: (entry) => stagedEntries.push(entry),
+        registerSidebarEntry: (entry) => {
+          warnDeprecated(
+            plugin.manifest.name,
+            'ctx.registerSidebarEntry',
+            '请在 registerPage 的 menu 元数据中声明入口；sidebar.entry 仅保留兼容'
+          )
+          stagedEntries.push(entry)
+        },
         registerGalleryView: (view) => stagedViews.push(view),
         registerSettingsSection: (section) => stagedSettings.push(section),
         registerMediaAction: (action) => stagedActions.push(action),

@@ -22,7 +22,8 @@ function request(
   port: number,
   pathName: string,
   headers: Record<string, string> = {},
-  method = 'GET'
+  method = 'GET',
+  body?: string
 ): Promise<{ status: number; headers: IncomingHttpHeaders; body: string }> {
   return new Promise((resolve, reject) => {
     const req = https.request(
@@ -31,7 +32,7 @@ function request(
         port,
         path: pathName,
         method,
-        headers,
+        headers: body ? { ...headers, 'content-length': String(Buffer.byteLength(body)) } : headers,
         rejectUnauthorized: false
       },
       (res) => {
@@ -47,7 +48,7 @@ function request(
       }
     )
     req.on('error', reject)
-    req.end()
+    req.end(body)
   })
 }
 
@@ -135,6 +136,62 @@ describe('LocalSyncServer', () => {
     expect(denied.status).toBe(403)
     expect(denied.headers['access-control-allow-origin']).toBeUndefined()
     expect(pluginCalls).toBe(1)
+  })
+
+  it('thumbnail 响应由宿主解析并输出缩略图', async () => {
+    const dir = tempDir()
+    const thumb = path.join(dir, 'thumb.jpg')
+    fs.writeFileSync(thumb, 'thumbnail-bytes')
+    const serverRef: { current: LocalSyncServer | null } = { current: null }
+    const seen: Array<{ id: number; quality: string }> = []
+    const server = new LocalSyncServer({
+      plugin: 'browser',
+      tls: new TlsIdentityService(path.join(dir, 'tls')),
+      host: '127.0.0.1',
+      isMediaPath: () => false,
+      resolveThumbnail: async (mediaId, quality) => {
+        seen.push({ id: mediaId, quality })
+        return { filePath: thumb, contentType: 'image/jpeg' }
+      },
+      sendToPlugin: (message: HostToRuntimeMessage) => {
+        if (message.type !== 'http-request') return
+        serverRef.current?.handleResponse(message.id, {
+          status: 200,
+          thumbnail: { mediaId: 7, quality: 'standard' }
+        })
+      },
+      log: () => {}
+    })
+    serverRef.current = server
+    servers.push(server)
+    const port = await server.start(0)
+    const response = await request(port, '/v1/thumbnail/7')
+    expect(response.status).toBe(200)
+    expect(response.headers['content-type']).toBe('image/jpeg')
+    expect(response.body).toBe('thumbnail-bytes')
+    expect(seen).toEqual([{ id: 7, quality: 'standard' }])
+  })
+
+  it('请求体超限立即 413，不转发插件', async () => {
+    const dir = tempDir()
+    let pluginCalls = 0
+    const server = new LocalSyncServer({
+      plugin: 'browser',
+      tls: new TlsIdentityService(path.join(dir, 'tls')),
+      host: '127.0.0.1',
+      isMediaPath: () => false,
+      sendToPlugin: () => {
+        pluginCalls += 1
+      },
+      log: () => {}
+    })
+    servers.push(server)
+    const port = await server.start(0)
+    const body = 'x'.repeat(1024 * 1024 + 1)
+    const response = await request(port, '/upload', {}, 'POST', body)
+    expect(response.status).toBe(413)
+    expect(response.body).toContain('1MB')
+    expect(pluginCalls).toBe(0)
   })
 
   it('strictPort 在端口占用时直接失败', async () => {

@@ -38,19 +38,30 @@ export type PluginInfo = z.infer<typeof pluginInfoSchema>
 export const pluginListenPermissionSchema = z.enum(['approved', 'denied', 'unknown'])
 export type PluginListenPermission = z.infer<typeof pluginListenPermissionSchema>
 
+export const pluginListenerStateSchema = z.object({
+  listenerId: z.string(),
+  transport: z.literal('https'),
+  tls: z.enum(['sync', 'browser']),
+  port: z.number().int().positive(),
+  addresses: z.array(z.string()),
+  fingerprintSha256: z.string()
+})
+
 export const pluginBackgroundStateSchema = z.object({
   mode: z.enum(PLUGIN_BACKGROUND_MODES).optional(),
   protocol: z.string().optional(),
   running: z.boolean(),
   listenDeclared: z.boolean(),
   listenPermission: pluginListenPermissionSchema,
+  /** 兼容旧单监听调用方；新调用方请使用 listeners */
   listening: z
     .object({
       port: z.number().int().positive(),
       addresses: z.array(z.string()),
       fingerprintSha256: z.string()
     })
-    .nullable()
+    .nullable(),
+  listeners: z.array(pluginListenerStateSchema).default([])
 })
 
 export type PluginBackgroundState = z.infer<typeof pluginBackgroundStateSchema>
@@ -147,7 +158,13 @@ export const netRequestInputSchema = z.object({
   url: z.string().min(1).max(2048),
   method: networkMethodSchema.default('GET'),
   headers: z.record(z.string(), z.string()).optional(),
-  body: z.string().max(MAX_NETWORK_BODY_BYTES).optional(),
+  body: z
+    .string()
+    .max(
+      MAX_NETWORK_BODY_BYTES,
+      '请求体超过 5MB 上限：请减少分页大小或批量条数后重试'
+    )
+    .optional(),
   bodyEncoding: z.enum(['utf8', 'base64']).default('utf8'),
   responseType: z.enum(['json', 'text', 'base64']).default('text'),
   timeoutMs: z.number().int().min(1000).max(60000).optional(),

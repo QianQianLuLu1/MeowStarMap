@@ -75,6 +75,61 @@ describe('validateManifest', () => {
   })
 })
 
+describe('listeners', () => {
+  const base = {
+    name: 'meow-star-map.web-provider',
+    version: '1.0.0',
+    kind: 'extension',
+    type: 'hybrid',
+    engines: { meowStarMap: '^3.0.0' },
+    permissions: ['net.listen'],
+    background: {}
+  }
+
+  it('接受 Listener 声明并填充默认值', () => {
+    const manifest = validateManifest({
+      ...base,
+      listeners: [{ id: 'web', tls: 'browser', port: 27125 }]
+    })
+    expect(manifest.listeners[0]).toMatchObject({
+      id: 'web',
+      transport: 'https',
+      tls: 'browser',
+      strictPort: false,
+      origins: [],
+      discoverable: true
+    })
+  })
+
+  it('拒绝重复 id、重复端口、缺失 net.listen 与非法 Origin', () => {
+    expect(() =>
+      validateManifest({
+        ...base,
+        listeners: [{ id: 'web' }, { id: 'web' }]
+      })
+    ).toThrow('id 不能重复')
+    expect(() =>
+      validateManifest({
+        ...base,
+        listeners: [{ id: 'a', port: 27125 }, { id: 'b', port: 27125 }]
+      })
+    ).toThrow('端口不能重复')
+    expect(() =>
+      validateManifest({
+        ...base,
+        permissions: [],
+        listeners: [{ id: 'web' }]
+      })
+    ).toThrow('net.listen')
+    expect(() =>
+      validateManifest({
+        ...base,
+        listeners: [{ id: 'web', origins: ['https://site.example/path'] }]
+      })
+    ).toThrow('Origin')
+  })
+})
+
 describe('background', () => {
   const base = {
     name: 'meow-star-map.sync-plugin',

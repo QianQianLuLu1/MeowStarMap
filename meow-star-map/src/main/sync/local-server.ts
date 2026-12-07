@@ -28,6 +28,8 @@ export interface TlsIdentityProvider {
 
 interface LocalServerOptions {
   plugin: string
+  /** 同一插件可运行多个监听器；缺省兼容旧单监听插件 */
+  listenerId?: string
   tls: TlsIdentityProvider
   /** 默认 0.0.0.0（局域网同步）；浏览器本地服务传 127.0.0.1 */
   host?: string
@@ -36,6 +38,13 @@ interface LocalServerOptions {
   /** 端口被占用时直接失败，不再 +1 回退 */
   strictPort?: boolean
   isMediaPath(filePath: string): boolean
+  /** 插件是否声明 library.read；未声明时禁止输出媒体/缩略图 */
+  allowMedia?: boolean
+  /** 由宿主解析媒体缩略图；插件只提交 mediaId + quality */
+  resolveThumbnail?(
+    mediaId: number,
+    quality: 'low' | 'standard' | 'high'
+  ): Promise<{ filePath: string; contentType: string }>
   sendToPlugin(message: HostToRuntimeMessage): void
   log(message: string): void
 }
@@ -114,6 +123,15 @@ export class LocalSyncServer {
     for (const [name, value] of Object.entries(headers)) res.setHeader(name, value)
     if (pending.corsOrigin) this.applyCorsHeaders(res, pending.corsOrigin)
 
+    if ((response.thumbnail || response.file) && this.options.allowMedia === false) {
+      res.statusCode = 403
+      res.end('library.read permission required')
+      return
+    }
+    if (response.thumbnail) {
+      void this.sendThumbnail(res, response, pending)
+      return
+    }
     if (response.file) {
       if (!this.options.isMediaPath(response.file)) {
         res.statusCode = 403
@@ -174,12 +192,18 @@ export class LocalSyncServer {
     let size = 0
     let aborted = false
     req.on('data', (chunk: Buffer) => {
+      if (aborted) return
       size += chunk.length
       if (size > MAX_REQUEST_BODY) {
         aborted = true
         res.statusCode = 413
-        res.end('payload too large')
-        req.destroy()
+        res.setHeader('content-type', 'text/plain; charset=utf-8')
+        res.setHeader('connection', 'close')
+        res.end(
+          `请求体超过 ${MAX_REQUEST_BODY / (1024 * 1024)}MB 上限：请减少分页大小或批量条数后重试`
+        )
+        // 等 413 写完再断开，避免客户端只看到 socket hang up
+        res.once('finish', () => req.destroy())
         return
       }
       chunks.push(chunk)
@@ -205,6 +229,7 @@ export class LocalSyncServer {
         type: 'http-request',
         id,
         plugin: this.options.plugin,
+        listenerId: this.options.listenerId ?? 'default',
         request: {
           method: req.method ?? 'GET',
           url: req.url ?? '/',
@@ -215,6 +240,48 @@ export class LocalSyncServer {
       })
     })
     req.on('error', () => res.destroy())
+  }
+
+  private async sendThumbnail(
+    res: ServerResponse,
+    response: BackgroundHttpResponse,
+    pending: PendingRequest
+  ): Promise<void> {
+    const descriptor = response.thumbnail
+    if (
+      !descriptor ||
+      !Number.isSafeInteger(descriptor.mediaId) ||
+      descriptor.mediaId <= 0
+    ) {
+      res.statusCode = 400
+      res.end('invalid thumbnail id')
+      return
+    }
+    try {
+      const resolved = await this.options.resolveThumbnail?.(
+        descriptor.mediaId,
+        descriptor.quality ?? 'standard'
+      )
+      if (!resolved) {
+        res.statusCode = 404
+        res.end('thumbnail not found')
+        return
+      }
+      this.sendFile(
+        res,
+        {
+          ...response,
+          file: resolved.filePath,
+          headers: { ...response.headers, 'content-type': resolved.contentType }
+        },
+        pending
+      )
+    } catch (error) {
+      if (!res.headersSent) {
+        res.statusCode = 500
+        res.end(error instanceof Error ? error.message : 'thumbnail failed')
+      }
+    }
   }
 
   private sendFile(res: ServerResponse, response: BackgroundHttpResponse, pending: PendingRequest): void {
@@ -299,6 +366,7 @@ export class LocalSyncServer {
         type: 'ws-open',
         connectionId,
         plugin: this.options.plugin,
+        listenerId: this.options.listenerId ?? 'default',
         url: req.url ?? '/',
         headers: normalizeHeaders(req.headers)
       })
@@ -306,12 +374,19 @@ export class LocalSyncServer {
         this.options.sendToPlugin({
           type: 'ws-message',
           connectionId,
+          plugin: this.options.plugin,
+          listenerId: this.options.listenerId ?? 'default',
           data: data.toString()
         })
       })
       ws.on('close', () => {
         this.sockets.delete(connectionId)
-        this.options.sendToPlugin({ type: 'ws-close', connectionId })
+        this.options.sendToPlugin({
+          type: 'ws-close',
+          connectionId,
+          plugin: this.options.plugin,
+          listenerId: this.options.listenerId ?? 'default'
+        })
       })
     })
   }

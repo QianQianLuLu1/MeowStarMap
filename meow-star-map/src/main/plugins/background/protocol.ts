@@ -26,9 +26,14 @@ export interface BackgroundHttpResponse {
   bodyEncoding?: 'utf8' | 'base64'
   /** 已入库媒体文件；宿主负责 Range 与读取校验 */
   file?: string
+  /** 请求宿主生成/读取媒体缩略图；插件不接触缓存路径 */
+  thumbnail?: {
+    mediaId: number
+    quality?: 'low' | 'standard' | 'high'
+  }
 }
 
-export type BackgroundFilesOp = 'list' | 'stat' | 'read' | 'write' | 'remove'
+export type BackgroundFilesOp = 'list' | 'stat' | 'read' | 'write' | 'append' | 'remove'
 
 export interface BackgroundPluginFile {
   name: string
@@ -124,22 +129,36 @@ export type HostToRuntimeMessage =
   | {
       type: 'server-result'
       requestId: number
+      listenerId?: string
       port?: number
       addresses?: string[]
       error?: string
     }
   | { type: 'library-result'; id: number; value?: unknown; error?: string }
   | { type: 'files-result'; id: number; value?: unknown; error?: string }
-  | { type: 'http-request'; id: number; plugin: string; request: BackgroundHttpRequest }
+  | {
+      type: 'http-request'
+      id: number
+      plugin: string
+      listenerId: string
+      request: BackgroundHttpRequest
+    }
   | {
       type: 'ws-open'
       connectionId: number
       plugin: string
+      listenerId: string
       url: string
       headers: Record<string, string>
     }
-  | { type: 'ws-message'; connectionId: number; data: string }
-  | { type: 'ws-close'; connectionId: number }
+  | {
+      type: 'ws-message'
+      connectionId: number
+      plugin: string
+      listenerId: string
+      data: string
+    }
+  | { type: 'ws-close'; connectionId: number; plugin: string; listenerId: string }
   | { type: 'dispose' }
 
 export type RuntimeToHostMessage =
@@ -163,8 +182,10 @@ export type RuntimeToHostMessage =
       type: 'server-start'
       requestId: number
       plugin: string
+      listenerId: string
       port?: number
       browser?: boolean
+      bind?: 'lan' | 'loopback'
       origins?: string[]
       strictPort?: boolean
     }
@@ -172,7 +193,16 @@ export type RuntimeToHostMessage =
       type: 'library-request'
       id: number
       plugin: string
-      op: 'list' | 'get' | 'count' | 'trash' | 'restore'
+      op:
+        | 'list'
+        | 'get'
+        | 'count'
+        | 'trash'
+        | 'restore'
+        | 'rename'
+        | 'transfer'
+        | 'permanent-delete'
+        | 'empty-trash'
       input?: unknown
     }
   | {
@@ -183,7 +213,13 @@ export type RuntimeToHostMessage =
       path?: string
       dataBase64?: string
     }
-  | { type: 'http-response'; id: number; response: BackgroundHttpResponse }
-  | { type: 'ws-send'; connectionId: number; data: string }
-  | { type: 'ws-close'; connectionId: number }
+  | {
+      type: 'http-response'
+      id: number
+      plugin: string
+      listenerId: string
+      response: BackgroundHttpResponse
+    }
+  | { type: 'ws-send'; plugin: string; listenerId: string; connectionId: number; data: string }
+  | { type: 'ws-close'; plugin: string; listenerId: string; connectionId: number }
   | { type: 'error'; plugin: string; message: string }
