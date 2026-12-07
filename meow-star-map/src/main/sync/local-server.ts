@@ -36,6 +36,13 @@ interface LocalServerOptions {
   /** 端口被占用时直接失败，不再 +1 回退 */
   strictPort?: boolean
   isMediaPath(filePath: string): boolean
+  /** 插件是否声明 library.read；未声明时禁止输出媒体/缩略图 */
+  allowMedia?: boolean
+  /** 由宿主解析媒体缩略图；插件只提交 mediaId + quality */
+  resolveThumbnail?(
+    mediaId: number,
+    quality: 'low' | 'standard' | 'high'
+  ): Promise<{ filePath: string; contentType: string }>
   sendToPlugin(message: HostToRuntimeMessage): void
   log(message: string): void
 }
@@ -114,6 +121,15 @@ export class LocalSyncServer {
     for (const [name, value] of Object.entries(headers)) res.setHeader(name, value)
     if (pending.corsOrigin) this.applyCorsHeaders(res, pending.corsOrigin)
 
+    if ((response.thumbnail || response.file) && this.options.allowMedia === false) {
+      res.statusCode = 403
+      res.end('library.read permission required')
+      return
+    }
+    if (response.thumbnail) {
+      void this.sendThumbnail(res, response, pending)
+      return
+    }
     if (response.file) {
       if (!this.options.isMediaPath(response.file)) {
         res.statusCode = 403
@@ -221,6 +237,48 @@ export class LocalSyncServer {
       })
     })
     req.on('error', () => res.destroy())
+  }
+
+  private async sendThumbnail(
+    res: ServerResponse,
+    response: BackgroundHttpResponse,
+    pending: PendingRequest
+  ): Promise<void> {
+    const descriptor = response.thumbnail
+    if (
+      !descriptor ||
+      !Number.isSafeInteger(descriptor.mediaId) ||
+      descriptor.mediaId <= 0
+    ) {
+      res.statusCode = 400
+      res.end('invalid thumbnail id')
+      return
+    }
+    try {
+      const resolved = await this.options.resolveThumbnail?.(
+        descriptor.mediaId,
+        descriptor.quality ?? 'standard'
+      )
+      if (!resolved) {
+        res.statusCode = 404
+        res.end('thumbnail not found')
+        return
+      }
+      this.sendFile(
+        res,
+        {
+          ...response,
+          file: resolved.filePath,
+          headers: { ...response.headers, 'content-type': resolved.contentType }
+        },
+        pending
+      )
+    } catch (error) {
+      if (!res.headersSent) {
+        res.statusCode = 500
+        res.end(error instanceof Error ? error.message : 'thumbnail failed')
+      }
+    }
   }
 
   private sendFile(res: ServerResponse, response: BackgroundHttpResponse, pending: PendingRequest): void {

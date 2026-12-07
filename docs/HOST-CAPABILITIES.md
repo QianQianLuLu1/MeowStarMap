@@ -61,6 +61,7 @@
 | `tls.identity()` | 已支持 | 返回 `{ fingerprintSha256, certificatePem }`，私钥宿主保管 |
 | `net.serve({ port?, browser?, origins?, strictPort?, onRequest, onWebSocket })` | 已支持 | 宿主 HTTPS+WS 监听（默认 27124，占用 +1），需 `net.listen` 并在首次监听时授权；`browser: true` 使用本地 CA 证书；`origins` 由宿主统一处理 CORS/PNA，`strictPort` 禁止端口回退 |
 | 浏览器本地服务证书 | 已支持 | 独立本地 CA + 叶子证书（SAN `localhost` / `127.0.0.1` / `wxnn.local`），仅监听 `127.0.0.1`；根证书装入 CurrentUser 受信任根，不影响 NikkiSync 自签证书 |
+| 插件 HTTP 缩略图响应 | 已支持 | `onRequest` 返回 `{ thumbnail: { mediaId, quality? } }`；宿主优先原生缩略图/内存映射/磁盘 hash 缓存，全部未命中才生成，插件不接触缩略图路径；`file`/`thumbnail` 均需 `library.read` |
 | 浏览器服务发现 | 已支持 | `GET https://127.0.0.1:27126/.well-known/meowstarmap/services`，仅在实际有浏览器服务时监听；只返回 endpoint 元数据，不含 token，鉴权仍由插件负责 |
 | `library.list/get/count` | 已支持 | 只读媒体库分页/单条/计数，需 `library.read` |
 | `library.trash(ids)` / `restore(ids)` | 已支持 | 宿主软删除/恢复媒体记录（1–500 个），需 `library.write`；文件仍由宿主管理 |

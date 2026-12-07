@@ -31,6 +31,7 @@ interface BackgroundHttpResponse {
   body?: string
   bodyEncoding?: 'utf8' | 'base64'
   file?: string
+  thumbnail?: { mediaId: number; quality?: 'low' | 'standard' | 'high' }
 }
 
 interface BackgroundSocket {

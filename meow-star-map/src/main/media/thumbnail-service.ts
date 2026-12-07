@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
+import type { Stats } from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 
@@ -23,6 +24,8 @@ const HASH_READ_SIZE = 1024 * 1024
 
 /** 全局生成并发上限：图库一次可能请求上百张，sharp 解码不能无限并发 */
 const MAX_CONCURRENT_GENERATIONS = 4
+/** L1：已解析缩略图路径的内存缓存上限；命中后不再计算 hash 或触发生成 */
+const MAX_RESOLVED_ENTRIES = 4000
 
 /**
  * 按内容 hash 命名的缩略图缓存：文件移动后缓存仍有效。
@@ -32,6 +35,11 @@ export class ThumbnailService {
   private locks = new Map<string, Promise<string>>()
   private targetLocks = new Map<string, Promise<string>>()
   private hashCache = new Map<string, { hash: string; mtime: number; size: number }>()
+  /** `${quality}:${filePath}` → 已解析路径，附带源文件 mtime/size 用于失效 */
+  private resolvedCache = new Map<
+    string,
+    { path: string; mtime: number; size: number }
+  >()
   private activeGenerations = 0
   private waiters: Array<() => void> = []
 
@@ -42,11 +50,47 @@ export class ThumbnailService {
 
   async getThumbnail(filePath: string, quality: ThumbnailQuality = 'standard'): Promise<string> {
     const key = `${quality}:${filePath}`
+    let stats: Stats
+    try {
+      stats = await fsp.stat(filePath)
+    } catch (error) {
+      this.resolvedCache.delete(key)
+      throw error
+    }
+    const memory = this.resolvedCache.get(key)
+    if (memory && memory.mtime === stats.mtimeMs && memory.size === stats.size) {
+      // LRU 触碰：重新插入到末尾
+      this.resolvedCache.delete(key)
+      this.resolvedCache.set(key, memory)
+      return memory.path
+    }
+    if (memory) this.resolvedCache.delete(key)
+
     const existing = this.locks.get(key)
     if (existing) return existing
-    const task = this.generateCoalesced(filePath, quality).finally(() => this.locks.delete(key))
+    const task = this.generateCoalesced(filePath, quality)
+      .then((thumbnailPath) => {
+        this.rememberResolved(key, thumbnailPath, stats.mtimeMs, stats.size)
+        return thumbnailPath
+      })
+      .finally(() => this.locks.delete(key))
     this.locks.set(key, task)
     return task
+  }
+
+  private rememberResolved(
+    key: string,
+    thumbnailPath: string,
+    mtime: number,
+    size: number
+  ): void {
+    this.resolvedCache.delete(key)
+    this.resolvedCache.set(key, { path: thumbnailPath, mtime, size })
+    while (this.resolvedCache.size > MAX_RESOLVED_ENTRIES) {
+      const oldest = this.resolvedCache.keys().next().value as string | undefined
+      if (!oldest) break
+      this.resolvedCache.delete(oldest)
+    }
   }
 
   /** 同一内容 hash 的缓存目标合并生成：重复图片/多路径引用不会同时解码 */
@@ -90,6 +134,9 @@ export class ThumbnailService {
       return
     }
     this.hashCache.delete(filePath)
+    for (const key of [...this.resolvedCache.keys()]) {
+      if (key.slice(key.indexOf(':') + 1) === filePath) this.resolvedCache.delete(key)
+    }
     for (const spec of Object.values(QUALITY_SPECS)) {
       await fsp
         .rm(path.join(this.cacheDir, `${hash}${spec.suffix}.jpg`), { force: true })

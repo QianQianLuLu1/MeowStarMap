@@ -26,6 +26,11 @@ export interface BackgroundHttpResponse {
   bodyEncoding?: 'utf8' | 'base64'
   /** 已入库媒体文件；宿主负责 Range 与读取校验 */
   file?: string
+  /** 请求宿主生成/读取媒体缩略图；插件不接触缓存路径 */
+  thumbnail?: {
+    mediaId: number
+    quality?: 'low' | 'standard' | 'high'
+  }
 }
 
 export type BackgroundFilesOp = 'list' | 'stat' | 'read' | 'write' | 'append' | 'remove'
