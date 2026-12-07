@@ -28,6 +28,8 @@ export interface TlsIdentityProvider {
 
 interface LocalServerOptions {
   plugin: string
+  /** 同一插件可运行多个监听器；缺省兼容旧单监听插件 */
+  listenerId?: string
   tls: TlsIdentityProvider
   /** 默认 0.0.0.0（局域网同步）；浏览器本地服务传 127.0.0.1 */
   host?: string
@@ -227,6 +229,7 @@ export class LocalSyncServer {
         type: 'http-request',
         id,
         plugin: this.options.plugin,
+        listenerId: this.options.listenerId ?? 'default',
         request: {
           method: req.method ?? 'GET',
           url: req.url ?? '/',
@@ -363,6 +366,7 @@ export class LocalSyncServer {
         type: 'ws-open',
         connectionId,
         plugin: this.options.plugin,
+        listenerId: this.options.listenerId ?? 'default',
         url: req.url ?? '/',
         headers: normalizeHeaders(req.headers)
       })
@@ -370,12 +374,19 @@ export class LocalSyncServer {
         this.options.sendToPlugin({
           type: 'ws-message',
           connectionId,
+          plugin: this.options.plugin,
+          listenerId: this.options.listenerId ?? 'default',
           data: data.toString()
         })
       })
       ws.on('close', () => {
         this.sockets.delete(connectionId)
-        this.options.sendToPlugin({ type: 'ws-close', connectionId })
+        this.options.sendToPlugin({
+          type: 'ws-close',
+          connectionId,
+          plugin: this.options.plugin,
+          listenerId: this.options.listenerId ?? 'default'
+        })
       })
     })
   }

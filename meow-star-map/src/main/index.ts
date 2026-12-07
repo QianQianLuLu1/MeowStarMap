@@ -778,6 +778,8 @@ app.whenReady().then(async () => {
     onPluginsChanged: () => refreshServiceTray(),
     backgroundState: (name) => {
       const manifest = externalStore.get(name)
+      const listeners = background.listenInfo(name)
+      const first = listeners[0]
       return {
         ...(manifest?.background
           ? {
@@ -788,7 +790,14 @@ app.whenReady().then(async () => {
         running: background.isRunning(name),
         listenDeclared: manifest?.permissions.includes('net.listen') ?? false,
         listenPermission: manifest ? listenApprovals.status(name, manifest.version) : 'unknown',
-        listening: background.listenInfo(name)
+        listening: first
+          ? {
+              port: first.port,
+              addresses: first.addresses,
+              fingerprintSha256: first.fingerprintSha256
+            }
+          : null,
+        listeners
       }
     },
     resetListenApproval: (name) => {

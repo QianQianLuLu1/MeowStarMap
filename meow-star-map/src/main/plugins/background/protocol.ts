@@ -129,22 +129,36 @@ export type HostToRuntimeMessage =
   | {
       type: 'server-result'
       requestId: number
+      listenerId?: string
       port?: number
       addresses?: string[]
       error?: string
     }
   | { type: 'library-result'; id: number; value?: unknown; error?: string }
   | { type: 'files-result'; id: number; value?: unknown; error?: string }
-  | { type: 'http-request'; id: number; plugin: string; request: BackgroundHttpRequest }
+  | {
+      type: 'http-request'
+      id: number
+      plugin: string
+      listenerId: string
+      request: BackgroundHttpRequest
+    }
   | {
       type: 'ws-open'
       connectionId: number
       plugin: string
+      listenerId: string
       url: string
       headers: Record<string, string>
     }
-  | { type: 'ws-message'; connectionId: number; data: string }
-  | { type: 'ws-close'; connectionId: number }
+  | {
+      type: 'ws-message'
+      connectionId: number
+      plugin: string
+      listenerId: string
+      data: string
+    }
+  | { type: 'ws-close'; connectionId: number; plugin: string; listenerId: string }
   | { type: 'dispose' }
 
 export type RuntimeToHostMessage =
@@ -168,8 +182,10 @@ export type RuntimeToHostMessage =
       type: 'server-start'
       requestId: number
       plugin: string
+      listenerId: string
       port?: number
       browser?: boolean
+      bind?: 'lan' | 'loopback'
       origins?: string[]
       strictPort?: boolean
     }
@@ -197,7 +213,13 @@ export type RuntimeToHostMessage =
       path?: string
       dataBase64?: string
     }
-  | { type: 'http-response'; id: number; response: BackgroundHttpResponse }
-  | { type: 'ws-send'; connectionId: number; data: string }
-  | { type: 'ws-close'; connectionId: number }
+  | {
+      type: 'http-response'
+      id: number
+      plugin: string
+      listenerId: string
+      response: BackgroundHttpResponse
+    }
+  | { type: 'ws-send'; plugin: string; listenerId: string; connectionId: number; data: string }
+  | { type: 'ws-close'; plugin: string; listenerId: string; connectionId: number }
   | { type: 'error'; plugin: string; message: string }

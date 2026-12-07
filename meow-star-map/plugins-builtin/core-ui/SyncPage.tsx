@@ -115,6 +115,18 @@ export function SyncPage() {
           {hybrids.map((info) => {
             const state = states[info.name]
             const own = widgetsFor(info.name)
+            const listeners = state?.listeners?.length
+              ? state.listeners
+              : state?.listening
+                ? [
+                    {
+                      listenerId: 'default',
+                      transport: 'https' as const,
+                      tls: 'sync' as const,
+                      ...state.listening
+                    }
+                  ]
+                : []
             return (
               <section key={info.name} className="msm-panel space-y-3 p-4">
                 <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
@@ -134,24 +146,31 @@ export function SyncPage() {
                   )}
                 </div>
 
-                {state?.listening ? (
-                  <div className="space-y-1.5 text-xs text-ink-3">
-                    {state.listening.addresses.length > 0 ? (
-                      state.listening.addresses.map((address) => (
-                        <div key={address} className="font-mono text-ink-2">
-                          https://{address}:{state.listening?.port}
+                {listeners.length > 0 ? (
+                  <div className="space-y-2 text-xs text-ink-3">
+                    {listeners.map((listener) => (
+                      <div key={listener.listenerId} className="space-y-1">
+                        <div className="font-medium text-ink-2">
+                          {listener.listenerId} · {listener.tls === 'browser' ? '浏览器证书' : '同步证书'}
                         </div>
-                      ))
-                    ) : (
-                      <div>未检测到局域网地址（请检查网络连接）</div>
-                    )}
-                    <div className="break-all">
-                      指纹 <span className="font-mono">{state.listening.fingerprintSha256}</span>
-                    </div>
+                        {listener.addresses.length > 0 ? (
+                          listener.addresses.map((address) => (
+                            <div key={address} className="font-mono text-ink-2">
+                              https://{address}:{listener.port}
+                            </div>
+                          ))
+                        ) : (
+                          <div>未检测到监听地址</div>
+                        )}
+                        <div className="break-all">
+                          指纹 <span className="font-mono">{listener.fingerprintSha256}</span>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 ) : (
                   <div className="text-xs text-ink-3">
-                    {state?.listenDeclared ? '尚未开始监听' : '该插件未声明局域网监听'}
+                    {state?.listenDeclared ? '尚未开始监听' : '该插件未声明监听'}
                   </div>
                 )}
 

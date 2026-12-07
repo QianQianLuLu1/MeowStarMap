@@ -80,6 +80,7 @@ hello-plugin.zip
 | `entry` | 否 | 包内相对路径，默认 `index.js`；拒绝绝对路径、盘符、`\`、`.`、`..` |
 | `slots` | 否 | 声明需要的插槽，默认 `[]`；`main.handlers` 仅 hybrid / main-process 可声明 |
 | `permissions` | 否 | 权限声明，默认 `[]`；声明 `net.request` 时必须同时提供 `network`，网络请求会校验该权限；hybrid 调用入站监听必须声明 `net.listen`，读取媒体库必须声明 `library.read`，软删除/恢复/重命名/移动必须声明 `library.write`，物理删除必须声明 `library.delete`，插件文件能力必须声明 `files.read` / `files.write` |
+| `listeners` | 否 | 声明入站 Listener：`{ id, transport:'https', bind?, port?, strictPort?, tls:'sync'\|'browser', origins?, discoverable? }`；最多 8 个，id/端口不能重复；声明后运行时必须用相同 id 调用 `ctx.net.serve` |
 | `network` | 否 | 网络能力声明：`hosts`（固定域名）、`methods`、`userEndpoint`（用户配置端点）、`probe`（只读探测路径）；详见「网络权限」 |
 | `background` | hybrid / main-process 必填 | `{ entry, mode, protocol?, schedule? }`；`entry` 为包内后台入口（默认 `background.js`），`mode` 为 `job` / `scheduled` / `service`，`protocol` 为对端互通协议标识（如 `NikkiSync v1`，展示在「同步」页卡片），`schedule.intervalMinutes` 仅供 `scheduled` 使用 |
 | `updateProviders` | 否 | 更新源声明（最多 5 个）：`{ id, label, feedUrl?, configurable? }`；`id` 为小写字母/数字/`.`/`-`（2–32），不得占用内置 `atomgit`；`feedUrl` 必须为 `https://`，返回 electron-updater 兼容的 `latest.yml`（或等价 JSON：`version` + `files[0].url/sha512(base64)/size`）。`configurable: true` 允许不声明地址，由用户在「关于」页填写（https，持久化覆盖初始值） |
@@ -399,14 +400,40 @@ export async function deactivate() {}
 - **后台→渲染层事件（`ctx.events`）**：后台 `ctx.events.emit(name, payload)` 推送给本插件的渲染层（同插件的多个窗口都会收到），渲染层用 `ctx.events.on(name, listener)` 订阅；事件名限 `[a-zA-Z0-9._-]`，payload 须可 JSON 序列化且不超过 256KB。跨插件不互通。
 - **长任务（`ctx.task`）**：后台调用 `ctx.task.report({ label, percent, message, state })` 上报进度，宿主在窗口右下角统一展示进度浮层与「取消」按钮；`state` 为 `running` 时更新，`done`/`cancelled` 自动收起，`error` 保留并显示关闭按钮。用户取消时宿主发送取消信号，插件用 `ctx.task.onCancel(fn)` 监听或 `ctx.task.isCancelled()` 轮询，自行停止并上报 `cancelled`。
 - **纯主进程插件（`type: main-process`）**：无渲染层入口，只需要 `background`（entry/mode 同 hybrid），适合只提供 handler/监听/定时任务的插件；可被其他插件通过 `callOther` 调用（调用方需 `handlers.call` 权限）。`service` 模式同样会驻留托盘。
-- `ctx.net.serve({ port?, browser?, onRequest, onWebSocket })` 由宿主启动 HTTPS + WebSocket 监听（默认端口 27124，占用时 +1 重试），返回 `{ port, addresses }`；`addresses` 为局域网 IPv4，可直接用于配对二维码，插件只处理协议：
+- 推荐在 manifest 先声明 Listener，运行时只绑定 handler：
+
+```json
+{
+  "permissions": ["net.listen", "library.read"],
+  "listeners": [
+    { "id": "sync", "port": 27124, "bind": "lan", "tls": "sync" },
+    {
+      "id": "web",
+      "port": 27125,
+      "bind": "loopback",
+      "strictPort": true,
+      "tls": "browser",
+      "origins": ["https://nikkicube.pages.dev"],
+      "discoverable": true
+    }
+  ]
+}
+```
+
+```ts
+await ctx.net.serve({ id: 'web', onRequest, onWebSocket })
+```
+
+- manifest 已声明 `listeners` 时，宿主以声明为准（端口/bind/tls/origins/strictPort），运行时 id 必须匹配；未声明时仍兼容旧行为，由 `ctx.net.serve` 参数直接声明。
+- `ctx.net.serve({ id?, port?, browser?, bind?, origins?, strictPort?, onRequest, onWebSocket })` 由宿主启动 HTTPS + WebSocket 监听（默认端口 27124，占用时 +1 重试），返回 `{ listenerId, port, addresses }`；同一插件可多次调用，用不同 `id` 声明多个 Listener，`bind` 可选 `lan` / `loopback`。`addresses` 为可访问 IPv4，插件只处理协议：
   - 必须在清单 `permissions` 声明 `net.listen`；首次监听由宿主弹出授权窗并持久化结果，拒绝后不再询问；插件升级版本或卸载重装会重新征求。
   - `browser: true` 使用独立的本地 CA 签发的浏览器可信证书，适合把本机数据服务直接提供给网页；默认（不传）仍是 NikkiSync 的 `wxnn.local` 自签证书，两者互不影响。
   - 浏览器服务首次启用会额外弹窗，经用户同意后把「MeowStarMap 本地 CA」加入 CurrentUser 受信任根证书；叶子证书 SAN 覆盖 `localhost`、`127.0.0.1`、`wxnn.local`，浏览器服务只监听 `127.0.0.1`，建议使用 `https://127.0.0.1:<port>`。根证书私钥仅保存在本机 `{userData}/browser-tls`，CA 私钥优先用 safeStorage 加密。
-  - Chrome/Edge 读取 Windows 根证书库；Firefox 使用独立证书库，不保证自动信任。浏览器可能要求重启后才能识别新根证书；同一时间仍只允许一个监听插件，端口回退后需要把实际 `port` 告知用户/网页。CORS、Private Network Access、配对 token、来源校验和限流仍需插件自行处理。
+  - Chrome/Edge 读取 Windows 根证书库；Firefox 使用独立证书库，不保证自动信任。浏览器可能要求重启后才能识别新根证书。多个 Listener 之间端口不能冲突，端口回退后需要把实际 `port` 告知用户/网页。CORS、Private Network Access、配对 token、来源校验和限流仍需插件自行处理。
   - 开发机独立 mock/服务：在客户端仓库运行 `npm run dev-cert`，生成 `~/.meowstarmap/dev-cert` 下的 Dev CA 与 `localhost` / `127.0.0.1` 叶子证书并安装 CurrentUser 根信任；`--no-install` 只生成证书，`--reset` 重建。该 Dev CA 仅用于开发机，不得分发；正式运行时仍使用 `browser: true` 的宿主本地 CA。
   - 面向固定网页时传 `origins` 与 `strictPort`：`origins` 只写 `https://host[:port]`，不带路径或尾斜杠；宿主只对这些 Origin 返回 CORS 头并处理 `OPTIONS`/Private Network Access 预检，其他浏览器 Origin 直接 403；`strictPort: true` 端口占用时启动失败，不再 +1 漂移。示例：`ctx.net.serve({ browser: true, port: 27125, strictPort: true, origins: ['https://nikkicube.pages.dev'], onRequest })`。
-  - 宿主提供固定发现端点 `https://127.0.0.1:27126/.well-known/meowstarmap/services`：只在有浏览器服务运行时监听，返回当前服务的 `{ plugin, version, title, url, transports, origins, auth:'plugin' }`，不包含 token。网页先发现 `url`，再由插件完成配对鉴权；没有服务时发现端口会停止监听。
+  - 宿主提供固定发现端点 `https://127.0.0.1:27126/.well-known/meowstarmap/services`：只在有浏览器服务运行时监听，返回当前服务的 `{ plugin, listenerId, version, title, url, transports, origins, auth:'plugin' }`，不包含 token。网页先发现 `url`，再由插件完成配对鉴权；没有服务时发现端口会停止监听；27126 被占用时只记录提示，不切换端口。
+  - 本地 CA 根证书安装到 CurrentUser 后不会在卸载时自动删除；需要移除时用证书管理器按指纹删除。
   - 网页媒体服务仍由插件定义：建议 `GET /v1/catalog` 返回带 `sources` 的媒体目录（`protocol` + `url` + `priority`），`GET /v1/media/:id` 直接返回 `{ file: mediaPath }` 复用宿主 Range；Bearer token/配对码由插件校验，`origins` 不能代替鉴权。Phase 1 先只提供 `https` source，后续再加 `moq` source，由插件按 `priority` 决定顺序。
 
 #### 网页媒体服务 Phase 1（只读契约）
@@ -483,7 +510,7 @@ await ctx.net.serve({
   - 缩略图由宿主托管：返回 `{ thumbnail: { mediaId, quality?: 'low'|'standard'|'high' } }`，宿主校验媒体后按“原生缩略图 → 内存映射 → 磁盘 hash 缓存 → 生成”查找，命中不调用 sharp；插件不需要也不应该返回缩略图路径。`file` 与 `thumbnail` 输出都要求清单声明 `library.read`。
   - `file` 必须是已入库媒体路径，宿主负责读取校验与 `Range`/206；JPEG 转码后续补。
   - WebSocket 只传字符串消息，连接/关闭由宿主管理。
-  - 同一时间只允许一个插件占用监听服务。
+  - 每个 `id` 对应一个 Listener；同一插件可运行多个，不同插件也可同时监听，端口冲突由宿主直接报错。
 - `ctx.registerPageWidget({ id, pageId, component })` 可把插件 UI 嵌进宿主页面（需 `page.widget` 插槽）；例如同步插件把配对二维码与设备管理挂到内置「同步」页（`core:sync`），不再占用独立菜单或设置分区。
 - `ctx.library` 提供媒体库访问（读需 `library.read`，写需 `library.write`）：
   - `list({ cursor?, limit?, includeDeleted? })`：按有效更新时间（`updated_at`，缺失时回退 `modified_at`）+ id 稳定分页，默认 200、最大 500；返回 `nextCursor`，默认排除回收站，`includeDeleted` 可取删除墓碑。
@@ -590,6 +617,18 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 - 插件被自动禁用时，管理页会显示 `健康监测：...` 或引擎不兼容原因
 - 页面组件返回值受 ErrorBoundary 保护，但渲染错误会导致插件被禁用，优先在开发期排掉
 
+## 弃用与兼容
+
+以下能力仍可用，但**不推荐新插件使用**；宿主会在首次使用时输出明确警告：
+
+| 能力 | 替代方案 | 状态 |
+| --- | --- | --- |
+| `ctx.registerSidebarEntry` | `registerPage` 的 `menu` 元数据 | 弃用中，触发 `[MeowStarMap][deprecated]` 警告 |
+| manifest `slots: ["sidebar.entry"]` | 不需要声明；页面菜单由 `registerPage.menu` 决定 | 弃用中，激活时警告 |
+| 未声明 manifest `listeners`、直接用 `ctx.net.serve({ port, browser, ... })` | manifest `listeners` 声明 + `ctx.net.serve({ id })` | 兼容路径，首次 serve 时写 warn 日志 |
+
+警告只用于提示迁移，不会阻断运行；新插件请直接使用替代方案。
+
 ## 安全模型
 
 - 注册制阻断了「往目录里丢文件即执行」的注入路径，但插件代码在渲染进程内运行，**拥有与主界面同等的应用权限**（可调用全部已注册契约通道）。只安装可信来源的插件包
@@ -605,7 +644,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | --- | --- |
 | 渲染层扩展插件安装/卸载/启停 | 已支持 |
 | `page` 插槽 + 页面 `menu` 元数据（宿主解析菜单树） | 已支持 |
-| `sidebar.entry` 插槽（旧兼容） | 已支持，逐步弃用 |
+| `sidebar.entry` 插槽（旧兼容） | **@deprecated**：已支持但弃用中，首次使用输出警告 |
 | `gallery.view` 插槽（图库布局切换） | 已支持 |
 | 更新源声明（`updateProviders`，核心仅内置 AtomGit） | 已支持（注册/选择/检查/下载校验/安装；`configurable` 源支持用户自定义地址） |
 | 主题注册（`ctx.registerTheme`） | 已支持（注册 / 进入外观列表 / 未选过主题时默认继承 / 停用后回落日间；样式由插件注入，**须同时覆盖日间与夜间**，切换由宿主接管） |
@@ -625,7 +664,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | 作者签名 / 市场签名校验（离线 Ed25519） | 已支持：安装时校验；作者公钥首次记录，市场公钥构建期内置 |
 | hybrid 插件（渲染层 + 后台入口） | 已支持：service 常驻、job 一次性、scheduled 支持 intervalMinutes 周期重启 |
 | 后台 TLS 身份 `ctx.tls.identity()` | 已支持（宿主生成/持久化自签证书，插件只拿指纹与证书） |
-| 入站 HTTPS/WS `ctx.net.serve()` | 已支持（宿主监听、端口回退、HTTP/WS 桥、局域网地址；同时间一个监听插件） |
+| 入站 HTTPS/WS `ctx.net.serve()` | 已支持（多 Listener、`id`/`bind`、端口回退、HTTP/WS 桥、局域网地址） |
 | 浏览器本地服务 `web serve` | 已支持（`browser: true` 本地 CA 可信证书、CurrentUser 根信任、独立浏览器授权；CORS/PNA/鉴权仍归插件） |
 | 监听权限 `net.listen` | 已支持（清单声明；首次监听弹窗授权并持久化到插件版本） |
 | 媒体库 `ctx.library` | 已支持（`library.read` 元数据；`library.write` 软删除/恢复/重命名/移动；`library.delete` 物理删除；导入待补） |

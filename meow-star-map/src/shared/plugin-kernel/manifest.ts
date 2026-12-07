@@ -57,6 +57,34 @@ export const NETWORK_METHODS = [
 ] as const
 export type NetworkMethod = (typeof NETWORK_METHODS)[number]
 
+const listenerOriginSchema = z
+  .string()
+  .max(200)
+  .refine((value) => {
+    try {
+      const url = new URL(value)
+      return (url.protocol === 'https:' || url.protocol === 'http:') && url.origin === value
+    } catch {
+      return false
+    }
+  }, 'Listener Origin 必须是 http(s)://host[:port]，不带路径或尾斜杠')
+
+/** 插件声明的入站监听器；运行时 ctx.net.serve({ id }) 绑定 handler */
+export const pluginListenerSchema = z
+  .object({
+    id: z.string().regex(/^[a-zA-Z0-9._-]{1,32}$/, 'Listener id 只允许字母/数字/._-'),
+    transport: z.literal('https').default('https'),
+    bind: z.enum(['lan', 'loopback']).optional(),
+    port: z.number().int().min(1).max(65535).optional(),
+    strictPort: z.boolean().default(false),
+    tls: z.enum(['sync', 'browser']).default('sync'),
+    origins: z.array(listenerOriginSchema).max(20).default([]),
+    discoverable: z.boolean().default(true)
+  })
+  .strict()
+
+export type PluginListenerDeclaration = z.infer<typeof pluginListenerSchema>
+
 const networkHostSchema = z
   .string()
   .trim()
@@ -169,6 +197,8 @@ export const pluginManifestSchema = z
     permissions: z.array(z.string()).default([]),
     /** 网络能力声明；实际请求由宿主经 permissions: ["net.request"] 校验 */
     network: pluginNetworkSchema.optional(),
+    /** 入站 Listener 声明；运行时用 ctx.net.serve({ id }) 绑定 handler */
+    listeners: z.array(pluginListenerSchema).max(8).default([]),
     /** hybrid 插件的后台入口与进程类别 */
     background: pluginBackgroundSchema.optional(),
     /** 更新源插件声明（可选）：核心只内置 AtomGit，其余源由插件接入 */
@@ -235,6 +265,32 @@ export const pluginManifestSchema = z
         path: ['background', 'schedule'],
         message: '只有 scheduled 模式可以声明 schedule'
       })
+    }
+    if (manifest.listeners.length > 0) {
+      if (!manifest.permissions.includes('net.listen')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['permissions'],
+          message: '声明 listeners 时必须包含 net.listen 权限'
+        })
+      }
+      if (new Set(manifest.listeners.map((listener) => listener.id)).size !== manifest.listeners.length) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['listeners'],
+          message: 'Listener id 不能重复'
+        })
+      }
+      const ports = manifest.listeners
+        .map((listener) => listener.port)
+        .filter((port): port is number => port !== undefined)
+      if (new Set(ports).size !== ports.length) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['listeners'],
+          message: 'Listener 端口不能重复'
+        })
+      }
     }
   })
 
