@@ -42,7 +42,6 @@ NVIDIA Corporation/
 *.db-journal
 *.db-wal
 *.db-shm
-meow-star-map-admin/server/data/
 
 # ===== 环境变量（密钥不入仓；.env.example 可入仓） =====
 .env

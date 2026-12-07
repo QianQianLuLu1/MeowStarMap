@@ -55,61 +55,6 @@ jobs:
         working-directory: meow-star-map/installer
         run: npm run build:web
 
-  admin:
-    name: 管理后台（server / web）
-    runs-on: ubuntu-latest
-    services:
-      mysql:
-        image: mysql:8.4
-        env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_ROOT_HOST: '%'
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=12
-    env:
-      DATABASE_URL: mysql://root:root@127.0.0.1:3306/meow_star_map_admin
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
-          cache-dependency-path: |
-            meow-star-map-admin/server/package-lock.json
-            meow-star-map-admin/web/package-lock.json
-      - name: 安装后台 API 依赖
-        working-directory: meow-star-map-admin/server
-        run: npm ci
-      - name: 安装管理前端依赖
-        working-directory: meow-star-map-admin/web
-        run: npm ci
-      - name: 后台 API typecheck
-        working-directory: meow-star-map-admin/server
-        run: npm run typecheck
-      - name: 后台 API lint
-        working-directory: meow-star-map-admin/server
-        run: npm run lint
-      - name: 后台 API 测试（MySQL 集成）
-        working-directory: meow-star-map-admin/server
-        run: npm test
-      - name: 管理前端 typecheck
-        working-directory: meow-star-map-admin/web
-        run: npm run typecheck
-      - name: 管理前端 lint
-        working-directory: meow-star-map-admin/web
-        run: npm run lint
-      - name: 管理前端测试
-        working-directory: meow-star-map-admin/web
-        run: npm test
-      - name: 管理前端构建
-        working-directory: meow-star-map-admin/web
-        run: npm run build
-
   installer:
     name: 安装器（Rust fmt / test）
     runs-on: windows-latest
