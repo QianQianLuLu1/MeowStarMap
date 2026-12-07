@@ -159,12 +159,20 @@ export type RuntimeToHostMessage =
       value?: unknown
     }
   | { type: 'tls-request'; id: number; plugin: string }
-  | { type: 'server-start'; requestId: number; plugin: string; port?: number; browser?: boolean }
+  | {
+      type: 'server-start'
+      requestId: number
+      plugin: string
+      port?: number
+      browser?: boolean
+      origins?: string[]
+      strictPort?: boolean
+    }
   | {
       type: 'library-request'
       id: number
       plugin: string
-      op: 'list' | 'get' | 'count'
+      op: 'list' | 'get' | 'count' | 'trash' | 'restore'
       input?: unknown
     }
   | {

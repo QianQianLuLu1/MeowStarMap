@@ -30,6 +30,10 @@ interface ManagerOptions {
   tls: TlsIdentityService
   browserTls: BrowserTlsIdentityService
   library: PluginLibraryService
+  libraryWriter: {
+    trash(ids: number[]): Promise<number>
+    restore(ids: number[]): Promise<number>
+  }
   files: PluginFilesService
   isMediaPath(filePath: string): boolean
   getManifest(name: string): PluginManifest | undefined
@@ -43,6 +47,36 @@ interface ManagerOptions {
   /** 插件后台主动推送给自身渲染层的事件 */
   onPluginEvent(event: { plugin: string; name: string; payload: unknown }): void
   log(message: string): void
+}
+
+function normalizeOrigins(values: string[] | undefined): string[] {
+  if (!values) return []
+  const origins = new Set<string>()
+  for (const value of values.slice(0, 20)) {
+    let url: URL
+    try {
+      url = new URL(value)
+    } catch {
+      throw new Error(`无效的网页 Origin：${value}`)
+    }
+    if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.origin !== value) {
+      throw new Error(`网页 Origin 必须是 http(s)://host[:port]：${value}`)
+    }
+    origins.add(value)
+  }
+  return [...origins]
+}
+
+function normalizeLibraryIds(value: unknown): number[] {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 500) {
+    throw new Error('媒体 id 列表不合法（1–500 个）')
+  }
+  const ids = new Set<number>()
+  for (const item of value) {
+    if (!Number.isSafeInteger(item) || (item as number) <= 0) throw new Error('媒体 id 不合法')
+    ids.add(item as number)
+  }
+  return [...ids]
 }
 
 const CLASSES: BackgroundClass[] = ['job', 'scheduled', 'service']
@@ -312,7 +346,7 @@ export class PluginBackgroundManager {
         void this.handleServerStart(mode, message)
         return
       case 'library-request':
-        this.handleLibrary(mode, message)
+        void this.handleLibrary(mode, message)
         return
       case 'files-request':
         this.handleFiles(mode, message)
@@ -348,6 +382,7 @@ export class PluginBackgroundManager {
         throw new Error(browser ? '用户未授权浏览器本地服务' : '用户未授权局域网监听')
       }
       if (browser) await this.options.browserTls.ensure()
+      const origins = normalizeOrigins(message.origins)
       if (this.server) {
         if (this.serverPlugin !== message.plugin) throw new Error('监听端口已被其他插件占用')
         if (this.serverUsesBrowserTls !== browser) throw new Error('插件监听的证书类型不一致')
@@ -363,6 +398,8 @@ export class PluginBackgroundManager {
         plugin: message.plugin,
         tls: browser ? this.options.browserTls : this.options.tls,
         ...(browser ? { host: '127.0.0.1' } : {}),
+        ...(origins.length > 0 ? { corsOrigins: new Set(origins) } : {}),
+        ...(message.strictPort ? { strictPort: true } : {}),
         isMediaPath: (filePath) => this.options.isMediaPath(filePath),
         sendToPlugin: (event) => this.send(mode, event),
         log: (line) => this.options.log(line)
@@ -386,16 +423,17 @@ export class PluginBackgroundManager {
     }
   }
 
-  private handleLibrary(
+  private async handleLibrary(
     mode: BackgroundClass,
     message: Extract<RuntimeToHostMessage, { type: 'library-request' }>
-  ): void {
+  ): Promise<void> {
     const state = this.states[mode]
     try {
       const manifest = this.options.getManifest(message.plugin)
       if (!manifest) throw new Error(`插件未注册：${message.plugin}`)
-      if (!manifest.permissions.includes('library.read')) {
-        throw new Error('插件未声明 library.read 权限')
+      const write = message.op === 'trash' || message.op === 'restore'
+      if (!manifest.permissions.includes(write ? 'library.write' : 'library.read')) {
+        throw new Error(`插件未声明 ${write ? 'library.write' : 'library.read'} 权限`)
       }
       let value: unknown
       if (message.op === 'list') {
@@ -404,6 +442,12 @@ export class PluginBackgroundManager {
         const id = (message.input as { id?: unknown } | undefined)?.id
         if (typeof id !== 'number') throw new Error('无效的媒体 id')
         value = this.options.library.get(id)
+      } else if (message.op === 'trash') {
+        const ids = normalizeLibraryIds((message.input as { ids?: unknown } | undefined)?.ids)
+        value = await this.options.libraryWriter.trash(ids)
+      } else if (message.op === 'restore') {
+        const ids = normalizeLibraryIds((message.input as { ids?: unknown } | undefined)?.ids)
+        value = await this.options.libraryWriter.restore(ids)
       } else {
         value = this.options.library.count()
       }

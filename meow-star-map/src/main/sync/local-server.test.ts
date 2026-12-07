@@ -21,7 +21,8 @@ function tempDir(): string {
 function request(
   port: number,
   pathName: string,
-  headers: Record<string, string> = {}
+  headers: Record<string, string> = {},
+  method = 'GET'
 ): Promise<{ status: number; headers: IncomingHttpHeaders; body: string }> {
   return new Promise((resolve, reject) => {
     const req = https.request(
@@ -29,7 +30,7 @@ function request(
         host: '127.0.0.1',
         port,
         path: pathName,
-        method: 'GET',
+        method,
         headers,
         rejectUnauthorized: false
       },
@@ -87,6 +88,79 @@ describe('LocalSyncServer', () => {
     expect(ranged.status).toBe(206)
     expect(ranged.headers['content-range']).toBe('bytes 2-5/10')
     expect(ranged.body).toBe('2345')
+  })
+
+  it('按 Origin 允许表处理 CORS 与预检', async () => {
+    const dir = tempDir()
+    let pluginCalls = 0
+    const serverRef: { current: LocalSyncServer | null } = { current: null }
+    const server = new LocalSyncServer({
+      plugin: 'browser',
+      tls: new TlsIdentityService(path.join(dir, 'tls')),
+      host: '127.0.0.1',
+      corsOrigins: new Set(['https://site.example']),
+      isMediaPath: () => false,
+      sendToPlugin: (message: HostToRuntimeMessage) => {
+        if (message.type !== 'http-request') return
+        pluginCalls += 1
+        serverRef.current?.handleResponse(message.id, { status: 200, body: 'ok' })
+      },
+      log: () => {}
+    })
+    serverRef.current = server
+    servers.push(server)
+    const port = await server.start(0)
+
+    const allowed = await request(port, '/catalog', { origin: 'https://site.example' })
+    expect(allowed.status).toBe(200)
+    expect(allowed.headers['access-control-allow-origin']).toBe('https://site.example')
+    expect(pluginCalls).toBe(1)
+
+    const preflight = await request(
+      port,
+      '/media/1',
+      {
+        origin: 'https://site.example',
+        'access-control-request-method': 'GET',
+        'access-control-request-private-network': 'true'
+      },
+      'OPTIONS'
+    )
+    expect(preflight.status).toBe(204)
+    expect(preflight.headers['access-control-allow-origin']).toBe('https://site.example')
+    expect(preflight.headers['access-control-allow-private-network']).toBe('true')
+    expect(pluginCalls).toBe(1)
+
+    const denied = await request(port, '/catalog', { origin: 'https://evil.example' })
+    expect(denied.status).toBe(403)
+    expect(denied.headers['access-control-allow-origin']).toBeUndefined()
+    expect(pluginCalls).toBe(1)
+  })
+
+  it('strictPort 在端口占用时直接失败', async () => {
+    const dir = tempDir()
+    const first = new LocalSyncServer({
+      plugin: 'browser',
+      tls: new TlsIdentityService(path.join(dir, 'tls')),
+      host: '127.0.0.1',
+      isMediaPath: () => false,
+      sendToPlugin: () => {},
+      log: () => {}
+    })
+    servers.push(first)
+    const port = await first.start(0)
+
+    const second = new LocalSyncServer({
+      plugin: 'browser-2',
+      tls: new TlsIdentityService(path.join(dir, 'tls-2')),
+      host: '127.0.0.1',
+      strictPort: true,
+      isMediaPath: () => false,
+      sendToPlugin: () => {},
+      log: () => {}
+    })
+    servers.push(second)
+    await expect(second.start(port)).rejects.toThrow('已被占用')
   })
 
   it('转发 WebSocket 消息', async () => {
