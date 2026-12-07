@@ -399,6 +399,9 @@ export class PluginBackgroundManager {
         ...(origins.length > 0 ? { corsOrigins: new Set(origins) } : {}),
         ...(message.strictPort ? { strictPort: true } : {}),
         isMediaPath: (filePath) => this.options.isMediaPath(filePath),
+        allowMedia: manifest.permissions.includes('library.read'),
+        resolveThumbnail: (mediaId, quality) =>
+          this.options.mediaService.thumbnail(mediaId, quality),
         sendToPlugin: (event) => this.send(mode, event),
         log: (line) => this.options.log(line)
       })

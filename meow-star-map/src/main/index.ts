@@ -378,6 +378,7 @@ app.whenReady().then(async () => {
     media,
     files: data.files,
     lifecycle,
+    thumbnails,
     onChanged: (reason) => broadcast('media:updated', { reason })
   })
   const background = new PluginBackgroundManager({

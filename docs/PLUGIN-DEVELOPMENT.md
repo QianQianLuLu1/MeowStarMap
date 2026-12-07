@@ -456,6 +456,8 @@ await ctx.net.serve({
         })
       }
     }
+    const thumbId = Number(request.url?.match(/^\/v1\/thumbnail\/(\d+)$/)?.[1])
+    if (thumbId) return { status: 200, thumbnail: { mediaId: thumbId, quality: 'standard' } }
     const id = Number(request.url?.match(/^\/v1\/media\/(\d+)$/)?.[1])
     const item = id ? await ctx.library.get(id) : null
     if (!item) return { status: 404, body: 'not found' }
@@ -477,7 +479,8 @@ await ctx.net.serve({
 - Phase 1 浏览/读取已可用；软删除/恢复、重命名、移动、物理删除/清空回收站已提供（`library.write` / `library.delete`）。导入、写回图库和大文件上传仍待宿主补齐。
   - Windows 打包环境若未找到放行规则，授权窗提供「允许并添加防火墙规则」（UAC 提权，仅放行专用/私有网络的入站）；用户取消 UAC 不影响监听，只是局域网设备可能无法连接。
   - 内置 UI 的「同步」一级页面按提供方分卡：每张卡展示运行状态、监听地址/端口与证书指纹，并可「重新授权」；插件可经 `page.widget` 在所属卡片内嵌入配对/设备等界面，便于同时接入多个同步平台。
-  - 请求体上限 1MB：超限立即返回 413 和明确错误，不自动重试/放大；插件应减少分页或批量参数。`onRequest` 返回 `{ status, headers?, body?, bodyEncoding?, file? }`。
+  - 请求体上限 1MB：超限立即返回 413 和明确错误，不自动重试/放大；插件应减少分页或批量参数。`onRequest` 返回 `{ status, headers?, body?, bodyEncoding?, file?, thumbnail? }`。
+  - 缩略图由宿主托管：返回 `{ thumbnail: { mediaId, quality?: 'low'|'standard'|'high' } }`，宿主校验媒体后按“原生缩略图 → 内存映射 → 磁盘 hash 缓存 → 生成”查找，命中不调用 sharp；插件不需要也不应该返回缩略图路径。`file` 与 `thumbnail` 输出都要求清单声明 `library.read`。
   - `file` 必须是已入库媒体路径，宿主负责读取校验与 `Range`/206；JPEG 转码后续补。
   - WebSocket 只传字符串消息，连接/关闭由宿主管理。
   - 同一时间只允许一个插件占用监听服务。

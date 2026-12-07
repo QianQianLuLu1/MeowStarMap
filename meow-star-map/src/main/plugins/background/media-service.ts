@@ -12,14 +12,31 @@ import type {
   MediaFileDto,
   PermanentDeleteResult
 } from '../../../shared/contracts/domains/media'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import type { ThumbnailQuality, ThumbnailService } from '../../media/thumbnail-service'
 
 export interface PluginMediaServiceDeps {
   library: PluginLibraryService
   media: MediaRepository
   files: MediaFileService
   lifecycle: MediaLifecycleService
+  thumbnails: ThumbnailService
   /** 让宿主 UI 刷新（由调用方广播 media:updated） */
   onChanged(reason: string): void
+}
+
+const THUMBNAIL_TYPES: Record<string, string> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.bmp': 'image/bmp'
+}
+
+function thumbnailContentType(filePath: string): string {
+  return THUMBNAIL_TYPES[path.extname(filePath).toLowerCase()] ?? 'application/octet-stream'
 }
 
 /**
@@ -39,6 +56,31 @@ export class PluginMediaService {
 
   count(): BackgroundLibraryCount {
     return this.deps.library.count()
+  }
+
+  async thumbnail(
+    mediaId: number,
+    quality: ThumbnailQuality = 'standard'
+  ): Promise<{ filePath: string; contentType: string }> {
+    const item = this.deps.library.get(mediaId)
+    if (!item) throw new Error(`媒体不存在：${mediaId}`)
+    // 第一层：媒体库已有的原生缩略图（低清/标准档）；高清档仍走生成缓存
+    if (quality !== 'high' && item.thumbnail) {
+      try {
+        const stats = await fs.stat(item.thumbnail)
+        if (stats.isFile()) {
+          return {
+            filePath: item.thumbnail,
+            contentType: thumbnailContentType(item.thumbnail)
+          }
+        }
+      } catch {
+        // 原生缩略图缺失时继续走缓存/生成
+      }
+    }
+    // 第二层：ThumbnailService 的内存映射 + 磁盘 hash 缓存；两层都未命中才生成
+    const filePath = await this.deps.thumbnails.getThumbnail(item.filePath, quality)
+    return { filePath, contentType: thumbnailContentType(filePath) }
   }
 
   async trash(ids: number[]): Promise<number> {
