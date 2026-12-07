@@ -17,6 +17,7 @@
     "build:installer": "node scripts/build-installer.mjs",
     "build:installer:payload": "node scripts/build-installer.mjs --payload-only",
     "sign:cert": "node scripts/create-signing-cert.mjs",
+    "dev-cert": "tsx scripts/dev-cert.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."

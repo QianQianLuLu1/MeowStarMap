@@ -61,6 +61,7 @@ npm run dev                       # 开发：主进程/预加载改动自动重�
 npm run build                     # 生产构建：out/main、out/preload、out/renderer（不生成安装包）
 npm run preview                   # 用 build 产物启动 Electron 预览（验证资源路径，无热更新）
 npm run rebuild:electron          # better-sqlite3 / sharp 按 Electron ABI 重建
+npm run dev-cert -- [--no-install|--reset] # 开发机 localhost TLS 证书（Dev CA + 叶子，默认装 CurrentUser 根信任）
 npm run dist:win                  # 原生模块 → build → electron-builder --dir → Tauri 安装器与更新元数据
 npm run build:installer           # 只构建 Tauri 安装器（复用 release/win-unpacked 与 payload.zip）
 npm run build:installer:payload   # 只重做安装器内嵌载荷
