@@ -30,6 +30,7 @@ function thirdPartyManifest(overrides: Partial<PluginManifest> = {}): PluginMani
     entry: 'index.js',
     slots: ['page'],
     permissions: [],
+    listeners: [],
     ...overrides
   }
 }

@@ -38,19 +38,30 @@ export type PluginInfo = z.infer<typeof pluginInfoSchema>
 export const pluginListenPermissionSchema = z.enum(['approved', 'denied', 'unknown'])
 export type PluginListenPermission = z.infer<typeof pluginListenPermissionSchema>
 
+export const pluginListenerStateSchema = z.object({
+  listenerId: z.string(),
+  transport: z.literal('https'),
+  tls: z.enum(['sync', 'browser']),
+  port: z.number().int().positive(),
+  addresses: z.array(z.string()),
+  fingerprintSha256: z.string()
+})
+
 export const pluginBackgroundStateSchema = z.object({
   mode: z.enum(PLUGIN_BACKGROUND_MODES).optional(),
   protocol: z.string().optional(),
   running: z.boolean(),
   listenDeclared: z.boolean(),
   listenPermission: pluginListenPermissionSchema,
+  /** 兼容旧单监听调用方；新调用方请使用 listeners */
   listening: z
     .object({
       port: z.number().int().positive(),
       addresses: z.array(z.string()),
       fingerprintSha256: z.string()
     })
-    .nullable()
+    .nullable(),
+  listeners: z.array(pluginListenerStateSchema).default([])
 })
 
 export type PluginBackgroundState = z.infer<typeof pluginBackgroundStateSchema>

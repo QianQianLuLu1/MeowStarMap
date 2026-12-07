@@ -1,5 +1,6 @@
 export interface BrowserServiceDescriptor {
   plugin: string
+  listenerId: string
   version: string
   title: string
   /** 本机浏览器服务根地址，例如 https://127.0.0.1:27125 */
@@ -18,13 +19,28 @@ export class BrowserServiceRegistry {
   private readonly services = new Map<string, BrowserServiceDescriptor>()
   private readonly listeners = new Set<() => void>()
 
+  private key(plugin: string, listenerId: string): string {
+    return `${plugin}\u0000${listenerId}`
+  }
+
   register(service: BrowserServiceDescriptor): void {
-    this.services.set(service.plugin, service)
+    this.services.set(this.key(service.plugin, service.listenerId), service)
     this.emit()
   }
 
-  unregister(plugin: string): void {
-    if (this.services.delete(plugin)) this.emit()
+  unregister(plugin: string, listenerId?: string): void {
+    if (listenerId) {
+      if (this.services.delete(this.key(plugin, listenerId))) this.emit()
+      return
+    }
+    const prefix = `${plugin}\u0000`
+    let changed = false
+    for (const key of [...this.services.keys()]) {
+      if (!key.startsWith(prefix)) continue
+      this.services.delete(key)
+      changed = true
+    }
+    if (changed) this.emit()
   }
 
   list(): BrowserServiceDescriptor[] {

@@ -65,6 +65,10 @@ function normalizeOrigins(values: string[] | undefined): string[] {
   return [...origins]
 }
 
+function listenerKey(plugin: string, listenerId: string): string {
+  return `${plugin}\u0000${listenerId}`
+}
+
 function normalizeLibraryIds(value: unknown): number[] {
   if (!Array.isArray(value) || value.length === 0 || value.length > 500) {
     throw new Error('媒体 id 列表不合法（1–500 个）')
@@ -93,9 +97,16 @@ export class PluginBackgroundManager {
   }
   private pluginClass = new Map<string, BackgroundClass>()
   private scheduleTimers = new Map<string, NodeJS.Timeout>()
-  private server: LocalSyncServer | null = null
-  private serverPlugin: string | null = null
-  private serverUsesBrowserTls = false
+  private readonly listeners = new Map<
+    string,
+    {
+      server: LocalSyncServer
+      plugin: string
+      listenerId: string
+      browser: boolean
+      loopback: boolean
+    }
+  >()
   private disposed = false
   private handlerSeq = 0
   private readonly pendingHandlers = new Map<
@@ -155,7 +166,7 @@ export class PluginBackgroundManager {
     }
     const state = this.states[mode]
     state.plugins.delete(name)
-    if (this.serverPlugin === name) this.closeServer()
+    this.closePluginListeners(name)
     this.send(mode, { type: 'stop', name })
     if (state.plugins.size === 0) this.disposeClass(mode)
   }
@@ -196,22 +207,32 @@ export class PluginBackgroundManager {
     })
   }
 
-  listenInfo(name: string): {
+  listenInfo(name: string): Array<{
+    listenerId: string
+    transport: 'https'
+    tls: 'sync' | 'browser'
     port: number
     addresses: string[]
     fingerprintSha256: string
-  } | null {
-    if (!this.server || this.serverPlugin !== name) return null
-    try {
-      const tls = this.serverUsesBrowserTls ? this.options.browserTls : this.options.tls
-      return {
-        port: this.server.listenPort,
-        addresses: this.serverUsesBrowserTls ? ['127.0.0.1'] : lanAddresses(),
-        fingerprintSha256: tls.getOrCreate().fingerprintSha256
+  }> {
+    const result = []
+    for (const entry of this.listeners.values()) {
+      if (entry.plugin !== name) continue
+      try {
+        const tls = entry.browser ? this.options.browserTls : this.options.tls
+        result.push({
+          listenerId: entry.listenerId,
+          transport: 'https' as const,
+          tls: entry.browser ? ('browser' as const) : ('sync' as const),
+          port: entry.server.listenPort,
+          addresses: entry.loopback ? ['127.0.0.1'] : lanAddresses(),
+          fingerprintSha256: tls.getOrCreate().fingerprintSha256
+        })
+      } catch {
+        // TLS 初始化失败时跳过该监听器
       }
-    } catch {
-      return null
     }
+    return result
   }
 
   setEnabled(name: string, enabled: boolean): void {
@@ -225,7 +246,7 @@ export class PluginBackgroundManager {
 
   dispose(): void {
     this.disposed = true
-    this.closeServer()
+    this.closeAllListeners()
     this.rejectHandlers(null, '插件后台已关闭')
     this.lastTasks.clear()
     for (const timer of this.scheduleTimers.values()) clearInterval(timer)
@@ -350,13 +371,19 @@ export class PluginBackgroundManager {
         this.handleFiles(mode, message)
         return
       case 'http-response':
-        this.server?.handleResponse(message.id, message.response)
+        this.listeners
+          .get(listenerKey(message.plugin, message.listenerId))
+          ?.server.handleResponse(message.id, message.response)
         return
       case 'ws-send':
-        this.server?.wsSend(message.connectionId, message.data)
+        this.listeners
+          .get(listenerKey(message.plugin, message.listenerId))
+          ?.server.wsSend(message.connectionId, message.data)
         return
       case 'ws-close':
-        this.server?.wsClose(message.connectionId)
+        this.listeners
+          .get(listenerKey(message.plugin, message.listenerId))
+          ?.server.wsClose(message.connectionId)
         return
     }
   }
@@ -372,7 +399,18 @@ export class PluginBackgroundManager {
       if (!manifest.permissions.includes('net.listen')) {
         throw new Error('插件未声明 net.listen 权限')
       }
-      const browser = message.browser === true
+      const listenerId = message.listenerId || 'default'
+      if (!/^[a-zA-Z0-9._-]{1,32}$/.test(listenerId)) {
+        throw new Error('监听器 id 只允许字母/数字/._-，最长 32 字符')
+      }
+      const declared =
+        manifest.listeners.length > 0
+          ? manifest.listeners.find((listener) => listener.id === listenerId)
+          : undefined
+      if (manifest.listeners.length > 0 && !declared) {
+        throw new Error(`Listener 未在 manifest 中声明：${listenerId}`)
+      }
+      const browser = declared ? declared.tls === 'browser' : message.browser === true
       const approved = browser
         ? await this.options.approveBrowserListen(message.plugin, manifest.version)
         : await this.options.approveListen(message.plugin, manifest.version)
@@ -380,24 +418,30 @@ export class PluginBackgroundManager {
         throw new Error(browser ? '用户未授权浏览器本地服务' : '用户未授权局域网监听')
       }
       if (browser) await this.options.browserTls.ensure()
-      const origins = normalizeOrigins(message.origins)
-      if (this.server) {
-        if (this.serverPlugin !== message.plugin) throw new Error('监听端口已被其他插件占用')
-        if (this.serverUsesBrowserTls !== browser) throw new Error('插件监听的证书类型不一致')
+      const origins = normalizeOrigins(declared ? declared.origins : message.origins)
+      const key = listenerKey(message.plugin, listenerId)
+      const existing = this.listeners.get(key)
+      if (existing) {
         state.worker?.postMessage({
           type: 'server-result',
           requestId: message.requestId,
-          port: this.server.listenPort,
-          addresses: lanAddresses()
+          listenerId,
+          port: existing.server.listenPort,
+          addresses: existing.loopback ? ['127.0.0.1'] : lanAddresses()
         } satisfies HostToRuntimeMessage)
         return
       }
+      const bind = declared?.bind ?? message.bind ?? (browser ? 'loopback' : 'lan')
+      const loopback = bind === 'loopback'
+      const strictPort = declared?.strictPort ?? message.strictPort === true
+      const requestedPort = declared?.port ?? message.port
       const server = new LocalSyncServer({
         plugin: message.plugin,
+        listenerId,
         tls: browser ? this.options.browserTls : this.options.tls,
-        ...(browser ? { host: '127.0.0.1' } : {}),
+        ...(loopback ? { host: '127.0.0.1' } : {}),
         ...(origins.length > 0 ? { corsOrigins: new Set(origins) } : {}),
-        ...(message.strictPort ? { strictPort: true } : {}),
+        ...(strictPort ? { strictPort: true } : {}),
         isMediaPath: (filePath) => this.options.isMediaPath(filePath),
         allowMedia: manifest.permissions.includes('library.read'),
         resolveThumbnail: (mediaId, quality) =>
@@ -405,16 +449,21 @@ export class PluginBackgroundManager {
         sendToPlugin: (event) => this.send(mode, event),
         log: (line) => this.options.log(line)
       })
-      const port = await server.start(message.port)
-      this.server = server
-      this.serverPlugin = message.plugin
-      this.serverUsesBrowserTls = browser
-      if (browser) {
+      const port = await server.start(requestedPort)
+      this.listeners.set(key, {
+        server,
+        plugin: message.plugin,
+        listenerId,
+        browser,
+        loopback
+      })
+      if (browser && (declared?.discoverable ?? true)) {
         this.options.browserServices.register({
           plugin: message.plugin,
+          listenerId,
           version: manifest.version,
           title: manifest.description ?? manifest.name,
-          url: `https://127.0.0.1:${port}`,
+          url: `https://${loopback ? '127.0.0.1' : (lanAddresses()[0] ?? '127.0.0.1')}:${port}`,
           transports: ['https'],
           origins,
           auth: 'plugin'
@@ -423,8 +472,9 @@ export class PluginBackgroundManager {
       state.worker?.postMessage({
         type: 'server-result',
         requestId: message.requestId,
+        listenerId,
         port,
-        addresses: browser ? ['127.0.0.1'] : lanAddresses()
+        addresses: loopback ? ['127.0.0.1'] : lanAddresses()
       } satisfies HostToRuntimeMessage)
     } catch (error) {
       state.worker?.postMessage({
@@ -538,15 +588,23 @@ export class PluginBackgroundManager {
     }
   }
 
-  private closeServer(): void {
-    const server = this.server
-    const plugin = this.serverPlugin
-    const browser = this.serverUsesBrowserTls
-    this.server = null
-    this.serverPlugin = null
-    this.serverUsesBrowserTls = false
-    if (browser && plugin) this.options.browserServices.unregister(plugin)
-    void server?.close()
+  private closePluginListeners(plugin: string): void {
+    for (const [key, entry] of [...this.listeners]) {
+      if (entry.plugin !== plugin) continue
+      this.listeners.delete(key)
+      if (entry.browser) this.options.browserServices.unregister(plugin, entry.listenerId)
+      void entry.server.close()
+    }
+  }
+
+  private closeAllListeners(): void {
+    for (const [key, entry] of [...this.listeners]) {
+      this.listeners.delete(key)
+      if (entry.browser) {
+        this.options.browserServices.unregister(entry.plugin, entry.listenerId)
+      }
+      void entry.server.close()
+    }
   }
 
   private handleTls(

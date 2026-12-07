@@ -138,6 +138,16 @@ export interface GalleryViewContribution {
   order?: number
 }
 
+const deprecatedWarnings = new Set<string>()
+
+/** 宿主/插件兼容层统一告警：同一插件同一 API 只提示一次 */
+export function warnDeprecated(plugin: string, api: string, hint: string): void {
+  const key = `${plugin}\u0000${api}`
+  if (deprecatedWarnings.has(key)) return
+  deprecatedWarnings.add(key)
+  console.warn(`[MeowStarMap][deprecated] ${plugin} · ${api}：${hint}`)
+}
+
 /** 契约调用的渲染层入口（窗口桥由 preload 注入） */
 export async function invoke<K extends ChannelName>(
   channel: K,
@@ -154,6 +164,9 @@ export type PluginNetRequest = Omit<NetRequestInput, 'plugin'>
 export interface RendererPluginContext {
   manifest: PluginManifest
   registerPage(page: PageContribution): void
+  /**
+   * @deprecated 旧侧边栏入口兼容路径；新插件请在 registerPage 上使用 menu 元数据。
+   */
   registerSidebarEntry(entry: SidebarEntryContribution): void
   registerGalleryView(view: GalleryViewContribution): void
   /** 设置分区：由宿主聚合到设置页，不占主菜单 */

@@ -54,6 +54,7 @@ describe('BrowserDiscoveryServer', () => {
     const registry = new BrowserServiceRegistry()
     registry.register({
       plugin: 'com.example.nuanlifang',
+      listenerId: 'web',
       version: '1.0.0',
       title: '暖立方',
       url: 'https://127.0.0.1:27125',
@@ -109,11 +110,31 @@ describe('BrowserDiscoveryServer', () => {
     expect(denied.status).toBe(403)
   })
 
+  it('同一插件可注册多个 listener，并按 listener 注销', () => {
+    const registry = new BrowserServiceRegistry()
+    const base = {
+      plugin: 'com.example.nuanlifang',
+      version: '1.0.0',
+      title: '暖立方',
+      transports: ['https'],
+      origins: ['https://site.example'],
+      auth: 'plugin' as const
+    }
+    registry.register({ ...base, listenerId: 'web', url: 'https://127.0.0.1:27125' })
+    registry.register({ ...base, listenerId: 'admin', url: 'https://127.0.0.1:27127' })
+    expect(registry.list()).toHaveLength(2)
+    registry.unregister(base.plugin, 'web')
+    expect(registry.list()).toMatchObject([{ listenerId: 'admin' }])
+    registry.unregister(base.plugin)
+    expect(registry.list()).toHaveLength(0)
+  })
+
   it('没有服务时停止发现端口', async () => {
     const dir = tempDir()
     const registry = new BrowserServiceRegistry()
     registry.register({
       plugin: 'com.example.nuanlifang',
+      listenerId: 'web',
       version: '1.0.0',
       title: '暖立方',
       url: 'https://127.0.0.1:27125',
