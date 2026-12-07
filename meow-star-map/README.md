@@ -146,7 +146,7 @@ src/preload/       预加载桥：window.msm.call / window.msm.on
 src/shared/        契约层、插件内核、插件 SDK、主题注册表、领域常量（三端共享类型）
 src/renderer/      Shell：插件装配、插槽注册表、错误边界、主题令牌
 plugins-builtin/   内置插件（core-ui 含四种图库视图、详情、设置/档案/历史/诊断、外观，example-extension 示例）
-plugins/           第三方插件示例（hello-plugin renderer；nikkisync-plugin hybrid 同步参考）
+plugins/           第三方插件示例（hello-plugin renderer；nikkisync-plugin hybrid 同步参考；custom-update-source 更新源）
 ```
 
 ## 当前阶段（3.0）

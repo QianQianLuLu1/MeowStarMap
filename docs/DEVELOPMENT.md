@@ -172,7 +172,7 @@ npm run build:payload # 只生成安装器载荷
 - 主进程 `UpdateSourceRegistry` 合并“内置源 + 已启用插件源”（按 id 去重、内置优先），选择持久化在 `app_settings.update.source`；插件被禁用/卸载时自动回落内置源。
 - 元数据格式为 electron-updater 兼容的 `latest.yml`（也接受等价 JSON）：`version` + `files[0].url/sha512(base64)/size`。内置 AtomGit 源经 GitCode API v5 `releases/latest` 解析资产里的 `latest.yml`（兼容同名的 `latest.json` / `latest-installer.yml`）；插件源直接拉取声明的 `feedUrl`。
 - 边界：插件只提供元数据地址，元数据拉取、版本比较与安装包校验留在主进程，插件无法指定任意安装包。
-- 内置插件 `meow-star-map.custom-update-source` 声明一个 `configurable` 更新源「自定义地址」：manifest 不带地址，用户在「关于」页填写并保存（`update:set-feed-url`，仅 https、持久化在 `app_settings.update.feed.<id>`，留空回落到声明值）。
+- 外部插件 `custom-update-source`（`meow-star-map/plugins/custom-update-source`）声明一个 `configurable` 更新源「自定义地址」：manifest 不带地址，用户在「关于」页填写并保存（`update:set-feed-url`，仅 https、持久化在 `app_settings.update.feed.<id>`，留空回落到声明值）。
 - 检查/安装流程：`update:check` 比较版本；`update:install` 通过 https 下载安装包到临时目录，流式计算 sha512 并与元数据逐字节比较，校验通过才启动安装器并退出应用，失败即丢弃文件。安装包在构建期做 Authenticode 签名，sha512 仍是更新器的强制完整性校验。
 - AtomGit 项目未发布 Release（或资产里缺上述元数据）时，`update:check` 返回 `no-release`；发布时需同时上传 `latest.yml` 与 `MeowStarMap-Installer-<版本>.exe`。
 

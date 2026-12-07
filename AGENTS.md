@@ -40,7 +40,7 @@
   - `src/main/` 主进程：`logging/` 日志、`telemetry/` 埋点、数据库、扫描、媒体、更新、插件宿主；
   - `src/preload/` 桥；`src/renderer/` Shell + 内置 UI；
   - `src/shared/` 契约（zod）、插件内核、插件 SDK、主题注册表；
-  - `plugins-builtin/` 内置插件；`plugins/hello-plugin/` renderer 示例、`plugins/nikkisync-plugin/` hybrid 同步参考插件；
+  - `plugins-builtin/` 内置插件；`plugins/hello-plugin/` renderer 示例、`plugins/nikkisync-plugin/` hybrid 同步参考插件、`plugins/custom-update-source/` 更新源外部插件；
   - `installer/` 自研 Tauri v2 安装器（独立构建）。
 - `meow-star-map-admin/`：已拆分至独立私有仓库 `MeowStarMap-Admin`，本仓库不再包含。
 - `docs/DEVELOPMENT.md`：架构、材质/主题、埋点、全部脚本与 Vite 命令的集中说明。
