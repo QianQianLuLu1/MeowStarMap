@@ -170,6 +170,21 @@ function ensureColumn(db: SqliteDatabase, table: string, definition: string): vo
 }
 
 /** 旧版 album_type 存的是中文展示文案，按稳定键映射回填；未收录目录名归入 custom:<原名> */
+function migrateOperationHistory(db: SqliteDatabase): void {
+  ensureColumn(db, 'operation_history', 'kind TEXT')
+  ensureColumn(db, 'operation_history', 'payload TEXT')
+  ensureColumn(db, 'operation_history', 'created_at TEXT')
+  ensureColumn(db, 'operation_history', 'undone INTEGER NOT NULL DEFAULT 0')
+  try {
+    // 旧版 operation_type 只有 rename/move 能映射到新页面；其它旧记录保持 kind=NULL 并被查询过滤
+    db.exec(
+      "UPDATE operation_history SET kind = operation_type WHERE kind IS NULL AND operation_type IN ('rename', 'move')"
+    )
+  } catch {
+    // 新库没有 operation_type 列，忽略
+  }
+}
+
 function backfillAlbumKeys(db: SqliteDatabase): void {
   const labels = db
     .prepare<{ album_type: string }>(
@@ -191,6 +206,7 @@ export function runMigrations(db: SqliteDatabase): void {
   try {
     db.exec(CREATE_TABLES)
     for (const column of MEDIA_FILE_COLUMNS) ensureColumn(db, 'media_files', column)
+    migrateOperationHistory(db)
     ensureColumn(db, 'schema_migrations', 'version INTEGER')
     for (const sql of INDEXES) db.exec(sql)
     backfillAlbumKeys(db)
