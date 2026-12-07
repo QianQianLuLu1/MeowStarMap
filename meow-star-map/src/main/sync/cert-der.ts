@@ -122,6 +122,9 @@ const OID_SHA256_RSA = '1.2.840.113549.1.1.11' // sha256WithRSAEncryption
 const OID_COMMON_NAME = '2.5.4.3'
 const OID_BASIC_CONSTRAINTS = '2.5.29.19'
 const OID_SUBJECT_ALT_NAME = '2.5.29.17'
+const OID_KEY_USAGE = '2.5.29.15'
+const OID_EXT_KEY_USAGE = '2.5.29.37'
+const OID_SERVER_AUTH = '1.3.6.1.5.5.7.3.1'
 const VALIDITY_NOT_BEFORE_MS = 24 * 60 * 60_000 // 回拨 24h 容时钟偏移
 const VALIDITY_NOT_AFTER_MS = 10 * 365 * 24 * 60 * 60_000 // 10 年
 
@@ -134,8 +137,30 @@ function name(commonName: string): Buffer {
   return seq(set(seq(oid(OID_COMMON_NAME), utf8(commonName))))
 }
 
-function extension(id: string, value: Buffer): Buffer {
-  return seq(oid(id), octet(value))
+function extension(id: string, value: Buffer, critical = false): Buffer {
+  return seq(oid(id), ...(critical ? [der(0x01, Buffer.from([0xff]))] : []), octet(value))
+}
+
+/** X.509 KeyUsage BIT STRING；bits 为从 0 开始的 bit 位（keyCertSign=5, cRLSign=6） */
+function keyUsage(bits: number[]): Buffer {
+  const highest = Math.max(...bits)
+  const length = Math.floor(highest / 8) + 1
+  const data = new Array<number>(length).fill(0)
+  for (const bit of bits) data[Math.floor(bit / 8)]! |= 0x80 >> (bit % 8)
+  return der(0x03, Buffer.from([length * 8 - (highest + 1), ...data]))
+}
+
+/** SAN：DNS + IPv4（IPv6 由 DNS localhost 覆盖，避免手写 IPv6 解析） */
+function subjectAltName(dnsNames: string[], ipv4Addresses: string[]): Buffer {
+  const names = dnsNames.map((name) => der(0x82, Buffer.from(name, 'ascii')))
+  for (const address of ipv4Addresses) {
+    const parts = address.split('.').map(Number)
+    if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
+      throw new Error(`无效的 IPv4 地址：${address}`)
+    }
+    names.push(der(0x87, Buffer.from(parts)))
+  }
+  return seq(...names)
 }
 
 export interface SelfSignedCertificateInput {
@@ -174,6 +199,100 @@ export function createSelfSignedCertificate(input: SelfSignedCertificateInput): 
     tbsCertificate,
     algorithmIdentifier(),
     bitString(signer.sign(input.privateKeyPem))
+  )
+  return pem('CERTIFICATE', certificate)
+}
+
+export interface CertificateAuthorityInput {
+  /** PKCS8 PEM 私钥（签名与后续签发叶子证书） */
+  privateKeyPem: string
+  /** SPKI DER 公钥 */
+  publicSpkiDer: Buffer
+  commonName: string
+  validityDays?: number
+}
+
+/** 生成本地 CA 证书（basicConstraints CA:true, pathLen:0 + keyCertSign） */
+export function createCertificateAuthority(input: CertificateAuthorityInput): string {
+  const subject = name(input.commonName)
+  const extensions = seq(
+    extension(
+      OID_BASIC_CONSTRAINTS,
+      seq(der(0x01, Buffer.from([0xff])), integer(0)),
+      true
+    ),
+    extension(OID_KEY_USAGE, keyUsage([5, 6]), true)
+  )
+  return createCertificate({
+    subject,
+    issuer: subject,
+    subjectPublicSpkiDer: input.publicSpkiDer,
+    issuerPrivateKeyPem: input.privateKeyPem,
+    validityDays: input.validityDays ?? 3650,
+    extensions
+  })
+}
+
+export interface SignedCertificateInput {
+  /** 叶子证书 PKCS8 PEM 私钥 */
+  privateKeyPem: string
+  /** 叶子证书 SPKI DER 公钥 */
+  publicSpkiDer: Buffer
+  commonName: string
+  /** CA 证书的 subject CN，必须与签发 CA 的 CN 一致 */
+  issuerCommonName: string
+  /** CA 私钥（签发用） */
+  issuerPrivateKeyPem: string
+  dnsNames: string[]
+  ipv4Addresses: string[]
+  validityDays: number
+}
+
+/** 由本地 CA 签发浏览器服务叶子证书（serverAuth + SAN） */
+export function createSignedCertificate(input: SignedCertificateInput): string {
+  const extensions = seq(
+    extension(OID_BASIC_CONSTRAINTS, seq()),
+    extension(OID_KEY_USAGE, keyUsage([0, 2]), true),
+    extension(OID_EXT_KEY_USAGE, seq(oid(OID_SERVER_AUTH))),
+    extension(OID_SUBJECT_ALT_NAME, subjectAltName(input.dnsNames, input.ipv4Addresses))
+  )
+  return createCertificate({
+    subject: name(input.commonName),
+    issuer: name(input.issuerCommonName),
+    subjectPublicSpkiDer: input.publicSpkiDer,
+    issuerPrivateKeyPem: input.issuerPrivateKeyPem,
+    validityDays: input.validityDays,
+    extensions
+  })
+}
+
+function createCertificate(input: {
+  subject: Buffer
+  issuer: Buffer
+  subjectPublicSpkiDer: Buffer
+  issuerPrivateKeyPem: string
+  validityDays: number
+  extensions: Buffer
+}): string {
+  const notBefore = new Date(Date.now() - VALIDITY_NOT_BEFORE_MS)
+  const notAfter = new Date(Date.now() + input.validityDays * 24 * 60 * 60_000)
+  const tbsCertificate = seq(
+    explicit(0, integer(2)),
+    integer(randomBytes(16)),
+    algorithmIdentifier(),
+    input.issuer,
+    seq(utcTime(notBefore), utcTime(notAfter)),
+    input.subject,
+    Buffer.from(input.subjectPublicSpkiDer),
+    explicit(3, input.extensions)
+  )
+  const signer = createSign('RSA-SHA256')
+  signer.update(tbsCertificate)
+  signer.end()
+  const certificate = seq(
+    tbsCertificate,
+    algorithmIdentifier(),
+    bitString(signer.sign(input.issuerPrivateKeyPem))
   )
   return pem('CERTIFICATE', certificate)
 }

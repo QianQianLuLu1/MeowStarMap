@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { app, BrowserWindow, crashReporter, dialog, Menu, shell, Tray } from 'electron'
+import { app, BrowserWindow, crashReporter, dialog, Menu, safeStorage, shell, Tray } from 'electron'
 import { CONTRACT_EVENT } from '../shared/contracts/events'
 import { MAX_INSTALL_PACKAGE_BYTES } from '../shared/contracts/domains/plugins'
 import { DatabaseManager, resolveDatabasePath } from './database/connection'
@@ -45,6 +45,7 @@ import { createAppLogger } from './logging/logger'
 import { UpdateSourceRegistry } from './update/update-sources'
 import { addFirewallRule, getFirewallStatus } from './sync/firewall'
 import { listLanAddresses } from './sync/lan-addresses'
+import { BrowserTlsIdentityService } from './sync/browser-tls-identity'
 import { TlsIdentityService } from './sync/tls-identity'
 import { Updater } from './update/updater'
 
@@ -336,8 +337,26 @@ app.whenReady().then(async () => {
   const tlsIdentity = new TlsIdentityService(path.join(app.getPath('userData'), 'sync'), (message) =>
     logger.info('sync', message)
   )
+  const canEncryptSecrets = safeStorage.isEncryptionAvailable()
+  if (!canEncryptSecrets) logger.warn('browser-tls', 'safeStorage 不可用，本地 CA 私钥将按文件权限保存')
+  const browserTls = new BrowserTlsIdentityService(
+    path.join(app.getPath('userData'), 'browser-tls'),
+    {
+      log: (message) => logger.info('browser-tls', message),
+      ...(canEncryptSecrets
+        ? {
+            encrypt: (value: string) => safeStorage.encryptString(value).toString('base64'),
+            decrypt: (value: string) =>
+              safeStorage.decryptString(Buffer.from(value, 'base64'))
+          }
+        : {})
+    }
+  )
   const listenApprovals = new ListenApprovalStore(
     path.join(app.getPath('userData'), 'plugins', 'listen-approvals.json')
+  )
+  const browserListenApprovals = new ListenApprovalStore(
+    path.join(app.getPath('userData'), 'plugins', 'browser-listen-approvals.json')
   )
   const isMediaPathStmt = database.db.prepare<{ ok: number }>(
     'SELECT 1 AS ok FROM media_files WHERE file_path = ? LIMIT 1'
@@ -346,6 +365,7 @@ app.whenReady().then(async () => {
     workerPath: path.join(__dirname, 'plugin-runtime-host.js'),
     storage: pluginStorage,
     tls: tlsIdentity,
+    browserTls,
     library: new PluginLibraryService(database.db),
     files: pluginFiles,
     isMediaPath: (filePath) => Boolean(isMediaPathStmt.get(filePath)),
@@ -396,6 +416,53 @@ app.whenReady().then(async () => {
         version
       })
       return approved
+    },
+    approveBrowserListen: async (name, version) => {
+      const status = browserListenApprovals.status(name, version)
+      if (status !== 'unknown') return status === 'approved'
+      if (SMOKE) {
+        browserListenApprovals.set(name, version, false)
+        return false
+      }
+      const options = {
+        type: 'question' as const,
+        title: '浏览器本地服务',
+        message: `插件 ${name} 请求开放浏览器访问`,
+        detail:
+          '允许后，宿主会将「MeowStarMap 本地 CA」加入当前用户的受信任根证书，仅用于 localhost / 127.0.0.1 的本地 HTTPS。\n' +
+          '浏览器随后可直接访问该插件提供的本机服务；根证书私钥只保存在本机，不会上传。\n\n' +
+          '系统可能弹出证书安装确认；浏览器需要重启后才能识别新证书。',
+        buttons: ['允许', '拒绝'],
+        defaultId: 1,
+        cancelId: 1
+      }
+      const { response } =
+        mainWindow && !mainWindow.isDestroyed()
+          ? await dialog.showMessageBox(mainWindow, options)
+          : await dialog.showMessageBox(options)
+      if (response !== 0) {
+        browserListenApprovals.set(name, version, false)
+        logger.info('plugins', '已拒绝浏览器本地服务', { name, version })
+        return false
+      }
+      try {
+        await browserTls.ensure()
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        logger.error('browser-tls', `浏览器证书初始化失败：${message}`, { name })
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          await dialog.showMessageBox(mainWindow, {
+            type: 'error',
+            title: '浏览器证书安装失败',
+            message,
+            buttons: ['知道了']
+          })
+        }
+        return false
+      }
+      browserListenApprovals.set(name, version, true)
+      logger.info('plugins', '已授权浏览器本地服务', { name, version })
+      return true
     },
     onTask: (task) => broadcast('plugins:task', task),
     onPluginEvent: (event) => broadcast('plugins:event', event),
@@ -612,6 +679,7 @@ app.whenReady().then(async () => {
       uninstallPlugin(externalStore, name)
       network.forget(name)
       listenApprovals.forget(name)
+      browserListenApprovals.forget(name)
       pluginStorage.forget(name)
       pluginFiles.forget(name)
       host.forget(name)
@@ -704,6 +772,7 @@ app.whenReady().then(async () => {
     },
     resetListenApproval: (name) => {
       listenApprovals.forget(name)
+      browserListenApprovals.forget(name)
       const manifest = externalStore.get(name)
       if (!manifest || host.get(name)?.enabled !== true) return
       background.stop(name)
