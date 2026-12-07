@@ -159,7 +159,7 @@ export type RuntimeToHostMessage =
       value?: unknown
     }
   | { type: 'tls-request'; id: number; plugin: string }
-  | { type: 'server-start'; requestId: number; plugin: string; port?: number }
+  | { type: 'server-start'; requestId: number; plugin: string; port?: number; browser?: boolean }
   | {
       type: 'library-request'
       id: number

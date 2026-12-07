@@ -78,6 +78,8 @@ interface BackgroundContext {
   net: {
     serve(options: {
       port?: number
+      /** true = 使用本地 CA 签发的浏览器可信证书；否则沿用局域网同步自签证书 */
+      browser?: boolean
       onRequest?: (
         request: BackgroundHttpRequest
       ) => BackgroundHttpResponse | Promise<BackgroundHttpResponse>
@@ -206,12 +208,13 @@ function requestLibrary(
 
 function requestServer(
   plugin: string,
-  port?: number
+  port: number | undefined,
+  browser: boolean
 ): Promise<{ port: number; addresses: string[] }> {
   const requestId = ++requestSeq
   return new Promise((resolve, reject) => {
     serverPending.set(requestId, { resolve, reject })
-    post({ type: 'server-start', requestId, plugin, port })
+    post({ type: 'server-start', requestId, plugin, port, browser })
   })
 }
 
@@ -304,7 +307,7 @@ function contextFor(plugin: BackgroundPluginDescriptor): BackgroundContext {
       serve: async (options) => {
         if (netHandlers.has(plugin.name)) throw new Error('该插件已经启动过监听服务')
         // 宿主确认监听成功后再登记 handler；授权失败/端口错误时不留下残留状态
-        const result = await requestServer(plugin.name, options.port)
+        const result = await requestServer(plugin.name, options.port, options.browser === true)
         netHandlers.set(plugin.name, {
           onRequest: options.onRequest,
           onWebSocket: options.onWebSocket,

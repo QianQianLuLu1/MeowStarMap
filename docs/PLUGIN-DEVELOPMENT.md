@@ -398,8 +398,11 @@ export async function deactivate() {}
 - **后台→渲染层事件（`ctx.events`）**：后台 `ctx.events.emit(name, payload)` 推送给本插件的渲染层（同插件的多个窗口都会收到），渲染层用 `ctx.events.on(name, listener)` 订阅；事件名限 `[a-zA-Z0-9._-]`，payload 须可 JSON 序列化且不超过 256KB。跨插件不互通。
 - **长任务（`ctx.task`）**：后台调用 `ctx.task.report({ label, percent, message, state })` 上报进度，宿主在窗口右下角统一展示进度浮层与「取消」按钮；`state` 为 `running` 时更新，`done`/`cancelled` 自动收起，`error` 保留并显示关闭按钮。用户取消时宿主发送取消信号，插件用 `ctx.task.onCancel(fn)` 监听或 `ctx.task.isCancelled()` 轮询，自行停止并上报 `cancelled`。
 - **纯主进程插件（`type: main-process`）**：无渲染层入口，只需要 `background`（entry/mode 同 hybrid），适合只提供 handler/监听/定时任务的插件；可被其他插件通过 `callOther` 调用（调用方需 `handlers.call` 权限）。`service` 模式同样会驻留托盘。
-- `ctx.net.serve({ port?, onRequest, onWebSocket })` 由宿主启动 HTTPS + WebSocket 监听（默认端口 27124，占用时 +1 重试），返回 `{ port, addresses }`；`addresses` 为局域网 IPv4，可直接用于配对二维码，插件只处理协议：
+- `ctx.net.serve({ port?, browser?, onRequest, onWebSocket })` 由宿主启动 HTTPS + WebSocket 监听（默认端口 27124，占用时 +1 重试），返回 `{ port, addresses }`；`addresses` 为局域网 IPv4，可直接用于配对二维码，插件只处理协议：
   - 必须在清单 `permissions` 声明 `net.listen`；首次监听由宿主弹出授权窗并持久化结果，拒绝后不再询问；插件升级版本或卸载重装会重新征求。
+  - `browser: true` 使用独立的本地 CA 签发的浏览器可信证书，适合把本机数据服务直接提供给网页；默认（不传）仍是 NikkiSync 的 `wxnn.local` 自签证书，两者互不影响。
+  - 浏览器服务首次启用会额外弹窗，经用户同意后把「MeowStarMap 本地 CA」加入 CurrentUser 受信任根证书；叶子证书 SAN 覆盖 `localhost`、`127.0.0.1`、`wxnn.local`，浏览器服务只监听 `127.0.0.1`，建议使用 `https://127.0.0.1:<port>`。根证书私钥仅保存在本机 `{userData}/browser-tls`，CA 私钥优先用 safeStorage 加密。
+  - Chrome/Edge 读取 Windows 根证书库；Firefox 使用独立证书库，不保证自动信任。浏览器可能要求重启后才能识别新根证书；同一时间仍只允许一个监听插件，端口回退后需要把实际 `port` 告知用户/网页。CORS、Private Network Access、配对 token、来源校验和限流仍需插件自行处理。
   - Windows 打包环境若未找到放行规则，授权窗提供「允许并添加防火墙规则」（UAC 提权，仅放行专用/私有网络的入站）；用户取消 UAC 不影响监听，只是局域网设备可能无法连接。
   - 内置 UI 的「同步」一级页面按提供方分卡：每张卡展示运行状态、监听地址/端口与证书指纹，并可「重新授权」；插件可经 `page.widget` 在所属卡片内嵌入配对/设备等界面，便于同时接入多个同步平台。
   - 请求体上限 1MB；`onRequest` 返回 `{ status, headers?, body?, bodyEncoding?, file? }`。
@@ -544,6 +547,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | hybrid 插件（渲染层 + 后台入口） | 已支持：service 常驻、job 一次性、scheduled 支持 intervalMinutes 周期重启 |
 | 后台 TLS 身份 `ctx.tls.identity()` | 已支持（宿主生成/持久化自签证书，插件只拿指纹与证书） |
 | 入站 HTTPS/WS `ctx.net.serve()` | 已支持（宿主监听、端口回退、HTTP/WS 桥、局域网地址；同时间一个监听插件） |
+| 浏览器本地服务 `web serve` | 已支持（`browser: true` 本地 CA 可信证书、CurrentUser 根信任、独立浏览器授权；CORS/PNA/鉴权仍归插件） |
 | 监听权限 `net.listen` | 已支持（清单声明；首次监听弹窗授权并持久化到插件版本） |
 | 只读媒体库 `ctx.library` | 已支持（`library.read` 权限；分页/单条/计数，含删除墓碑与元数据原文） |
 | 插件私有文件 `ctx.files` | 已支持（`files.read`/`files.write`；受控目录、配额、卸载清理） |

@@ -7,7 +7,7 @@ import type {
   BackgroundHttpResponse,
   HostToRuntimeMessage
 } from '../plugins/background/protocol'
-import type { TlsIdentityService } from './tls-identity'
+import type { TlsIdentity } from './tls-identity'
 
 const DEFAULT_PORT = 27124
 const PORT_RETRIES = 10
@@ -21,9 +21,15 @@ interface PendingRequest {
   timer: NodeJS.Timeout
 }
 
+export interface TlsIdentityProvider {
+  getOrCreate(): TlsIdentity
+}
+
 interface LocalServerOptions {
   plugin: string
-  tls: TlsIdentityService
+  tls: TlsIdentityProvider
+  /** 默认 0.0.0.0（局域网同步）；浏览器本地服务传 127.0.0.1 */
+  host?: string
   isMediaPath(filePath: string): boolean
   sendToPlugin(message: HostToRuntimeMessage): void
   log(message: string): void
@@ -72,7 +78,7 @@ export class LocalSyncServer {
           }
           server.once('error', onError)
           server.once('listening', onListening)
-          server.listen(port, '0.0.0.0')
+          server.listen(port, this.options.host ?? '0.0.0.0')
         })
         const address = server.address()
         this.port = typeof address === 'object' && address ? address.port : port
