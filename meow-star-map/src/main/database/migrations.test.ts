@@ -86,6 +86,40 @@ describe('runMigrations', () => {
     ])
   })
 
+  it('旧版 operation_history 补齐 kind/undone 并只迁移 rename/move', () => {
+    const conn = createNodeSqlite()
+    db = conn
+    conn.exec(`
+      CREATE TABLE operation_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        operation_type TEXT NOT NULL,
+        media_id INTEGER,
+        payload TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      );
+      INSERT INTO operation_history(operation_type, payload, created_at)
+        VALUES ('rename', '{"from":"a","to":"b"}', '2026-01-01');
+      INSERT INTO operation_history(operation_type, payload, created_at)
+        VALUES ('rating_update', '{}', '2026-01-01');
+    `)
+    runMigrations(conn)
+    const columns = conn
+      .prepare<{ name: string }>('PRAGMA table_info(operation_history)')
+      .all()
+      .map((row) => row.name)
+    expect(columns).toEqual(expect.arrayContaining(['kind', 'undone']))
+    const rows = conn
+      .prepare<{ kind: string | null; undone: number }>(
+        'SELECT kind, undone FROM operation_history ORDER BY id'
+      )
+      .all()
+    expect(rows).toEqual([
+      { kind: 'rename', undone: 0 },
+      { kind: null, undone: 0 }
+    ])
+  })
+
   it('旧库缺失的新增列会被补齐且不覆盖旧列', () => {
     const conn = createNodeSqlite()
     db = conn

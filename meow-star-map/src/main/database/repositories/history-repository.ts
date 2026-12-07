@@ -34,7 +34,7 @@ export class HistoryRepository {
   list(limit = 50): HistoryEntry[] {
     const rows = this.db
       .prepare<HistoryRow>(
-        'SELECT id, kind, payload, created_at, undone FROM operation_history ORDER BY id DESC LIMIT ?'
+        "SELECT id, kind, payload, created_at, undone FROM operation_history WHERE kind IN ('rename', 'move') ORDER BY id DESC LIMIT ?"
       )
       .all(Math.max(1, Math.min(200, limit)))
     return rows.map((row) => ({
@@ -49,7 +49,7 @@ export class HistoryRepository {
   get(id: number): HistoryEntry | null {
     const row = this.db
       .prepare<HistoryRow>(
-        'SELECT id, kind, payload, created_at, undone FROM operation_history WHERE id = ?'
+        "SELECT id, kind, payload, created_at, undone FROM operation_history WHERE id = ? AND kind IN ('rename', 'move')"
       )
       .get(id)
     if (!row) return null
