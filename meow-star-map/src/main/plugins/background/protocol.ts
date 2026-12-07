@@ -28,7 +28,7 @@ export interface BackgroundHttpResponse {
   file?: string
 }
 
-export type BackgroundFilesOp = 'list' | 'stat' | 'read' | 'write' | 'remove'
+export type BackgroundFilesOp = 'list' | 'stat' | 'read' | 'write' | 'append' | 'remove'
 
 export interface BackgroundPluginFile {
   name: string
@@ -172,7 +172,16 @@ export type RuntimeToHostMessage =
       type: 'library-request'
       id: number
       plugin: string
-      op: 'list' | 'get' | 'count' | 'trash' | 'restore'
+      op:
+        | 'list'
+        | 'get'
+        | 'count'
+        | 'trash'
+        | 'restore'
+        | 'rename'
+        | 'transfer'
+        | 'permanent-delete'
+        | 'empty-trash'
       input?: unknown
     }
   | {

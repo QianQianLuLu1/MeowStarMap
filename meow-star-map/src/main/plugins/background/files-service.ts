@@ -3,6 +3,8 @@ import path from 'node:path'
 
 const MAX_READ_BYTES = 16 * 1024 * 1024
 const MAX_WRITE_BYTES = 8 * 1024 * 1024
+/** 分块上传的最终文件上限；超过直接失败，不做无上限增长 */
+const MAX_STAGED_BYTES = 2 * 1024 * 1024 * 1024
 
 export interface PluginFileEntry {
   name: string
@@ -107,6 +109,25 @@ export class PluginFilesService {
     const tmp = `${target}.${process.pid}.${Date.now()}.tmp`
     fs.writeFileSync(tmp, buffer)
     fs.renameSync(tmp, target)
+  }
+
+  appendBase64(plugin: string, rel: string, dataBase64: string): void {
+    const buffer = Buffer.from(dataBase64, 'base64')
+    if (buffer.length > MAX_WRITE_BYTES) throw new Error('单次追加超过 8MB 上限')
+    const target = this.resolve(plugin, rel)
+    let current = 0
+    try {
+      const stats = fs.statSync(target)
+      if (!stats.isFile()) throw new Error('目标不是文件')
+      current = stats.size
+    } catch (error) {
+      if (error instanceof Error && error.message === '目标不是文件') throw error
+    }
+    if (current + buffer.length > MAX_STAGED_BYTES) {
+      throw new Error('暂存文件超过 2GB 上限：请拆小文件或清理未完成上传')
+    }
+    fs.mkdirSync(path.dirname(target), { recursive: true })
+    fs.appendFileSync(target, buffer)
   }
 
   forget(plugin: string): void {

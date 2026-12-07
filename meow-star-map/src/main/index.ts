@@ -27,9 +27,12 @@ import { ExternalPluginStore } from './plugins/external-store'
 import { HealthMonitor, type HealthDecision, type HealthTarget } from './plugins/health'
 import { PluginFilesService } from './plugins/background/files-service'
 import { PluginLibraryService } from './plugins/background/library-service'
+import { PluginMediaService } from './plugins/background/media-service'
 import { PluginBackgroundManager } from './plugins/background/manager'
 import { PluginHost } from './plugins/host'
 import { inspectPluginZip, installFromZip, readPluginEntry, uninstallPlugin } from './plugins/installer'
+import { BrowserDiscoveryServer } from './plugins/browser-discovery-server'
+import { BrowserServiceRegistry } from './plugins/browser-services'
 import { configuredMarketplaceKeys, PluginAuthorKeyStore } from './plugins/signature'
 import { PluginNetworkService } from './plugins/network'
 import { NetworkApprovalStore } from './plugins/network-store'
@@ -352,6 +355,15 @@ app.whenReady().then(async () => {
         : {})
     }
   )
+  const browserServices = new BrowserServiceRegistry()
+  const browserDiscovery = new BrowserDiscoveryServer({
+    registry: browserServices,
+    tls: browserTls,
+    log: (message) => logger.info('browser-discovery', message)
+  })
+  browserServices.onChange(() => {
+    void browserDiscovery.sync()
+  })
   const listenApprovals = new ListenApprovalStore(
     path.join(app.getPath('userData'), 'plugins', 'listen-approvals.json')
   )
@@ -361,24 +373,20 @@ app.whenReady().then(async () => {
   const isMediaPathStmt = database.db.prepare<{ ok: number }>(
     'SELECT 1 AS ok FROM media_files WHERE file_path = ? LIMIT 1'
   )
+  const pluginMedia = new PluginMediaService({
+    library: new PluginLibraryService(database.db),
+    media,
+    files: data.files,
+    lifecycle,
+    onChanged: (reason) => broadcast('media:updated', { reason })
+  })
   const background = new PluginBackgroundManager({
     workerPath: path.join(__dirname, 'plugin-runtime-host.js'),
     storage: pluginStorage,
     tls: tlsIdentity,
     browserTls,
-    library: new PluginLibraryService(database.db),
-    libraryWriter: {
-      trash: async (ids) => {
-        const affected = await media.trash(ids)
-        broadcast('media:updated', { reason: 'trash' })
-        return affected
-      },
-      restore: async (ids) => {
-        const affected = await media.restore(ids)
-        broadcast('media:updated', { reason: 'restore' })
-        return affected
-      }
-    },
+    browserServices,
+    mediaService: pluginMedia,
     files: pluginFiles,
     isMediaPath: (filePath) => Boolean(isMediaPathStmt.get(filePath)),
     getManifest: (name) => externalStore.get(name),

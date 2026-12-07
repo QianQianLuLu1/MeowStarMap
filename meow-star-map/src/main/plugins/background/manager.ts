@@ -3,10 +3,11 @@ import type { PluginManifest } from '../../../shared/plugin-kernel/manifest'
 import { listLanAddresses } from '../../sync/lan-addresses'
 import { LocalSyncServer } from '../../sync/local-server'
 import type { BrowserTlsIdentityService } from '../../sync/browser-tls-identity'
+import type { BrowserServiceRegistry } from '../browser-services'
 import type { TlsIdentityService } from '../../sync/tls-identity'
 import type { PluginStorageStore } from '../plugin-storage'
 import type { PluginFilesService } from './files-service'
-import type { PluginLibraryService } from './library-service'
+import type { PluginMediaService } from './media-service'
 import type {
   BackgroundClass,
   BackgroundLibraryListInput,
@@ -29,11 +30,8 @@ interface ManagerOptions {
   storage: PluginStorageStore
   tls: TlsIdentityService
   browserTls: BrowserTlsIdentityService
-  library: PluginLibraryService
-  libraryWriter: {
-    trash(ids: number[]): Promise<number>
-    restore(ids: number[]): Promise<number>
-  }
+  browserServices: BrowserServiceRegistry
+  mediaService: PluginMediaService
   files: PluginFilesService
   isMediaPath(filePath: string): boolean
   getManifest(name: string): PluginManifest | undefined
@@ -408,6 +406,17 @@ export class PluginBackgroundManager {
       this.server = server
       this.serverPlugin = message.plugin
       this.serverUsesBrowserTls = browser
+      if (browser) {
+        this.options.browserServices.register({
+          plugin: message.plugin,
+          version: manifest.version,
+          title: manifest.description ?? manifest.name,
+          url: `https://127.0.0.1:${port}`,
+          transports: ['https'],
+          origins,
+          auth: 'plugin'
+        })
+      }
       state.worker?.postMessage({
         type: 'server-result',
         requestId: message.requestId,
@@ -431,25 +440,45 @@ export class PluginBackgroundManager {
     try {
       const manifest = this.options.getManifest(message.plugin)
       if (!manifest) throw new Error(`插件未注册：${message.plugin}`)
-      const write = message.op === 'trash' || message.op === 'restore'
-      if (!manifest.permissions.includes(write ? 'library.write' : 'library.read')) {
-        throw new Error(`插件未声明 ${write ? 'library.write' : 'library.read'} 权限`)
+      const destructive = message.op === 'permanent-delete' || message.op === 'empty-trash'
+      const write = message.op !== 'list' && message.op !== 'get' && message.op !== 'count'
+      const permission = destructive ? 'library.delete' : write ? 'library.write' : 'library.read'
+      if (!manifest.permissions.includes(permission)) {
+        throw new Error(`插件未声明 ${permission} 权限`)
       }
+      const input = (message.input ?? {}) as Record<string, unknown>
       let value: unknown
       if (message.op === 'list') {
-        value = this.options.library.list((message.input ?? {}) as BackgroundLibraryListInput)
+        value = this.options.mediaService.list(input as BackgroundLibraryListInput)
       } else if (message.op === 'get') {
-        const id = (message.input as { id?: unknown } | undefined)?.id
-        if (typeof id !== 'number') throw new Error('无效的媒体 id')
-        value = this.options.library.get(id)
+        if (typeof input.id !== 'number') throw new Error('无效的媒体 id')
+        value = this.options.mediaService.get(input.id)
+      } else if (message.op === 'count') {
+        value = this.options.mediaService.count()
       } else if (message.op === 'trash') {
-        const ids = normalizeLibraryIds((message.input as { ids?: unknown } | undefined)?.ids)
-        value = await this.options.libraryWriter.trash(ids)
+        value = await this.options.mediaService.trash(normalizeLibraryIds(input.ids))
       } else if (message.op === 'restore') {
-        const ids = normalizeLibraryIds((message.input as { ids?: unknown } | undefined)?.ids)
-        value = await this.options.libraryWriter.restore(ids)
+        value = await this.options.mediaService.restore(normalizeLibraryIds(input.ids))
+      } else if (message.op === 'rename') {
+        if (!Number.isSafeInteger(input.id) || (input.id as number) <= 0) {
+          throw new Error('无效的媒体 id')
+        }
+        if (typeof input.fileName !== 'string') throw new Error('无效的文件名')
+        value = await this.options.mediaService.rename(input.id as number, input.fileName)
+      } else if (message.op === 'transfer') {
+        const ids = normalizeLibraryIds(input.ids)
+        if (input.mode !== 'copy' && input.mode !== 'move') throw new Error('无效的移动模式')
+        if (typeof input.targetDir !== 'string' || input.targetDir.length === 0 || input.targetDir.length > 4096) {
+          throw new Error('无效的目标目录')
+        }
+        value = await this.options.mediaService.transfer(ids, input.mode, input.targetDir)
+      } else if (message.op === 'permanent-delete') {
+        value = await this.options.mediaService.permanentDelete(
+          normalizeLibraryIds(input.ids),
+          input.skipSystemTrash === true
+        )
       } else {
-        value = this.options.library.count()
+        value = await this.options.mediaService.emptyTrash(input.skipSystemTrash === true)
       }
       state.worker?.postMessage({
         type: 'library-result',
@@ -473,7 +502,8 @@ export class PluginBackgroundManager {
     try {
       const manifest = this.options.getManifest(message.plugin)
       if (!manifest) throw new Error(`插件未注册：${message.plugin}`)
-      const write = message.op === 'write' || message.op === 'remove'
+      const write =
+        message.op === 'write' || message.op === 'append' || message.op === 'remove'
       if (!manifest.permissions.includes(write ? 'files.write' : 'files.read')) {
         throw new Error(write ? '插件未声明 files.write 权限' : '插件未声明 files.read 权限')
       }
@@ -485,6 +515,9 @@ export class PluginBackgroundManager {
       else if (message.op === 'write') {
         if (typeof message.dataBase64 !== 'string') throw new Error('缺少写入数据')
         this.options.files.writeBase64(message.plugin, rel, message.dataBase64)
+      } else if (message.op === 'append') {
+        if (typeof message.dataBase64 !== 'string') throw new Error('缺少追加数据')
+        this.options.files.appendBase64(message.plugin, rel, message.dataBase64)
       } else {
         this.options.files.remove(message.plugin, rel)
       }
@@ -504,9 +537,12 @@ export class PluginBackgroundManager {
 
   private closeServer(): void {
     const server = this.server
+    const plugin = this.serverPlugin
+    const browser = this.serverUsesBrowserTls
     this.server = null
     this.serverPlugin = null
     this.serverUsesBrowserTls = false
+    if (browser && plugin) this.options.browserServices.unregister(plugin)
     void server?.close()
   }
 

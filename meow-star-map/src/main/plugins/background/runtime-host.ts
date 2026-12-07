@@ -98,6 +98,13 @@ interface BackgroundContext {
     /** 软删除/恢复媒体记录；需 library.write；文件本身由宿主管理 */
     trash(ids: number[]): Promise<number>
     restore(ids: number[]): Promise<number>
+    /** 重命名文件；需 library.write */
+    rename(id: number, fileName: string): Promise<unknown>
+    /** 复制/移动文件到目录；需 library.write */
+    transfer(ids: number[], mode: 'copy' | 'move', targetDir: string): Promise<unknown>
+    /** 物理删除/清空回收站；需 library.delete */
+    permanentDelete(ids: number[], skipSystemTrash?: boolean): Promise<unknown>
+    emptyTrash(skipSystemTrash?: boolean): Promise<unknown>
   }
   /** 插件私有文件目录（宿主管控，需 files.read/files.write 权限） */
   files: {
@@ -105,6 +112,8 @@ interface BackgroundContext {
     stat(path: string): Promise<BackgroundPluginFileStat | null>
     readBase64(path: string): Promise<string>
     writeBase64(path: string, dataBase64: string): Promise<void>
+    /** 分块上传暂存：单次 ≤8MB，最终文件 ≤2GB；超限直接失败 */
+    appendBase64(path: string, dataBase64: string): Promise<void>
     remove(path: string): Promise<void>
   }
 }
@@ -190,7 +199,7 @@ function requestTls(plugin: string): Promise<unknown> {
 
 function requestFiles(
   plugin: string,
-  op: 'list' | 'stat' | 'read' | 'write' | 'remove',
+  op: 'list' | 'stat' | 'read' | 'write' | 'append' | 'remove',
   pathValue?: string,
   dataBase64?: string
 ): Promise<unknown> {
@@ -203,7 +212,16 @@ function requestFiles(
 
 function requestLibrary(
   plugin: string,
-  op: 'list' | 'get' | 'count' | 'trash' | 'restore',
+  op:
+    | 'list'
+    | 'get'
+    | 'count'
+    | 'trash'
+    | 'restore'
+    | 'rename'
+    | 'transfer'
+    | 'permanent-delete'
+    | 'empty-trash',
   input?: unknown
 ): Promise<unknown> {
   const id = ++requestSeq
@@ -336,7 +354,15 @@ function contextFor(plugin: BackgroundPluginDescriptor): BackgroundContext {
       trash: async (ids) =>
         (await requestLibrary(plugin.name, 'trash', { ids })) as number,
       restore: async (ids) =>
-        (await requestLibrary(plugin.name, 'restore', { ids })) as number
+        (await requestLibrary(plugin.name, 'restore', { ids })) as number,
+      rename: async (id, fileName) =>
+        await requestLibrary(plugin.name, 'rename', { id, fileName }),
+      transfer: async (ids, mode, targetDir) =>
+        await requestLibrary(plugin.name, 'transfer', { ids, mode, targetDir }),
+      permanentDelete: async (ids, skipSystemTrash = false) =>
+        await requestLibrary(plugin.name, 'permanent-delete', { ids, skipSystemTrash }),
+      emptyTrash: async (skipSystemTrash = false) =>
+        await requestLibrary(plugin.name, 'empty-trash', { skipSystemTrash })
     },
     files: {
       list: async (pathValue) =>
@@ -347,6 +373,9 @@ function contextFor(plugin: BackgroundPluginDescriptor): BackgroundContext {
         (await requestFiles(plugin.name, 'read', pathValue)) as string,
       writeBase64: async (pathValue, dataBase64) => {
         await requestFiles(plugin.name, 'write', pathValue, dataBase64)
+      },
+      appendBase64: async (pathValue, dataBase64) => {
+        await requestFiles(plugin.name, 'append', pathValue, dataBase64)
       },
       remove: async (pathValue) => {
         await requestFiles(plugin.name, 'remove', pathValue)
