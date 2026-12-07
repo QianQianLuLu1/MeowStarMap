@@ -160,6 +160,10 @@ async function activatePlugins(): Promise<ActivatedShell> {
           openOverlay: (descriptor) => openOverlay(plugin.manifest.name, descriptor),
           closeOverlay
         },
+        install: {
+          requestPackage: (packageBase64) =>
+            invoke('plugins:install-package', { package: packageBase64 })
+        },
         net: {
           request: (request) =>
             invoke('net:request', { ...request, plugin: plugin.manifest.name })

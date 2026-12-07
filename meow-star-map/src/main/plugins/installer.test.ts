@@ -4,7 +4,12 @@ import path from 'node:path'
 import { strToU8, zipSync } from 'fflate'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ExternalPluginStore } from './external-store'
-import { installFromZip, readPluginEntry, uninstallPlugin } from './installer'
+import {
+  inspectPluginZip,
+  installFromZip,
+  readPluginEntry,
+  uninstallPlugin
+} from './installer'
 import { PluginAuthorKeyStore } from './signature'
 
 const NAME = 'com.example.hello'
@@ -179,6 +184,51 @@ describe('installer', () => {
         options()
       )
     ).toThrow('缺少入口文件')
+  })
+
+  it('inspect 只解析清单并给出已安装版本，不落盘', () => {
+    const zip = makeZip(VALID)
+    const preview = inspectPluginZip(zip, store, RESERVED)
+    expect(preview.manifest.name).toBe(NAME)
+    expect(preview.existing).toBeUndefined()
+    expect(store.list()).toEqual([])
+
+    installFromZip(zip, store, options())
+    const upgraded = makeZip({ ...VALID, 'manifest.json': manifest({ version: '1.2.0' }) })
+    const next = inspectPluginZip(upgraded, store, RESERVED)
+    expect(next.manifest.version).toBe('1.2.0')
+    expect(next.existing?.version).toBe('1.0.0')
+  })
+
+  it('覆盖升级替换代码目录，不保留旧文件与备份目录', () => {
+    installFromZip(
+      makeZip({ ...VALID, 'old.txt': 'legacy' }),
+      store,
+      options()
+    )
+    const nextManifest = manifest({ version: '1.1.0' })
+    const next = installFromZip(
+      makeZip({
+        'manifest.json': nextManifest,
+        'index.js': 'var MSM_PLUGIN = { activate: function () {} };',
+        'new.txt': 'fresh'
+      }),
+      store,
+      { ...options(), allowReplace: true }
+    )
+    expect(next.version).toBe('1.1.0')
+    expect(store.get(NAME)?.version).toBe('1.1.0')
+    expect(fs.existsSync(path.join(root, NAME, 'new.txt'))).toBe(true)
+    expect(fs.existsSync(path.join(root, NAME, 'old.txt'))).toBe(false)
+    expect(fs.readdirSync(root).filter((name) => name.startsWith('.backup-'))).toEqual([])
+  })
+
+  it('未开启覆盖时同名版本仍被拒绝，且保留原安装', () => {
+    installFromZip(makeZip(VALID), store, options())
+    const next = makeZip({ ...VALID, 'manifest.json': manifest({ version: '1.1.0' }) })
+    expect(() => installFromZip(next, store, options())).toThrow('插件已安装')
+    expect(store.get(NAME)?.version).toBe('1.0.0')
+    expect(readPluginEntry(store, NAME)).toContain('MSM_PLUGIN')
   })
 
   it('卸载删除目录并注销注册表', () => {

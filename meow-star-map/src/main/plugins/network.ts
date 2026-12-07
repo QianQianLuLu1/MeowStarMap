@@ -97,6 +97,12 @@ export function isPrivateAddress(address: string): boolean {
   return false
 }
 
+/** 代理软件的 fake-ip 网段（198.18.0.0/15）；仅对官方白名单域名放行 */
+function isFakeIpv4(address: string): boolean {
+  const parts = address.split('.').map(Number)
+  return parts.length === 4 && parts[0] === 198 && (parts[1] === 18 || parts[1] === 19)
+}
+
 async function resolvePublicAddress(host: string): Promise<{ address: string; family: 4 | 6 }> {
   if (net.isIP(host)) fail('网络地址必须使用域名，不允许直接填写 IP')
   let records: Array<{ address: string; family: number }>
@@ -106,10 +112,12 @@ async function resolvePublicAddress(host: string): Promise<{ address: string; fa
     fail('域名解析失败')
   }
   if (records.length === 0) fail('域名没有可用地址')
-  for (const record of records) {
-    if (isPrivateAddress(record.address)) fail('目标地址位于内网或保留网段，已阻止')
-  }
-  const preferred = records.find((record) => record.family === 4) ?? records[0]
+  const allowFakeIp = CORE_NETWORK_ALLOWLIST.has(host)
+  const usable = records.filter(
+    (record) => !isPrivateAddress(record.address) || (allowFakeIp && isFakeIpv4(record.address))
+  )
+  if (usable.length === 0) fail('目标地址位于内网或保留网段，已阻止')
+  const preferred = usable.find((record) => record.family === 4) ?? usable[0]
   if (!preferred) fail('域名没有可用地址')
   return { address: preferred.address, family: preferred.family === 6 ? 6 : 4 }
 }

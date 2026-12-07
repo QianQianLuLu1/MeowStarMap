@@ -121,8 +121,20 @@ node scripts/sign-plugin.mjs <插件目录> --key my-key.pem --kid msm --market-
 - zip ≤ 20MB，单文件 ≤ 20MB，解压总量 ≤ 100MB，条目 ≤ 1000
 - 全部路径须为安全相对路径，越界条目（`..`、绝对路径、反斜杠、盘符）整包拒绝
 - 包内必须恰好一份 `manifest.json`；`renderer`/`hybrid` 的 `entry`、`hybrid`/`main-process` 的 `background.entry` 必须存在
-- 与内置插件重名、同版本重复安装均拒绝；**升级需先卸载再安装**
+- 与内置插件重名、手动重复安装均拒绝；由插件市场发起的更新允许覆盖同名插件，旧代码目录会先备份，失败自动回滚
+- 覆盖更新只替换插件代码目录，插件启停状态、`ctx.storage`、`ctx.files`、网络授权与密钥均按插件名保留
 - 安装先写临时目录、成功后改名，任何一步失败回滚；中断遗留目录会被移到 `.orphan-*`，不会永久阻塞重装
+
+### 插件市场与宿主安装
+
+插件市场本身是普通外部插件（[`plugins/plugin-market`](../meow-star-map/plugins/plugin-market/)），只负责浏览官方源与下载插件包，**没有安装能力**：
+
+1. 市场用 `ctx.net.request` 拉取 `https://api.qianqianlulu.cn` 的列表与 zip（base64）；
+2. 调用 `ctx.install.requestPackage(packageBase64)` 通知宿主；
+3. 宿主重新解析清单、校验作者/市场签名，弹窗展示版本与来源，用户确认后覆盖或安装；
+4. 返回 `installed` / `updated` / `cancelled`；渲染层插件需重新加载界面后生效。
+
+任何第三方插件都可以使用该 API，但无法绕过宿主校验、确认弹窗与内置插件名保护。
 
 ## 网络权限
 
@@ -296,6 +308,7 @@ export function activate(ctx) {
 | `storage.get/set/remove(key)` | 插件命名空间 JSON 存储，宿主持久化、限额、卸载清理 |
 | `ui.openOverlay(descriptor)` / `ui.closeOverlay(id?)` | 宿主浮层；用于解码器这类没有菜单入口的工具 UI |
 | `net.request(input)` | 宿主代理网络；只能访问已授权域名/端点，见「网络权限」 |
+| `install.requestPackage(packageBase64)` | 请求宿主安装/更新插件包；宿主重新解析清单、校验签名并弹窗确认后才落盘，返回 `cancelled` / `installed` / `updated`。插件自身没有写插件目录的能力 |
 | `secrets.set/remove/has` | 宿主托管密钥，只写不读；供 `net.request` 的 `auth` 引用 |
 | `handlers.call(name, payload?)` | 调用本插件后台注册的 handler（渲染层 ↔ 后台 RPC），返回 JSON 值；无需轮询 storage |
 | `handlers.callOther(plugin, name, payload?)` | 跨插件调用：调用方清单须声明 `handlers.call` 权限；被调用插件须在 `main.handlers` 插槽下注册 |
@@ -452,7 +465,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 
 示例的打包脚本按平台调用系统自带能力（Windows 用 .NET ZipFile，macOS/Linux 用 `zip`），条目名统一为正斜杠——反斜杠条目会被安装器按不安全路径整包拒绝。
 
-升级同一个插件时需先卸载再安装（同版本或旧包未卸载会被拒绝）；每次改动先升 `manifest.version`。
+本地打包的未签名插件通过文件选择安装；同名插件更新由宿主覆盖升级并保留插件数据。每次改动先升 `manifest.version`。
 
 调试要点：
 

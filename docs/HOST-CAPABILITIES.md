@@ -16,7 +16,8 @@
 | 安装 / 卸载 / 启停 | 客户端「设置 → 插件管理」 | 已支持 | 注册制，不做目录扫描；启停需整窗重载 |
 | 健康监测 | 20s `ui-ready` + 心跳 | 已支持 | 超时/异常自动禁用扩展插件，默认 UI 回滚 |
 | 热卸载 | — | 不支持 | 采用整窗重载 |
-| 目录发现 / 插件市场 / 自动更新 | — | 未规划 | 仅客户端内安装 |
+| 插件市场 | 外部插件 `plugins/plugin-market` | 已支持 | 市场只下载，安装/更新由宿主校验与确认 |
+| 目录发现 / 自动更新 | — | 未规划 | 仅客户端内安装与市场安装 |
 | 每插件独立进程/沙箱 | — | 不计划 | 三类共享后台进程是既定设计，权限不是安全沙箱 |
 
 ## 2. 插槽（slots）
@@ -40,6 +41,7 @@
 | `storage.get/set/remove` | 已支持 | JSON，单值/单插件总量 ≤ 512KB，卸载清理 |
 | `ui.openOverlay / closeOverlay` | 已支持 | 单层浮层，ESC/遮罩关闭 |
 | `net.request` | 已支持 | 仅 https；域名/端点需授权；含 SSRF 防护与限额 |
+| `install.requestPackage(packageBase64)` | 已支持 | 请求宿主安装/更新插件包；宿主重解析、验签、确认后落盘；返回 `cancelled` / `installed` / `updated` |
 | `secrets.set/remove/has` | 已支持 | safeStorage 加密，只写不读 |
 | `handlers.call(name, payload?)` | 已支持 | 调用本插件后台 handler；入参/出参 ≤ 1MB，30s 超时 |
 | `handlers.callOther(plugin, name, payload?)` | 已支持 | 跨插件调用；调用方需 `handlers.call` 权限 |
@@ -87,7 +89,7 @@
 | diagnostics | 日志/崩溃目录与清理 | 已支持 |
 | update | 更新源配置、检查、下载安装 | 已支持 |
 | health | `health:ui-ready` / `health:plugin-error` | 已支持 |
-| plugins | 插件列表/安装/卸载/启停/入口源码/网络与监听/存储/密钥/handler/长任务取消 | 已支持 |
+| plugins | 插件列表/安装/卸载/启停/入口源码/安装包/网络与监听/存储/密钥/handler/长任务取消 | 已支持 |
 | net | `net:request` | 已支持 |
 
 ## 7. 宿主事件（`contract:event`）
@@ -109,7 +111,7 @@
 | `ctx.storage` | 单值/单插件总量 512KB |
 | handler 入参/返回值 | 各 1MB；调用超时 30s |
 | 插件事件 payload | 256KB |
-| 网络请求体/响应体 | 5MB / 10MB |
+| 网络请求体/响应体 | 5MB / 20MB |
 | `ctx.files` 单文件读取/写入 | 16MB / 8MB |
 
 ## 9. 签名与来源
@@ -123,7 +125,7 @@
 
 ## 10. 已知未实现 / 暂缓
 
-- 运行时热卸载（需整窗重载）；插件市场/自动更新未规划。
+- 运行时热卸载（需整窗重载）；自动更新未规划；插件市场由外部插件提供。
 - 通用长任务 UI 仅覆盖插件后台 `ctx.task`；扫描进度单独走 `scanner:*`。
 - `permissions` 非安全沙箱；后台为共享 utilityProcess。
 - i18n 暂缓；2.x 进阶能力（pHash、编辑器/转码、分享、备份/共鸣、水印/解密等）为独立插件规划，不在宿主核心。

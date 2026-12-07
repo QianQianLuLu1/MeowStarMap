@@ -21,6 +21,42 @@ export interface InstallOptions {
   reservedNames: ReadonlySet<string>
   /** 离线签名校验（作者密钥连续性 + 市场公钥） */
   signature: VerifySignatureOptions
+  /** 覆盖升级：同名插件已安装时替换代码目录，保留状态与插件数据 */
+  allowReplace?: boolean
+}
+
+/** 安装确认框用：只解析/校验清单，不做签名校验和落盘 */
+export function inspectPluginZip(
+  zipPath: string,
+  store: ExternalPluginStore,
+  reservedNames: ReadonlySet<string>
+): { manifest: PluginManifest; existing: PluginManifest | undefined } {
+  const stat = fs.statSync(zipPath)
+  if (!stat.isFile()) throw new Error('下载内容不是文件')
+  if (stat.size > MAX_ZIP_BYTES) throw new Error('插件包超过 20MB 上限')
+  const files = readZip(fs.readFileSync(zipPath))
+  const names = Object.keys(files)
+  if (names.length === 0) throw new Error('插件包为空')
+  if (names.length > MAX_FILE_COUNT) throw new Error(`插件包文件数超过 ${MAX_FILE_COUNT} 上限`)
+  let total = 0
+  for (const name of names) {
+    if (!isSafeRelativePath(name)) throw new Error(`插件包含非法路径：${name}`)
+    const bytes = files[name]
+    if (!bytes) throw new Error(`插件包条目无法读取：${name}`)
+    if (bytes.byteLength > MAX_ENTRY_BYTES) throw new Error(`插件包内文件过大：${name}`)
+    total += bytes.byteLength
+  }
+  if (total > MAX_TOTAL_BYTES) throw new Error('插件包解压后超过 100MB 上限')
+  const manifestNames = names.filter(
+    (name) => name === 'manifest.json' || /^[^/]+\/manifest\.json$/.test(name)
+  )
+  if (manifestNames.length !== 1) throw new Error('插件包必须包含唯一 manifest.json')
+  const manifestBytes = files[manifestNames[0]!]
+  if (!manifestBytes) throw new Error('无法读取 manifest.json')
+  const manifest = validateManifest(JSON.parse(new TextDecoder().decode(manifestBytes)))
+  if (manifest.kind === 'core-ui') throw new Error('第三方插件不可声明为 core-ui')
+  if (reservedNames.has(manifest.name)) throw new Error(`插件名与内置插件冲突：${manifest.name}`)
+  return { manifest, existing: store.get(manifest.name) }
 }
 
 /** 从 zip 包安装第三方插件：校验通过后落盘并写入注册表 */
@@ -71,7 +107,8 @@ export function installFromZip(
 
   if (manifest.kind === 'core-ui') throw new Error('第三方插件不可声明为 core-ui')
   if (options.reservedNames.has(manifest.name)) throw new Error(`插件名与内置插件冲突：${manifest.name}`)
-  if (store.get(manifest.name)) throw new Error(`插件已安装：${manifest.name}`)
+  const existing = store.get(manifest.name)
+  if (existing && !options.allowReplace) throw new Error(`插件已安装：${manifest.name}`)
 
   const hasRenderer = manifest.type === 'renderer' || manifest.type === 'hybrid'
   const hasBackground = manifest.type === 'hybrid' || manifest.type === 'main-process'
@@ -109,10 +146,12 @@ export function installFromZip(
   fs.mkdirSync(store.rootDir, { recursive: true })
   const staging = path.join(store.rootDir, `.installing-${randomUUID()}`)
   const target = store.pluginDir(manifest.name)
+  const backup = existing ? path.join(store.rootDir, `.backup-${randomUUID()}`) : undefined
   try {
-    // 未注册的残留目录来自中断的安装：移开而不是删除，避免永久阻塞重装
     if (fs.existsSync(target)) {
-      fs.renameSync(target, path.join(store.rootDir, `.orphan-${randomUUID()}`))
+      if (backup) fs.renameSync(target, backup)
+      // 未注册的残留目录来自中断的安装：移开而不是删除，避免永久阻塞重装
+      else fs.renameSync(target, path.join(store.rootDir, `.orphan-${randomUUID()}`))
     }
     fs.mkdirSync(staging, { recursive: true })
     for (const [rel, bytes] of payload) {
@@ -123,6 +162,9 @@ export function installFromZip(
     fs.renameSync(staging, target)
   } catch (error) {
     fs.rmSync(staging, { recursive: true, force: true })
+    if (backup && !fs.existsSync(target) && fs.existsSync(backup)) {
+      fs.renameSync(backup, target)
+    }
     throw error
   }
 
@@ -130,8 +172,10 @@ export function installFromZip(
     store.add({ manifest, installedAt: new Date().toISOString(), signature })
   } catch (error) {
     fs.rmSync(target, { recursive: true, force: true })
+    if (backup && fs.existsSync(backup)) fs.renameSync(backup, target)
     throw error
   }
+  if (backup) fs.rmSync(backup, { recursive: true, force: true })
   return manifest
 }
 

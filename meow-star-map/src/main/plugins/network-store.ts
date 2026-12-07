@@ -2,8 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { NetworkMethod } from '../../shared/plugin-kernel/manifest'
 
-/** 随客户端发布、无需插件安装授权的可信域名（当前无，预留给官方服务） */
-export const CORE_NETWORK_ALLOWLIST: ReadonlySet<string> = new Set()
+/** 随客户端发布、无需插件安装授权的可信域名（官方插件市场 API） */
+export const CORE_NETWORK_ALLOWLIST: ReadonlySet<string> = new Set(['api.qianqianlulu.cn'])
 
 export interface StoredNetworkEndpoint {
   origin: string

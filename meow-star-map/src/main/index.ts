@@ -1,8 +1,10 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { app, BrowserWindow, crashReporter, dialog, Menu, shell, Tray } from 'electron'
 import { CONTRACT_EVENT } from '../shared/contracts/events'
+import { MAX_INSTALL_PACKAGE_BYTES } from '../shared/contracts/domains/plugins'
 import { DatabaseManager, resolveDatabasePath } from './database/connection'
 import { runLegacyImportOnStartup } from './database/legacy-import-runner'
 import { CategoriesRepository } from './database/repositories/categories-repository'
@@ -27,7 +29,7 @@ import { PluginFilesService } from './plugins/background/files-service'
 import { PluginLibraryService } from './plugins/background/library-service'
 import { PluginBackgroundManager } from './plugins/background/manager'
 import { PluginHost } from './plugins/host'
-import { installFromZip, readPluginEntry, uninstallPlugin } from './plugins/installer'
+import { inspectPluginZip, installFromZip, readPluginEntry, uninstallPlugin } from './plugins/installer'
 import { configuredMarketplaceKeys, PluginAuthorKeyStore } from './plugins/signature'
 import { PluginNetworkService } from './plugins/network'
 import { NetworkApprovalStore } from './plugins/network-store'
@@ -482,6 +484,8 @@ app.whenReady().then(async () => {
     log: (message) => logger.info('update', message)
   })
 
+  let pluginInstallBusy = false
+
   const plugins: PluginServices = {
     async install() {
       const options = {
@@ -522,6 +526,86 @@ app.whenReady().then(async () => {
       }
       logger.info('plugins', '插件已安装', { name: manifest.name, version: manifest.version })
       return { status: 'installed', plugin: info }
+    },
+    async installPackage(packageBase64) {
+      if (pluginInstallBusy) throw new Error('已有插件安装任务正在进行')
+      pluginInstallBusy = true
+      let tempPath: string | undefined
+      try {
+        const raw = Buffer.from(packageBase64, 'base64')
+        if (raw.byteLength === 0 || raw.byteLength > MAX_INSTALL_PACKAGE_BYTES) {
+          throw new Error('插件包大小不合法')
+        }
+        tempPath = path.join(app.getPath('temp'), `msm-plugin-${randomUUID()}.zip`)
+        fs.writeFileSync(tempPath, raw)
+        const { manifest, existing } = inspectPluginZip(tempPath, externalStore, BUILTIN_NAMES)
+        if (SMOKE) return { status: 'cancelled' }
+        const options = {
+          type: 'question' as const,
+          title: existing ? '更新插件' : '安装插件',
+          message: `${manifest.description ?? manifest.name} ${manifest.version}`,
+          detail: [
+            `插件：${manifest.name}`,
+            `版本：${existing ? `${existing.version} → ${manifest.version}` : manifest.version}`,
+            `类型：${manifest.type}`,
+            `作者：${manifest.author ?? '未声明'}`,
+            existing ? '更新会保留现有设置、启用状态与插件数据。' : '',
+            '安装前会校验作者签名与市场签名。'
+          ]
+            .filter(Boolean)
+            .join('\n'),
+          buttons: ['安装', '取消'],
+          defaultId: 1,
+          cancelId: 1
+        }
+        const { response } = mainWindow
+          ? await dialog.showMessageBox(mainWindow, options)
+          : await dialog.showMessageBox(options)
+        if (response !== 0) return { status: 'cancelled' }
+        const restartOnFailure =
+          existing &&
+          (existing.type === 'hybrid' || existing.type === 'main-process') &&
+          background.isRunning(existing.name)
+        if (restartOnFailure) background.stop(existing.name)
+        try {
+          installFromZip(tempPath, externalStore, {
+            reservedNames: BUILTIN_NAMES,
+            signature: { authorKeys, marketplaceKeys },
+            allowReplace: true
+          })
+        } catch (error) {
+          if (restartOnFailure && existing) background.start(existing)
+          throw error
+        }
+        host.refreshExternal()
+        const info = host.get(manifest.name)
+        if (!info) throw new Error(`安装后未找到插件：${manifest.name}`)
+        if (info.enabled && (info.type === 'hybrid' || info.type === 'main-process')) {
+          background.start(manifest)
+        }
+        refreshServiceTray()
+        const pending = network.pendingHosts(manifest)
+        if (pending.length > 0 && mainWindow) {
+          const permission = await dialog.showMessageBox(mainWindow, {
+            type: 'question',
+            title: '插件网络权限',
+            message: `插件 ${manifest.name} 请求访问以下网络地址`,
+            detail: `${pending.join('\n')}\n\n允许后插件才能向这些域名发起请求；未列出的域名仍会被拒绝。`,
+            buttons: ['允许', '暂不允许'],
+            defaultId: 1,
+            cancelId: 1
+          })
+          if (permission.response === 0) network.approveHosts(manifest.name, pending)
+        }
+        logger.info('plugins', existing ? '插件已更新' : '插件已安装', {
+          name: manifest.name,
+          version: manifest.version
+        })
+        return { status: existing ? 'updated' : 'installed', plugin: info }
+      } finally {
+        if (tempPath) fs.rmSync(tempPath, { force: true })
+        pluginInstallBusy = false
+      }
     },
     uninstall(name) {
       background.stop(name)

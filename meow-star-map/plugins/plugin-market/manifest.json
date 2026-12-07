@@ -1,0 +1,16 @@
+{
+  "name": "meow-star-map.plugin-market",
+  "version": "3.0.0",
+  "kind": "extension",
+  "type": "renderer",
+  "description": "插件市场：浏览官方源、下载插件包并交由宿主安装或更新",
+  "author": "喵星图",
+  "engines": { "meowStarMap": "^3.0.0" },
+  "entry": "dist/index.js",
+  "slots": ["page"],
+  "permissions": ["net.request"],
+  "network": {
+    "hosts": ["api.qianqianlulu.cn"],
+    "methods": ["GET"]
+  }
+}
