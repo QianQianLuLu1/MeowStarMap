@@ -403,6 +403,7 @@ export async function deactivate() {}
   - `browser: true` 使用独立的本地 CA 签发的浏览器可信证书，适合把本机数据服务直接提供给网页；默认（不传）仍是 NikkiSync 的 `wxnn.local` 自签证书，两者互不影响。
   - 浏览器服务首次启用会额外弹窗，经用户同意后把「MeowStarMap 本地 CA」加入 CurrentUser 受信任根证书；叶子证书 SAN 覆盖 `localhost`、`127.0.0.1`、`wxnn.local`，浏览器服务只监听 `127.0.0.1`，建议使用 `https://127.0.0.1:<port>`。根证书私钥仅保存在本机 `{userData}/browser-tls`，CA 私钥优先用 safeStorage 加密。
   - Chrome/Edge 读取 Windows 根证书库；Firefox 使用独立证书库，不保证自动信任。浏览器可能要求重启后才能识别新根证书；同一时间仍只允许一个监听插件，端口回退后需要把实际 `port` 告知用户/网页。CORS、Private Network Access、配对 token、来源校验和限流仍需插件自行处理。
+  - 开发机独立 mock/服务：在客户端仓库运行 `npm run dev-cert`，生成 `~/.meowstarmap/dev-cert` 下的 Dev CA 与 `localhost` / `127.0.0.1` 叶子证书并安装 CurrentUser 根信任；`--no-install` 只生成证书，`--reset` 重建。该 Dev CA 仅用于开发机，不得分发；正式运行时仍使用 `browser: true` 的宿主本地 CA。
   - Windows 打包环境若未找到放行规则，授权窗提供「允许并添加防火墙规则」（UAC 提权，仅放行专用/私有网络的入站）；用户取消 UAC 不影响监听，只是局域网设备可能无法连接。
   - 内置 UI 的「同步」一级页面按提供方分卡：每张卡展示运行状态、监听地址/端口与证书指纹，并可「重新授权」；插件可经 `page.widget` 在所属卡片内嵌入配对/设备等界面，便于同时接入多个同步平台。
   - 请求体上限 1MB；`onRequest` 返回 `{ status, headers?, body?, bodyEncoding?, file? }`。
