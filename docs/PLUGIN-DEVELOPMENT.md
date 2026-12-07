@@ -136,6 +136,40 @@ node scripts/sign-plugin.mjs <插件目录> --key my-key.pem --kid msm --market-
 
 任何第三方插件都可以使用该 API，但无法绕过宿主校验、确认弹窗与内置插件名保护。
 
+### 自托管插件更新
+
+作者可以自行托管插件包与更新元数据，不必依赖官方市场。推荐把更新入口以 `page.widget` 挂到「设置 → 插件管理」页：
+
+```json
+{
+  "slots": ["page.widget"],
+  "permissions": ["net.request"],
+  "network": { "hosts": ["plugins.example.com"], "methods": ["GET"] }
+}
+```
+
+```tsx
+export function activate(ctx) {
+  ctx.registerPageWidget({
+    id: 'my-updates:panel',
+    pageId: 'core:settings.plugins',
+    component: MyUpdatePanel
+  })
+}
+
+function MyUpdatePanel() {
+  // ctx 由闭包带入；下载 zip 后转 base64，通知宿主安装/更新
+  // const res = await ctx.net.request({ url, responseType: 'base64' })
+  // await ctx.install.requestPackage(res.body)
+  return <section>{/* 版本、检查更新、更新按钮 */}</section>
+}
+```
+
+- 宿主只在用户确认后替换插件代码；作者插件不能写插件目录，也不能跳过签名校验。
+- 更新源域名需在清单 `network` 声明并由用户授权；也可复用官方市场。
+- 组件只在插件已启用时挂载；禁用状态的插件无法通过自身 widget 更新，需先启用或手动安装。
+- 同名插件换作者签名公钥会被客户端拒绝；自行托管时务必长期保存作者私钥。
+
 ## 网络权限
 
 插件不能直接访问外网，渲染层 CSP 保持 `connect-src 'self'`；所有请求经宿主 `net:request`。
@@ -304,7 +338,7 @@ export function activate(ctx) {
 | `invoke(channel, input)` | 契约调用，见下节 |
 | `registerSettingsSection(section)` | `{ id, title, component, order?, description? }`；宿主聚合到「设置 → 插件设置」，不占主菜单 |
 | `registerMediaAction(action)` | `{ id, label, order?, when?, run(files) }`；宿主注入详情浮层等媒体上下文，不占菜单 |
-| `registerPageWidget(widget)` | `{ id, pageId, component, order? }`；把组件挂到指定宿主页面（如 `core:sync`），需在清单 `slots` 声明 `page.widget`；id 不得以 `core:` 开头，页面按自己的布局渲染该插槽 |
+| `registerPageWidget(widget)` | `{ id, pageId, component, order? }`；把组件挂到指定宿主页面（`core:sync`、`core:settings.plugins`），需在清单 `slots` 声明 `page.widget`；id 不得以 `core:` 开头，页面按自己的布局渲染该插槽 |
 | `storage.get/set/remove(key)` | 插件命名空间 JSON 存储，宿主持久化、限额、卸载清理 |
 | `ui.openOverlay(descriptor)` / `ui.closeOverlay(id?)` | 宿主浮层；用于解码器这类没有菜单入口的工具 UI |
 | `net.request(input)` | 宿主代理网络；只能访问已授权域名/端点，见「网络权限」 |

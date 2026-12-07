@@ -17,6 +17,7 @@
 | 健康监测 | 20s `ui-ready` + 心跳 | 已支持 | 超时/异常自动禁用扩展插件，默认 UI 回滚 |
 | 热卸载 | — | 不支持 | 采用整窗重载 |
 | 插件市场 | 外部插件 `plugins/plugin-market` | 已支持 | 市场只下载，安装/更新由宿主校验与确认 |
+| 作者自托管更新 | `ctx.install.requestPackage` + `page.widget` | 已支持 | 任意插件可挂到插件管理页，下载后交宿主安装/更新 |
 | 目录发现 / 自动更新 | — | 未规划 | 仅客户端内安装与市场安装 |
 | 每插件独立进程/沙箱 | — | 不计划 | 三类共享后台进程是既定设计，权限不是安全沙箱 |
 
@@ -28,7 +29,7 @@
 | `sidebar.entry` | 旧侧边栏入口（兼容路径） | 已支持，逐步弃用 |
 | `gallery.view` | 图库布局切换（`{ id, label, component }`） | 已支持 |
 | `settings.section` | 设置分区，宿主聚合到设置页 | 已支持 |
-| `page.widget` | 嵌入指定宿主页面（如 `core:sync`） | 已支持 |
+| `page.widget` | 嵌入指定宿主页面（`core:sync`、`core:settings.plugins`） | 已支持 |
 | `media.actions` | 照片详情/媒体上下文动作 | 已支持（单文件详情） |
 | `main.handlers` | 后台注册 handler 供渲染层 RPC | 已支持 |
 
@@ -41,7 +42,7 @@
 | `storage.get/set/remove` | 已支持 | JSON，单值/单插件总量 ≤ 512KB，卸载清理 |
 | `ui.openOverlay / closeOverlay` | 已支持 | 单层浮层，ESC/遮罩关闭 |
 | `net.request` | 已支持 | 仅 https；域名/端点需授权；含 SSRF 防护与限额 |
-| `install.requestPackage(packageBase64)` | 已支持 | 请求宿主安装/更新插件包；宿主重解析、验签、确认后落盘；返回 `cancelled` / `installed` / `updated` |
+| `install.requestPackage(packageBase64)` | 已支持 | 所有插件可用；请求宿主安装/更新插件包，宿主重解析、验签、确认后落盘；返回 `cancelled` / `installed` / `updated` |
 | `secrets.set/remove/has` | 已支持 | safeStorage 加密，只写不读 |
 | `handlers.call(name, payload?)` | 已支持 | 调用本插件后台 handler；入参/出参 ≤ 1MB，30s 超时 |
 | `handlers.callOther(plugin, name, payload?)` | 已支持 | 跨插件调用；调用方需 `handlers.call` 权限 |
