@@ -147,7 +147,13 @@ export const netRequestInputSchema = z.object({
   url: z.string().min(1).max(2048),
   method: networkMethodSchema.default('GET'),
   headers: z.record(z.string(), z.string()).optional(),
-  body: z.string().max(MAX_NETWORK_BODY_BYTES).optional(),
+  body: z
+    .string()
+    .max(
+      MAX_NETWORK_BODY_BYTES,
+      '请求体超过 5MB 上限：请减少分页大小或批量条数后重试'
+    )
+    .optional(),
   bodyEncoding: z.enum(['utf8', 'base64']).default('utf8'),
   responseType: z.enum(['json', 'text', 'base64']).default('text'),
   timeoutMs: z.number().int().min(1000).max(60000).optional(),
