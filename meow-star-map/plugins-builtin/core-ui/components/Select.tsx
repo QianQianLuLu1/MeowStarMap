@@ -133,15 +133,20 @@ export function Select({
 
   const onTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
     if (disabled) return
+    // 已消费的按键不再冒泡：宿主全局快捷键（如详情页空格开幻灯片、ESC 关浮层）不应被下拉菜单触发
+    const consume = (): void => {
+      event.preventDefault()
+      event.stopPropagation()
+    }
     if (!open) {
       if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
-        event.preventDefault()
+        consume()
         openMenu()
       }
       return
     }
     if (event.key === 'Escape') {
-      event.preventDefault()
+      consume()
       close()
       return
     }
@@ -150,13 +155,13 @@ export function Select({
       return
     }
     if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
+      consume()
       choose(active)
       return
     }
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
     if (step !== 0) {
-      event.preventDefault()
+      consume()
       let next = active
       for (let i = 0; i < options.length; i += 1) {
         next = (next + step + options.length) % options.length
@@ -164,10 +169,10 @@ export function Select({
       }
       setActive(next)
     } else if (event.key === 'Home') {
-      event.preventDefault()
+      consume()
       setActive(0)
     } else if (event.key === 'End') {
-      event.preventDefault()
+      consume()
       setActive(options.length - 1)
     }
   }

@@ -12,6 +12,9 @@ build-output/
 dist-ssr/
 storybook-static/
 *.tsbuildinfo
+# 仓库根的 2.x 构建产物/资源副本（根锚定，不影响 meow-star-map/ 下的同名源码目录）
+/installer/
+/resources/
 
 # ===== 缓存与临时文件 =====
 .cache/

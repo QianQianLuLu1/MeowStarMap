@@ -82,4 +82,38 @@ describe('MediaDimensionBackfill', () => {
       .get()
     expect(remaining?.count).toBe(1)
   })
+
+  it('读取失败的文件跨批只尝试一次', async () => {
+    insert('/poison.jpg')
+    insert('/ok-1.jpg')
+    insert('/ok-2.jpg')
+    const reads: string[] = []
+    const backfill = new MediaDimensionBackfill(db, createSyncWriter(db), {
+      readSize: async (filePath) => {
+        reads.push(filePath)
+        if (filePath === '/poison.jpg') throw new Error('corrupt')
+        return { width: 100, height: 100 }
+      },
+      batchSize: 2,
+      concurrency: 2
+    })
+
+    const result = await backfill.run()
+    expect(result.updated).toBe(2)
+    expect(result.failed).toBe(1)
+    expect(reads.filter((filePath) => filePath === '/poison.jpg')).toHaveLength(1)
+  })
+
+  it('concurrency 为 0 时按单并发兜底完成回填', async () => {
+    insert('/a.jpg')
+    insert('/b.jpg')
+    const backfill = new MediaDimensionBackfill(db, createSyncWriter(db), {
+      readSize: async () => ({ width: 100, height: 100 }),
+      batchSize: 2,
+      concurrency: 0
+    })
+
+    const result = await backfill.run()
+    expect(result.updated).toBe(2)
+  })
 })

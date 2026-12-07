@@ -44,4 +44,17 @@ describe('PluginFilesService', () => {
     expect(files.list('b.plugin')).toEqual([])
     expect(fs.existsSync(path.join(root, 'a.plugin', 'x.txt'))).toBe(true)
   })
+
+  it('拒绝指向目录外或自身的插件名', () => {
+    // root 独占一个父目录，防止未修复时 forget('..') 真实波及 tmpdir
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'msm-plugin-files-guard-'))
+    dirs.push(base)
+    const root = path.join(base, 'root')
+    fs.mkdirSync(root)
+    const files = new PluginFilesService(root)
+    expect(() => files.forget('..')).toThrow('非法插件名')
+    expect(() => files.forget('.')).toThrow('非法插件名')
+    expect(() => files.list('.', '')).toThrow('非法插件名')
+    expect(fs.existsSync(base)).toBe(true)
+  })
 })

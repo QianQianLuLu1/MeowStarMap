@@ -42,11 +42,13 @@ export class MediaDimensionBackfill {
   }
 
   async run(): Promise<{ updated: number; failed: number }> {
-    const batchSize = this.options.batchSize ?? DEFAULT_BATCH
-    const concurrency = this.options.concurrency ?? DEFAULT_CONCURRENCY
+    const batchSize = Math.max(1, this.options.batchSize ?? DEFAULT_BATCH)
+    const concurrency = Math.max(1, this.options.concurrency ?? DEFAULT_CONCURRENCY)
     const readSize = this.options.readSize ?? readWithSharp
     let updated = 0
     let failed = 0
+    // 读取失败/无尺寸的行 width 恒为 NULL，会被 SELECT 反复选中；内存排除避免毒丸行拖慢每批
+    const failedIds = new Set<number>()
 
     for (;;) {
       if (this.stopped) break
@@ -56,7 +58,8 @@ export class MediaDimensionBackfill {
            WHERE file_type = 'image' AND (width IS NULL OR height IS NULL) AND is_deleted = 0
            ORDER BY id LIMIT ?`
         )
-        .all(batchSize)
+        .all(batchSize + failedIds.size)
+        .filter((row) => !failedIds.has(row.id))
       if (rows.length === 0) break
 
       const statements: Array<{ sql: string; params: unknown[] }> = []
@@ -67,12 +70,16 @@ export class MediaDimensionBackfill {
           slice.map(async (row) => {
             try {
               const size = await readSize(row.file_path)
-              if (!size?.width || !size?.height) return null
+              if (!size?.width || !size?.height) {
+                failedIds.add(row.id)
+                return null
+              }
               return {
                 sql: 'UPDATE media_files SET width = ?, height = ? WHERE id = ?',
                 params: [size.width, size.height, row.id]
               }
             } catch {
+              failedIds.add(row.id)
               return null
             }
           })
@@ -83,7 +90,7 @@ export class MediaDimensionBackfill {
         }
       }
 
-      if (statements.length === 0) break
+      if (statements.length === 0) continue
       await this.writer.transaction(statements)
       updated += statements.length
       this.options.log?.(`[media] 图片宽高回填 ${updated} 条`)

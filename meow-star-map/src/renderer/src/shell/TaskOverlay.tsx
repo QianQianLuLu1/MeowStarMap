@@ -12,11 +12,13 @@ export function TaskOverlay() {
   useEffect(() => {
     const bridge = typeof window === 'undefined' ? undefined : window.msm
     if (!bridge?.on) return
-    return bridge.on('plugins:task', (payload) => {
+    const timers = new Set<number>()
+    const off = bridge.on('plugins:task', (payload) => {
       const task = payload as PluginTaskEvent
       setTasks((prev) => ({ ...prev, [task.plugin]: task }))
       if (task.state === 'done' || task.state === 'cancelled') {
-        window.setTimeout(() => {
+        const timer = window.setTimeout(() => {
+          timers.delete(timer)
           setTasks((prev) => {
             if (prev[task.plugin]?.state !== task.state) return prev
             const next = { ...prev }
@@ -24,8 +26,13 @@ export function TaskOverlay() {
             return next
           })
         }, AUTO_DISMISS_MS)
+        timers.add(timer)
       }
     })
+    return () => {
+      off()
+      for (const timer of timers) window.clearTimeout(timer)
+    }
   }, [])
 
   const entries = Object.values(tasks)

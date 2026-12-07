@@ -24,6 +24,12 @@ export function useWheelScroll(ref: RefObject<HTMLElement | null>): void {
     let frame: number | null = null
 
     const tick = (): void => {
+      // NaN 进入速度后 DOM 赋值被忽略、停止判定也永不为真，会让 rAF 无限空转
+      if (!Number.isFinite(velocity)) {
+        velocity = 0
+        frame = null
+        return
+      }
       const max = Math.max(0, element.scrollHeight - element.clientHeight)
       const next = Math.min(Math.max(element.scrollTop + velocity, 0), max)
       const moved = next - element.scrollTop
@@ -43,6 +49,7 @@ export function useWheelScroll(ref: RefObject<HTMLElement | null>): void {
       const unit =
         event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1
       const delta = event.deltaY * unit
+      if (!Number.isFinite(delta)) return
       const scale = Math.abs(delta) >= DISCRETE_MIN ? MOUSE_SCALE : TRACKPAD_SCALE
       velocity += delta * scale * (1 - FRICTION)
       if (frame === null) frame = requestAnimationFrame(tick)

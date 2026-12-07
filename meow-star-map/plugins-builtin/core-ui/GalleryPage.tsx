@@ -68,6 +68,7 @@ export function GalleryPage() {
   const [dockWidths, setDockWidths] = useState({ filters: 0, views: 0 })
   const heroRef = useRef<HTMLDivElement | null>(null)
   const programmaticRef = useRef<number | null>(null)
+  const programmaticTimerRef = useRef<number | null>(null)
   /** 页面切换由滚动触发时置位：此时不能再补一次程序化滚动，否则会和用户滚动打架 */
   const scrollDrivenRef = useRef(false)
 
@@ -171,10 +172,20 @@ export function GalleryPage() {
     const target = activePageId === 'core:gallery' ? heroHeight : 0
     if (Math.abs(scroller.scrollTop - target) <= 2) return
     programmaticRef.current = target
-    window.setTimeout(() => {
-      if (programmaticRef.current !== null) programmaticRef.current = null
+    if (programmaticTimerRef.current !== null) window.clearTimeout(programmaticTimerRef.current)
+    programmaticTimerRef.current = window.setTimeout(() => {
+      programmaticTimerRef.current = null
+      // 只清自己设的目标：快速连续切页时旧超时不得清掉新目标
+      if (programmaticRef.current === target) programmaticRef.current = null
     }, 900)
     scroller.scrollTo({ top: target, behavior: 'smooth' })
+    return () => {
+      if (programmaticTimerRef.current !== null) {
+        window.clearTimeout(programmaticTimerRef.current)
+        programmaticTimerRef.current = null
+        if (programmaticRef.current === target) programmaticRef.current = null
+      }
+    }
   }, [activePageId])
 
   // 滚动：首次下滑展开菜单；首页整屏滑出窗口后才把高亮切到画廊（中间态仍算首页）
