@@ -174,12 +174,18 @@ export class LocalSyncServer {
     let size = 0
     let aborted = false
     req.on('data', (chunk: Buffer) => {
+      if (aborted) return
       size += chunk.length
       if (size > MAX_REQUEST_BODY) {
         aborted = true
         res.statusCode = 413
-        res.end('payload too large')
-        req.destroy()
+        res.setHeader('content-type', 'text/plain; charset=utf-8')
+        res.setHeader('connection', 'close')
+        res.end(
+          `请求体超过 ${MAX_REQUEST_BODY / (1024 * 1024)}MB 上限：请减少分页大小或批量条数后重试`
+        )
+        // 等 413 写完再断开，避免客户端只看到 socket hang up
+        res.once('finish', () => req.destroy())
         return
       }
       chunks.push(chunk)

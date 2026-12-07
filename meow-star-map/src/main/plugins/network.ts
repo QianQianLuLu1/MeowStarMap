@@ -177,7 +177,11 @@ function sendHttps(
           response.on('data', (chunk: Buffer) => {
             size += chunk.length
             if (size > MAX_NETWORK_RESPONSE_BYTES) {
-              request.destroy(new Error('响应超过大小上限'))
+              request.destroy(
+                new Error(
+                  `响应超过 ${MAX_NETWORK_RESPONSE_BYTES / (1024 * 1024)}MB 上限：请减少分页大小或批量条数后重试`
+                )
+              )
               return
             }
             chunks.push(chunk)
@@ -349,7 +353,11 @@ export class PluginNetworkService {
     const body = input.body
       ? Buffer.from(input.body, input.bodyEncoding === 'base64' ? 'base64' : 'utf8')
       : null
-    if (body && body.length > MAX_NETWORK_BODY_BYTES) fail('请求体超过大小上限')
+    if (body && body.length > MAX_NETWORK_BODY_BYTES) {
+      fail(
+        `请求体超过 ${MAX_NETWORK_BODY_BYTES / (1024 * 1024)}MB 上限：请减少分页大小或批量条数后重试`
+      )
+    }
     const headers = sanitizeHeaders(input.headers)
     if (input.auth) {
       const secret = this.options.secrets.get(input.plugin, input.auth.secretId)
