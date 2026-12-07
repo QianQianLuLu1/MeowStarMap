@@ -71,11 +71,27 @@ const installResultSchema = z.discriminatedUnion('status', [
 
 export type PluginInstallResult = z.infer<typeof installResultSchema>
 
+/** 插件市场下载包上限（base64 字符串另按 4/3 放大） */
+export const MAX_INSTALL_PACKAGE_BYTES = 20 * 1024 * 1024
+
+const installPackageInput = z.object({
+  /** 插件下载的 zip，base64；必须由主进程重新解析与验签 */
+  package: z.string().min(1).max(Math.ceil((MAX_INSTALL_PACKAGE_BYTES * 4) / 3) + 16)
+})
+
+const installPackageResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('cancelled') }),
+  z.object({ status: z.literal('installed'), plugin: pluginInfoSchema }),
+  z.object({ status: z.literal('updated'), plugin: pluginInfoSchema })
+])
+
+export type PluginInstallPackageResult = z.infer<typeof installPackageResultSchema>
+
 /** 第三方插件入口源码上限（IPC 单条消息带源码） */
 export const MAX_PLUGIN_ENTRY_BYTES = 10 * 1024 * 1024
-/** 网络请求体与响应体上限（大文件走后续流式通道） */
+/** 网络请求体与响应体上限（插件包下载需覆盖 20MB 安装包上限） */
 export const MAX_NETWORK_BODY_BYTES = 5 * 1024 * 1024
-export const MAX_NETWORK_RESPONSE_BYTES = 10 * 1024 * 1024
+export const MAX_NETWORK_RESPONSE_BYTES = MAX_INSTALL_PACKAGE_BYTES
 /** handler 调用入参/出参 JSON 上限（大结果走 storage/files） */
 export const MAX_HANDLER_PAYLOAD_BYTES = 1024 * 1024
 
@@ -167,6 +183,11 @@ export const pluginsChannels = {
   'plugins:install': {
     input: z.void(),
     output: installResultSchema
+  },
+  /** 插件下载完成后请求宿主安装/更新；主进程重新解析、验签并弹确认框 */
+  'plugins:install-package': {
+    input: installPackageInput,
+    output: installPackageResultSchema
   },
   'plugins:uninstall': {
     input: pluginNameInput,

@@ -1,0 +1,20 @@
+{
+  "name": "msm-plugin-market",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "喵星图插件市场外部插件",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "pack": "npm run build && node scripts/pack.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.2.2",
+    "esbuild": "^0.25.0",
+    "typescript": "^6.0.3"
+  }
+}

@@ -14,7 +14,7 @@
 需要 Node.js ≥ 20。
 
 ```bash
-cd meow-star-map/examples/hello-plugin
+cd meow-star-map/plugins/hello-plugin
 npm install
 
 npm run build   # src/index.jsx → dist/index.js（IIFE，全局名 MSM_PLUGIN）

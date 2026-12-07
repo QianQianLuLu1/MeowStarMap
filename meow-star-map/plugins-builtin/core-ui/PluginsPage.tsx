@@ -5,11 +5,14 @@ import type {
   PluginInfo
 } from '@shared/contracts/domains/plugins'
 import { invoke } from '@shared/plugin-sdk'
+import { useShellChrome } from '@shared/plugin-ui/contexts'
 import { Button, TextInput } from './components/ui'
 
 const INSTALL_BUSY = '__install__'
 
 export function PluginsPage() {
+  const { pageWidgets } = useShellChrome()
+  const widgets = pageWidgets.filter((widget) => widget.pageId === 'core:settings.plugins')
   const [plugins, setPlugins] = useState<PluginInfo[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -323,6 +326,24 @@ export function PluginsPage() {
             </li>
           ))}
         </ul>
+      )}
+      {widgets.length > 0 && (
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-lg font-semibold">插件更新源</h2>
+            <p className="mt-1 text-sm text-ink-2">
+              由第三方插件提供；下载完成后仍由宿主校验签名并弹窗确认，插件本身不能写入插件目录。
+            </p>
+          </div>
+          {widgets.map((widget) => {
+            const WidgetComponent = widget.component
+            return (
+              <div key={widget.id} className="msm-panel p-4">
+                <WidgetComponent />
+              </div>
+            )
+          })}
+        </section>
       )}
     </section>
   )

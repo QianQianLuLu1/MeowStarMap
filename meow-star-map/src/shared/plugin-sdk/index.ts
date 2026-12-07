@@ -1,7 +1,11 @@
 import type { ComponentType } from 'react'
 import { isKnownChannel, type ChannelInput, type ChannelName, type ChannelOutput } from '../contracts/index'
 import type { MediaFileDto } from '../contracts/domains/media'
-import type { NetRequestInput, NetResponse } from '../contracts/domains/plugins'
+import type {
+  NetRequestInput,
+  NetResponse,
+  PluginInstallPackageResult
+} from '../contracts/domains/plugins'
 import type { PluginManifest } from '../plugin-kernel/manifest'
 import type { ThemeDefinition } from '../theme/registry'
 
@@ -191,6 +195,10 @@ export interface RendererPluginContext {
   /** 订阅本插件后台经 ctx.events.emit 推送的事件 */
   events: {
     on(name: string, listener: (payload: unknown) => void): () => void
+  }
+  /** 请求宿主安装/更新插件包：宿主校验签名并弹窗确认，插件自身不落盘 */
+  install: {
+    requestPackage(packageBase64: string): Promise<PluginInstallPackageResult>
   }
 }
 

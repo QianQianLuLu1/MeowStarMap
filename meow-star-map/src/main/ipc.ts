@@ -6,6 +6,7 @@ import { channels, isKnownChannel, type ChannelName } from '../shared/contracts/
 import {
   MAX_HANDLER_PAYLOAD_BYTES,
   type PluginBackgroundState,
+  type PluginInstallPackageResult,
   type PluginInstallResult
 } from '../shared/contracts/domains/plugins'
 import {
@@ -37,6 +38,8 @@ import type { Updater } from './update/updater'
 export interface PluginServices {
   /** 弹文件选择框并从 zip 安装；用户取消返回 cancelled */
   install(): Promise<PluginInstallResult>
+  /** 插件下载完后请求宿主安装/更新；主进程重新解析、验签并弹确认框 */
+  installPackage(packageBase64: string): Promise<PluginInstallPackageResult>
   uninstall(name: string): void
   readEntry(name: string): { source: string; manifest: PluginManifest }
 }
@@ -164,6 +167,10 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
     }
     case 'plugins:install':
       return deps.plugins.install()
+    case 'plugins:install-package': {
+      const { package: packageBase64 } = input as ParsedInput<'plugins:install-package'>
+      return deps.plugins.installPackage(packageBase64)
+    }
     case 'plugins:uninstall': {
       const { name } = input as ParsedInput<'plugins:uninstall'>
       deps.plugins.uninstall(name)

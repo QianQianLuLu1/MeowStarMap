@@ -118,10 +118,12 @@ jobs:
         run: npm ci
 
       # 发布端点由工作流级 env 固定为 api.qianqianlulu.cn，构建期注入
+      # 市场公钥默认取仓库内置值；仓库变量可覆盖/追加轮换公钥
       - name: 打包客户端 + Tauri 安装器 + 更新元数据
         working-directory: meow-star-map
         env:
           MSM_SIGN_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGN_PFX_PASSWORD }}
+          MSM_MARKETPLACE_PUBKEYS: ${{ vars.MSM_MARKETPLACE_PUBKEYS }}
           MSM_SIGN_REQUIRED: '1'
         run: npm run dist:win
 
