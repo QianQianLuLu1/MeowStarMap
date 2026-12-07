@@ -80,6 +80,10 @@ interface BackgroundContext {
       port?: number
       /** true = 使用本地 CA 签发的浏览器可信证书；否则沿用局域网同步自签证书 */
       browser?: boolean
+      /** 浏览器服务允许的 Web Origin；配置后宿主统一处理 CORS 预检 */
+      origins?: string[]
+      /** 端口被占用时失败，不回退 +1 */
+      strictPort?: boolean
       onRequest?: (
         request: BackgroundHttpRequest
       ) => BackgroundHttpResponse | Promise<BackgroundHttpResponse>
@@ -91,6 +95,9 @@ interface BackgroundContext {
     list(input?: BackgroundLibraryListInput): Promise<BackgroundLibraryListResult>
     get(id: number): Promise<BackgroundLibraryItem | null>
     count(): Promise<BackgroundLibraryCount>
+    /** 软删除/恢复媒体记录；需 library.write；文件本身由宿主管理 */
+    trash(ids: number[]): Promise<number>
+    restore(ids: number[]): Promise<number>
   }
   /** 插件私有文件目录（宿主管控，需 files.read/files.write 权限） */
   files: {
@@ -196,7 +203,7 @@ function requestFiles(
 
 function requestLibrary(
   plugin: string,
-  op: 'list' | 'get' | 'count',
+  op: 'list' | 'get' | 'count' | 'trash' | 'restore',
   input?: unknown
 ): Promise<unknown> {
   const id = ++requestSeq
@@ -208,13 +215,12 @@ function requestLibrary(
 
 function requestServer(
   plugin: string,
-  port: number | undefined,
-  browser: boolean
+  options: { port?: number; browser: boolean; origins?: string[]; strictPort?: boolean }
 ): Promise<{ port: number; addresses: string[] }> {
   const requestId = ++requestSeq
   return new Promise((resolve, reject) => {
     serverPending.set(requestId, { resolve, reject })
-    post({ type: 'server-start', requestId, plugin, port, browser })
+    post({ type: 'server-start', requestId, plugin, ...options })
   })
 }
 
@@ -307,7 +313,12 @@ function contextFor(plugin: BackgroundPluginDescriptor): BackgroundContext {
       serve: async (options) => {
         if (netHandlers.has(plugin.name)) throw new Error('该插件已经启动过监听服务')
         // 宿主确认监听成功后再登记 handler；授权失败/端口错误时不留下残留状态
-        const result = await requestServer(plugin.name, options.port, options.browser === true)
+        const result = await requestServer(plugin.name, {
+          port: options.port,
+          browser: options.browser === true,
+          ...(options.origins ? { origins: options.origins } : {}),
+          ...(options.strictPort ? { strictPort: true } : {})
+        })
         netHandlers.set(plugin.name, {
           onRequest: options.onRequest,
           onWebSocket: options.onWebSocket,
@@ -321,7 +332,11 @@ function contextFor(plugin: BackgroundPluginDescriptor): BackgroundContext {
         (await requestLibrary(plugin.name, 'list', input)) as BackgroundLibraryListResult,
       get: async (id) =>
         (await requestLibrary(plugin.name, 'get', { id })) as BackgroundLibraryItem | null,
-      count: async () => (await requestLibrary(plugin.name, 'count')) as BackgroundLibraryCount
+      count: async () => (await requestLibrary(plugin.name, 'count')) as BackgroundLibraryCount,
+      trash: async (ids) =>
+        (await requestLibrary(plugin.name, 'trash', { ids })) as number,
+      restore: async (ids) =>
+        (await requestLibrary(plugin.name, 'restore', { ids })) as number
     },
     files: {
       list: async (pathValue) =>

@@ -367,6 +367,18 @@ app.whenReady().then(async () => {
     tls: tlsIdentity,
     browserTls,
     library: new PluginLibraryService(database.db),
+    libraryWriter: {
+      trash: async (ids) => {
+        const affected = await media.trash(ids)
+        broadcast('media:updated', { reason: 'trash' })
+        return affected
+      },
+      restore: async (ids) => {
+        const affected = await media.restore(ids)
+        broadcast('media:updated', { reason: 'restore' })
+        return affected
+      }
+    },
     files: pluginFiles,
     isMediaPath: (filePath) => Boolean(isMediaPathStmt.get(filePath)),
     getManifest: (name) => externalStore.get(name),

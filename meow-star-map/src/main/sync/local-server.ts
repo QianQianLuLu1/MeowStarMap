@@ -19,6 +19,7 @@ interface PendingRequest {
   method: string
   range: string | undefined
   timer: NodeJS.Timeout
+  corsOrigin?: string
 }
 
 export interface TlsIdentityProvider {
@@ -30,6 +31,10 @@ interface LocalServerOptions {
   tls: TlsIdentityProvider
   /** 默认 0.0.0.0（局域网同步）；浏览器本地服务传 127.0.0.1 */
   host?: string
+  /** 非空时只允许这些 Web Origin，并由宿主统一处理 CORS 预检 */
+  corsOrigins?: ReadonlySet<string>
+  /** 端口被占用时直接失败，不再 +1 回退 */
+  strictPort?: boolean
   isMediaPath(filePath: string): boolean
   sendToPlugin(message: HostToRuntimeMessage): void
   log(message: string): void
@@ -89,6 +94,10 @@ export class LocalSyncServer {
           await this.close()
           throw error
         }
+        if (this.options.strictPort) {
+          await this.close()
+          throw new Error(`监听端口 ${port} 已被占用`)
+        }
       }
     }
     await this.close()
@@ -103,6 +112,7 @@ export class LocalSyncServer {
     const res = pending.response
     const headers = sanitizeHeaders(response.headers)
     for (const [name, value] of Object.entries(headers)) res.setHeader(name, value)
+    if (pending.corsOrigin) this.applyCorsHeaders(res, pending.corsOrigin)
 
     if (response.file) {
       if (!this.options.isMediaPath(response.file)) {
@@ -149,6 +159,17 @@ export class LocalSyncServer {
   }
 
   private onRequest(req: IncomingMessage, res: ServerResponse): void {
+    const origin = headerValue(req.headers.origin)
+    const allowedOrigin = origin && this.allowsOrigin(origin) ? origin : undefined
+    if (this.options.corsOrigins?.size && origin && !allowedOrigin) {
+      res.statusCode = 403
+      res.end('origin not allowed')
+      return
+    }
+    if (req.method === 'OPTIONS' && allowedOrigin) {
+      this.sendPreflight(req, res, allowedOrigin)
+      return
+    }
     const chunks: Buffer[] = []
     let size = 0
     let aborted = false
@@ -177,7 +198,8 @@ export class LocalSyncServer {
         response: res,
         method: req.method ?? 'GET',
         range: headerValue(req.headers.range),
-        timer
+        timer,
+        ...(allowedOrigin ? { corsOrigin: allowedOrigin } : {})
       })
       this.options.sendToPlugin({
         type: 'http-request',
@@ -236,7 +258,40 @@ export class LocalSyncServer {
     else fs.createReadStream(response.file!).pipe(res)
   }
 
+  private allowsOrigin(origin: string): boolean {
+    return this.options.corsOrigins?.has(origin) === true
+  }
+
+  private applyCorsHeaders(res: ServerResponse, origin: string): void {
+    res.setHeader('access-control-allow-origin', origin)
+    res.setHeader('vary', 'Origin')
+    res.setHeader(
+      'access-control-expose-headers',
+      'content-length, content-range, content-type, accept-ranges'
+    )
+  }
+
+  private sendPreflight(req: IncomingMessage, res: ServerResponse, origin: string): void {
+    this.applyCorsHeaders(res, origin)
+    res.setHeader('access-control-allow-methods', 'GET, HEAD, POST, OPTIONS')
+    res.setHeader(
+      'access-control-allow-headers',
+      'authorization, content-type, range, if-none-match'
+    )
+    res.setHeader('access-control-max-age', '600')
+    if (headerValue(req.headers['access-control-request-private-network']) === 'true') {
+      res.setHeader('access-control-allow-private-network', 'true')
+    }
+    res.statusCode = 204
+    res.end()
+  }
+
   private onUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): void {
+    const origin = headerValue(req.headers.origin)
+    if (this.options.corsOrigins?.size && origin && !this.allowsOrigin(origin)) {
+      socket.destroy()
+      return
+    }
     this.wss?.handleUpgrade(req, socket, head, (ws) => {
       const connectionId = ++this.nextConnectionId
       this.sockets.set(connectionId, ws)
