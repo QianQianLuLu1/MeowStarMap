@@ -2,6 +2,7 @@ import { utilityProcess, type UtilityProcess } from 'electron'
 import type { PluginManifest } from '../../../shared/plugin-kernel/manifest'
 import { listLanAddresses } from '../../sync/lan-addresses'
 import { LocalSyncServer } from '../../sync/local-server'
+import type { BrowserTlsIdentityService } from '../../sync/browser-tls-identity'
 import type { TlsIdentityService } from '../../sync/tls-identity'
 import type { PluginStorageStore } from '../plugin-storage'
 import type { PluginFilesService } from './files-service'
@@ -27,6 +28,7 @@ interface ManagerOptions {
   workerPath: string
   storage: PluginStorageStore
   tls: TlsIdentityService
+  browserTls: BrowserTlsIdentityService
   library: PluginLibraryService
   files: PluginFilesService
   isMediaPath(filePath: string): boolean
@@ -34,6 +36,8 @@ interface ManagerOptions {
   resolveEntry(name: string, entry: string): string
   /** 首次监听前征求用户同意；结果按插件版本持久化 */
   approveListen(name: string, version: string): Promise<boolean>
+  /** 浏览器服务需额外安装本地根证书，单独征求同意 */
+  approveBrowserListen(name: string, version: string): Promise<boolean>
   /** 插件长任务进度（宿主转发到渲染层进度浮层） */
   onTask(task: BackgroundTaskUpdate): void
   /** 插件后台主动推送给自身渲染层的事件 */
@@ -59,6 +63,7 @@ export class PluginBackgroundManager {
   private scheduleTimers = new Map<string, NodeJS.Timeout>()
   private server: LocalSyncServer | null = null
   private serverPlugin: string | null = null
+  private serverUsesBrowserTls = false
   private disposed = false
   private handlerSeq = 0
   private readonly pendingHandlers = new Map<
@@ -166,10 +171,11 @@ export class PluginBackgroundManager {
   } | null {
     if (!this.server || this.serverPlugin !== name) return null
     try {
+      const tls = this.serverUsesBrowserTls ? this.options.browserTls : this.options.tls
       return {
         port: this.server.listenPort,
-        addresses: lanAddresses(),
-        fingerprintSha256: this.options.tls.getOrCreate().fingerprintSha256
+        addresses: this.serverUsesBrowserTls ? ['127.0.0.1'] : lanAddresses(),
+        fingerprintSha256: tls.getOrCreate().fingerprintSha256
       }
     } catch {
       return null
@@ -334,10 +340,17 @@ export class PluginBackgroundManager {
       if (!manifest.permissions.includes('net.listen')) {
         throw new Error('插件未声明 net.listen 权限')
       }
-      const approved = await this.options.approveListen(message.plugin, manifest.version)
-      if (!approved) throw new Error('用户未授权局域网监听')
+      const browser = message.browser === true
+      const approved = browser
+        ? await this.options.approveBrowserListen(message.plugin, manifest.version)
+        : await this.options.approveListen(message.plugin, manifest.version)
+      if (!approved) {
+        throw new Error(browser ? '用户未授权浏览器本地服务' : '用户未授权局域网监听')
+      }
+      if (browser) await this.options.browserTls.ensure()
       if (this.server) {
         if (this.serverPlugin !== message.plugin) throw new Error('监听端口已被其他插件占用')
+        if (this.serverUsesBrowserTls !== browser) throw new Error('插件监听的证书类型不一致')
         state.worker?.postMessage({
           type: 'server-result',
           requestId: message.requestId,
@@ -348,7 +361,8 @@ export class PluginBackgroundManager {
       }
       const server = new LocalSyncServer({
         plugin: message.plugin,
-        tls: this.options.tls,
+        tls: browser ? this.options.browserTls : this.options.tls,
+        ...(browser ? { host: '127.0.0.1' } : {}),
         isMediaPath: (filePath) => this.options.isMediaPath(filePath),
         sendToPlugin: (event) => this.send(mode, event),
         log: (line) => this.options.log(line)
@@ -356,11 +370,12 @@ export class PluginBackgroundManager {
       const port = await server.start(message.port)
       this.server = server
       this.serverPlugin = message.plugin
+      this.serverUsesBrowserTls = browser
       state.worker?.postMessage({
         type: 'server-result',
         requestId: message.requestId,
         port,
-        addresses: lanAddresses()
+        addresses: browser ? ['127.0.0.1'] : lanAddresses()
       } satisfies HostToRuntimeMessage)
     } catch (error) {
       state.worker?.postMessage({
@@ -447,6 +462,7 @@ export class PluginBackgroundManager {
     const server = this.server
     this.server = null
     this.serverPlugin = null
+    this.serverUsesBrowserTls = false
     void server?.close()
   }
 
