@@ -54,11 +54,13 @@ export type RegisteredSettingsSection = SettingsSectionContribution & { plugin: 
 
 export interface MediaActionWhen {
   fileTypes?: Array<'image' | 'video'>
+  /** 需要选中的最少文件数；默认 1 */
   minFiles?: number
+  /** 允许选中的最多文件数；默认 1（不声明时不会出现在多选栏） */
   maxFiles?: number
 }
 
-/** 媒体上下文动作：详情/批量操作触发，不进入菜单 */
+/** 媒体上下文动作：详情浮层与图库多选栏触发，不进入菜单 */
 export interface MediaActionContribution {
   id: string
   label: string
@@ -122,7 +124,7 @@ export interface GalleryViewProps {
   loadingMore: boolean
   /** 卡片密度（用户可调） */
   density?: GalleryDensity
-  /** 宿主批量选择模式；视图可选支持（内置网格已支持），不支持的视图忽略即可 */
+  /** 宿主批量选择模式；内置视图与插件注册的布局都会收到，不支持的视图忽略即可 */
   selection?: {
     enabled: boolean
     selectedIds: number[]

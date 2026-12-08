@@ -3,7 +3,7 @@ import { ALBUM_KEYS, albumLabel } from '@shared/media/album-types'
 import type { CategoryDto } from '@shared/contracts/domains/categories'
 import { useGalleryViews } from '@shared/plugin-ui/contexts'
 import type { GalleryDensity } from '@shared/plugin-sdk'
-import { IconRefresh, IconScan, IconStar } from '@shared/plugin-ui/icons'
+import { IconCheck, IconRefresh, IconScan, IconStar } from '@shared/plugin-ui/icons'
 import { ScanDialog } from './ScanDialog'
 import type { GalleryQuery } from './use-gallery-media'
 import type { GalleryFacets } from './use-gallery-facets'
@@ -41,6 +41,9 @@ interface GalleryToolbarProps {
   facets: GalleryFacets
   density: GalleryDensity
   onDensityChange(density: GalleryDensity): void
+  /** 图库多选模式（批量动作入口） */
+  selecting?: boolean
+  onToggleSelecting?(): void
   /** 悬浮菜单已有独立布局控件，可关闭这里的布局切换 */
   showLayout?: boolean
   /** 悬浮栏使用去边框的鸿蒙胶囊控件 */
@@ -61,6 +64,8 @@ export function GalleryToolbar({
   facets,
   density,
   onDensityChange,
+  selecting = false,
+  onToggleSelecting,
   showLayout = true,
   variant = 'default'
 }: GalleryToolbarProps) {
@@ -195,6 +200,30 @@ export function GalleryToolbar({
           </option>
         ))}
       </Select>
+
+      {onToggleSelecting && (
+        <button
+          type="button"
+          title={selecting ? '退出多选' : '多选照片'}
+          onClick={onToggleSelecting}
+          className={
+            variant === 'floating'
+              ? `flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs transition-colors ${
+                  selecting
+                    ? 'bg-accent-soft text-accent-deep'
+                    : 'bg-[var(--hover-bg)] text-ink-3 hover:bg-[var(--hover-bg-strong)] hover:text-ink'
+                }`
+              : `flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs transition-colors ${
+                  selecting
+                    ? 'border-accent/40 bg-accent-soft text-accent-deep'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-tertiary)] text-ink-3 shadow-xs hover:text-ink'
+                }`
+          }
+        >
+          <IconCheck size={13} />
+          {selecting ? '退出多选' : '多选'}
+        </button>
+      )}
 
       {showLayout && (
         <div className="flex items-center gap-2">

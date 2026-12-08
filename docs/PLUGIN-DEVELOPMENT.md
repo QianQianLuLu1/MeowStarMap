@@ -565,7 +565,7 @@ ctx.registerSettingsSection({
 await ctx.storage.set('decoder.options', { outputDir: '...' })
 ```
 
-- 动作用 `media.actions` 声明；当前宿主注入单文件详情浮层，按 `when.fileTypes/minFiles/maxFiles` 过滤。
+- 动作用 `media.actions` 声明；宿主在单图详情浮层与图库多选栏注入，按 `when.fileTypes/minFiles/maxFiles` 过滤。批量动作需显式声明 `minFiles`（可大于 1）和足够的 `maxFiles`；`run(files)` 会收到全部选中媒体，未声明 `maxFiles` 时默认 1，不会出现在多选栏。图库视图组件（包括插件注册的布局）会收到 `selection` 属性，可复用宿主的选择状态；插件自身不需要再实现一套多选。
 - UI 用 `ctx.ui.openOverlay` 显示；层级、遮罩、关闭、ESC 由宿主处理。
 - 设置用 `settings.section` 挂到设置页，不进入主菜单。
 - 参数、最近目录等用 `ctx.storage` 持久化；卸载插件会清空该插件的存储。
