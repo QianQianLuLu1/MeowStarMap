@@ -87,7 +87,7 @@
 
 | 域 | 代表性通道 | 状态 |
 | --- | --- | --- |
-| app | `app:get-info` | 已支持 |
+| app | `app:get-info` / `app:diagnostics` | 已支持；诊断含系统版本、Windows 激活、宿主签名与 app.asar 哈希 |
 | window | `window:get-state/minimize/toggle-maximize/close/set-fullscreen` | 已支持 |
 | media | `media:list/get/get-metadata/facets/set-rating/set-tags/set-notes/set-favorite/set-category/set-account/rename/reveal/export/transfer/restore/permanent-delete` 等 | 已支持 |
 | categories | 分类树增删改查与排序 | 已支持 |

@@ -9,6 +9,7 @@ import {
   type PluginInstallPackageResult,
   type PluginInstallResult
 } from '../shared/contracts/domains/plugins'
+import type { AppDiagnostics } from '../shared/contracts/domains/app'
 import {
   DEFAULT_APP_SETTINGS,
   settingsKey,
@@ -102,6 +103,8 @@ export interface IpcDeps {
   pickDirectory: () => Promise<string | null>
   /** 应用信息（关于页展示） */
   appInfo: { version: string; platform: string; arch: string }
+  /** 故障诊断：系统版本、Windows 激活与宿主完整性 */
+  appDiagnostics: () => Promise<AppDiagnostics>
   /** 更新源注册表：内置 AtomGit + 已启用插件声明 */
   updateSources: UpdateSourceRegistry
   /** 检查/下载/安装更新（元数据拉取与校验都在主进程） */
@@ -450,6 +453,8 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
     }
     case 'app:get-info':
       return deps.appInfo
+    case 'app:diagnostics':
+      return deps.appDiagnostics()
     case 'settings:get':
       return readAppSettings(deps.data.settings)
     case 'settings:update': {
