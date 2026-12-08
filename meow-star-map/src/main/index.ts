@@ -30,7 +30,7 @@ import { PluginLibraryService } from './plugins/background/library-service'
 import { PluginMediaService } from './plugins/background/media-service'
 import { PluginBackgroundManager } from './plugins/background/manager'
 import { PluginHost } from './plugins/host'
-import { inspectPluginZip, installFromZip, readPluginEntry, uninstallPlugin } from './plugins/installer'
+import { assertPluginUpgrade, inspectPluginZip, installFromZip, readPluginEntry, uninstallPlugin } from './plugins/installer'
 import { BrowserDiscoveryServer } from './plugins/browser-discovery-server'
 import { BrowserServiceRegistry } from './plugins/browser-services'
 import { SystemDiagnosticsService } from './diagnostics/system-diagnostics'
@@ -590,10 +590,45 @@ app.whenReady().then(async () => {
       if (picked.canceled || !zipPath) {
         return { status: 'cancelled' }
       }
-      const manifest = installFromZip(zipPath, externalStore, {
-        reservedNames: BUILTIN_NAMES,
-        signature: { authorKeys, marketplaceKeys }
-      })
+      const { manifest, existing } = inspectPluginZip(zipPath, externalStore, BUILTIN_NAMES)
+      assertPluginUpgrade(manifest, existing)
+      if (existing) {
+        const confirm = {
+          type: 'question' as const,
+          title: '更新插件',
+          message: `${manifest.description ?? manifest.name} ${manifest.version}`,
+          detail: [
+            `插件：${manifest.name}`,
+            `版本：${existing.version} → ${manifest.version}`,
+            `类型：${manifest.type}`,
+            `作者：${manifest.author ?? '未声明'}`,
+            '更新会保留现有设置、启用状态与插件数据。',
+            '安装前会校验作者签名与市场签名。'
+          ].join('\n'),
+          buttons: ['安装', '取消'],
+          defaultId: 1,
+          cancelId: 1
+        }
+        const { response } = mainWindow
+          ? await dialog.showMessageBox(mainWindow, confirm)
+          : await dialog.showMessageBox(confirm)
+        if (response !== 0) return { status: 'cancelled' }
+      }
+      const restartOnFailure =
+        existing &&
+        (existing.type === 'hybrid' || existing.type === 'main-process') &&
+        background.isRunning(existing.name)
+      if (restartOnFailure) background.stop(existing.name)
+      try {
+        installFromZip(zipPath, externalStore, {
+          reservedNames: BUILTIN_NAMES,
+          signature: { authorKeys, marketplaceKeys },
+          allowReplace: Boolean(existing)
+        })
+      } catch (error) {
+        if (restartOnFailure && existing) background.start(existing)
+        throw error
+      }
       host.refreshExternal()
       const info = host.get(manifest.name)
       if (!info) throw new Error(`安装后未找到插件：${manifest.name}`)
@@ -614,7 +649,10 @@ app.whenReady().then(async () => {
         })
         if (response === 0) network.approveHosts(manifest.name, pending)
       }
-      logger.info('plugins', '插件已安装', { name: manifest.name, version: manifest.version })
+      logger.info('plugins', existing ? '插件已更新' : '插件已安装', {
+        name: manifest.name,
+        version: manifest.version
+      })
       return { status: 'installed', plugin: info }
     },
     async installPackage(packageBase64) {
@@ -630,6 +668,7 @@ app.whenReady().then(async () => {
         fs.writeFileSync(tempPath, raw)
         const { manifest, existing } = inspectPluginZip(tempPath, externalStore, BUILTIN_NAMES)
         if (SMOKE) return { status: 'cancelled' }
+        assertPluginUpgrade(manifest, existing)
         const options = {
           type: 'question' as const,
           title: existing ? '更新插件' : '安装插件',

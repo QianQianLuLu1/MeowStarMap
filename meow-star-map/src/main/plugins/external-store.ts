@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { PluginSignatureInfo } from '../../shared/contracts/domains/plugins'
 import {
+  MAX_PLUGIN_ICON_BYTES,
   validateManifest,
   type PluginManifest
 } from '../../shared/plugin-kernel/manifest'
@@ -22,6 +23,17 @@ export interface ExternalRegistry {
   list(): PluginManifest[]
   get(name: string): PluginManifest | undefined
   signatureOf?(name: string): PluginSignatureInfo | undefined
+  /** 插件图标 data URL；未声明或读取失败返回 undefined */
+  iconOf?(name: string): string | undefined
+}
+
+const ICON_MIME: Record<string, string> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml'
 }
 
 /**
@@ -30,6 +42,7 @@ export interface ExternalRegistry {
  */
 export class ExternalPluginStore implements ExternalRegistry {
   private registry: Record<string, ExternalPluginRecord>
+  private readonly iconCache = new Map<string, string | undefined>()
 
   constructor(readonly rootDir: string) {
     this.registry = this.load()
@@ -100,14 +113,38 @@ export class ExternalPluginStore implements ExternalRegistry {
     return this.registry[name]?.signature
   }
 
+  iconOf(name: string): string | undefined {
+    if (this.iconCache.has(name)) return this.iconCache.get(name)
+    const value = this.readIcon(name)
+    this.iconCache.set(name, value)
+    return value
+  }
+
+  private readIcon(name: string): string | undefined {
+    const icon = this.registry[name]?.manifest.icon
+    if (!icon) return undefined
+    const file = path.join(this.pluginDir(name), ...icon.split('/'))
+    try {
+      const stat = fs.statSync(file)
+      if (!stat.isFile() || stat.size > MAX_PLUGIN_ICON_BYTES) return undefined
+      const mime = ICON_MIME[path.extname(file).toLowerCase()]
+      if (!mime) return undefined
+      return `data:${mime};base64,${fs.readFileSync(file).toString('base64')}`
+    } catch {
+      return undefined
+    }
+  }
+
   add(record: ExternalPluginRecord): void {
     this.registry[record.manifest.name] = record
+    this.iconCache.delete(record.manifest.name)
     this.save()
   }
 
   remove(name: string): boolean {
     if (!this.registry[name]) return false
     delete this.registry[name]
+    this.iconCache.delete(name)
     this.save()
     return true
   }

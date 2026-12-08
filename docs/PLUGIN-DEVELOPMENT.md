@@ -51,6 +51,7 @@ hello-plugin.zip
   "repository": "https://github.com/example/plugin（可选）",
   "engines": { "meowStarMap": "^3.0.0" },
   "entry": "dist/index.js",
+  "icon": "assets/icon.png",
   "slots": ["page"],
   "updateProviders": [
     {
@@ -78,6 +79,7 @@ hello-plugin.zip
 | `repository` | 否 | 原作者代码仓库地址，合法 URL；仅作展示溯源，**不参与签名校验**，缺失或不符不会导致签名驳回 |
 | `engines.meowStarMap` | 是 | `^x.y.z`（caret；`0.x` 锁次版本）或 `x.y.z`（完全相等） |
 | `entry` | 否 | 包内相对路径，默认 `index.js`；拒绝绝对路径、盘符、`\`、`.`、`..` |
+| `icon` | 否 | 插件图标，包内相对路径，支持 png/jpg/webp/gif/svg，≤ 512KB；声明后文件必须存在。未声明或读取失败时插件管理页显示默认图标 |
 | `slots` | 否 | 声明需要的插槽，默认 `[]`；`main.handlers` 仅 hybrid / main-process 可声明 |
 | `permissions` | 否 | 权限声明，默认 `[]`；声明 `net.request` 时必须同时提供 `network`，网络请求会校验该权限；hybrid 调用入站监听必须声明 `net.listen`，读取媒体库必须声明 `library.read`，软删除/恢复/重命名/移动必须声明 `library.write`，物理删除必须声明 `library.delete`，插件文件能力必须声明 `files.read` / `files.write` |
 | `listeners` | 否 | 声明入站 Listener：`{ id, transport:'https', bind?, port?, strictPort?, tls:'sync'\|'browser', origins?, discoverable? }`；最多 8 个，id/端口不能重复；声明后运行时必须用相同 id 调用 `ctx.net.serve` |
@@ -121,8 +123,8 @@ node scripts/sign-plugin.mjs <插件目录> --key my-key.pem --kid msm --market-
 
 - zip ≤ 20MB，单文件 ≤ 20MB，解压总量 ≤ 100MB，条目 ≤ 1000
 - 全部路径须为安全相对路径，越界条目（`..`、绝对路径、反斜杠、盘符）整包拒绝
-- 包内必须恰好一份 `manifest.json`；`renderer`/`hybrid` 的 `entry`、`hybrid`/`main-process` 的 `background.entry` 必须存在
-- 与内置插件重名、手动重复安装均拒绝；由插件市场发起的更新允许覆盖同名插件，旧代码目录会先备份，失败自动回滚
+- 包内必须恰好一份 `manifest.json`；`renderer`/`hybrid` 的 `entry`、`hybrid`/`main-process` 的 `background.entry`、声明了 `icon` 时的图标文件必须存在
+- 与内置插件重名、重复安装相同或更低版本均拒绝（需先卸载）；只有更高版本允许覆盖，旧代码目录会先备份，失败自动回滚
 - 覆盖更新只替换插件代码目录，插件启停状态、`ctx.storage`、`ctx.files`、网络授权与密钥均按插件名保留
 - 安装先写临时目录、成功后改名，任何一步失败回滚；中断遗留目录会被移到 `.orphan-*`，不会永久阻塞重装
 

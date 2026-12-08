@@ -70,6 +70,9 @@ export class PluginHost {
     const signature = this.builtinNames.has(manifest.name)
       ? undefined
       : this.external?.signatureOf?.(manifest.name)
+    const icon = this.builtinNames.has(manifest.name)
+      ? undefined
+      : this.external?.iconOf?.(manifest.name)
     return {
       name: manifest.name,
       version: manifest.version,
@@ -80,6 +83,7 @@ export class PluginHost {
       slots: manifest.slots,
       ...(manifest.description ? { description: manifest.description } : {}),
       ...(manifest.author ? { author: manifest.author } : {}),
+      ...(icon ? { icon } : {}),
       ...(disabledReason ? { disabledReason } : {}),
       ...(signature ? { signature } : {})
     }
