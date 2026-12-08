@@ -261,12 +261,22 @@ export class PluginNetworkService {
     const manifest = this.manifest(name)
     const approval = this.approval(name)
     const network = manifest.network
+    const declaredHosts = network?.hosts ?? []
+    // 核心可信域名本身不需要插件授权，状态里也要显示为已授权，否则 UI 会一直提示未授权且无法批准
+    const approvedHosts = [
+      ...new Set([
+        ...approval.approvedHosts.filter(
+          (host) => CORE_NETWORK_ALLOWLIST.has(host) || declaredHosts.includes(host)
+        ),
+        ...declaredHosts.filter((host) => CORE_NETWORK_ALLOWLIST.has(host))
+      ])
+    ]
     return {
       name,
-      hosts: network?.hosts ?? [],
+      hosts: declaredHosts,
       methods: network?.methods ?? [],
       ...(network?.userEndpoint ? { userEndpoint: network.userEndpoint } : {}),
-      approvedHosts: approval.approvedHosts.filter((host) => CORE_NETWORK_ALLOWLIST.has(host) || (network?.hosts ?? []).includes(host)),
+      approvedHosts,
       endpoints: approval.endpoints
     }
   }
