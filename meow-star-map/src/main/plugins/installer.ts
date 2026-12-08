@@ -4,12 +4,14 @@ import { randomUUID } from 'node:crypto'
 import { unzipSync } from 'fflate'
 import {
   isSafeRelativePath,
+  MAX_PLUGIN_ICON_BYTES,
   validateManifest,
   type PluginManifest
 } from '../../shared/plugin-kernel/manifest'
 import { MAX_PLUGIN_ENTRY_BYTES } from '../../shared/contracts/domains/plugins'
 import type { ExternalPluginStore } from './external-store'
 import { verifyPluginSignature, type VerifySignatureOptions } from './signature'
+import { compareVersions } from '../update/update-feed'
 
 const MAX_ZIP_BYTES = 20 * 1024 * 1024
 const MAX_ENTRY_BYTES = 20 * 1024 * 1024
@@ -57,6 +59,18 @@ export function inspectPluginZip(
   if (manifest.kind === 'core-ui') throw new Error('第三方插件不可声明为 core-ui')
   if (reservedNames.has(manifest.name)) throw new Error(`插件名与内置插件冲突：${manifest.name}`)
   return { manifest, existing: store.get(manifest.name) }
+}
+
+/** 覆盖安装只允许更高版本；相同或更低版本一律按已安装拒绝 */
+export function assertPluginUpgrade(
+  manifest: PluginManifest,
+  existing: PluginManifest | undefined
+): void {
+  if (existing && compareVersions(manifest.version, existing.version) <= 0) {
+    throw new Error(
+      `插件已安装：${manifest.name}（当前 ${existing.version}，包版本 ${manifest.version}）`
+    )
+  }
 }
 
 /** 从 zip 包安装第三方插件：校验通过后落盘并写入注册表 */
@@ -109,6 +123,7 @@ export function installFromZip(
   if (options.reservedNames.has(manifest.name)) throw new Error(`插件名与内置插件冲突：${manifest.name}`)
   const existing = store.get(manifest.name)
   if (existing && !options.allowReplace) throw new Error(`插件已安装：${manifest.name}`)
+  if (existing && options.allowReplace) assertPluginUpgrade(manifest, existing)
 
   const hasRenderer = manifest.type === 'renderer' || manifest.type === 'hybrid'
   const hasBackground = manifest.type === 'hybrid' || manifest.type === 'main-process'
@@ -120,6 +135,13 @@ export function installFromZip(
     const backgroundEntry = `${base}${manifest.background?.entry ?? 'background.js'}`
     if (!files[backgroundEntry]) {
       throw new Error(`插件包缺少后台入口：${manifest.background?.entry ?? 'background.js'}`)
+    }
+  }
+  if (manifest.icon) {
+    const iconFile = files[`${base}${manifest.icon}`]
+    if (!iconFile) throw new Error(`插件包缺少图标文件：${manifest.icon}`)
+    if (iconFile.byteLength > MAX_PLUGIN_ICON_BYTES) {
+      throw new Error(`插件图标超过 ${MAX_PLUGIN_ICON_BYTES / 1024}KB 上限`)
     }
   }
 
