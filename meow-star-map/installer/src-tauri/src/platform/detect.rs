@@ -28,9 +28,12 @@ pub(crate) fn is_sane_install_path(path: &Path) -> bool {
     !text.trim().is_empty()
         && path.is_absolute()
         && path.file_name().is_some()
-        && !text
-            .chars()
-            .any(|ch| ch.is_control() || matches!(ch, '?' | '*' | '<' | '>' | '|' | '"'))
+        && !text.chars().any(|ch| {
+            ch.is_control()
+                || matches!(ch, '?' | '*' | '<' | '>' | '|' | '"')
+                // 编码错误产生的替换字符：宁可不识别旧目录，也不要照着坏路径安装
+                || ch == '\u{FFFD}'
+        })
 }
 
 pub(crate) fn normalized_install_path(value: String) -> Option<PathBuf> {

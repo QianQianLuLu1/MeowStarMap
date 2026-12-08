@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
 
 use crate::legacy_identity as legacy_id;
 
+use super::win::write_powershell_script;
 use super::*;
 
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
@@ -471,6 +472,37 @@ fn install_path_validation_accepts_unicode_and_rejects_windows_invalid_chars() {
     assert!(is_sane_install_path(Path::new(r"C:\用户\喵星图")));
     assert!(!is_sane_install_path(Path::new(r"C:\bad?")));
     assert!(!is_sane_install_path(Path::new("C:\\bad\npath")));
+    // 编码错误的替换字符：不能当成可安装目录
+    assert!(!is_sane_install_path(Path::new("C:\\bad\u{FFFD}path")));
+}
+
+/// 回归：reg.exe 输出按 ANSI 解码会把中文安装目录读成替换字符/问号。
+#[cfg(windows)]
+#[test]
+fn registry_reader_preserves_unicode_values() {
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+
+    let sub = format!(
+        "Software\\MeowStarMap-Installer-Test-{}",
+        std::process::id()
+    );
+    let root = RegKey::predef(HKEY_CURRENT_USER);
+    let (key, _) = root.create_subkey(&sub).unwrap();
+    key.set_value("InstallLocation", &r"D:\AAA\喵星图").unwrap();
+    drop(key);
+    let value = super::registry::query_reg_value(&format!("HKCU\\{sub}"), "InstallLocation");
+    let _ = root.delete_subkey_all(&sub);
+    assert_eq!(value.as_deref(), Some(r"D:\AAA\喵星图"));
+}
+
+#[test]
+fn powershell_scripts_are_written_with_utf8_bom() {
+    let path = write_powershell_script("Write-Output '喵星图'\n", "meow-bom").unwrap();
+    let bytes = fs::read(&path).unwrap();
+    let _ = fs::remove_file(&path);
+    assert_eq!(&bytes[..3], &[0xEF, 0xBB, 0xBF]);
+    assert!(String::from_utf8_lossy(&bytes[3..]).contains("喵星图"));
 }
 
 #[test]

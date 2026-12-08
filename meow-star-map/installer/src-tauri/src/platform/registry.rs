@@ -6,23 +6,29 @@ use crate::legacy_identity as legacy_id;
 use super::detect::{find_app_exe, is_sane_install_path};
 use super::win::hidden_command;
 
+/// 读取注册表字符串值。
+///
+/// 必须走 Unicode API：`reg.exe` 的重定向输出是系统 ANSI 代码页（中文机器为 GBK），
+/// 按 UTF-8 解码会把中文安装目录变成替换字符，随后按错误路径安装/启动。
+#[cfg(windows)]
 pub(crate) fn query_reg_value(key: &str, value: &str) -> Option<String> {
-    let output = hidden_command("reg")
-        .args(["query", key, "/v", value])
-        .output()
-        .ok()?;
-    if !output.status.success() {
-        return None;
-    }
-    let text = String::from_utf8_lossy(&output.stdout);
-    for line in text.lines() {
-        if let Some(position) = line.find("REG_SZ") {
-            let value = line[position + "REG_SZ".len()..].trim();
-            if !value.is_empty() {
-                return Some(value.to_string());
-            }
-        }
-    }
+    use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+    use winreg::RegKey;
+
+    let (root, subkey) = key.split_once('\\')?;
+    let root = match root.to_ascii_uppercase().as_str() {
+        "HKCU" | "HKEY_CURRENT_USER" => RegKey::predef(HKEY_CURRENT_USER),
+        "HKLM" | "HKEY_LOCAL_MACHINE" => RegKey::predef(HKEY_LOCAL_MACHINE),
+        _ => return None,
+    };
+    root.open_subkey(subkey)
+        .ok()?
+        .get_value::<String, _>(value)
+        .ok()
+}
+
+#[cfg(not(windows))]
+pub(crate) fn query_reg_value(_key: &str, _value: &str) -> Option<String> {
     None
 }
 
@@ -46,7 +52,9 @@ pub(crate) fn registry_install_dir(key: &str) -> Option<PathBuf> {
 
 pub(crate) fn read_install_dir() -> Option<PathBuf> {
     let value = query_reg_value(legacy_id::UNINSTALL_KEY_CURRENT, "InstallLocation")?;
-    Some(PathBuf::from(value))
+    let path = PathBuf::from(value);
+    // 旧版本写坏的值（替换字符/问号）不能拿来启动或卸载，按未安装处理
+    is_sane_install_path(&path).then_some(path)
 }
 
 pub(crate) fn verify_registry_write(succeeded: bool, name: &str) -> Result<(), String> {
