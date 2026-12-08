@@ -2,8 +2,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { isPrivateAddress } from './network'
+import type { PluginManifest } from '../../shared/plugin-kernel/manifest'
+import { PluginNetworkService, isPrivateAddress } from './network'
 import { NetworkApprovalStore } from './network-store'
+import type { PluginSecretStore } from './secrets'
 
 const tempDirs: string[] = []
 
@@ -42,6 +44,37 @@ describe('isPrivateAddress', () => {
     for (const address of ['8.8.8.8', '1.1.1.1', '2606:4700:4700::1111']) {
       expect(isPrivateAddress(address), address).toBe(false)
     }
+  })
+})
+
+describe('PluginNetworkService 核心域名状态', () => {
+  it('核心可信域名无需插件授权，状态直接显示已授权', () => {
+    const manifest = {
+      name: 'demo',
+      permissions: ['net.request'],
+      network: {
+        hosts: ['api.qianqianlulu.cn', 'api.example.com'],
+        methods: ['GET']
+      }
+    } as unknown as PluginManifest
+    const service = new PluginNetworkService({
+      approvals: new NetworkApprovalStore(tempFile()),
+      secrets: {} as PluginSecretStore,
+      source: {
+        getManifest: (name) => (name === 'demo' ? manifest : undefined),
+        isEnabled: () => true
+      },
+      log: () => {}
+    })
+
+    expect(service.state('demo').approvedHosts).toEqual(['api.qianqianlulu.cn'])
+    expect(service.pendingHosts(manifest)).toEqual(['api.example.com'])
+
+    const approved = service.approvePending('demo')
+    expect([...approved.approvedHosts].sort()).toEqual([
+      'api.example.com',
+      'api.qianqianlulu.cn'
+    ])
   })
 })
 
