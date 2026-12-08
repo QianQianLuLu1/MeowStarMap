@@ -622,7 +622,6 @@ function DoctorPage({ ctx }: { ctx: DoctorContext }) {
   useEffect(() => {
     void run()
     // 只在首次挂载自动检查一次，重新检查由按钮触发
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   async function copyReport(): Promise<void> {
