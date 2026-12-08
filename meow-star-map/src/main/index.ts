@@ -33,6 +33,7 @@ import { PluginHost } from './plugins/host'
 import { inspectPluginZip, installFromZip, readPluginEntry, uninstallPlugin } from './plugins/installer'
 import { BrowserDiscoveryServer } from './plugins/browser-discovery-server'
 import { BrowserServiceRegistry } from './plugins/browser-services'
+import { SystemDiagnosticsService } from './diagnostics/system-diagnostics'
 import { configuredMarketplaceKeys, PluginAuthorKeyStore } from './plugins/signature'
 import { PluginNetworkService } from './plugins/network'
 import { NetworkApprovalStore } from './plugins/network-store'
@@ -355,6 +356,7 @@ app.whenReady().then(async () => {
         : {})
     }
   )
+  const systemDiagnostics = new SystemDiagnosticsService()
   const browserServices = new BrowserServiceRegistry()
   const browserDiscovery = new BrowserDiscoveryServer({
     registry: browserServices,
@@ -757,6 +759,7 @@ app.whenReady().then(async () => {
       platform: process.platform,
       arch: process.arch
     },
+    appDiagnostics: () => systemDiagnostics.inspect(),
     updateSources,
     updater,
     windowControl: {
