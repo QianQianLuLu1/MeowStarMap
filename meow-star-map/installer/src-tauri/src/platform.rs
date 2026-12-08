@@ -49,7 +49,8 @@ pub(crate) use payload::{
 };
 #[cfg(test)]
 pub(crate) use process::{
-    verify_app_stopped, wait_for_child_output, wait_for_pid_exit, wait_for_successful_start,
+    parse_pids, verify_app_stopped, wait_for_child_output, wait_for_pid_exit,
+    wait_for_successful_start,
 };
 #[cfg(test)]
 pub(crate) use registry::verify_registry_write;

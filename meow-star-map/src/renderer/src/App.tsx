@@ -306,7 +306,7 @@ function TitleBar({
   onClose(): void
 }) {
   const { glassRef, glassFilter } = useLiquidGlass('msm-glass-titlebar', 14, 10)
-  const { themeId, themes, setTheme } = useTheme()
+  const { themeId, themes, followingSystem, setTheme } = useTheme()
   const currentTheme = themes.find((theme) => theme.id === themeId)
   const targetTheme = themes.find(
     (theme) => theme.id !== themeId && theme.isDark !== currentTheme?.isDark
@@ -325,7 +325,7 @@ function TitleBar({
         {targetTheme && (
           <button
             type="button"
-            title={targetTheme.isDark ? '切换到夜间外观' : '切换到日间外观'}
+            title={`${targetTheme.isDark ? '切换到夜间外观' : '切换到日间外观'}${followingSystem ? '（当前跟随系统）' : ''}`}
             onClick={() => setTheme(targetTheme.id)}
             className="flex h-full w-[46px] items-center justify-center text-ink-2 transition-colors hover:bg-hover hover:text-ink"
           >

@@ -11,6 +11,7 @@ import {
   uninstallPlugin
 } from './installer'
 import { PluginAuthorKeyStore } from './signature'
+import { MAX_PLUGIN_ICON_BYTES } from '../../shared/plugin-kernel/manifest'
 
 const NAME = 'com.example.hello'
 const RESERVED = new Set(['meow-star-map.core-ui'])
@@ -229,6 +230,57 @@ describe('installer', () => {
     expect(() => installFromZip(next, store, options())).toThrow('插件已安装')
     expect(store.get(NAME)?.version).toBe('1.0.0')
     expect(readPluginEntry(store, NAME)).toContain('MSM_PLUGIN')
+  })
+
+  it('覆盖安装只接受更高版本，相同或更低版本保留原安装', () => {
+    installFromZip(makeZip(VALID), store, options())
+    const same = makeZip(VALID)
+    expect(() => installFromZip(same, store, { ...options(), allowReplace: true })).toThrow(
+      '插件已安装'
+    )
+    const older = makeZip({ ...VALID, 'manifest.json': manifest({ version: '0.9.0' }) })
+    expect(() => installFromZip(older, store, { ...options(), allowReplace: true })).toThrow(
+      '插件已安装'
+    )
+    expect(store.get(NAME)?.version).toBe('1.0.0')
+  })
+
+  it('可选图标：声明后必须存在，并可供列表读取', () => {
+    const png = 'icon-bytes'
+    const withIcon = makeZip({
+      'manifest.json': manifest({ icon: 'assets/icon.png' }),
+      'index.js': 'var MSM_PLUGIN = {};',
+      'assets/icon.png': png
+    })
+    expect(installFromZip(withIcon, store, options()).icon).toBe('assets/icon.png')
+    expect(store.iconOf(NAME)).toBe(
+      `data:image/png;base64,${Buffer.from(png).toString('base64')}`
+    )
+
+    const missing = makeZip({
+      'manifest.json': manifest({ version: '1.1.0', icon: 'assets/icon.png' }),
+      'index.js': 'var MSM_PLUGIN = {};'
+    })
+    expect(() =>
+      installFromZip(missing, store, { ...options(), allowReplace: true })
+    ).toThrow('缺少图标文件')
+    expect(store.get(NAME)?.version).toBe('1.0.0')
+  })
+
+  it('图标仅支持图片扩展名且不超过 512KB', () => {
+    const badExt = makeZip({
+      'manifest.json': manifest({ icon: 'assets/icon.txt' }),
+      'index.js': 'var MSM_PLUGIN = {};',
+      'assets/icon.txt': 'x'
+    })
+    expect(() => installFromZip(badExt, store, options())).toThrow('manifest.json 无效')
+
+    const tooLarge = makeZip({
+      'manifest.json': manifest({ icon: 'icon.png' }),
+      'index.js': 'var MSM_PLUGIN = {};',
+      'icon.png': 'x'.repeat(MAX_PLUGIN_ICON_BYTES + 1)
+    })
+    expect(() => installFromZip(tooLarge, store, options())).toThrow('上限')
   })
 
   it('卸载删除目录并注销注册表', () => {

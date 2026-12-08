@@ -12,6 +12,9 @@ export const SLOT_IDS = [
 ] as const
 export type SlotId = (typeof SLOT_IDS)[number]
 
+/** 插件图标文件大小上限（图标随 plugins:list 以 data URL 返回） */
+export const MAX_PLUGIN_ICON_BYTES = 512 * 1024
+
 export const PLUGIN_KINDS = ['core-ui', 'extension'] as const
 export type PluginKind = (typeof PLUGIN_KINDS)[number]
 
@@ -193,6 +196,16 @@ export const pluginManifestSchema = z
       .max(200)
       .refine(isSafeRelativePath, '入口必须是包内相对路径')
       .default('index.js'),
+    /** 插件图标（相对包根路径，可选）；未声明时界面显示默认图标 */
+    icon: z
+      .string()
+      .max(200)
+      .refine(isSafeRelativePath, '图标必须是包内相对路径')
+      .refine(
+        (value) => /\.(png|jpe?g|webp|gif|svg)$/i.test(value),
+        '图标仅支持 png/jpg/webp/gif/svg'
+      )
+      .optional(),
     slots: z.array(z.enum(SLOT_IDS)).default([]),
     permissions: z.array(z.string()).default([]),
     /** 网络能力声明；实际请求由宿主经 permissions: ["net.request"] 校验 */

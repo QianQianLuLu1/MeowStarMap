@@ -10,6 +10,61 @@ import { Button, TextInput } from './components/ui'
 
 const INSTALL_BUSY = '__install__'
 
+function PluginIcon({ icon }: { icon?: string }) {
+  if (icon) {
+    return (
+      <img
+        src={icon}
+        alt=""
+        className="h-11 w-11 shrink-0 rounded-xl object-cover"
+      />
+    )
+  }
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-hover-strong text-ink-3"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        className="h-5 w-5"
+      >
+        <rect
+          x="4"
+          y="4"
+          width="6.5"
+          height="6.5"
+          rx="1.5"
+        />
+        <rect
+          x="13.5"
+          y="4"
+          width="6.5"
+          height="6.5"
+          rx="1.5"
+        />
+        <rect
+          x="4"
+          y="13.5"
+          width="6.5"
+          height="6.5"
+          rx="1.5"
+        />
+        <rect
+          x="13.5"
+          y="13.5"
+          width="6.5"
+          height="6.5"
+          rx="1.5"
+        />
+      </svg>
+    </span>
+  )
+}
+
 export function PluginsPage() {
   const { pageWidgets } = useShellChrome()
   const widgets = pageWidgets.filter((widget) => widget.pageId === 'core:settings.plugins')
@@ -175,9 +230,10 @@ export function PluginsPage() {
           {plugins.map((info) => (
             <li
               key={info.name}
-              className="flex items-center justify-between msm-panel p-4"
+              className="flex items-center justify-between gap-3 msm-panel p-4"
             >
-              <div>
+              <PluginIcon icon={info.icon} />
+              <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 text-sm font-medium">
                   {info.name}
                   <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">

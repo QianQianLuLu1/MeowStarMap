@@ -41,6 +41,18 @@ const STYLES = `
 .hd-item-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .hd-item-title{font-size:12px;font-weight:600;color:var(--text-primary)}
 .hd-item-detail{margin-top:4px;font-size:11px;line-height:1.6;color:var(--text-secondary);white-space:pre-wrap;word-break:break-word}
+.hd-item-solution{margin:6px 0 0;padding:8px 10px;border-left:2px solid var(--accent);border-radius:0 var(--radius-sm) var(--radius-sm) 0;background:var(--hover-bg);font-size:11px;line-height:1.6;color:var(--text-secondary);white-space:pre-wrap;word-break:break-word}
+.hd-item-solution b{color:var(--text-primary)}
+.hd-plan-open{margin-left:auto}
+.hd-modal-backdrop{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(10,8,16,.52)}
+.hd-modal{display:flex;flex-direction:column;width:min(680px,100%);max-height:min(80vh,640px);overflow:hidden;border:1px solid var(--divider);border-radius:var(--radius-lg);background:var(--bg-secondary);color:var(--text-primary);box-shadow:var(--shadow-lg)}
+.hd-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--divider)}
+.hd-modal-title{margin:0;font-size:16px;font-weight:600}
+.hd-modal-sub{margin:4px 0 0;font-size:11px;line-height:1.6;color:var(--text-secondary)}
+.hd-modal-body{display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding:16px 20px}
+.hd-plan-item{padding:12px 14px;border:1px solid var(--divider);border-radius:var(--radius-md);background:var(--bg-primary)}
+.hd-plan-item-head{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:13px}
+@media (max-width:720px){.hd-plan-open{margin-left:0}}
 .hd-badge{padding:1px 7px;border:1px solid var(--divider);border-radius:var(--radius-pill);font-size:10px;color:var(--text-tertiary);white-space:nowrap}
 .hd-badge-pass{border-color:color-mix(in srgb,var(--success) 45%,transparent);color:var(--success)}
 .hd-badge-warn{border-color:color-mix(in srgb,var(--warning) 45%,transparent);color:var(--warning-text)}
@@ -63,6 +75,8 @@ interface CheckResult {
   status: CheckStatus
   detail: string
   meta?: string
+  /** 针对该问题的最终处理方案；pass 项不填 */
+  solution?: string
 }
 
 interface AppInfo {
@@ -167,7 +181,8 @@ function checkRoot(): CheckResult {
       id: 'root',
       title: '渲染根节点',
       status: 'fail',
-      detail: '未找到 #root/#app，React 可能没有挂载。'
+      detail: '未找到 #root/#app，React 可能没有挂载。',
+      solution: '关闭并重启喵星图；仍出现请用官方安装包覆盖安装，并附带本报告反馈。'
     }
   }
   return {
@@ -187,7 +202,8 @@ function checkTokens(): CheckResult {
       id: 'tokens',
       title: '语义令牌',
       status: 'fail',
-      detail: `缺少 CSS 变量：${missing.join('、')}。主题样式可能没有加载。`
+      detail: `缺少 CSS 变量：${missing.join('、')}。主题样式可能没有加载。`,
+      solution: '确认使用的是官方完整安装包；重启应用后重新检查，仍缺令牌请覆盖安装并附带本报告反馈。'
     }
   }
   return {
@@ -206,7 +222,8 @@ function checkViewport(): CheckResult {
       id: 'viewport',
       title: '视口尺寸',
       status: 'fail',
-      detail: `视口异常：${width} × ${height}。`
+      detail: `视口异常：${width} × ${height}。`,
+      solution: '恢复默认窗口大小后重新检查；窗口无法显示时重启应用。'
     }
   }
   const small = width < 1000 || height < 700
@@ -214,7 +231,10 @@ function checkViewport(): CheckResult {
     id: 'viewport',
     title: '视口尺寸',
     status: small ? 'warn' : 'pass',
-    detail: `${width} × ${height}，devicePixelRatio ${window.devicePixelRatio}。${small ? '窗口偏小，部分布局可能折叠。' : ''}`
+    detail: `${width} × ${height}，devicePixelRatio ${window.devicePixelRatio}。${small ? '窗口偏小，部分布局可能折叠。' : ''}`,
+    solution: small
+      ? '把窗口拉大到至少 1000×700 后重新检查；窗口过小时部分布局会折叠，不一定是故障。'
+      : undefined
   }
 }
 
@@ -226,13 +246,22 @@ function checkGlass(): CheckResult {
       : glass === 'blur'
         ? 'GPU/SVG 折射不可用，已降级为普通模糊。'
         : glass === 'opaque'
-          ? '透明效果不可用，已降级为实底模式。这种模式最容易暴露对比度问题。'
+          ? '透明效果不可用，已降级为实底模式。'
           : '未检测到玻璃模式。'
+  const solution =
+    glass === 'opaque'
+      ? '打开 Windows 设置 → 辅助功能 → 视觉效果 → 透明效果（Win10：个性化 → 颜色），然后重新检查；硬件不支持时实底模式属于预期降级。'
+      : glass === 'blur'
+        ? '更新显卡驱动，并在 Windows 设置 → 系统 → 显示 → 图形中为喵星图选择“高性能”；仍无法启用折射时普通模糊属于预期降级。'
+        : glass === 'unknown'
+          ? '重启应用后重新检查；持续无法识别请覆盖安装官方包并反馈。'
+          : undefined
   return {
     id: 'glass',
     title: '玻璃/透明效果',
     status: glass === 'opaque' ? 'warn' : glass === 'unknown' ? 'warn' : 'pass',
-    detail: `${detail}（data-glass=${glass}）`
+    detail: `${detail}（data-glass=${glass}）`,
+    solution
   }
 }
 
@@ -243,7 +272,8 @@ function checkSidebar(): CheckResult {
       id: 'sidebar',
       title: '侧栏/菜单',
       status: 'info',
-      detail: '当前没有 .msm-sidebar 节点；可能是首页沉浸态、菜单未展开，或本次构建的菜单实现不同。'
+      detail: '当前没有 .msm-sidebar 节点；可能是首页沉浸态、菜单未展开，或本次构建的菜单实现不同。',
+      solution: '展开左侧菜单后重新检查；首页沉浸态下没有侧栏节点属于正常。'
     }
   }
   const buttons = sidebar.querySelectorAll('button').length
@@ -252,7 +282,8 @@ function checkSidebar(): CheckResult {
       id: 'sidebar',
       title: '侧栏/菜单',
       status: 'warn',
-      detail: '侧栏节点存在，但内部没有按钮；可能是菜单尚未注册或渲染失败。'
+      detail: '侧栏节点存在，但内部没有按钮；可能是菜单尚未注册或渲染失败。',
+      solution: '在插件管理中确认 core-ui 已启用，重启应用后重新检查；按钮仍为 0 请附带本报告反馈。'
     }
   }
   const computed = getComputedStyle(sidebar)
@@ -261,7 +292,8 @@ function checkSidebar(): CheckResult {
       id: 'sidebar',
       title: '侧栏/菜单',
       status: 'fail',
-      detail: `侧栏疑似白底白字：background=${computed.backgroundColor}，color=${computed.color}；图标可能不可见。`
+      detail: `侧栏疑似白底白字：background=${computed.backgroundColor}，color=${computed.color}；图标可能不可见。`,
+      solution: '升级到包含 opaque 颜色修复的最新版本；若已是最新仍出现，请附带截图和本报告反馈。'
     }
   }
   return {
@@ -294,7 +326,8 @@ function checkBlankOverlays(): CheckResult {
       id: 'blank-overlays',
       title: '空白浮层',
       status: 'warn',
-      detail: `发现 ${suspicious.length} 个可疑的白色空白层，请结合元素选择器确认：\n${suspicious.join('\n')}`
+      detail: `发现 ${suspicious.length} 个可疑的白色空白层，请结合元素选择器确认：\n${suspicious.join('\n')}`,
+      solution: '用 DevTools（Ctrl+Shift+I）元素选择器确认白色层的来源；若来自某个插件浮层，先在插件管理中禁用该插件再复查。'
     }
   }
   return {
@@ -319,7 +352,8 @@ function checkBrokenImages(): CheckResult {
       detail: `可见区域有 ${broken.length} 张图片加载/解码失败：\n${broken
         .slice(0, 5)
         .map((image) => image.currentSrc || image.src)
-        .join('\n')}`
+        .join('\n')}`,
+      solution: '确认原图仍在原目录、未被移动或删除，然后在图库中刷新或重新扫描；文件正常仍失败请附带图片格式与本报告反馈。'
     }
   }
   return {
@@ -338,7 +372,8 @@ function checkOverflow(): CheckResult {
       id: 'overflow',
       title: '页面横向溢出',
       status: 'warn',
-      detail: `documentElement 横向溢出 ${overflow}px，可能存在过宽控件或负边距。`
+      detail: `documentElement 横向溢出 ${overflow}px，可能存在过宽控件或负边距。`,
+      solution: '记录出现溢出的页面和窗口宽度；缩小窗口复现后附带本报告反馈，便于定位过宽控件。'
     }
   }
   return {
@@ -355,7 +390,8 @@ function checkOs(diagnostics: AppDiagnostics | null): CheckResult {
       id: 'os',
       title: '系统版本',
       status: 'fail',
-      detail: '未能读取宿主系统诊断信息。'
+      detail: '未能读取宿主系统诊断信息。',
+      solution: '重启应用后重新检查；仍无法读取系统信息请附带本报告反馈。'
     }
   }
   const osInfo = diagnostics.os
@@ -387,7 +423,13 @@ function checkActivation(diagnostics: AppDiagnostics | null): CheckResult {
         : activation.status === 'not-activated'
           ? 'fail'
           : 'warn',
-    detail: activation.detail
+    detail: activation.detail,
+    solution:
+      activation.status === 'activated'
+        ? undefined
+        : activation.status === 'not-activated'
+          ? '打开 Windows 设置 → 系统 → 激活，完成激活后重启应用并重新检查。'
+          : '确认 Windows 激活服务正常后，重启应用重新检查。'
   }
 }
 
@@ -416,7 +458,17 @@ function checkIntegrity(diagnostics: AppDiagnostics | null): CheckResult {
       `签名状态：${integrity.signatureStatus ?? '未知'}`,
       `签名者：${integrity.signer ?? '无'}`,
       `app.asar SHA-256：${integrity.asarSha256 ?? '未读取'}`
-    ].join('\n')
+    ].join('\n'),
+    solution:
+      integrity.status === 'official'
+        ? undefined
+        : integrity.status === 'untrusted'
+          ? '立即停止使用当前安装包；从官方渠道重新下载并覆盖安装，然后重新检查。'
+          : integrity.status === 'dev'
+            ? '开发构建没有正式签名属于正常；日常使用请安装官方签名包。'
+            : integrity.status === 'unsigned'
+              ? '当前宿主未签名（可能是自编译版本）；请改用官方签名安装包。'
+              : '重新检查；仍无法读取签名信息请覆盖安装官方包并反馈。'
   }
 }
 
@@ -440,7 +492,8 @@ async function checkPlugins(ctx: DoctorContext): Promise<CheckResult> {
           : 'warn',
         detail: `已装配 ${plugins.length} 个插件；以下插件带禁用原因：\n${abnormal
           .map((plugin) => `${plugin.name} v${plugin.version}：${plugin.disabledReason}`)
-          .join('\n')}`
+          .join('\n')}`,
+        solution: '在插件管理中禁用或卸载最近新增/更新的插件，重启应用后重新检查；仍异常请附带插件列表和本报告反馈。'
       }
     }
     return {
@@ -456,14 +509,19 @@ async function checkPlugins(ctx: DoctorContext): Promise<CheckResult> {
           : ''
       ]
         .filter(Boolean)
-        .join('\n')
+        .join('\n'),
+      solution:
+        unsigned.length > 0
+          ? '仅保留可信来源的插件；在插件管理里卸载无签名的第三方插件，或联系作者提供带签名的版本。'
+          : undefined
     }
   } catch (error) {
     return {
       id: 'plugins',
       title: '插件状态',
       status: 'fail',
-      detail: `读取插件列表失败：${error instanceof Error ? error.message : String(error)}`
+      detail: `读取插件列表失败：${error instanceof Error ? error.message : String(error)}`,
+      solution: '重启应用后重新检查；持续失败请附带本报告反馈。'
     }
   }
 }
@@ -483,7 +541,8 @@ async function checkNetwork(ctx: DoctorContext): Promise<CheckResult> {
         id: 'network',
         title: '官方网络',
         status: 'fail',
-        detail: `请求 ${NETWORK_URL} 返回 HTTP ${response.status}，耗时 ${elapsed}ms。`
+        detail: `请求 ${NETWORK_URL} 返回 HTTP ${response.status}，耗时 ${elapsed}ms。`,
+        solution: '稍后重试；持续失败请检查代理/VPN，或等待官方服务恢复。'
       }
     }
     try {
@@ -493,21 +552,24 @@ async function checkNetwork(ctx: DoctorContext): Promise<CheckResult> {
         id: 'network',
         title: '官方网络',
         status: 'warn',
-        detail: `HTTP 200，但响应不是合法 JSON，耗时 ${elapsed}ms。`
+        detail: `HTTP 200，但响应不是合法 JSON，耗时 ${elapsed}ms。`,
+        solution: '检查代理或公司网络是否改写了响应；关闭代理后重新检查。'
       }
     }
     return {
       id: 'network',
       title: '官方网络',
       status: elapsed > 4000 ? 'warn' : 'pass',
-      detail: `官方 API 可达，HTTP 200，耗时 ${elapsed}ms。${elapsed > 4000 ? '响应偏慢。' : ''}`
+      detail: `官方 API 可达，HTTP 200，耗时 ${elapsed}ms。${elapsed > 4000 ? '响应偏慢。' : ''}`,
+      solution: elapsed > 4000 ? '检查网络或代理延迟；官方服务较慢不影响本地图库功能，可稍后重试。' : undefined
     }
   } catch (error) {
     return {
       id: 'network',
       title: '官方网络',
       status: 'fail',
-      detail: `请求失败：${error instanceof Error ? error.message : String(error)}。若刚安装本插件，请先在插件管理中授权 api.qianqianlulu.cn。`
+      detail: `请求失败：${error instanceof Error ? error.message : String(error)}。若刚安装本插件，请先在插件管理中授权 api.qianqianlulu.cn。`,
+      solution: '在插件管理中给“宿主检查”授权 api.qianqianlulu.cn 后重新检查；已授权仍失败请关闭代理/VPN 或检查 DNS 后重试。'
     }
   }
 }
@@ -540,6 +602,7 @@ function buildReport(ctx: DoctorContext, appInfo: AppInfo | null, results: Check
     lines.push(`[${statusText(result.status)}] ${result.title}`)
     lines.push(result.detail)
     if (result.meta) lines.push(result.meta)
+    if (result.solution) lines.push(`解决方案：${result.solution}`)
     lines.push('')
   }
   return lines.join('\n')
@@ -552,6 +615,7 @@ function DoctorPage({ ctx }: { ctx: DoctorContext }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null)
+  const [planOpen, setPlanOpen] = useState(false)
 
   const summaryStatus = useMemo(() => finalStatus(results), [results])
   const counts = useMemo(
@@ -562,6 +626,19 @@ function DoctorPage({ ctx }: { ctx: DoctorContext }) {
     }),
     [results]
   )
+  const actionable = useMemo(
+    () => results.filter((result) => result.status === 'fail' || result.status === 'warn'),
+    [results]
+  )
+
+  useEffect(() => {
+    if (!planOpen) return
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setPlanOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [planOpen])
 
   const run = useCallback(async () => {
     if (running) return
@@ -606,7 +683,8 @@ function DoctorPage({ ctx }: { ctx: DoctorContext }) {
               id: `check-${index}`,
               title: check.title,
               status: 'fail',
-              detail: `检查执行失败：${checkError instanceof Error ? checkError.message : String(checkError)}`
+              detail: `检查执行失败：${checkError instanceof Error ? checkError.message : String(checkError)}`,
+              solution: '重启应用后重新检查；若同一项持续失败，请附带本报告反馈。'
             }
           ])
         }
@@ -622,7 +700,6 @@ function DoctorPage({ ctx }: { ctx: DoctorContext }) {
   useEffect(() => {
     void run()
     // 只在首次挂载自动检查一次，重新检查由按钮触发
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   async function copyReport(): Promise<void> {
@@ -694,6 +771,15 @@ function DoctorPage({ ctx }: { ctx: DoctorContext }) {
             <span>应用 {appInfo ? `v${appInfo.version} · ${appInfo.platform} ${appInfo.arch}` : '读取中…'}</span>
             <span>插件 v{ctx.manifest.version}</span>
           </div>
+          {actionable.length > 0 && (
+            <button
+              type="button"
+              className="hd-btn hd-btn-primary hd-plan-open"
+              onClick={() => setPlanOpen(true)}
+            >
+              前往解决
+            </button>
+          )}
         </div>
 
         {results.length === 0 && !running && !error && <p className="hd-empty">尚未执行检查</p>}
@@ -711,6 +797,12 @@ function DoctorPage({ ctx }: { ctx: DoctorContext }) {
                 </div>
                 <p className="hd-item-detail">{result.detail}</p>
                 {result.meta && <p className="hd-item-detail">{result.meta}</p>}
+                {result.solution && (
+                  <p className="hd-item-solution">
+                    <b>解决方案：</b>
+                    {result.solution}
+                  </p>
+                )}
               </div>
             </article>
           ))}
@@ -720,6 +812,51 @@ function DoctorPage({ ctx }: { ctx: DoctorContext }) {
           检查结果只代表当前窗口状态。若怀疑是旧版本或环境问题，请同时附上应用版本、构建时间和报告文本。
         </p>
       </div>
+
+      {planOpen && (
+        <div
+          className="hd-modal-backdrop"
+          role="presentation"
+          onClick={() => setPlanOpen(false)}
+        >
+          <div
+            className="hd-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hd-plan-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="hd-modal-head">
+              <div>
+                <h2 id="hd-plan-title" className="hd-modal-title">解决方案</h2>
+                <p className="hd-modal-sub">
+                  共 {actionable.length} 项待处理，处理完成后可重新检查确认。
+                </p>
+              </div>
+              <button type="button" className="hd-btn" onClick={() => setPlanOpen(false)}>
+                关闭
+              </button>
+            </div>
+            <div className="hd-modal-body">
+              {actionable.map((result) => (
+                <section key={result.id} className="hd-plan-item">
+                  <div className="hd-plan-item-head">
+                    <span className={`hd-badge hd-badge-${result.status}`}>
+                      {statusText(result.status)}
+                    </span>
+                    <strong>{result.title}</strong>
+                  </div>
+                  <p className="hd-item-detail">{result.detail}</p>
+                  <p className="hd-item-solution">
+                    <b>解决方案：</b>
+                    {result.solution ?? '请根据上方详情排查，处理后重新检查。'}
+                  </p>
+                </section>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   )
 }

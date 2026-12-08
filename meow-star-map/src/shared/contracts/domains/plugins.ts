@@ -28,6 +28,8 @@ export const pluginInfoSchema = z.object({
   slots: z.array(z.string()),
   description: z.string().optional(),
   author: z.string().optional(),
+  /** 插件图标 data URL；未携带图标时界面显示默认图标 */
+  icon: z.string().optional(),
   disabledReason: z.string().optional(),
   /** 安装时的签名校验结果（内置插件无此项） */
   signature: pluginSignatureInfoSchema.optional()

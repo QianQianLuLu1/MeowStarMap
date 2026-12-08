@@ -435,3 +435,42 @@ button:disabled {
   flex-direction: column;
   gap: 10px;
 }
+
+/* 安装失败页：操作按钮固定在可视区底部，日志区自行滚动 */
+.failure-page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 100%;
+}
+
+.failure-error {
+  margin-top: 6px;
+  padding: 12px 14px;
+  border: 1px solid rgba(179, 38, 30, 0.25);
+  border-radius: 12px;
+  background: rgba(179, 38, 30, 0.07);
+  color: #b3261e;
+  font-size: 13px;
+  line-height: 1.6;
+  word-break: break-all;
+}
+
+.failure-log {
+  flex: 1 1 auto;
+  min-height: 100px;
+  max-height: 240px;
+  margin: 14px 0;
+}
+
+.failure-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-top: auto;
+  padding: 16px 0 2px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  display: flex;
+  gap: 10px;
+}

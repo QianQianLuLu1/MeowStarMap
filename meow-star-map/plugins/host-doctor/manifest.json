@@ -1,16 +1,26 @@
 {
   "name": "meow-star-map.host-doctor",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "kind": "extension",
   "type": "renderer",
   "description": "宿主故障诊断：检查 UI 渲染、布局、插件状态与官方网络连通性",
   "author": "喵星图",
-  "engines": { "meowStarMap": "^3.0.0" },
+  "engines": {
+    "meowStarMap": "^3.0.0"
+  },
   "entry": "dist/index.js",
-  "slots": ["page"],
-  "permissions": ["net.request"],
+  "slots": [
+    "page"
+  ],
+  "permissions": [
+    "net.request"
+  ],
   "network": {
-    "hosts": ["api.qianqianlulu.cn"],
-    "methods": ["GET"]
+    "hosts": [
+      "api.qianqianlulu.cn"
+    ],
+    "methods": [
+      "GET"
+    ]
   }
 }
