@@ -44,6 +44,20 @@ pub(crate) fn reset_cancel() {
     COMMIT_POINT.store(false, Ordering::SeqCst);
 }
 
+/// 一次安装结束后清掉取消标记；否则用户取消过一次，下一次点安装会被当成
+/// “安装前已取消”直接失败。
+pub(crate) struct CancelResetGuard;
+
+impl Drop for CancelResetGuard {
+    fn drop(&mut self) {
+        CANCEL_REQUESTED.store(false, Ordering::SeqCst);
+    }
+}
+
+pub(crate) fn reset_cancel_on_drop() -> CancelResetGuard {
+    CancelResetGuard
+}
+
 pub(crate) fn begin_install() -> Result<(), String> {
     COMMIT_POINT.store(false, Ordering::SeqCst);
     // 重试安装时清掉上一轮的进度，否则首屏会先显示上轮残留的 92%/100%

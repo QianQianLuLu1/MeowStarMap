@@ -4,6 +4,7 @@ import type { InstallOptions, InstallSummary, InstallerState } from './types'
 import WelcomeStep from './steps/WelcomeStep'
 import OptionsStep, { isUsablePath } from './steps/OptionsStep'
 import ProgressStep from './steps/ProgressStep'
+import FailureStep from './steps/FailureStep'
 import FinishStep from './steps/FinishStep'
 
 export const STEP_TITLES = ['欢迎', '安装选项', '正在安装', '完成'] as const
@@ -97,23 +98,15 @@ const App = (): React.JSX.Element => {
             onInstall={(opts) => void runInstall(opts)}
           />
         )}
-        {step === 2 && <ProgressStep />}
+        {step === 2 && error === null && <ProgressStep />}
         {step === 2 && error !== null && (
-          <>
-            <div className="error">安装失败：{error}</div>
-            <div className="actions">
-              <button
-                type="button"
-                className="ghost"
-                onClick={() => {
-                  setError(null)
-                  setStep(1)
-                }}
-              >
-                返回安装选项
-              </button>
-            </div>
-          </>
+          <FailureStep
+            error={error}
+            onBack={() => {
+              setError(null)
+              setStep(1)
+            }}
+          />
         )}
         {step === 3 && summary !== null && (
           <FinishStep

@@ -6,6 +6,7 @@ import App from './App'
 const mocks = vi.hoisted(() => ({
   closeInstaller: vi.fn(),
   detectState: vi.fn(),
+  getInstallLog: vi.fn(),
   startInstall: vi.fn()
 }))
 
@@ -14,6 +15,7 @@ vi.mock('./steps/ProgressStep', () => ({ default: () => null }))
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.getInstallLog.mockResolvedValue([])
   mocks.detectState.mockResolvedValue({
     installed: false,
     version: null,
@@ -55,5 +57,20 @@ describe('App', () => {
 
     await screen.findByText(/写入注册表失败/)
     expect(screen.queryByText(/已回滚到安装前状态/)).not.toBeInTheDocument()
+  })
+
+  it('安装失败后直接进入失败页，返回按钮可见且不再残留取消按钮', async () => {
+    mocks.startInstall.mockRejectedValue(new Error('备份旧版本失败'))
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: '开始安装' }))
+    await screen.findByDisplayValue('C:\\Apps\\MeowStarMap')
+    fireEvent.click(screen.getByRole('button', { name: '开始安装' }))
+
+    expect(await screen.findByRole('button', { name: '返回安装选项' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '取消安装' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '返回安装选项' }))
+    expect(await screen.findByDisplayValue('C:\\Apps\\MeowStarMap')).toBeInTheDocument()
   })
 })

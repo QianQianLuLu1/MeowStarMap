@@ -326,6 +326,12 @@ fn cancellation_is_ignored_after_the_commit_point() {
 }
 
 #[test]
+fn powershell_pid_output_parses_without_locale_text() {
+    assert_eq!(parse_pids("1234\r\n5678\r\n"), vec![1234, 5678]);
+    assert_eq!(parse_pids("警告: 某些进程无法访问\n"), Vec::<u32>::new());
+}
+
+#[test]
 fn stop_result_rejects_failed_or_still_running_processes() {
     let mut steps = Vec::new();
     assert!(verify_app_stopped(false, false, &mut steps).is_err());
