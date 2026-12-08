@@ -49,27 +49,37 @@ where
     }
 }
 
-/// 正在运行的本应用进程名（覆盖 A/B/C 三代 exe 名）。
-fn running_app_images() -> Result<Vec<&'static str>, String> {
-    let mut running: Vec<&'static str> = Vec::new();
-    for name in legacy_id::EXE_NAMES {
-        let output = hidden_command("tasklist")
-            .args(["/FI", &format!("IMAGENAME eq {name}"), "/NH"])
-            .output()
-            .map_err(|err| format!("查询喵星图进程失败: {err}"))?;
-        if !output.status.success() {
-            return Err("查询喵星图进程失败".to_string());
-        }
-        let text = String::from_utf8_lossy(&output.stdout);
-        if text.to_lowercase().contains(&name.to_lowercase()) {
-            running.push(name);
-        }
+pub(crate) fn parse_pids(output: &str) -> Vec<u32> {
+    output
+        .lines()
+        .filter_map(|line| line.trim().parse::<u32>().ok())
+        .collect()
+}
+
+/// 取本应用各代 exe 的进程 PID。
+/// 不用 tasklist 文本匹配：中文 Windows 的 tasklist 输出是 GBK，
+/// 按 UTF-8 解析后 `喵星图.exe` 永远匹配不上，导致旧进程检测失效。
+fn running_app_pids() -> Result<Vec<u32>, String> {
+    let names = legacy_id::EXE_NAMES
+        .iter()
+        .map(|name| format!("'{name}'"))
+        .collect::<Vec<_>>()
+        .join(",");
+    let script = format!(
+        "$names=@({names}); Get-Process -ErrorAction SilentlyContinue | Where-Object {{ $names -contains ($_.Name + '.exe') }} | ForEach-Object {{ $_.Id }}"
+    );
+    let output = hidden_command("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .output()
+        .map_err(|err| format!("查询喵星图进程失败: {err}"))?;
+    if !output.status.success() {
+        return Err("查询喵星图进程失败".to_string());
     }
-    Ok(running)
+    Ok(parse_pids(&String::from_utf8_lossy(&output.stdout)))
 }
 
 pub(crate) fn is_app_running() -> Result<bool, String> {
-    Ok(!running_app_images()?.is_empty())
+    Ok(!running_app_pids()?.is_empty())
 }
 
 pub(crate) fn verify_app_stopped(
@@ -88,18 +98,22 @@ pub(crate) fn verify_app_stopped(
 }
 
 pub(crate) fn stop_running_app(steps: &mut Vec<String>) -> Result<(), String> {
-    let running = running_app_images()?;
-    if running.is_empty() {
+    let pids = running_app_pids()?;
+    if pids.is_empty() {
         return Ok(());
     }
     let mut succeeded = true;
-    for name in running {
+    for pid in &pids {
         let status = hidden_command("taskkill")
-            .args(["/IM", name, "/F"])
+            .args(["/PID", &pid.to_string(), "/T", "/F"])
             .status()
             .map_err(|err| format!("结束喵星图进程失败: {err}"))?;
-        succeeded = succeeded && status.success();
+        // taskkill 与进程自然退出可能竞争，只要进程确实消失就算成功
+        let exited = wait_for_pid_exit(*pid, Duration::from_secs(5), process_exists);
+        succeeded = succeeded && (status.success() || exited);
     }
+    // 给系统一点时间释放 exe/dll 句柄，避免紧接着的目录改名仍报 os error 32
+    thread::sleep(Duration::from_millis(300));
     verify_app_stopped(succeeded, is_app_running()?, steps)
 }
 

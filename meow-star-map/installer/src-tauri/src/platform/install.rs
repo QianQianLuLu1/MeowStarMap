@@ -3,6 +3,7 @@ use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::time::Duration;
 
 use tauri::AppHandle;
 
@@ -13,7 +14,7 @@ use crate::legacy_identity as legacy_id;
 use super::detect::{
     classify_install_target, detect_state, detected_legacy_install_dirs, InstallTargetState,
 };
-use super::fsutil::{copy_dir_all, dir_size, unique_path};
+use super::fsutil::{copy_dir_all, dir_size, retry_io, unique_path};
 use super::lock::InstallLock;
 use super::manifest::{payload_manifest_version, read_manifest_version};
 use super::payload::{extract_archive_script, payload_offset, payload_path, verify_payload};
@@ -22,7 +23,7 @@ use super::registry::{query_reg_value, read_install_dir, write_uninstall_registr
 use super::shortcuts::{cleanup_legacy_installs, create_shortcuts};
 use super::state::{
     begin_install, check_cancel, clear_commit_point, clear_log, emit_progress, is_cancel_requested,
-    log_line, mark_commit_point,
+    log_line, mark_commit_point, reset_cancel_on_drop,
 };
 use super::win::{hidden_command, write_powershell_script};
 
@@ -42,6 +43,7 @@ pub fn install(options: InstallOptions, app: &AppHandle) -> Result<InstallSummar
     let mut steps: Vec<String> = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
     begin_install()?;
+    let _cancel_reset = reset_cancel_on_drop();
     clear_log();
     log_line(format!("安装目录: {}", install_dir.display()));
     check_cancel()?;
@@ -236,7 +238,11 @@ pub(crate) fn swap_in(
     let backup = unique_path(parent, &format!(".{name}.backup"));
     let had_existing = install_dir.exists();
     if had_existing {
-        fs::rename(install_dir, &backup).map_err(|err| format!("备份旧版本失败: {err}"))?;
+        // 杀进程后句柄释放、杀软扫描都可能短暂占用目录，重试几秒再判定失败
+        retry_io(10, Duration::from_millis(200), || {
+            fs::rename(install_dir, &backup)
+        })
+        .map_err(|err| format!("备份旧版本失败: {err}"))?;
         mark_commit_point();
         steps.push("已备份旧版本".to_string());
     }
