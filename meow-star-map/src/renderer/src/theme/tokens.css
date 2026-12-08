@@ -228,9 +228,10 @@ html[data-glass='opaque'] .msm-surface-glass {
 }
 
 /* 背景偏暗 → 只翻墨色（文字/控件转浅），玻璃材质保持亮色：
-   深色玻璃是「夜间」主题的身份，日间主题不能借用，避免两套视觉混淆 */
-html[data-hero-tone-bar='dark'] .msm-titlebar,
-html[data-hero-tone-side='dark'] .msm-sidebar {
+   深色玻璃是「夜间」主题的身份，日间主题不能借用，避免两套视觉混淆。
+   opaque 模式是实底背景，翻白字会变成白底白图标，必须保留主题默认墨色。 */
+html[data-hero-tone-bar='dark']:not([data-glass='opaque']) .msm-titlebar,
+html[data-hero-tone-side='dark']:not([data-glass='opaque']) .msm-sidebar {
   --text-primary: #ffffff;
   --text-secondary: rgba(255, 255, 255, 0.88);
   --text-tertiary: rgba(255, 255, 255, 0.66);
@@ -305,7 +306,7 @@ html[data-hero-tone-dots='dark'] .msm-hero-dot[data-on='true'] {
   filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.85));
 }
 
-html[data-hero-tone-top='dark'] .msm-immersive-close {
+html[data-hero-tone-top='dark']:not([data-glass='opaque']) .msm-immersive-close {
   color: #ffffff;
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
 }
@@ -315,7 +316,7 @@ html[data-hero-tone-top='dark'] .msm-immersive-close {
   color: var(--text-primary);
 }
 
-html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
+html[data-hero-tone-top='dark']:not([data-glass='opaque']) .msm-immersive-close:hover {
   background: rgba(255, 255, 255, 0.18);
   color: #ffffff;
 }
@@ -441,6 +442,17 @@ html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
 /* 沉浸光感玻璃面：深色透明底 + 独立法线折射 + 内沿杯沿。
    模糊/折射/饱和度/亮度由 ImmersiveGlass 通过 CSS 变量注入 */
 .msm-immersive-glass {
+  background: rgba(10, 8, 16, 0.08);
+  border-color: transparent;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.45),
+    inset 0 -14px 24px rgba(0, 0, 0, 0.26),
+    0 16px 36px rgba(0, 0, 0, 0.38);
+}
+/* 只有透光模式才用深色玻璃上的白字；opaque 回退到实底，文字必须跟随主题墨色，
+   否则底部筛选栏/详情浮层会出现白底白字 */
+html:not([data-glass='opaque']) .msm-immersive-glass {
   --text-primary: #ffffff;
   --text-secondary: rgba(255, 255, 255, 0.9);
   --text-tertiary: rgba(255, 255, 255, 0.64);
@@ -452,13 +464,6 @@ html[data-hero-tone-top='dark'] .msm-immersive-close:hover {
   --nav-active-bg: rgba(255, 255, 255, 0.18);
   --accent-soft: rgba(255, 255, 255, 0.2);
   --accent-deep: #ffffff;
-  background: rgba(10, 8, 16, 0.08);
-  border-color: transparent;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.45),
-    inset 0 -14px 24px rgba(0, 0, 0, 0.26),
-    0 16px 36px rgba(0, 0, 0, 0.38);
 }
 html[data-glass='full'] .msm-immersive-glass {
   backdrop-filter: blur(var(--msm-glass-blur, 6px)) var(--msm-glass-filter)
@@ -475,8 +480,9 @@ html[data-glass='blur'] .msm-immersive-glass {
 html[data-glass='opaque'] .msm-immersive-glass {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  background: #171320;
+  background: var(--bg-opaque);
   border-color: var(--border-subtle);
+  box-shadow: var(--shadow-lg);
 }
 
 /* HarmonyOS 风格下拉菜单：大圆角、玻璃面、轻缩放淡入、选中态用强调色 */

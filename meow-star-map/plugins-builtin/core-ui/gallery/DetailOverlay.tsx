@@ -443,7 +443,7 @@ export function DetailOverlay({
             event.stopPropagation()
             onPrev()
           }}
-          className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-white/90 disabled:opacity-30"
+          className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-ink disabled:opacity-30"
         >
           <IconChevronLeft size={20} />
         </GlassButton>
@@ -455,7 +455,7 @@ export function DetailOverlay({
             event.stopPropagation()
             onNext()
           }}
-          className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-white/90 disabled:opacity-30"
+          className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-ink disabled:opacity-30"
         >
           <IconChevronRight size={20} />
         </GlassButton>
@@ -466,7 +466,7 @@ export function DetailOverlay({
         <div className="app-drag absolute inset-x-0 top-0 h-12" />
 
         <div className="app-no-drag absolute left-4 top-4 flex max-w-[70%] items-center gap-2">
-          <GlassTag className="flex h-9 min-w-0 items-center rounded-full px-3.5 text-xs text-white/90">
+          <GlassTag className="flex h-9 min-w-0 items-center rounded-full px-3.5 text-xs text-ink">
             <span className="truncate">{file.fileName}</span>
           </GlassTag>
           {file.fileType === 'image' && (
@@ -476,7 +476,7 @@ export function DetailOverlay({
                 event.stopPropagation()
                 startSlideshow()
               }}
-              className="h-9 shrink-0 rounded-full px-3.5 text-xs text-white/90"
+              className="h-9 shrink-0 rounded-full px-3.5 text-xs text-ink"
             >
               幻灯片
             </GlassButton>
@@ -494,7 +494,7 @@ export function DetailOverlay({
                     console.error(`[media-action] ${action.plugin}:${action.id}`, err)
                   })
                 }}
-                className="h-9 shrink-0 rounded-full px-3.5 text-xs text-white/90"
+                className="h-9 shrink-0 rounded-full px-3.5 text-xs text-ink"
               >
                 {action.label}
               </GlassButton>
@@ -506,7 +506,7 @@ export function DetailOverlay({
                 event.stopPropagation()
                 setRotation((value) => (value + 90) % 360)
               }}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-white/90 disabled:opacity-40"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-ink disabled:opacity-40"
             >
               <IconRotate size={15} />
             </GlassButton>
@@ -516,7 +516,7 @@ export function DetailOverlay({
                 event.stopPropagation()
                 void reveal()
               }}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-white/90"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-ink"
             >
               <IconFolder size={15} />
             </GlassButton>
@@ -527,7 +527,7 @@ export function DetailOverlay({
                 event.stopPropagation()
                 void exportFile()
               }}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-white/90 disabled:opacity-40"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-ink disabled:opacity-40"
             >
               <IconExport size={15} />
             </GlassButton>
@@ -537,7 +537,7 @@ export function DetailOverlay({
                 event.stopPropagation()
                 setInfoOpen((value) => !value)
               }}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-white/90"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-ink"
             >
               <IconInfo size={15} />
             </GlassButton>
@@ -547,7 +547,7 @@ export function DetailOverlay({
                 event.stopPropagation()
                 onClose()
               }}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-white/90"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-ink"
             >
               <IconClose size={16} />
             </GlassButton>
