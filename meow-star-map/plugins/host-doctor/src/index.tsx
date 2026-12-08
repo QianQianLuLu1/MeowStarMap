@@ -43,6 +43,16 @@ const STYLES = `
 .hd-item-detail{margin-top:4px;font-size:11px;line-height:1.6;color:var(--text-secondary);white-space:pre-wrap;word-break:break-word}
 .hd-item-solution{margin:6px 0 0;padding:8px 10px;border-left:2px solid var(--accent);border-radius:0 var(--radius-sm) var(--radius-sm) 0;background:var(--hover-bg);font-size:11px;line-height:1.6;color:var(--text-secondary);white-space:pre-wrap;word-break:break-word}
 .hd-item-solution b{color:var(--text-primary)}
+.hd-plan-open{margin-left:auto}
+.hd-modal-backdrop{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(10,8,16,.52)}
+.hd-modal{display:flex;flex-direction:column;width:min(680px,100%);max-height:min(80vh,640px);overflow:hidden;border:1px solid var(--divider);border-radius:var(--radius-lg);background:var(--bg-secondary);color:var(--text-primary);box-shadow:var(--shadow-lg)}
+.hd-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--divider)}
+.hd-modal-title{margin:0;font-size:16px;font-weight:600}
+.hd-modal-sub{margin:4px 0 0;font-size:11px;line-height:1.6;color:var(--text-secondary)}
+.hd-modal-body{display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding:16px 20px}
+.hd-plan-item{padding:12px 14px;border:1px solid var(--divider);border-radius:var(--radius-md);background:var(--bg-primary)}
+.hd-plan-item-head{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:13px}
+@media (max-width:720px){.hd-plan-open{margin-left:0}}
 .hd-badge{padding:1px 7px;border:1px solid var(--divider);border-radius:var(--radius-pill);font-size:10px;color:var(--text-tertiary);white-space:nowrap}
 .hd-badge-pass{border-color:color-mix(in srgb,var(--success) 45%,transparent);color:var(--success)}
 .hd-badge-warn{border-color:color-mix(in srgb,var(--warning) 45%,transparent);color:var(--warning-text)}
@@ -236,7 +246,7 @@ function checkGlass(): CheckResult {
       : glass === 'blur'
         ? 'GPU/SVG 折射不可用，已降级为普通模糊。'
         : glass === 'opaque'
-          ? '透明效果不可用，已降级为实底模式。这种模式最容易暴露对比度问题。'
+          ? '透明效果不可用，已降级为实底模式。'
           : '未检测到玻璃模式。'
   const solution =
     glass === 'opaque'
@@ -605,6 +615,7 @@ function DoctorPage({ ctx }: { ctx: DoctorContext }) {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null)
+  const [planOpen, setPlanOpen] = useState(false)
 
   const summaryStatus = useMemo(() => finalStatus(results), [results])
   const counts = useMemo(
@@ -615,6 +626,19 @@ function DoctorPage({ ctx }: { ctx: DoctorContext }) {
     }),
     [results]
   )
+  const actionable = useMemo(
+    () => results.filter((result) => result.status === 'fail' || result.status === 'warn'),
+    [results]
+  )
+
+  useEffect(() => {
+    if (!planOpen) return
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') setPlanOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [planOpen])
 
   const run = useCallback(async () => {
     if (running) return
@@ -747,6 +771,15 @@ function DoctorPage({ ctx }: { ctx: DoctorContext }) {
             <span>应用 {appInfo ? `v${appInfo.version} · ${appInfo.platform} ${appInfo.arch}` : '读取中…'}</span>
             <span>插件 v{ctx.manifest.version}</span>
           </div>
+          {actionable.length > 0 && (
+            <button
+              type="button"
+              className="hd-btn hd-btn-primary hd-plan-open"
+              onClick={() => setPlanOpen(true)}
+            >
+              前往解决
+            </button>
+          )}
         </div>
 
         {results.length === 0 && !running && !error && <p className="hd-empty">尚未执行检查</p>}
@@ -779,6 +812,51 @@ function DoctorPage({ ctx }: { ctx: DoctorContext }) {
           检查结果只代表当前窗口状态。若怀疑是旧版本或环境问题，请同时附上应用版本、构建时间和报告文本。
         </p>
       </div>
+
+      {planOpen && (
+        <div
+          className="hd-modal-backdrop"
+          role="presentation"
+          onClick={() => setPlanOpen(false)}
+        >
+          <div
+            className="hd-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hd-plan-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="hd-modal-head">
+              <div>
+                <h2 id="hd-plan-title" className="hd-modal-title">解决方案</h2>
+                <p className="hd-modal-sub">
+                  共 {actionable.length} 项待处理，处理完成后可重新检查确认。
+                </p>
+              </div>
+              <button type="button" className="hd-btn" onClick={() => setPlanOpen(false)}>
+                关闭
+              </button>
+            </div>
+            <div className="hd-modal-body">
+              {actionable.map((result) => (
+                <section key={result.id} className="hd-plan-item">
+                  <div className="hd-plan-item-head">
+                    <span className={`hd-badge hd-badge-${result.status}`}>
+                      {statusText(result.status)}
+                    </span>
+                    <strong>{result.title}</strong>
+                  </div>
+                  <p className="hd-item-detail">{result.detail}</p>
+                  <p className="hd-item-solution">
+                    <b>解决方案：</b>
+                    {result.solution ?? '请根据上方详情排查，处理后重新检查。'}
+                  </p>
+                </section>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   )
 }
