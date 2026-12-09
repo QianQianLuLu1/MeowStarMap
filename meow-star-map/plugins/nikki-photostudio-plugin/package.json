@@ -1,0 +1,23 @@
+{
+  "name": "msm-plugin-nikki-photostudio",
+  "version": "1.0.1",
+  "private": true,
+  "type": "module",
+  "description": "喵星图照片工坊：拼图/长图/九宫格与信息卡/水印",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:places": "node scripts/build-places.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "pack": "npm run build && node scripts/pack.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.2.2",
+    "esbuild": "^0.25.0",
+    "typescript": "^6.0.3"
+  }
+}

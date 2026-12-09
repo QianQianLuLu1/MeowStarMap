@@ -1,0 +1,2567 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent
+} from 'react'
+import {
+  clamp,
+  coverOffsetLimit,
+  drawCover,
+  ensureStyle,
+  exportPng,
+  loadImage,
+  loadVideoFrame,
+  sourceHeight,
+  sourceWidth,
+  type DecodedPhoto,
+  type ImageAdjustment,
+  type MediaFile,
+  type PhotoExif,
+  type PhotoMeta,
+  type PluginContext
+} from './shared'
+import { buildCardData, renderCard } from './infocard'
+import {
+  matchTemplates,
+  renderTemplateCard,
+  templateById,
+  type MediaLike,
+  type TemplateMatch
+} from './templates'
+import {
+  VIDEO_TEMPLATES,
+  videoAssetsReady,
+  videoTemplateById
+} from './video-templates'
+
+declare const MSM_HOST: {
+  sdk: {
+    photoUrl(filePath: string): string
+    thumbnailUrl(filePath: string, quality?: 'low' | 'standard' | 'high'): string
+  }
+}
+
+type StepId = 'collage' | 'watermark' | 'template' | 'video'
+
+type LayoutId =
+  | 'single'
+  | 'grid3'
+  | 'grid2'
+  | 'grid6'
+  | 'strip'
+  | 'stack2'
+  | 'cols2'
+  | 'rows3'
+  | 'cols3'
+  | 'oneTwo'
+  | 'oneTwoReverse'
+
+const LAYOUTS: Array<{ id: LayoutId; label: string; cols: number; rows: number | null; max: number }> = [
+  { id: 'single', label: '单图', cols: 1, rows: 1, max: 1 },
+  { id: 'grid2', label: '四宫格', cols: 2, rows: null, max: 4 },
+  { id: 'grid6', label: '六宫格', cols: 2, rows: 3, max: 6 },
+  { id: 'grid3', label: '九宫格', cols: 3, rows: null, max: 9 },
+  { id: 'strip', label: '长图', cols: 1, rows: null, max: 9 },
+  { id: 'stack2', label: '上下两格', cols: 1, rows: 2, max: 2 },
+  { id: 'cols2', label: '左右两格', cols: 2, rows: 1, max: 2 },
+  { id: 'rows3', label: '三行', cols: 1, rows: 3, max: 3 },
+  { id: 'cols3', label: '三列', cols: 3, rows: 1, max: 3 },
+  { id: 'oneTwo', label: '上一下二', cols: 2, rows: null, max: 3 },
+  { id: 'oneTwoReverse', label: '上二下一', cols: 2, rows: null, max: 3 }
+]
+
+const MAX_IMAGES = 9
+
+/** 同一张数下可选的版式；只有一项时界面不显示版式选择 */
+const LAYOUT_OPTIONS: Record<number, LayoutId[]> = {
+  2: ['cols2', 'stack2', 'strip'],
+  3: ['oneTwo', 'oneTwoReverse', 'rows3', 'cols3', 'strip'],
+  4: ['grid2', 'strip'],
+  5: ['grid3', 'strip'],
+  6: ['grid6', 'grid3', 'strip'],
+  7: ['grid3', 'strip'],
+  8: ['grid3', 'strip'],
+  9: ['grid3', 'strip']
+}
+
+function layoutOptionsFor(count: number): LayoutId[] {
+  return LAYOUT_OPTIONS[count] ?? ['single']
+}
+
+const BACKGROUNDS = ['#ffffff', '#0f0f12', '#f5efe6', 'transparent']
+const WATERMARK_COLORS = ['#ffffff', '#111111', '#f3d19c', '#8fd0ff', '#ff9ec4', '#b6f2c8']
+const WATERMARK_MAX = 5
+/** 开启水印时默认添加的喵星图文字水印 */
+const BRAND_WATERMARK_TEXT = 'INFINITY NIKKI · 喵星图'
+const DEFAULT_FONT_STACK = '"HarmonyOS Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif'
+
+interface WatermarkItem {
+  id: number
+  /** image 为图库图片水印，text 为文字水印 */
+  kind: 'text' | 'image'
+  text: string
+  src?: string
+  label?: string
+  /** 归一化位置：x 为水印右边缘，y 为水印中线 */
+  x: number
+  y: number
+  rotation: number
+  scale: number
+  color: string
+  fontFamily: string
+}
+
+interface CellRect {
+  x: number
+  y: number
+  w: number
+  h: number
+  id: number
+}
+
+interface WatermarkRect {
+  id: number
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+interface CollageSettings {
+  layoutId: LayoutId
+  gap: number
+  padding: number
+  radius: number
+  background: string
+  adjustments: Record<number, ImageAdjustment>
+}
+
+interface FfmpegStatus {
+  state: 'missing' | 'downloading' | 'ready' | 'error'
+  path: string | null
+  progress: number
+  message: string | null
+}
+
+function autoLayoutFor(count: number): LayoutId {
+  if (count <= 1) return 'single'
+  if (count === 2) return 'cols2'
+  if (count === 3) return 'oneTwo'
+  if (count === 4) return 'grid2'
+  if (count === 6) return 'grid6'
+  return 'grid3'
+}
+
+/** 与 renderCollage 相同的几何推算合成画布尺寸，供模板推荐判断画幅 */
+function collageCanvasSize(
+  layout: { id: LayoutId; cols: number; rows: number | null },
+  count: number,
+  gap: number,
+  padding: number
+): { width: number; height: number } {
+  const cell = 1080
+  if (layout.id === 'oneTwo' || layout.id === 'oneTwoReverse') {
+    const width = cell * 2 + gap + padding * 2
+    const short = Math.round(cell * 0.85)
+    const height = padding * 2 + cell + gap + short
+    return { width, height }
+  }
+  const cellH = layout.id === 'rows3' ? Math.round((cell * 9) / 16) : cell
+  const rows = layout.rows ?? Math.max(1, Math.ceil(count / layout.cols))
+  return {
+    width: layout.cols * cell + gap * (layout.cols - 1) + padding * 2,
+    height: rows * cellH + gap * (rows - 1) + padding * 2
+  }
+}
+
+function watermarkFont(family: string): string {
+  return family ? `"${family}", ${DEFAULT_FONT_STACK}` : DEFAULT_FONT_STACK
+}
+
+function rotatedBounds(
+  cx: number,
+  cy: number,
+  left: number,
+  right: number,
+  top: number,
+  bottom: number,
+  rotation: number
+): { x: number; y: number; w: number; h: number } {
+  const rad = (rotation * Math.PI) / 180
+  const cos = Math.cos(rad)
+  const sin = Math.sin(rad)
+  let minX = Number.POSITIVE_INFINITY
+  let minY = Number.POSITIVE_INFINITY
+  let maxX = Number.NEGATIVE_INFINITY
+  let maxY = Number.NEGATIVE_INFINITY
+  const corners = [
+    [left, top],
+    [right, top],
+    [left, bottom],
+    [right, bottom]
+  ] as const
+  for (const [px, py] of corners) {
+    const x = cx + px * cos - py * sin
+    const y = cy + px * sin + py * cos
+    minX = Math.min(minX, x)
+    minY = Math.min(minY, y)
+    maxX = Math.max(maxX, x)
+    maxY = Math.max(maxY, y)
+  }
+  return { x: minX, y: minY, w: maxX - minX, h: maxY - minY }
+}
+
+function adjustFor(settings: CollageSettings, id: number): ImageAdjustment {
+  return settings.adjustments[id] ?? { zoom: 1, dx: 0, dy: 0 }
+}
+
+function normalizeAngle(value: number): number {
+  return ((((value + 180) % 360) + 360) % 360) - 180
+}
+
+/** 数值输入：输入过程中保留 "-" 等中间态，失焦后回显实际值 */
+function NumberInput({
+  value,
+  min = -180,
+  max = 180,
+  suffix,
+  disabled = false,
+  onChange
+}: {
+  value: number
+  min?: number
+  max?: number
+  suffix?: string
+  disabled?: boolean
+  onChange(value: number): void
+}) {
+  const [text, setText] = useState(() => String(value))
+  const editing = useRef(false)
+  useEffect(() => {
+    if (!editing.current) setText(String(value))
+  }, [value])
+  return (
+    <span className="psc-num-wrap">
+      <input
+        type="number"
+        className="psc-input psc-degree"
+        min={min}
+        max={max}
+        disabled={disabled}
+        value={text}
+        onFocus={() => {
+          editing.current = true
+        }}
+        onBlur={() => {
+          editing.current = false
+          setText(String(value))
+        }}
+        onChange={(event) => {
+          setText(event.target.value)
+          const parsed = Number(event.target.value)
+          if (event.target.value.trim() !== '' && !Number.isNaN(parsed)) {
+            onChange(clamp(Math.round(parsed), min, max))
+          }
+        }}
+      />
+      {suffix && <span className="psc-num-unit">{suffix}</span>}
+    </span>
+  )
+}
+
+/** 第 1 步：把照片排成拼图底图（关闭拼图时直接用原图） */
+function renderCollage(
+  images: HTMLImageElement[],
+  files: MediaFile[],
+  settings: CollageSettings
+): { canvas: HTMLCanvasElement; cells: CellRect[] } {
+  const canvas = document.createElement('canvas')
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('画布不可用')
+  const layout = LAYOUTS.find((item) => item.id === settings.layoutId) ?? LAYOUTS[0]
+  const used = files.slice(0, layout.max)
+  const cells: CellRect[] = []
+  const { gap, padding, radius, background } = settings
+
+  if (layout.id === 'strip') {
+    const baseWidth = 1440
+    const innerWidth = baseWidth - padding * 2
+    const heights = images.map((image) => Math.round((innerWidth * sourceHeight(image)) / sourceWidth(image)))
+    const total = padding * 2 + heights.reduce((sum, value) => sum + value, 0) + gap * (images.length - 1)
+    const scale = total > 20000 ? 20000 / total : 1
+    const width = Math.round(baseWidth * scale)
+    const height = Math.round(total * scale)
+    const p = Math.round(padding * scale)
+    const g = Math.round(gap * scale)
+    canvas.width = width
+    canvas.height = height
+    if (background !== 'transparent') {
+      ctx.fillStyle = background
+      ctx.fillRect(0, 0, width, height)
+    }
+    let y = p
+    images.forEach((image, index) => {
+      const h = Math.round(heights[index] * scale)
+      const cellWidth = width - p * 2
+      drawCover(ctx, image, p, y, cellWidth, h, radius, adjustFor(settings, used[index].id))
+      cells.push({ x: p, y, w: cellWidth, h, id: used[index].id })
+      y += h + g
+    })
+    return { canvas, cells }
+  }
+
+  if (layout.id === 'single') {
+    const image = images[0]
+    const file = used[0]
+    if (image && file) {
+      const width = Math.min(2400, sourceWidth(image))
+      const height = Math.max(1, Math.round((width * sourceHeight(image)) / sourceWidth(image)))
+      canvas.width = width
+      canvas.height = height
+      drawCover(ctx, image, 0, 0, width, height, 0, adjustFor(settings, file.id))
+      cells.push({ x: 0, y: 0, w: width, h: height, id: file.id })
+      return { canvas, cells }
+    }
+  }
+
+  if (layout.id === 'oneTwoReverse') {
+    const cell = 1080
+    const width = cell * 2 + gap + padding * 2
+    const bottomH = Math.round(cell * 0.85)
+    const height = padding * 2 + cell + gap + bottomH
+    canvas.width = width
+    canvas.height = height
+    if (background !== 'transparent') {
+      ctx.fillStyle = background
+      ctx.fillRect(0, 0, width, height)
+    }
+    const rects = [
+      { x: padding, y: padding, w: cell, h: cell },
+      { x: padding + cell + gap, y: padding, w: cell, h: cell },
+      { x: padding, y: padding + cell + gap, w: cell * 2 + gap, h: bottomH }
+    ]
+    images.forEach((image, index) => {
+      const rect = rects[index]
+      if (!rect) return
+      drawCover(ctx, image, rect.x, rect.y, rect.w, rect.h, radius, adjustFor(settings, used[index].id))
+      cells.push({ ...rect, id: used[index].id })
+    })
+    return { canvas, cells }
+  }
+
+  if (layout.id === 'oneTwo') {
+    const cell = 1080
+    const width = cell * 2 + gap + padding * 2
+    const topH = Math.round(cell * 0.85)
+    const height = padding * 2 + topH + gap + cell
+    canvas.width = width
+    canvas.height = height
+    if (background !== 'transparent') {
+      ctx.fillStyle = background
+      ctx.fillRect(0, 0, width, height)
+    }
+    const rects = [
+      { x: padding, y: padding, w: cell * 2 + gap, h: topH },
+      { x: padding, y: padding + topH + gap, w: cell, h: cell },
+      { x: padding + cell + gap, y: padding + topH + gap, w: cell, h: cell }
+    ]
+    images.forEach((image, index) => {
+      const rect = rects[index]
+      if (!rect) return
+      drawCover(ctx, image, rect.x, rect.y, rect.w, rect.h, radius, adjustFor(settings, used[index].id))
+      cells.push({ ...rect, id: used[index].id })
+    })
+    return { canvas, cells }
+  }
+
+  const cellW = 1080
+  // 三行做成 16:9，避免三张竖图叠起来过高
+  const cellH = layout.id === 'rows3' ? Math.round((cellW * 9) / 16) : cellW
+  const cols = layout.cols
+  const rows = layout.rows ?? Math.ceil(images.length / cols)
+  const width = cols * cellW + gap * (cols - 1) + padding * 2
+  const height = rows * cellH + gap * (rows - 1) + padding * 2
+  canvas.width = width
+  canvas.height = height
+  if (background !== 'transparent') {
+    ctx.fillStyle = background
+    ctx.fillRect(0, 0, width, height)
+  }
+  images.forEach((image, index) => {
+    const col = index % cols
+    const row = Math.floor(index / cols)
+    const x = padding + col * (cellW + gap)
+    const y = padding + row * (cellH + gap)
+    drawCover(ctx, image, x, y, cellW, cellH, radius, adjustFor(settings, used[index].id))
+    cells.push({ x, y, w: cellW, h: cellH, id: used[index].id })
+  })
+  return { canvas, cells }
+}
+
+/** 第 2 步：在底图上绘制水印（预览时描出当前选中项） */
+function drawWatermarks(
+  canvas: HTMLCanvasElement,
+  watermarks: WatermarkItem[],
+  activeId: number | null,
+  images: Map<number, HTMLImageElement>
+): WatermarkRect[] {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return []
+  const rects: WatermarkRect[] = []
+  const active = watermarks.filter((item) => item.kind !== 'text' || item.text.trim())
+  if (active.length === 0) return rects
+  // 基准字号取短边：竖图/横图上的观感一致，不会因为长边很长而显得过小
+  const baseFontSize = Math.max(18, Math.round(Math.min(canvas.width, canvas.height) / 28))
+  const line = Math.max(2, canvas.width / 500)
+  ctx.save()
+  ctx.textAlign = 'right'
+  ctx.textBaseline = 'middle'
+  for (const item of active) {
+    const x = clamp(item.x, 0, 1) * canvas.width
+    const y = clamp(item.y, 0, 1) * canvas.height
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate((item.rotation * Math.PI) / 180)
+    let left = 0
+    let right = 0
+    let top = 0
+    let bottom = 0
+    if (item.kind === 'text') {
+      const text = item.text.trim()
+      const setFont = (size: number): number => {
+        ctx.font = `700 ${size}px ${watermarkFont(item.fontFamily)}`
+        if ('letterSpacing' in ctx) {
+          ;(ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${Math.round(
+            size * 0.08
+          )}px`
+        }
+        return ctx.measureText(text).width
+      }
+      const maxWidth = canvas.width * 0.86
+      let fontSize = Math.max(10, Math.round(baseFontSize * item.scale))
+      let width = setFont(fontSize)
+      if (width > maxWidth) {
+        fontSize = Math.max(8, Math.floor((fontSize * maxWidth) / width))
+        width = setFont(fontSize)
+      }
+      ctx.shadowColor = 'rgba(0,0,0,.45)'
+      ctx.shadowBlur = fontSize * 0.6
+      ctx.fillStyle = item.color
+      ctx.fillText(text, 0, 0)
+      const half = fontSize * 0.7
+      left = -width
+      right = 0
+      top = -half
+      bottom = half
+      ctx.shadowColor = 'transparent'
+      ctx.shadowBlur = 0
+    } else {
+      const image = images.get(item.id)
+      if (!image) {
+        ctx.restore()
+        continue
+      }
+      const ratio = image.naturalHeight / Math.max(1, image.naturalWidth)
+      let w = canvas.width * 0.18 * item.scale
+      let h = w * ratio
+      const maxH = canvas.height * 0.5
+      if (h > maxH) {
+        h = maxH
+        w = h / ratio
+      }
+      ctx.shadowColor = 'rgba(0,0,0,.35)'
+      ctx.shadowBlur = w * 0.05
+      ctx.drawImage(image, -w, -h / 2, w, h)
+      ctx.shadowColor = 'transparent'
+      ctx.shadowBlur = 0
+      left = -w
+      right = 0
+      top = -h / 2
+      bottom = h / 2
+    }
+    if (item.id === activeId) {
+      const pad = line * 4
+      ctx.setLineDash([line * 3, line * 2])
+      ctx.lineWidth = line * 2
+      ctx.strokeStyle = 'rgba(0,0,0,.32)'
+      ctx.strokeRect(left - pad, top - pad, right - left + pad * 2, bottom - top + pad * 2)
+      ctx.lineWidth = line
+      ctx.strokeStyle = '#ffffff'
+      ctx.strokeRect(left - pad, top - pad, right - left + pad * 2, bottom - top + pad * 2)
+      ctx.setLineDash([])
+    }
+    ctx.restore()
+    const bounds = rotatedBounds(x, y, left, right, top, bottom, item.rotation)
+    rects.push({ id: item.id, x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h })
+  }
+  ctx.restore()
+  return rects
+}
+
+const STYLE_ID = 'msm-photostudio-workbench-style'
+const STYLES = `
+.wb-root{display:flex;flex-direction:column;gap:10px;height:100%;min-height:0;padding:12px 16px 14px;color:var(--text-primary)}
+.wb-head{display:flex;align-items:center;gap:8px;flex:0 0 auto}
+.wb-menu{display:flex;align-items:center;gap:6px}
+.wb-seg{position:relative;display:flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--divider);border-radius:999px;background:var(--bg-secondary);width:fit-content;max-width:100%;overflow-x:auto}
+.wb-seg-indicator{position:absolute;top:3px;bottom:3px;left:0;border-radius:999px;background:var(--accent);pointer-events:none;will-change:transform;transition:transform .32s cubic-bezier(.34,1.3,.5,1),width .32s cubic-bezier(.34,1.3,.5,1),opacity .2s}
+.wb-seg-item{position:relative;z-index:1;height:26px;padding:0 14px;border:none;border-radius:999px;background:transparent;color:var(--text-secondary);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap;flex:0 0 auto;transition:color .22s,transform .12s}
+.wb-seg-item:hover:not(.on){color:var(--text-primary)}
+.wb-seg-item:active{transform:scale(.96)}
+.wb-seg-item.on{color:#fff}
+.wb-enable{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;color:var(--text-secondary)}
+.wb-switch{position:relative;width:36px;height:20px;flex:none;padding:0;border:none;border-radius:999px;background:var(--divider);cursor:pointer;transition:background .2s}
+.wb-switch.on{background:var(--accent)}
+.wb-switch span{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:999px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .2s cubic-bezier(.34,1.3,.5,1)}
+.wb-switch.on span{transform:translateX(16px)}
+.wb-spacer{flex:1}
+.wb-action{height:30px;padding:0 12px;border:1px solid var(--divider);border-radius:var(--radius-sm);background:var(--bg-secondary);color:var(--text-primary);font:inherit;font-size:12px;cursor:pointer}
+.wb-action:hover{background:var(--hover-bg)}
+.wb-action.primary{background:var(--accent);border-color:transparent;color:#fff;font-weight:600}
+.wb-action.primary:hover{opacity:.9}
+.wb-action:disabled{opacity:.55;cursor:default}
+.wb-body{display:flex;gap:16px;flex:1;min-height:0}
+.wb-left{display:flex;flex-direction:column;gap:10px;width:320px;min-width:280px;min-height:0}
+.wb-settings{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding-right:4px}
+.wb-preview{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:var(--radius-lg);background:transparent;overflow:hidden;padding:16px}
+.wb-canvas{max-width:100%;max-height:100%;border-radius:10px;object-fit:contain;cursor:grab;touch-action:none}
+.wb-canvas.dragging{cursor:grabbing}
+.wb-canvas.locked{cursor:default}
+.wb-floatbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:5px 6px;border:1px solid var(--divider);border-radius:999px;background:var(--bg-primary);box-shadow:0 10px 28px rgba(0,0,0,.22);z-index:5}
+.wb-floatbar button{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border:none;border-radius:999px;background:transparent;color:var(--text-primary);cursor:pointer;padding:0}
+.wb-floatbar button:hover:not(:disabled){background:var(--hover-bg)}
+.wb-floatbar button:disabled{opacity:.35;cursor:default}
+.wb-floatbar button.on{background:var(--accent-soft);color:var(--accent-deep)}
+.wb-floatbar .wb-floatbar-text{width:auto;padding:0 9px;font-size:11px;font-weight:600}
+.wb-floatbar-sep{width:1px;height:16px;background:var(--divider);margin:0 3px}
+.wb-video-bar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:min(560px,calc(100% - 40px));padding:6px 12px;border:1px solid var(--divider);border-radius:999px;background:var(--bg-primary);box-shadow:0 10px 28px rgba(0,0,0,.22);z-index:5}
+.wb-video-bar button{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:none;border:none;border-radius:999px;background:transparent;color:var(--text-primary);cursor:pointer;padding:0}
+.wb-video-bar button:hover{background:var(--hover-bg)}
+.wb-video-bar button.on{background:var(--accent-soft);color:var(--accent-deep)}
+.wb-video-time{flex:none;font-size:11px;font-variant-numeric:tabular-nums;color:var(--text-secondary);white-space:nowrap}
+.wb-video-range{flex:1;min-width:90px;accent-color:var(--accent-deep);cursor:pointer}
+.wb-progress{height:6px;border-radius:999px;background:var(--divider);overflow:hidden;margin-top:4px}
+.wb-progress span{display:block;height:100%;background:var(--accent);transition:width .2s}
+.wb-modal-mask{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(30,18,26,.38)}
+.wb-modal{width:min(430px,calc(100vw - 48px));display:flex;flex-direction:column;gap:10px;padding:16px 18px 14px;border:1px solid var(--divider);border-radius:14px;background:var(--bg-primary);box-shadow:0 24px 64px rgba(0,0,0,.32)}
+.wb-modal-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wb-modal-head strong{font-size:14px}
+.wb-modal-close{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:none;border-radius:999px;background:transparent;color:var(--text-secondary);cursor:pointer}
+.wb-modal-close:hover{background:var(--hover-bg)}
+.wb-modal-text{margin:0;font-size:12px;line-height:1.7;color:var(--text-secondary)}
+.wb-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:2px}
+.wb-btn{height:30px;padding:0 14px;border:1px solid var(--divider);border-radius:var(--radius-sm);background:var(--bg-secondary);color:var(--text-primary);font:inherit;font-size:12px;cursor:pointer}
+.wb-btn:hover{background:var(--hover-bg)}
+.wb-btn.primary{background:var(--accent);border-color:transparent;color:#fff;font-weight:600}
+.wb-btn.primary:hover{opacity:.9}
+.psc-group{display:flex;flex-direction:column;gap:6px}
+.psc-label{font-size:11px;color:var(--text-tertiary)}
+.psc-seg{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.psc-seg button{height:30px;border:1px solid var(--divider);border-radius:var(--radius-sm);background:transparent;color:var(--text-primary);font:inherit;font-size:12px;cursor:pointer;transition:background-color .15s,border-color .15s}
+.psc-seg button:hover{background:var(--hover-bg)}
+.psc-seg button.on{border-color:transparent;background:var(--accent);color:#fff}
+.psc-row{display:flex;align-items:center;gap:10px}
+.psc-row input[type=range]{flex:1;min-width:56px;accent-color:var(--accent)}
+.psc-row span{width:42px;text-align:right;font-size:11px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+.psc-colors{display:flex;gap:8px}
+.psc-color{width:26px;height:26px;border-radius:999px;border:2px solid var(--divider);cursor:pointer;padding:0}
+.psc-color.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.psc-input{height:30px;padding:0 10px;border:1px solid var(--divider);border-radius:var(--radius-sm);background:var(--bg-secondary);color:var(--text-primary);font:inherit;font-size:12px;outline:none}
+.psc-input:focus{border-color:var(--accent)}
+.psc-watermark-input{flex:1;min-width:0}
+.psc-watermark-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--text-secondary)}
+.psc-watermark-remove{flex:0 0 auto;width:auto;padding:0 10px}
+.psc-row .psc-tag{width:28px;flex:0 0 auto;text-align:left;color:var(--text-tertiary)}
+.psc-numrow{display:grid;grid-template-columns:28px 84px minmax(0,1fr);align-items:center;gap:10px}
+.psc-numrow .psc-degree{flex:1 1 auto;width:auto;min-width:0;padding:0 6px;text-align:right;color:var(--text-primary);font-variant-numeric:tabular-nums;appearance:textfield;-moz-appearance:textfield}
+.psc-num-wrap{display:flex;align-items:center;justify-content:flex-end;gap:4px;width:84px;font-size:11px;color:var(--text-secondary)}
+.psc-num-unit{font-size:11px;color:var(--text-secondary)}
+.psc-degree::-webkit-outer-spin-button,.psc-degree::-webkit-inner-spin-button{-webkit-appearance:none;appearance:none;margin:0}
+.psc-select{width:100%;padding-right:4px;cursor:pointer}
+.psc-inline{display:flex;gap:8px}
+.psc-mini{height:28px;flex:1;border:1px solid var(--divider);border-radius:var(--radius-sm);background:transparent;color:var(--text-primary);font:inherit;font-size:11px;cursor:pointer}
+.psc-mini:hover:not(:disabled){background:var(--hover-bg)}
+.psc-mini:disabled{opacity:.45;cursor:default}
+.psc-mini.on{border-color:transparent;background:var(--accent-soft);color:var(--accent-deep);font-weight:600}
+.wb-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px}
+.wb-thumb{position:relative;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:var(--bg-secondary);cursor:pointer;aspect-ratio:1}
+.wb-thumb img,.wb-thumb video{width:100%;height:100%;object-fit:cover;display:block}
+.wb-thumb.on{border-color:var(--accent)}
+.wb-thumb-no{position:absolute;left:4px;bottom:4px;padding:0 5px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:10px;line-height:1.6}
+.psc-tools{display:flex;flex-wrap:wrap;gap:6px}
+.psc-tools .psc-mini{flex:1 1 calc(25% - 6px);min-width:58px}
+.psc-hint{font-size:11px;line-height:1.6;color:var(--text-tertiary)}
+.psc-error{font-size:11px;line-height:1.6;color:var(--danger)}
+.psc-success{font-size:11px;line-height:1.6;color:var(--success-deep);word-break:break-all}
+.psi-checks{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.psi-check{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);cursor:pointer;user-select:none}
+.psi-check input{accent-color:var(--accent)}
+.psi-check.disabled{opacity:.5;cursor:default}
+.psi-notice{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1px solid var(--divider);border-left:3px solid var(--text-tertiary);border-radius:var(--radius-sm);background:var(--bg-secondary);font-size:11px;line-height:1.6;color:var(--text-secondary)}
+.psi-notice.warn{border-left-color:var(--warning-text)}
+.psi-notice strong{color:var(--warning-text);font-weight:600}
+.psi-notice .psi-mini{align-self:flex-start;margin-top:2px;height:24px;padding:0 10px;border:1px solid var(--divider);border-radius:var(--radius-sm);background:transparent;color:var(--text-primary);font:inherit;font-size:11px;cursor:pointer}
+.wb-tpl{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--divider);border-radius:9px;background:transparent;color:var(--text-primary);font:inherit;text-align:left;cursor:pointer;transition:background-color .15s,border-color .15s}
+.wb-tpl:hover{background:var(--hover-bg)}
+.wb-tpl.on{border-color:transparent;background:var(--accent-soft)}
+.wb-tpl-head{display:flex;align-items:center;gap:8px}
+.wb-tpl-name{font-size:12px;font-weight:600}
+.wb-tpl.on .wb-tpl-name{color:var(--accent-deep)}
+.wb-tpl-tag{font-size:10px;line-height:1.5;color:var(--text-tertiary)}
+.wb-tpl-reasons{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.wb-tpl-reason{padding:0 6px;border-radius:999px;background:var(--bg-secondary);font-size:10px;line-height:1.7;color:var(--text-secondary)}
+@media (max-width:860px){.wb-root{flex-direction:column;overflow-y:auto}.wb-left{width:100%}.wb-settings{overflow:visible}.wb-preview{min-height:260px}}
+`
+
+function timestampName(): string {
+  const now = new Date()
+  const pad = (value: number): string => String(value).padStart(2, '0')
+  return `工坊-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+}
+
+function loadFileImage(file: MediaFile): Promise<HTMLImageElement> {
+  const src = MSM_HOST.sdk.photoUrl(file.filePath)
+  return file.fileType === 'video' ? loadVideoFrame(src) : loadImage(src)
+}
+
+function formatTime(value: number): string {
+  if (!Number.isFinite(value) || value < 0) return '0:00'
+  const total = Math.floor(value)
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
+
+const STEP_ITEMS: Array<{ key: StepId; label: string }> = [
+  { key: 'collage', label: '拼图排版' },
+  { key: 'watermark', label: '水印' },
+  { key: 'template', label: '模板' }
+]
+
+/** 鸿蒙胶囊分段：选中态由轨道内的滑动指示器承载 */
+function StepSegmented({
+  items,
+  value,
+  onSelect
+}: {
+  items: Array<{ key: StepId; label: string }>
+  value: StepId
+  onSelect: (key: StepId) => void
+}) {
+  const trackRef = useRef<HTMLDivElement | null>(null)
+  const [box, setBox] = useState<{ left: number; width: number } | null>(null)
+  useLayoutEffect(() => {
+    const track = trackRef.current
+    if (!track) return
+    const measure = (): void => {
+      const active = track.querySelector<HTMLButtonElement>('button[data-on="1"]')
+      if (!active) return
+      const left = active.offsetLeft
+      const width = active.offsetWidth
+      setBox((prev) => (prev && prev.left === left && prev.width === width ? prev : { left, width }))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(track)
+    return () => observer.disconnect()
+  }, [items, value])
+  return (
+    <div className="wb-seg" ref={trackRef}>
+      <span
+        className="wb-seg-indicator"
+        style={
+          box ? { transform: `translateX(${box.left}px)`, width: `${box.width}px` } : { opacity: 0 }
+        }
+      />
+      {items.map((item) => (
+        <button
+          key={item.key}
+          type="button"
+          data-on={value === item.key ? '1' : undefined}
+          className={`wb-seg-item${value === item.key ? ' on' : ''}`}
+          onClick={() => onSelect(item.key)}
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** 图片水印选择：复用图库挑图弹层的样式，只列图片，点选即用 */
+function WatermarkPicker({
+  ctx,
+  onClose,
+  onPick
+}: {
+  ctx: PluginContext
+  onClose: () => void
+  onPick: (file: MediaFile) => void
+}) {
+  const [items, setItems] = useState<MediaFile[]>([])
+  const [page, setPage] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  const load = async (nextPage: number): Promise<void> => {
+    setLoading(true)
+    setError('')
+    try {
+      const result = (await ctx.invoke('media:list', {
+        page: nextPage,
+        pageSize: 60,
+        scope: 'all',
+        mediaSource: 'gallery',
+        sortBy: 'createdAt',
+        sortOrder: 'desc'
+      })) as { files: MediaFile[]; hasMore: boolean }
+      setItems((prev) => {
+        const merged = nextPage === 0 ? [] : [...prev]
+        for (const file of result.files) {
+          if (file.fileType === 'video') continue
+          if (!merged.some((item) => item.id === file.id)) merged.push(file)
+        }
+        return merged
+      })
+      setPage(nextPage)
+      setHasMore(result.hasMore)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    void load(0)
+  }, [])
+
+  return (
+    <div className="ps-picker" onClick={onClose}>
+      <div className="ps-picker-card" onClick={(event) => event.stopPropagation()}>
+        <div className="ps-picker-head">
+          选择图片水印
+          <span className="ps-picker-spacer" />
+          <button type="button" className="ps-close" onClick={onClose}>
+            取消
+          </button>
+        </div>
+        <div className="ps-picker-grid">
+          {items.map((file) => (
+            <button
+              key={file.id}
+              type="button"
+              className="ps-thumb"
+              title={file.fileName}
+              onClick={() => onPick(file)}
+            >
+              <img
+                loading="lazy"
+                alt=""
+                src={MSM_HOST.sdk.thumbnailUrl(file.thumbnailPath ?? file.filePath, 'standard')}
+              />
+            </button>
+          ))}
+        </div>
+        {error && <p className="ps-picker-error">{error}</p>}
+        <div className="ps-picker-foot">
+          {hasMore && (
+            <button type="button" disabled={loading} onClick={() => void load(page + 1)}>
+              {loading ? '加载中…' : '加载更多'}
+            </button>
+          )}
+          <span className="ps-picker-spacer" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function Workbench({
+  ctx,
+  files,
+  onAddImage,
+  onReplaceImage,
+  onChange
+}: {
+  ctx: PluginContext
+  files: MediaFile[]
+  onAddImage(): void
+  onReplaceImage(fileId: number): void
+  onChange(files: MediaFile[]): void
+}) {
+  const [step, setStep] = useState<StepId>(() => (files[0]?.fileType === 'video' ? 'video' : 'collage'))
+  const [enabled, setEnabled] = useState({ collage: true, watermark: false, template: false })
+
+  const [layoutId, setLayoutId] = useState<LayoutId>(() =>
+    autoLayoutFor(Math.min(files.length, MAX_IMAGES))
+  )
+  const [gap, setGap] = useState(10)
+  const [padding, setPadding] = useState(28)
+  const [radius, setRadius] = useState(16)
+  const [background, setBackground] = useState(BACKGROUNDS[0])
+  const [adjustments, setAdjustments] = useState<Record<number, ImageAdjustment>>({})
+  const [selectedId, setSelectedId] = useState<number | null>(null)
+
+  const [watermarks, setWatermarks] = useState<WatermarkItem[]>([])
+  const [activeWatermarkId, setActiveWatermarkId] = useState<number | null>(null)
+  const [fonts, setFonts] = useState<string[]>([])
+  const [fontBusy, setFontBusy] = useState(false)
+  const [fontNotice, setFontNotice] = useState<{ ok: boolean; text: string } | null>(null)
+  const watermarkSeq = useRef(1)
+  const wmImageCache = useRef(new Map<number, HTMLImageElement>())
+  const [wmImageVersion, setWmImageVersion] = useState(0)
+  const [wmPicker, setWmPicker] = useState(false)
+
+  const [templateKind, setTemplateKind] = useState<'template' | 'info'>('template')
+  const [templateId, setTemplateId] = useState('post')
+  const [infoStyle, setInfoStyle] = useState<'frame' | 'watermark'>('frame')
+  const [infoTheme, setInfoTheme] = useState<'light' | 'dark'>('light')
+  const [show, setShow] = useState({ date: true, location: true, camera: true, device: true })
+  const [videoTemplateId, setVideoTemplateId] = useState(VIDEO_TEMPLATES[0].id)
+  const [ffmpeg, setFfmpeg] = useState<FfmpegStatus | null>(null)
+  const [ffmpegPrompt, setFfmpegPrompt] = useState(false)
+  const [videoAssetsVersion, setVideoAssetsVersion] = useState(0)
+  const [videoPlaying, setVideoPlaying] = useState(false)
+  const [videoTime, setVideoTime] = useState(0)
+  const [videoDuration, setVideoDuration] = useState(0)
+  const [videoLoop, setVideoLoop] = useState(true)
+  const videoElRef = useRef<HTMLVideoElement | null>(null)
+  const overlayCacheRef = useRef<{ key: string; canvas: HTMLCanvasElement } | null>(null)
+
+  const [images, setImages] = useState<HTMLImageElement[]>([])
+  const [dtos, setDtos] = useState<Record<number, MediaLike>>({})
+  const [metas, setMetas] = useState<Record<number, PhotoMeta>>({})
+  const [decoded, setDecoded] = useState<Record<number, DecodedPhoto>>({})
+  const [decoderExif, setDecoderExif] = useState<Record<number, PhotoExif>>({})
+  const [decoderState, setDecoderState] = useState<'checking' | 'ready' | 'missing'>('checking')
+  const [decoderCheck, setDecoderCheck] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [status, setStatus] = useState('')
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const cellRects = useRef<CellRect[]>([])
+  const watermarkRects = useRef<WatermarkRect[]>([])
+  const dragRef = useRef<
+    | { kind: 'image'; id: number; startX: number; startY: number; dx: number; dy: number; limit: { x: number; y: number } }
+    | { kind: 'watermark'; id: number; startX: number; startY: number; x: number; y: number }
+    | null
+  >(null)
+  const [dragging, setDragging] = useState(false)
+  const prevCount = useRef(files.length)
+
+  const first = files[0]
+  const stepLabel = STEP_ITEMS.find((item) => item.key === step)?.label ?? ''
+  const stepEnabled =
+    step === 'collage'
+      ? enabled.collage
+      : step === 'watermark'
+        ? enabled.watermark
+        : step === 'template'
+          ? enabled.template
+          : false
+  const isVideo = first?.fileType === 'video'
+  const layoutCount = Math.max(1, Math.min(files.length, MAX_IMAGES))
+  const layout = LAYOUTS.find((item) => item.id === layoutId) ?? LAYOUTS[0]
+  const needed = enabled.collage ? Math.min(layout.max, MAX_IMAGES) : 1
+  const usedFiles = useMemo(() => files.slice(0, Math.max(1, Math.min(needed, files.length))), [files, needed])
+  const photoCount = usedFiles.length
+  const layoutOptions = layoutOptionsFor(layoutCount)
+  const activeId = selectedId ?? usedFiles[0]?.id ?? null
+  const activeAdjust = activeId !== null ? adjustments[activeId] : undefined
+  const activeRotation = normalizeAngle(activeAdjust?.rotation ?? 0)
+  const activeIndex = activeId === null ? -1 : usedFiles.findIndex((file) => file.id === activeId)
+  const settings: CollageSettings = { layoutId, gap, padding, radius, background, adjustments }
+
+  useEffect(() => {
+    ensureStyle(STYLE_ID, STYLES)
+  }, [])
+
+  useEffect(() => {
+    const missing = watermarks.filter(
+      (item) => item.kind === 'image' && item.src && !wmImageCache.current.has(item.id)
+    )
+    if (missing.length === 0) return
+    let cancelled = false
+    void Promise.all(
+      missing.map(async (item) => {
+        try {
+          const image = await loadImage(item.src as string)
+          if (!cancelled) wmImageCache.current.set(item.id, image)
+        } catch {
+          // 图库源失效时跳过该水印，列表里仍可手动删除
+        }
+      })
+    ).then(() => {
+      if (!cancelled) setWmImageVersion((version) => version + 1)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [watermarks])
+
+  useEffect(() => {
+    if (files.length === prevCount.current) return
+    prevCount.current = files.length
+    setLayoutId(autoLayoutFor(Math.min(files.length, MAX_IMAGES)))
+  }, [files.length])
+
+  useEffect(() => {
+    if (selectedId !== null && !usedFiles.some((file) => file.id === selectedId)) setSelectedId(null)
+  }, [usedFiles, selectedId])
+
+  useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setError('')
+    Promise.all(usedFiles.map((file) => loadFileImage(file)))
+      .then((loaded) => {
+        if (!cancelled) setImages(loaded)
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : String(err))
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [usedFiles])
+
+  useEffect(() => {
+    if (!first) return
+    let cancelled = false
+    ctx
+      .invoke('media:get', { id: first.id })
+      .then((dto) => {
+        if (!cancelled && dto) setDtos({ [first.id]: dto as MediaLike })
+      })
+      .catch(() => {
+        /* 拿不到详情时退回基础字段匹配 */
+      })
+    ctx
+      .invoke('media:get-metadata', { id: first.id })
+      .then((meta) => {
+        if (!cancelled && meta) setMetas({ [first.id]: meta as PhotoMeta })
+      })
+      .catch(() => {
+        /* EXIF 可选 */
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [ctx, first])
+
+  useEffect(() => {
+    if (!first) return
+    if (first.fileType === 'video') {
+      // 视频帧不带拍照数据，跳过解码器避免误报
+      setDecoded({})
+      setDecoderExif({})
+      setDecoderState('ready')
+      return
+    }
+    let cancelled = false
+    setDecoderState('checking')
+    ctx.handlers
+      .callOther('nikki.decoder', 'decode-many', { ids: [first.id] })
+      .then((result) => {
+        if (cancelled) return
+        const rows =
+          (result as {
+            results?: Array<{ id: number; ok: boolean; photo?: DecodedPhoto; exif?: PhotoExif | null }>
+          }).results ?? []
+        const nextDecoded: Record<number, DecodedPhoto> = {}
+        const nextExif: Record<number, PhotoExif> = {}
+        for (const row of rows) {
+          if (row.exif) nextExif[row.id] = row.exif
+          if (row.ok && row.photo) nextDecoded[row.id] = row.photo
+        }
+        setDecoded(nextDecoded)
+        setDecoderExif(nextExif)
+        setDecoderState('ready')
+      })
+      .catch(() => {
+        if (cancelled) return
+        setDecoded({})
+        setDecoderExif({})
+        setDecoderState('missing')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [ctx, first, decoderCheck])
+
+  const exifFor = (id: number): PhotoExif | null => decoderExif[id] ?? metas[id]?.exif ?? null
+  const hasCameraExif = (exif: PhotoExif | null | undefined): boolean =>
+    Boolean(exif && (exif.focalLength || exif.aperture || exif.exposureTime || exif.iso))
+  const locationAvailable = first ? Boolean(decoded[first.id]?.location) : false
+  const cameraAvailable = first
+    ? Boolean(decoded[first.id]?.camera) || hasCameraExif(exifFor(first.id))
+    : false
+  const deviceAvailable = first ? Boolean(exifFor(first.id)?.make || exifFor(first.id)?.model) : false
+  const missingDecoder = decoderState === 'missing'
+  const decodedFirst = first ? decoded[first.id] : undefined
+  const gameScreenshot = first ? /[\\/]ScreenShot[\\/]/i.test(first.filePath) : false
+
+  const templateCanvas = useMemo(() => {
+    if (!enabled.collage || usedFiles.length <= 1) {
+      const width = first?.width ?? 0
+      const height = first?.height ?? 0
+      return width > 0 && height > 0 ? { width, height } : null
+    }
+    return collageCanvasSize(layout, usedFiles.length, gap, padding)
+  }, [enabled.collage, usedFiles.length, first, layout, gap, padding])
+
+  const matches: TemplateMatch[] = useMemo(() => {
+    if (!first) return matchTemplates(null, null, photoCount, null)
+    const dto = dtos[first.id]
+    const media: MediaLike = dto ?? {
+      width: first.width,
+      height: first.height,
+      createdAt: first.createdAt
+    }
+    const hour = decoded[first.id]?.taken?.hour ?? null
+    return matchTemplates(media, hour, photoCount, templateCanvas)
+  }, [first, dtos, decoded, photoCount, templateCanvas])
+
+  useEffect(() => {
+    if (matches.some((match) => match.template.id === templateId)) return
+    const next = matches[0]?.template.id
+    if (next) setTemplateId(next)
+  }, [matches, templateId])
+
+  // 张数变化时优先切到与当前张数严丝合缝的多图模板（如 2 张 → 并肩画报）
+  const prevPhotoCount = useRef(photoCount)
+  useEffect(() => {
+    const changed = prevPhotoCount.current !== photoCount
+    prevPhotoCount.current = photoCount
+    if (!changed || photoCount < 2) return
+    const exact = matches.find((match) => (match.template.slots ?? 1) === photoCount)
+    if (exact) setTemplateId(exact.template.id)
+  }, [photoCount, matches])
+
+  const compose = useCallback(
+    (activeWm: number | null) => {
+      if (images.length === 0 || !first) return null
+      if (isVideo) {
+        const image = images[0]
+        if (!image) return null
+        const width = Math.min(2400, sourceWidth(image))
+        const height = Math.max(1, Math.round((width * sourceHeight(image)) / sourceWidth(image)))
+        const canvas = document.createElement('canvas')
+        canvas.width = width
+        canvas.height = height
+        const context = canvas.getContext('2d')
+        if (!context) return null
+        context.drawImage(image, 0, 0, width, height)
+        videoTemplateById(videoTemplateId).render(context, width, height)
+        return { canvas, cells: [] as CellRect[], wmRects: [] as WatermarkRect[] }
+      }
+      let canvas: HTMLCanvasElement
+      let cells: CellRect[] = []
+      if (enabled.collage) {
+        const result = renderCollage(images, usedFiles, settings)
+        canvas = result.canvas
+        cells = result.cells
+      } else {
+        canvas = document.createElement('canvas')
+        const image = images[0]
+        const width = Math.min(2400, sourceWidth(image))
+        const height = Math.round((width * sourceHeight(image)) / sourceWidth(image))
+        canvas.width = width
+        canvas.height = height
+        canvas.getContext('2d')?.drawImage(image, 0, 0, width, height)
+      }
+      if (enabled.template) {
+        if (templateKind === 'info') {
+          const data = buildCardData(first, exifFor(first.id), decoded[first.id] ?? null, show)
+          canvas = renderCard(canvas, first, data, infoStyle, infoTheme)
+        } else {
+          const template = templateById(templateId)
+          const slots = template.slots ?? 1
+          canvas = renderTemplateCard(slots > 1 && images.length >= slots ? images : [canvas], files, template)
+        }
+      }
+      // 水印最后画：模板改变画布尺寸后，水印位置/拖动仍以最终画布为准
+      let wmRects: WatermarkRect[] = []
+      if (enabled.watermark) wmRects = drawWatermarks(canvas, watermarks, activeWm, wmImageCache.current)
+      return { canvas, cells, wmRects }
+    },
+    [
+      images,
+      usedFiles,
+      first,
+      enabled,
+      layoutId,
+      gap,
+      padding,
+      radius,
+      background,
+      adjustments,
+      watermarks,
+      templateKind,
+      templateId,
+      infoStyle,
+      infoTheme,
+      show,
+      decoded,
+      metas,
+      decoderExif,
+      isVideo,
+      videoTemplateId,
+      videoAssetsVersion,
+      wmImageVersion
+    ]
+  )
+
+  useEffect(() => {
+    const preview = canvasRef.current
+    if (!preview) return
+    if (isVideo) {
+      if (loading) return
+      cellRects.current = []
+      watermarkRects.current = []
+      const overlayFor = (width: number, height: number): HTMLCanvasElement | null => {
+        const key = `${videoTemplateId}:${width}x${height}:${videoAssetsVersion}`
+        if (overlayCacheRef.current?.key === key) return overlayCacheRef.current.canvas
+        const canvas = document.createElement('canvas')
+        canvas.width = width
+        canvas.height = height
+        const context = canvas.getContext('2d')
+        if (!context) return null
+        videoTemplateById(videoTemplateId).render(context, width, height)
+        overlayCacheRef.current = { key, canvas }
+        return canvas
+      }
+      // rAF 要在预览所在窗口里跑：工坊独立窗口盖住主窗口后，主窗口的帧会被 Chromium 节流
+      const frameWindow = preview.ownerDocument.defaultView ?? window
+      let raf = 0
+      const draw = (): void => {
+        const video = videoElRef.current
+        const poster = images[0]
+        const rawW = video?.videoWidth || (poster ? sourceWidth(poster) : 0)
+        const rawH = video?.videoHeight || (poster ? sourceHeight(poster) : 0)
+        if (rawW > 0 && rawH > 0) {
+          const width = Math.min(2400, rawW)
+          const height = Math.max(1, Math.round((width * rawH) / rawW))
+          if (preview.width !== width || preview.height !== height) {
+            preview.width = width
+            preview.height = height
+          }
+          const context = preview.getContext('2d')
+          if (context) {
+            if (video && video.readyState >= 2) context.drawImage(video, 0, 0, width, height)
+            else if (poster) context.drawImage(poster, 0, 0, width, height)
+            const overlay = overlayFor(width, height)
+            if (overlay) context.drawImage(overlay, 0, 0)
+          }
+        }
+        raf = frameWindow.requestAnimationFrame(draw)
+      }
+      raf = frameWindow.requestAnimationFrame(draw)
+      return () => frameWindow.cancelAnimationFrame(raf)
+    }
+    if (loading) return
+    try {
+      const composed = compose(null)
+      if (!composed) return
+      preview.width = composed.canvas.width
+      preview.height = composed.canvas.height
+      const context = preview.getContext('2d')
+      if (!context) return
+      context.drawImage(composed.canvas, 0, 0)
+      const selectedRect = enabled.template
+        ? undefined
+        : composed.cells.find((cell) => cell.id === selectedId)
+      if (selectedRect) {
+        const line = Math.max(4, Math.round(preview.width / 260))
+        context.lineWidth = line * 2
+        context.strokeStyle = 'rgba(0,0,0,.32)'
+        context.strokeRect(selectedRect.x, selectedRect.y, selectedRect.w, selectedRect.h)
+        context.lineWidth = line
+        context.strokeStyle = '#ffffff'
+        context.strokeRect(selectedRect.x, selectedRect.y, selectedRect.w, selectedRect.h)
+      }
+      cellRects.current = composed.cells
+      watermarkRects.current = composed.wmRects
+      setError('')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }, [
+    compose,
+    loading,
+    selectedId,
+    enabled.template,
+    isVideo,
+    images,
+    videoTemplateId,
+    videoAssetsVersion
+  ])
+
+  const save = async (): Promise<void> => {
+    if (busy || loading) return
+    setBusy(true)
+    setError('')
+    setStatus('')
+    try {
+      const composed = compose(null)
+      if (!composed) return
+      const result = await exportPng(composed.canvas, ctx, `${timestampName()}.png`)
+      if (!result.cancelled) setStatus(result.path ?? '已保存')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const exportVideo = async (): Promise<void> => {
+    if (busy || loading || !first) return
+    if (ffmpeg?.state !== 'ready') {
+      setFfmpegPrompt(true)
+      void ctx
+        .invoke('tools:ffmpeg:status')
+        .then((status) => setFfmpeg(status as FfmpegStatus))
+        .catch(() => {})
+      return
+    }
+    const video = videoElRef.current
+    const image = images[0]
+    // 海报图可能因主窗口被遮挡而截取失败，优先用播放器自身的画面尺寸
+    const width = video?.videoWidth || (image ? sourceWidth(image) : 0)
+    const height = video?.videoHeight || (image ? sourceHeight(image) : 0)
+    if (!width || !height) {
+      setError('视频画面尚未加载完成，请稍后再试')
+      return
+    }
+    setBusy(true)
+    setError('')
+    setStatus('')
+    try {
+      await videoAssetsReady()
+      const overlay = document.createElement('canvas')
+      overlay.width = width
+      overlay.height = height
+      const context = overlay.getContext('2d')
+      if (!context) throw new Error('画布不可用')
+      videoTemplateById(videoTemplateId).render(context, width, height)
+      const dataUrl = overlay.toDataURL('image/png')
+      setStatus('正在合成视频，请稍候…')
+      const result = (await ctx.invoke('media:render-video', {
+        id: first.id,
+        overlayBase64: dataUrl.slice(dataUrl.indexOf(',') + 1),
+        width,
+        height,
+        suggestedName: `${timestampName()}.mp4`
+      })) as { cancelled: boolean; path?: string; message?: string }
+      if (result.cancelled) {
+        setStatus('')
+        return
+      }
+      if (result.message) throw new Error(result.message)
+      setStatus(result.path ?? '已导出视频')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const saveRef = useRef<() => Promise<void>>(save)
+  saveRef.current = isVideo ? exportVideo : save
+
+  useEffect(() => {
+    if (!isVideo) return
+    let cancelled = false
+    const load = async (): Promise<void> => {
+      try {
+        const status = (await ctx.invoke('tools:ffmpeg:status')) as FfmpegStatus
+        if (!cancelled) setFfmpeg(status)
+      } catch {
+        if (!cancelled) {
+          setFfmpeg({ state: 'error', path: null, progress: 0, message: '无法读取 FFmpeg 状态' })
+        }
+      }
+    }
+    void load()
+    const timer = window.setInterval(() => void load(), 1500)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [ctx, isVideo])
+
+  const installFfmpeg = async (): Promise<void> => {
+    setError('')
+    try {
+      await ctx.invoke('tools:ffmpeg:install')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  useEffect(() => {
+    if (!isVideo) return
+    let cancelled = false
+    void videoAssetsReady().then(() => {
+      if (!cancelled) setVideoAssetsVersion((value) => value + 1)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [isVideo])
+
+  useEffect(() => {
+    if (!isVideo || !first || loading) return
+    // 视频元素放进预览所在文档：主窗口被工坊窗口完全遮挡时，主文档里的静音视频会被挂起，播控随之失效
+    const doc = canvasRef.current?.ownerDocument ?? document
+    const video = doc.createElement('video')
+    video.src = MSM_HOST.sdk.photoUrl(first.filePath)
+    video.muted = true
+    video.playsInline = true
+    video.preload = 'auto'
+    video.loop = videoLoop
+    videoElRef.current = video
+    const onMeta = (): void => {
+      setVideoDuration(Number.isFinite(video.duration) ? video.duration : 0)
+      setVideoTime(video.currentTime)
+    }
+    const onTime = (): void => setVideoTime(video.currentTime)
+    const onPlay = (): void => setVideoPlaying(true)
+    const onPause = (): void => setVideoPlaying(false)
+    video.addEventListener('loadedmetadata', onMeta)
+    video.addEventListener('timeupdate', onTime)
+    video.addEventListener('play', onPlay)
+    video.addEventListener('pause', onPause)
+    void video.play().catch(() => {
+      /* 自动播放被拦截时保留播控按钮 */
+    })
+    return () => {
+      video.pause()
+      video.removeEventListener('loadedmetadata', onMeta)
+      video.removeEventListener('timeupdate', onTime)
+      video.removeEventListener('play', onPlay)
+      video.removeEventListener('pause', onPause)
+      video.removeAttribute('src')
+      video.load()
+      videoElRef.current = null
+    }
+    // videoLoop 单独同步，避免重建播放器
+  }, [isVideo, first?.id, loading])
+
+  useEffect(() => {
+    if (videoElRef.current) videoElRef.current.loop = videoLoop
+  }, [videoLoop])
+
+  const togglePlay = (): void => {
+    const video = videoElRef.current
+    if (!video) return
+    if (video.paused) void video.play().catch(() => {})
+    else video.pause()
+  }
+
+  const seekVideo = (value: number): void => {
+    const video = videoElRef.current
+    if (!video) return
+    video.currentTime = value
+    setVideoTime(value)
+  }
+
+  const updateAdjust = (id: number, patch: Partial<ImageAdjustment>): void => {
+    setAdjustments((prev) => ({
+      ...prev,
+      [id]: { ...(prev[id] ?? { zoom: 1, dx: 0, dy: 0 }), ...patch }
+    }))
+  }
+
+  const changeZoom = (zoom: number): void => {
+    if (activeId === null) return
+    const rect = cellRects.current.find((cell) => cell.id === activeId)
+    const index = usedFiles.findIndex((file) => file.id === activeId)
+    const image = index >= 0 ? images[index] : undefined
+    const adjust = adjustments[activeId] ?? { zoom: 1, dx: 0, dy: 0 }
+    if (!rect || !image) {
+      updateAdjust(activeId, { zoom })
+      return
+    }
+    const limit = coverOffsetLimit(image, rect.w, rect.h, zoom)
+    updateAdjust(activeId, {
+      zoom,
+      dx: clamp(adjust.dx, -limit.x, limit.x),
+      dy: clamp(adjust.dy, -limit.y, limit.y)
+    })
+  }
+
+  const rotateSelected = (degrees: number): void => {
+    if (activeId === null) return
+    const current = adjustments[activeId]?.rotation ?? 0
+    updateAdjust(activeId, { rotation: normalizeAngle(current + degrees) })
+  }
+
+  const toggleMirror = (): void => {
+    if (activeId === null) return
+    updateAdjust(activeId, { flipX: !adjustments[activeId]?.flipX })
+  }
+
+  const moveSelected = (dir: -1 | 1): void => {
+    if (activeId === null) return
+    const index = files.findIndex((file) => file.id === activeId)
+    const target = index + dir
+    if (index < 0 || target < 0 || target >= files.length) return
+    const next = [...files]
+    const moved = next[index]
+    const displaced = next[target]
+    if (!moved || !displaced) return
+    next[index] = displaced
+    next[target] = moved
+    onChange(next)
+  }
+
+  const resetSelected = (): void => {
+    if (activeId === null) return
+    setAdjustments((prev) => {
+      const next = { ...prev }
+      delete next[activeId]
+      return next
+    })
+  }
+
+  const removeSelected = (): void => {
+    if (activeId === null) return
+    setSelectedId(null)
+    onChange(files.filter((file) => file.id !== activeId))
+  }
+
+  const canvasPoint = (event: ReactPointerEvent<HTMLCanvasElement>): { x: number; y: number } => {
+    const canvas = event.currentTarget
+    const rect = canvas.getBoundingClientRect()
+    return {
+      x: (event.clientX - rect.left) * (canvas.width / rect.width),
+      y: (event.clientY - rect.top) * (canvas.height / rect.height)
+    }
+  }
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
+    const point = canvasPoint(event)
+    // 水印画在模板之上，命中/拖动始终以预览画布为准；模板开启时也允许调整水印
+    const watermarkHit = [...watermarkRects.current]
+      .reverse()
+      .find(
+        (rect) =>
+          point.x >= rect.x - 8 &&
+          point.x <= rect.x + rect.w + 8 &&
+          point.y >= rect.y - 8 &&
+          point.y <= rect.y + rect.h + 8
+      )
+    if (watermarkHit) {
+      const item = watermarks.find((entry) => entry.id === watermarkHit.id)
+      if (item) {
+        setActiveWatermarkId(item.id)
+        setSelectedId(null)
+        setStep('watermark')
+        dragRef.current = {
+          kind: 'watermark',
+          id: item.id,
+          startX: event.clientX,
+          startY: event.clientY,
+          x: item.x,
+          y: item.y
+        }
+        setDragging(true)
+        event.currentTarget.setPointerCapture(event.pointerId)
+        return
+      }
+    }
+    const cell = cellRects.current.find(
+      (rect) =>
+        point.x >= rect.x &&
+        point.x <= rect.x + rect.w &&
+        point.y >= rect.y &&
+        point.y <= rect.y + rect.h
+    )
+    if (enabled.template) {
+      // 模板叠加时图片只做选中，不拖拽，方便回到拼图面板继续调整
+      if (cell) {
+        setActiveWatermarkId(null)
+        setSelectedId(cell.id)
+        setStep('collage')
+      }
+      return
+    }
+    if (!cell) {
+      setSelectedId(null)
+      setActiveWatermarkId(null)
+      return
+    }
+    setActiveWatermarkId(null)
+    setStep('collage')
+    const index = usedFiles.findIndex((file) => file.id === cell.id)
+    const image = index >= 0 ? images[index] : undefined
+    const adjust = adjustments[cell.id] ?? { zoom: 1, dx: 0, dy: 0 }
+    dragRef.current = {
+      kind: 'image',
+      id: cell.id,
+      startX: event.clientX,
+      startY: event.clientY,
+      dx: adjust.dx,
+      dy: adjust.dy,
+      limit: image ? coverOffsetLimit(image, cell.w, cell.h, adjust.zoom) : { x: 0, y: 0 }
+    }
+    setSelectedId(cell.id)
+    setDragging(true)
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
+    const drag = dragRef.current
+    if (!drag) return
+    const canvas = event.currentTarget
+    const rect = canvas.getBoundingClientRect()
+    const ratio = canvas.width / rect.width
+    if (drag.kind === 'watermark') {
+      const measured = watermarkRects.current.find((entry) => entry.id === drag.id)
+      const minX = measured ? Math.min(0.86, (measured.w + 8) / canvas.width) : 0.05
+      const x = clamp(drag.x + ((event.clientX - drag.startX) * ratio) / canvas.width, minX, 0.985)
+      const y = clamp(drag.y + ((event.clientY - drag.startY) * ratio) / canvas.height, 0.02, 0.98)
+      setWatermarks((prev) => prev.map((item) => (item.id === drag.id ? { ...item, x, y } : item)))
+      return
+    }
+    const dx = clamp(drag.dx + (event.clientX - drag.startX) * ratio, -drag.limit.x, drag.limit.x)
+    const dy = clamp(drag.dy + (event.clientY - drag.startY) * ratio, -drag.limit.y, drag.limit.y)
+    updateAdjust(drag.id, { dx, dy })
+  }
+
+  const endDrag = (): void => {
+    dragRef.current = null
+    setDragging(false)
+  }
+
+  const addWatermark = (): void => {
+    if (watermarks.length >= WATERMARK_MAX) return
+    const id = watermarkSeq.current++
+    setWatermarks((prev) => [
+      ...prev,
+      {
+        id,
+        kind: 'text',
+        text: '',
+        x: 0.94,
+        y: 0.94 - prev.length * 0.07,
+        rotation: 0,
+        scale: 1,
+        color: WATERMARK_COLORS[0] ?? '#ffffff',
+        fontFamily: ''
+      }
+    ])
+    setActiveWatermarkId(id)
+    setEnabled((prev) => ({ ...prev, watermark: true }))
+  }
+
+  const addBrandWatermark = (): void => {
+    if (watermarks.length >= WATERMARK_MAX) return
+    const id = watermarkSeq.current++
+    setWatermarks((prev) => [
+      ...prev,
+      {
+        id,
+        kind: 'text',
+        text: BRAND_WATERMARK_TEXT,
+        x: 0.94,
+        y: 0.93,
+        rotation: 0,
+        scale: 1,
+        color: '#f3d19c',
+        fontFamily: ''
+      }
+    ])
+    setActiveWatermarkId(id)
+    setEnabled((prev) => ({ ...prev, watermark: true }))
+  }
+
+  const addImageWatermark = (file: MediaFile): void => {
+    if (watermarks.length >= WATERMARK_MAX) return
+    const id = watermarkSeq.current++
+    setWatermarks((prev) => [
+      ...prev,
+      {
+        id,
+        kind: 'image',
+        text: '',
+        src: MSM_HOST.sdk.photoUrl(file.filePath),
+        label: file.fileName,
+        x: 0.94,
+        y: 0.94 - prev.length * 0.07,
+        rotation: 0,
+        scale: 1,
+        color: WATERMARK_COLORS[0] ?? '#ffffff',
+        fontFamily: ''
+      }
+    ])
+    setActiveWatermarkId(id)
+    setEnabled((prev) => ({ ...prev, watermark: true }))
+  }
+
+  const updateWatermark = (id: number, patch: Partial<WatermarkItem>): void => {
+    setWatermarks((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)))
+  }
+
+  const removeWatermark = (id: number): void => {
+    setWatermarks((prev) => prev.filter((item) => item.id !== id))
+    wmImageCache.current.delete(id)
+    if (activeWatermarkId === id) setActiveWatermarkId(null)
+  }
+
+  useEffect(() => {
+    let cancelled = false
+    ctx
+      .invoke('system:fonts:list')
+      .then((result) => {
+        if (!cancelled) setFonts((result as { fonts?: string[] }).fonts ?? [])
+      })
+      .catch(() => {
+        /* 枚举失败时仍可只用默认字体 */
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [ctx])
+
+  const importFonts = async (): Promise<void> => {
+    if (fontBusy) return
+    setFontBusy(true)
+    setFontNotice(null)
+    try {
+      const result = (await ctx.invoke('system:fonts:install')) as {
+        cancelled: boolean
+        installed: Array<{ file: string; family: string; path: string }>
+        failed: Array<{ file: string; message: string }>
+      }
+      if (result.cancelled) return
+      for (const font of result.installed) {
+        try {
+          const data = (await ctx.invoke('system:fonts:read', { path: font.path })) as {
+            dataBase64: string
+          }
+          const bytes = Uint8Array.from(atob(data.dataBase64), (char) => char.charCodeAt(0))
+          const face = new FontFace(font.family, bytes)
+          await face.load()
+          document.fonts.add(face)
+        } catch {
+          // TTC 等合集预览可能失败，系统安装已完成，重启应用后可用
+        }
+      }
+      if (result.installed.length === 0) {
+        const firstFailure = result.failed[0]
+        setFontNotice({
+          ok: false,
+          text: firstFailure ? `导入失败：${firstFailure.message}` : '没有导入字体'
+        })
+        return
+      }
+      const families = result.installed.map((font) => font.family)
+      setFonts((prev) =>
+        [...new Set([...families, ...prev])].sort((a, b) =>
+          a.localeCompare(b, 'zh-Hans-CN', { sensitivity: 'base' })
+        )
+      )
+      const firstFamily = families[0]
+      if (firstFamily) {
+        setWatermarks((prev) =>
+          prev.map((item) =>
+            item.id === (activeWatermarkId ?? prev[0]?.id) ? { ...item, fontFamily: firstFamily } : item
+          )
+        )
+      }
+      const failedNote = result.failed.length > 0 ? `，${result.failed.length} 个失败` : ''
+      setFontNotice({ ok: true, text: `已安装 ${result.installed.length} 个字体${failedNote}` })
+    } catch (err) {
+      setFontNotice({ ok: false, text: err instanceof Error ? err.message : String(err) })
+    } finally {
+      setFontBusy(false)
+    }
+  }
+
+  const pickTemplate = (id: string): void => {
+    setEnabled((prev) => (prev.template ? prev : { ...prev, template: true }))
+    setTemplateId(id)
+  }
+
+  return (
+    <div className="wb-root">
+      <div className="wb-head">
+        <div className="wb-menu">
+          {isVideo ? (
+            <StepSegmented
+              items={[{ key: 'video', label: '视频模板' }]}
+              value="video"
+              onSelect={() => {}}
+            />
+          ) : (
+            <StepSegmented items={STEP_ITEMS} value={step} onSelect={setStep} />
+          )}
+        </div>
+        <span className="wb-spacer" />
+        <button type="button" className="wb-action" onClick={onAddImage}>
+          添加图片
+        </button>
+        <button
+          type="button"
+          className="wb-action primary"
+          disabled={busy || loading}
+          onClick={() => void saveRef.current()}
+        >
+          {isVideo ? '导出视频' : '保存'}
+        </button>
+      </div>
+
+      <div className="wb-body">
+        <div className="wb-left">
+          <div className="wb-settings">
+          {!isVideo && step !== 'video' && (
+            <div className="wb-enable">
+              <span>启用{stepLabel}</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={stepEnabled}
+                aria-label={`启用${stepLabel}`}
+                className={`wb-switch${stepEnabled ? ' on' : ''}`}
+                title={`启用/关闭${stepLabel}`}
+                onClick={() => {
+                  const turningOn = !stepEnabled
+                  setEnabled((prev) => ({
+                    ...prev,
+                    [step as 'collage' | 'watermark' | 'template']: turningOn
+                  }))
+                  // 开启水印且列表为空时，默认放一个喵星图水印（可手动删除）
+                  if (turningOn && step === 'watermark' && watermarks.length === 0) addBrandWatermark()
+                }}
+              >
+                <span />
+              </button>
+            </div>
+          )}
+          {step === 'video' && isVideo && (
+            <>
+              <div className="psc-group">
+                <span className="psc-label">视频模板</span>
+                {VIDEO_TEMPLATES.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`wb-tpl${item.id === videoTemplateId ? ' on' : ''}`}
+                    onClick={() => setVideoTemplateId(item.id)}
+                  >
+                    <span className="wb-tpl-head">
+                      <span className="wb-tpl-name">{item.name}</span>
+                    </span>
+                    <span className="wb-tpl-tag">{item.tagline}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          {step === 'collage' && (
+            <>
+              {layoutOptions.length > 1 && (
+                <div className="psc-group">
+                  <span className="psc-label">版式 · {layoutCount} 张图可选</span>
+                  <div className="psc-seg">
+                    {layoutOptions.map((id) => {
+                      const item = LAYOUTS.find((entry) => entry.id === id)
+                      if (!item) return null
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          className={id === layoutId ? 'on' : ''}
+                          onClick={() => setLayoutId(id)}
+                        >
+                          {item.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {usedFiles.length > 0 && (
+                <div className="psc-group">
+                  <span className="psc-label">选中图片</span>
+                  <div className="wb-thumbs">
+                    {usedFiles.map((file, index) => (
+                      <button
+                        key={file.id}
+                        type="button"
+                        className={`wb-thumb${activeId === file.id ? ' on' : ''}`}
+                        title={file.fileName}
+                        onClick={() => setSelectedId(file.id)}
+                      >
+                        {file.fileType === 'video' ? (
+                          <video
+                            muted
+                            playsInline
+                            preload="metadata"
+                            src={MSM_HOST.sdk.photoUrl(file.filePath)}
+                            onLoadedMetadata={(event) => {
+                              event.currentTarget.currentTime = 0.1
+                            }}
+                          />
+                        ) : (
+                          <img
+                            loading="lazy"
+                            alt=""
+                            src={MSM_HOST.sdk.thumbnailUrl(file.thumbnailPath ?? file.filePath, 'low')}
+                          />
+                        )}
+                        <span className="wb-thumb-no">{index + 1}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="psc-group">
+                <span className="psc-label">
+                  {activeId !== null
+                    ? `图片 ${usedFiles.findIndex((file) => file.id === activeId) + 1} · 缩放与位置`
+                    : '缩放与位置'}
+                </span>
+                <div className="psc-row psc-numrow">
+                  <span className="psc-tag">缩放</span>
+                  <NumberInput
+                    value={Math.round(((activeId !== null ? adjustments[activeId]?.zoom : 1) ?? 1) * 100)}
+                    min={100}
+                    max={300}
+                    suffix="%"
+                    disabled={activeId === null}
+                    onChange={(value) => changeZoom(value / 100)}
+                  />
+                  <input
+                    type="range"
+                    min={100}
+                    max={300}
+                    disabled={activeId === null}
+                    value={Math.round(((activeId !== null ? adjustments[activeId]?.zoom : 1) ?? 1) * 100)}
+                    onChange={(event) => changeZoom(Number(event.target.value) / 100)}
+                  />
+                </div>
+                <div className="psc-row psc-numrow">
+                  <span className="psc-tag">旋转</span>
+                  <NumberInput
+                    value={Math.round(activeRotation)}
+                    suffix="°"
+                    disabled={activeId === null}
+                    onChange={(value) => activeId !== null && updateAdjust(activeId, { rotation: value })}
+                  />
+                  <input
+                    type="range"
+                    min={-180}
+                    max={180}
+                    step={1}
+                    disabled={activeId === null}
+                    value={Math.round(activeRotation)}
+                    onChange={(event) =>
+                      activeId !== null && updateAdjust(activeId, { rotation: Number(event.target.value) })
+                    }
+                  />
+                </div>
+                <div className="psc-tools">
+                  <button
+                    className="psc-mini"
+                    type="button"
+                    disabled={activeId === null || usedFiles.findIndex((file) => file.id === activeId) <= 0}
+                    onClick={() => moveSelected(-1)}
+                  >
+                    前移
+                  </button>
+                  <button
+                    className="psc-mini"
+                    type="button"
+                    disabled={
+                      activeId === null ||
+                      usedFiles.findIndex((file) => file.id === activeId) >= usedFiles.length - 1
+                    }
+                    onClick={() => moveSelected(1)}
+                  >
+                    后移
+                  </button>
+                  <button
+                    className="psc-mini"
+                    type="button"
+                    disabled={activeId === null}
+                    onClick={() => rotateSelected(-90)}
+                  >
+                    左转 90°
+                  </button>
+                  <button
+                    className="psc-mini"
+                    type="button"
+                    disabled={activeId === null}
+                    onClick={() => rotateSelected(90)}
+                  >
+                    右转 90°
+                  </button>
+                  <button
+                    className={`psc-mini${activeId !== null && adjustments[activeId]?.flipX ? ' on' : ''}`}
+                    type="button"
+                    disabled={activeId === null}
+                    onClick={toggleMirror}
+                  >
+                    镜像
+                  </button>
+                  <button
+                    className="psc-mini"
+                    type="button"
+                    disabled={activeId === null}
+                    onClick={() => activeId !== null && onReplaceImage(activeId)}
+                  >
+                    替换
+                  </button>
+                  <button className="psc-mini" type="button" disabled={activeId === null} onClick={resetSelected}>
+                    重置
+                  </button>
+                  <button className="psc-mini" type="button" disabled={activeId === null} onClick={removeSelected}>
+                    移除
+                  </button>
+                </div>
+                <p className="psc-hint">
+                  {enabled.template
+                    ? '模板开启时可在预览中点选图片，关闭模板后可拖动'
+                    : selectedId !== null
+                      ? '已选中图片：可用预览下方的浮动操作条快速调整'
+                      : '点选预览中的图片，会浮出快捷操作条'}
+                </p>
+              </div>
+
+              <div className="psc-group">
+                <span className="psc-label">间距</span>
+                <div className="psc-row">
+                  <input type="range" min={0} max={32} value={gap} onChange={(event) => setGap(Number(event.target.value))} />
+                  <span>{gap}px</span>
+                </div>
+              </div>
+              <div className="psc-group">
+                <span className="psc-label">外边距</span>
+                <div className="psc-row">
+                  <input type="range" min={0} max={80} value={padding} onChange={(event) => setPadding(Number(event.target.value))} />
+                  <span>{padding}px</span>
+                </div>
+              </div>
+              <div className="psc-group">
+                <span className="psc-label">圆角</span>
+                <div className="psc-row">
+                  <input type="range" min={0} max={48} value={radius} onChange={(event) => setRadius(Number(event.target.value))} />
+                  <span>{radius}px</span>
+                </div>
+              </div>
+              <div className="psc-group">
+                <span className="psc-label">背景</span>
+                <div className="psc-colors">
+                  {BACKGROUNDS.map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      aria-label={color}
+                      className={`psc-color${color === background ? ' on' : ''}`}
+                      style={{
+                        background:
+                          color === 'transparent'
+                            ? 'repeating-conic-gradient(#bbb 0 25%, #fff 0 50%) 50% / 10px 10px'
+                            : color
+                      }}
+                      onClick={() => setBackground(color)}
+                    />
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+
+          {step === 'watermark' && (
+            <>
+              <div className="psc-group">
+                <span className="psc-label">水印（可在预览中拖动）</span>
+                {watermarks.map((item) => (
+                  <div className="psc-row" key={item.id} onClick={() => setActiveWatermarkId(item.id)}>
+                    {item.kind === 'text' ? (
+                      <input
+                        className="psc-input psc-watermark-input"
+                        maxLength={40}
+                        placeholder="例如：@你的昵称"
+                        value={item.text}
+                        onFocus={() => setActiveWatermarkId(item.id)}
+                        onChange={(event) => updateWatermark(item.id, { text: event.target.value })}
+                      />
+                    ) : (
+                      <span className="psc-watermark-label">{item.label || '图片水印'}</span>
+                    )}
+                    <button className="psc-mini psc-watermark-remove" type="button" onClick={() => removeWatermark(item.id)}>
+                      删除
+                    </button>
+                  </div>
+                ))}
+                <div className="psc-inline">
+                  <button
+                    className="psc-mini"
+                    type="button"
+                    disabled={watermarks.length >= WATERMARK_MAX}
+                    onClick={addWatermark}
+                  >
+                    文字水印
+                  </button>
+                  <button
+                    className="psc-mini"
+                    type="button"
+                    disabled={watermarks.length >= WATERMARK_MAX}
+                    onClick={addBrandWatermark}
+                  >
+                    喵星图水印
+                  </button>
+                  <button
+                    className="psc-mini"
+                    type="button"
+                    disabled={watermarks.length >= WATERMARK_MAX}
+                    onClick={() => setWmPicker(true)}
+                  >
+                    图片水印
+                  </button>
+                </div>
+                {watermarks.length >= WATERMARK_MAX && (
+                  <p className="psc-hint">最多 {WATERMARK_MAX} 条水印</p>
+                )}
+              </div>
+
+              {(() => {
+                const active = watermarks.find((item) => item.id === activeWatermarkId) ?? null
+                if (!active) {
+                  return <p className="psc-hint">开启水印会自动添加一个喵星图水印；也可添加文字水印或从图库选图片水印。</p>
+                }
+                const label =
+                  active.kind === 'text'
+                    ? active.text.trim() || '未命名'
+                    : active.label || '图片'
+                return (
+                  <div className="psc-group">
+                    <span className="psc-label">水印样式 · {label}</span>
+                    {active.kind === 'text' && (
+                      <>
+                        <select
+                          className="psc-input psc-select"
+                          value={active.fontFamily}
+                          onChange={(event) => updateWatermark(active.id, { fontFamily: event.target.value })}
+                        >
+                          <option value="">默认字体</option>
+                          {fonts.map((family) => (
+                            <option key={family} value={family}>
+                              {family}
+                            </option>
+                          ))}
+                        </select>
+                        <div className="psc-colors">
+                          {WATERMARK_COLORS.map((color) => (
+                            <button
+                              key={color}
+                              type="button"
+                              aria-label={`水印颜色 ${color}`}
+                              className={`psc-color${color.toLowerCase() === active.color.toLowerCase() ? ' on' : ''}`}
+                              style={{ background: color }}
+                              onClick={() => updateWatermark(active.id, { color })}
+                            />
+                          ))}
+                        </div>
+                      </>
+                    )}
+                    <div className="psc-row psc-numrow">
+                      <span className="psc-tag">旋转</span>
+                      <NumberInput
+                        value={active.rotation}
+                        suffix="°"
+                        onChange={(value) => updateWatermark(active.id, { rotation: value })}
+                      />
+                      <input
+                        type="range"
+                        min={-180}
+                        max={180}
+                        step={1}
+                        value={active.rotation}
+                        onChange={(event) => updateWatermark(active.id, { rotation: Number(event.target.value) })}
+                      />
+                    </div>
+                    <div className="psc-row psc-numrow">
+                      <span className="psc-tag">缩放</span>
+                      <NumberInput
+                        value={Math.round(active.scale * 100)}
+                        min={50}
+                        max={300}
+                        suffix="%"
+                        onChange={(value) => updateWatermark(active.id, { scale: value / 100 })}
+                      />
+                      <input
+                        type="range"
+                        min={50}
+                        max={300}
+                        step={5}
+                        value={Math.round(active.scale * 100)}
+                        onChange={(event) => updateWatermark(active.id, { scale: Number(event.target.value) / 100 })}
+                      />
+                    </div>
+                    {active.kind === 'text' && (
+                      <>
+                        <div className="psc-inline">
+                          <button className="psc-mini" type="button" disabled={fontBusy} onClick={() => void importFonts()}>
+                            {fontBusy ? '导入中…' : '导入字体到系统…'}
+                          </button>
+                        </div>
+                        {fontNotice && (
+                          <p className={fontNotice.ok ? 'psc-success' : 'psc-error'}>{fontNotice.text}</p>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )
+              })()}
+            </>
+          )}
+
+          {step === 'template' && (
+            <>
+              <div className="psc-group">
+                <span className="psc-label">模板类型</span>
+                <div className="psc-seg">
+                  <button
+                    type="button"
+                    className={templateKind === 'template' ? 'on' : ''}
+                    onClick={() => {
+                      setEnabled((prev) => (prev.template ? prev : { ...prev, template: true }))
+                      setTemplateKind('template')
+                    }}
+                  >
+                    推荐模板
+                  </button>
+                  <button
+                    type="button"
+                    className={templateKind === 'info' ? 'on' : ''}
+                    onClick={() => {
+                      setEnabled((prev) => (prev.template ? prev : { ...prev, template: true }))
+                      setTemplateKind('info')
+                    }}
+                  >
+                    信息卡
+                  </button>
+                </div>
+              </div>
+
+              {templateKind === 'template' && (
+                <>
+                  <p className="psc-hint">
+                    按当前 {photoCount} 张照片与图库元数据（构图、相册、标签、时段、评分）推荐，不做像素识别。
+                  </p>
+                  <div className="psc-group">
+                    {matches.map((match) => (
+                      <button
+                        key={match.template.id}
+                        type="button"
+                        className={`wb-tpl${match.template.id === templateId ? ' on' : ''}`}
+                        onClick={() => pickTemplate(match.template.id)}
+                      >
+                        <span className="wb-tpl-head">
+                          <span className="wb-tpl-name">{match.template.name}</span>
+                        </span>
+                        <span className="wb-tpl-tag">{match.template.tagline}</span>
+                        {match.reasons.length > 0 && (
+                          <span className="wb-tpl-reasons">
+                            {match.reasons.map((reason) => (
+                              <span key={reason} className="wb-tpl-reason">
+                                {reason}
+                              </span>
+                            ))}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                  {templateById(templateId).slots && templateById(templateId).slots! > 1 && (
+                    <p className="psc-hint">
+                      「{templateById(templateId).name}」将直接把所选照片的前 {templateById(templateId).slots} 张排进页面；
+                      该模板仅在照片数量满足时推荐。
+                    </p>
+                  )}
+                </>
+              )}
+
+              {templateKind === 'info' && (
+                <>
+                  <div className="psc-group">
+                    <span className="psc-label">样式</span>
+                    <div className="psc-seg">
+                      <button type="button" className={infoStyle === 'frame' ? 'on' : ''} onClick={() => setInfoStyle('frame')}>
+                        相框卡
+                      </button>
+                      <button
+                        type="button"
+                        className={infoStyle === 'watermark' ? 'on' : ''}
+                        onClick={() => setInfoStyle('watermark')}
+                      >
+                        水印图
+                      </button>
+                    </div>
+                  </div>
+                  <div className="psc-group">
+                    <span className="psc-label">色调</span>
+                    <div className="psc-seg">
+                      <button type="button" className={infoTheme === 'light' ? 'on' : ''} onClick={() => setInfoTheme('light')}>
+                        浅色
+                      </button>
+                      <button type="button" className={infoTheme === 'dark' ? 'on' : ''} onClick={() => setInfoTheme('dark')}>
+                        深色
+                      </button>
+                    </div>
+                  </div>
+                  <div className="psc-group">
+                    <span className="psc-label">显示内容</span>
+                    <div className="psi-checks">
+                      <label className="psi-check">
+                        <input
+                          type="checkbox"
+                          checked={show.date}
+                          onChange={() => setShow((prev) => ({ ...prev, date: !prev.date }))}
+                        />{' '}
+                        拍摄时间
+                      </label>
+                      <label className={`psi-check${locationAvailable ? '' : ' disabled'}`}>
+                        <input
+                          type="checkbox"
+                          checked={show.location && locationAvailable}
+                          disabled={!locationAvailable}
+                          onChange={() => setShow((prev) => ({ ...prev, location: !prev.location }))}
+                        />{' '}
+                        拍摄地点
+                        {locationAvailable ? '' : missingDecoder ? '（需解码器）' : '（此照片无位置数据）'}
+                      </label>
+                      <label className={`psi-check${cameraAvailable ? '' : ' disabled'}`}>
+                        <input
+                          type="checkbox"
+                          checked={show.camera && cameraAvailable}
+                          disabled={!cameraAvailable}
+                          onChange={() => setShow((prev) => ({ ...prev, camera: !prev.camera }))}
+                        />{' '}
+                        相机参数
+                        {cameraAvailable ? '' : missingDecoder ? '（需解码器/EXIF）' : '（无相机参数）'}
+                      </label>
+                      <label className={`psi-check${deviceAvailable ? '' : ' disabled'}`}>
+                        <input
+                          type="checkbox"
+                          checked={show.device && deviceAvailable}
+                          disabled={!deviceAvailable}
+                          onChange={() => setShow((prev) => ({ ...prev, device: !prev.device }))}
+                        />{' '}
+                        设备信息{deviceAvailable ? '' : '（需 EXIF）'}
+                      </label>
+                    </div>
+                  </div>
+
+                  {decoderState === 'missing' && (
+                    <div className="psi-notice warn">
+                      <strong>未检测到已启用的「Nikki 解码器」插件</strong>
+                      <span>拍摄地点、游戏时间与相机参数需要解码器；当前回退 EXIF/文件时间。</span>
+                      <button className="psi-mini" type="button" onClick={() => setDecoderCheck((n) => n + 1)}>
+                        重新检测
+                      </button>
+                    </div>
+                  )}
+                  {decoderState === 'ready' && decodedFirst && (!decodedFirst.location || !decodedFirst.camera) && (
+                    <div className="psi-notice">
+                      <strong>这张照片缺少部分游戏数据</strong>
+                      <span>
+                        解码器读取了这张照片，但其中没有
+                        {[decodedFirst.location ? '' : '位置', decodedFirst.camera ? '' : '相机参数（焦距/变焦/光圈）']
+                          .filter(Boolean)
+                          .join('和')}
+                        ，对应开关已禁用。
+                      </span>
+                    </div>
+                  )}
+                  {decoderState === 'ready' && first?.fileType === 'video' && (
+                    <div className="psi-notice">
+                      <strong>视频封面使用视频帧</strong>
+                      <span>工坊会截取视频中的一帧作为画面；视频本身不带拍摄地点与相机参数。</span>
+                    </div>
+                  )}
+                  {decoderState === 'ready' && !decodedFirst && first?.fileType !== 'video' && (
+                    <div className="psi-notice">
+                      <strong>解码器已启用，但这张照片没有可解析的游戏数据</strong>
+                      <span>
+                        {gameScreenshot
+                          ? '这是游戏系统截图（X6Game\\ScreenShot），截图本身不带拍照参数。'
+                          : '照片可能被编辑、压缩过，或不在游戏拍照目录。'}
+                      </span>
+                      <button className="psi-mini" type="button" onClick={() => setDecoderCheck((n) => n + 1)}>
+                        重新检测
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </>
+          )}
+
+          {enabled.template && (
+            <p className="psc-hint">模板已开启：图片仅可点选、不可拖动；水印画在模板之上，可直接拖动到留白处。</p>
+          )}
+          {error && <p className="psc-error">{error}</p>}
+          {status && <p className="psc-success">{status}</p>}
+        </div>
+      </div>
+
+      <div className="wb-preview">
+        {loading ? (
+          <span className="psc-hint">正在加载图片…</span>
+        ) : (
+          <>
+            <canvas
+              ref={canvasRef}
+              className={`wb-canvas${dragging ? ' dragging' : ''}${enabled.template ? ' locked' : ''}`}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={endDrag}
+              onPointerCancel={endDrag}
+            />
+            {selectedId !== null && (
+              <div className="wb-floatbar">
+                <button
+                  type="button"
+                  title="前移一位"
+                  aria-label="前移一位"
+                  disabled={activeIndex <= 0}
+                  onClick={() => moveSelected(-1)}
+                >
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M19 12H5" />
+                    <path d="m12 19-7-7 7-7" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  title="后移一位"
+                  aria-label="后移一位"
+                  disabled={activeIndex < 0 || activeIndex >= usedFiles.length - 1}
+                  onClick={() => moveSelected(1)}
+                >
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 12h14" />
+                    <path d="m12 5 7 7-7 7" />
+                  </svg>
+                </button>
+                <span className="wb-floatbar-sep" />
+                <button type="button" title="向左旋转 90°" aria-label="向左旋转 90°" onClick={() => rotateSelected(-90)}>
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="1 4 1 10 7 10" />
+                    <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+                  </svg>
+                </button>
+                <button type="button" title="向右旋转 90°" aria-label="向右旋转 90°" onClick={() => rotateSelected(90)}>
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polyline points="23 4 23 10 17 10" />
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  title="水平镜像"
+                  aria-label="水平镜像"
+                  className={activeAdjust?.flipX ? 'on' : ''}
+                  onClick={toggleMirror}
+                >
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 3v18" />
+                    <path d="M8 7 3 12l5 5" />
+                    <path d="m16 7 5 5-5 5" />
+                  </svg>
+                </button>
+                <span className="wb-floatbar-sep" />
+                <button
+                  type="button"
+                  title="替换这张图片"
+                  aria-label="替换这张图片"
+                  onClick={() => selectedId !== null && onReplaceImage(selectedId)}
+                >
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="5" width="18" height="14" rx="2" />
+                    <circle cx="8.5" cy="10" r="1.5" />
+                    <path d="m21 15-5-5L5 21" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  className="wb-floatbar-text"
+                  title="重置这张图片的缩放、旋转与镜像"
+                  onClick={resetSelected}
+                >
+                  还原
+                </button>
+              </div>
+            )}
+            {isVideo && (
+              <div className="wb-video-bar">
+                <button
+                  type="button"
+                  title={videoPlaying ? '暂停' : '播放'}
+                  aria-label={videoPlaying ? '暂停' : '播放'}
+                  onClick={togglePlay}
+                >
+                  {videoPlaying ? (
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                      <rect x="6" y="4" width="4" height="16" rx="1" />
+                      <rect x="14" y="4" width="4" height="16" rx="1" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                      <path d="M8 5.14v13.72c0 .8.87 1.3 1.56.88l10.54-6.86a1.05 1.05 0 0 0 0-1.76L9.56 4.26A1.03 1.03 0 0 0 8 5.14Z" />
+                    </svg>
+                  )}
+                </button>
+                <span className="wb-video-time">
+                  {formatTime(videoTime)} / {formatTime(videoDuration)}
+                </span>
+                <input
+                  type="range"
+                  className="wb-video-range"
+                  min={0}
+                  max={Math.max(0.1, videoDuration)}
+                  step={0.05}
+                  value={Math.min(videoTime, Math.max(0.1, videoDuration))}
+                  onChange={(event) => seekVideo(Number(event.target.value))}
+                  aria-label="播放进度"
+                />
+                <button
+                  type="button"
+                  title="循环播放"
+                  aria-label="循环播放"
+                  className={videoLoop ? 'on' : ''}
+                  onClick={() => setVideoLoop((value) => !value)}
+                >
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="m17 2 4 4-4 4" />
+                    <path d="M3 11v-1a4 4 0 0 1 4-4h14" />
+                    <path d="m7 22-4-4 4-4" />
+                    <path d="M21 13v1a4 4 0 0 1-4 4H3" />
+                  </svg>
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+      </div>
+
+      {ffmpegPrompt && (
+        <div className="wb-modal-mask" role="dialog" aria-modal="true" aria-label="导出视频">
+          <div className="wb-modal">
+            <div className="wb-modal-head">
+              <strong>导出视频需要 FFmpeg</strong>
+              <button
+                type="button"
+                className="wb-modal-close"
+                aria-label="关闭"
+                onClick={() => setFfmpegPrompt(false)}
+              >
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </div>
+            {ffmpeg?.state === 'downloading' ? (
+              <>
+                <p className="wb-modal-text">
+                  正在下载 FFmpeg（约 100MB，只下载到用户目录），已完成{' '}
+                  {Math.round(ffmpeg.progress)}%。
+                </p>
+                <div className="wb-progress">
+                  <span style={{ width: `${ffmpeg.progress}%` }} />
+                </div>
+                <div className="wb-modal-actions">
+                  <button type="button" className="wb-btn" onClick={() => setFfmpegPrompt(false)}>
+                    后台下载
+                  </button>
+                </div>
+              </>
+            ) : ffmpeg?.state === 'ready' ? (
+              <>
+                <p className="wb-modal-text">
+                  FFmpeg 已就绪，将把模板逐帧合成进视频并保留原声。
+                </p>
+                <div className="wb-modal-actions">
+                  <button type="button" className="wb-btn" onClick={() => setFfmpegPrompt(false)}>
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    className="wb-btn primary"
+                    onClick={() => {
+                      setFfmpegPrompt(false)
+                      void saveRef.current()
+                    }}
+                  >
+                    继续导出
+                  </button>
+                </div>
+              </>
+            ) : ffmpeg?.state === 'error' ? (
+              <>
+                <p className="wb-modal-text">
+                  FFmpeg 下载失败：{ffmpeg.message ?? '请检查网络后重试'}
+                </p>
+                <div className="wb-modal-actions">
+                  <button type="button" className="wb-btn" onClick={() => setFfmpegPrompt(false)}>
+                    取消
+                  </button>
+                  <button type="button" className="wb-btn primary" onClick={() => void installFfmpeg()}>
+                    重试下载
+                  </button>
+                </div>
+              </>
+            ) : ffmpeg === null ? (
+              <p className="wb-modal-text">正在检测 FFmpeg…</p>
+            ) : (
+              <>
+                <p className="wb-modal-text">
+                  合成视频需要 FFmpeg（约 100MB）。只需下载一次，保存在用户目录，不需要管理员权限。
+                </p>
+                <div className="wb-modal-actions">
+                  <button type="button" className="wb-btn" onClick={() => setFfmpegPrompt(false)}>
+                    取消
+                  </button>
+                  <button type="button" className="wb-btn primary" onClick={() => void installFfmpeg()}>
+                    下载 FFmpeg
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {wmPicker && (
+        <WatermarkPicker
+          ctx={ctx}
+          onClose={() => setWmPicker(false)}
+          onPick={(file) => {
+            setWmPicker(false)
+            addImageWatermark(file)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
