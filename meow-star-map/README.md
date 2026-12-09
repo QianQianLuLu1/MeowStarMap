@@ -18,7 +18,7 @@ main（主进程）                  preload                  renderer（Shell +
 - **插件宿主**：`src/main/plugins` — 内置清单、已注册第三方插件、启停状态持久化（`userData/plugins-state.json`，原子写）、健康 watchdog、超时弹窗定责。
 - **第三方插件（注册制）**：仅经客户端内安装、写入 `userData/plugins/registry.json` 的插件才会加载；不扫描插件目录，避免被随意投放文件注入。
 - **日志与埋点**：`src/main/logging` 提供统一日志器（`LogEntry { time, level, scope, event, message, data }`，控制台 + `userData/logs/main.log` JSON Lines，超限轮转）；`src/main/telemetry` 用观察者只订阅白名单日志事件（当前 `app.launch`）触发日活上报，上报走容量 8 的有界队列，端点由构建期 `MSM_TELEMETRY_URL` 注入。
-- **内置插件**：`plugins-builtin/core-ui`（默认 UI，内置不可禁用）、`plugins-builtin/example-extension`（示例扩展）。
+- **内置插件**：`plugins-builtin/core-ui`（默认 UI，内置不可禁用）；扩展示例见 `plugins/hello-plugin`。
 
 ## 插槽与插件规则
 
@@ -145,13 +145,13 @@ src/main/update/   更新源注册表（内置 AtomGit + 插件声明）与更�
 src/preload/       预加载桥：window.msm.call / window.msm.on
 src/shared/        契约层、插件内核、插件 SDK、主题注册表、领域常量（三端共享类型）
 src/renderer/      Shell：插件装配、插槽注册表、错误边界、主题令牌
-plugins-builtin/   内置插件（core-ui 含四种图库视图、详情、设置/档案/历史/诊断、外观，example-extension 示例）
+plugins-builtin/   内置插件（core-ui 含四种图库视图、详情、设置/档案/历史/诊断、外观）
 plugins/           第三方插件示例（hello-plugin renderer；nikkisync-plugin hybrid 同步参考；custom-update-source 更新源）
 ```
 
 ## 当前阶段（3.0）
 
-- 3.0 架构：契约层 + 插件宿主 + Shell + 默认 UI 插件 + 示例扩展；`gallery.view`、`settings.section`、`media.actions`、插件存储与宿主浮层已开放；`main.handlers` 后台 RPC、`ctx.task` 长任务与插件签名校验已开放。
+- 3.0 架构：契约层 + 插件宿主 + Shell + 默认 UI 插件；`gallery.view`、`settings.section`、`media.actions`、插件存储与宿主浮层已开放；`main.handlers` 后台 RPC、`ctx.task` 长任务与插件签名校验已开放。
 - 数据底座：`{userData}/database/meow_star_map.db` 加法式原地升级、媒体/分类/导入根仓储、写 worker；启动时自动合并旧版 wxnn 数据（源库快照 → 目标库备份 → ATTACH 合并 → 幂等标记，失败不阻塞启动）。
 - 扫描链路：游戏根发现 + 启用的导入目录、官方相册/次级通道、增量扫描与全量重扫、完整性校验、缩略图按需生成与 `media://` 读取。
 - 图库 UI：沉浸玻璃外壳（标题栏/可折叠侧边栏/状态栏）、首页与画廊同一滚动面两段、四种内置视图（瀑布流 `waterfall` 默认、网格 `grid`、列表 `list`、时间线 `timeline`）、搜索与账号/场景/套装/评分筛选、游标分页、详情（评分/标签/备注/EXIF）、分类赋值、收藏、日间/夜间主题切换。
