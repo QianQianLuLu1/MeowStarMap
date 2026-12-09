@@ -1,0 +1,12 @@
+{
+  "name": "nikki.map",
+  "version": "1.0.0",
+  "kind": "extension",
+  "type": "renderer",
+  "description": "足迹地图：离线底图渲染照片里的游戏世界坐标，按世界筛选并预览照片",
+  "author": "喵星图",
+  "engines": { "meowStarMap": "^3.0.0" },
+  "entry": "dist/index.js",
+  "slots": ["page"],
+  "permissions": ["handlers.call"]
+}

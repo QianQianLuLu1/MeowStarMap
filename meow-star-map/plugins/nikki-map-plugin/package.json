@@ -1,0 +1,26 @@
+{
+  "name": "msm-plugin-nikki-map",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "喵星图足迹地图：游戏世界坐标渲染",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "pack": "npm run build && node scripts/pack.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/leaflet": "^1.9.23",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.2.2",
+    "esbuild": "^0.25.0",
+    "typescript": "^6.0.3"
+  },
+  "dependencies": {
+    "leaflet": "^1.9.4"
+  }
+}
