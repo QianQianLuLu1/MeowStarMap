@@ -27,7 +27,7 @@ const STYLES = `
 .nkr-title{margin:0;font-size:18px;font-weight:600}
 .nkr-sub{margin:4px 0 0;font-size:12px;color:var(--text-secondary)}
 .nkr-controls{display:flex;align-items:center;gap:8px}
-.nkr-select{height:32px;padding:0 10px;border:1px solid var(--divider);border-radius:var(--radius-sm);background:var(--bg-secondary);color:var(--text-primary);font:inherit;font-size:12px}
+.nkr-years{display:flex;gap:6px}
 .nkr-months{display:flex;gap:6px;padding:10px 20px;overflow-x:auto;border-bottom:1px solid var(--divider);flex-wrap:wrap}
 .nkr-month{height:28px;padding:0 12px;border:1px solid var(--divider);border-radius:999px;background:transparent;color:var(--text-secondary);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
 .nkr-month:hover{background:var(--hover-bg)}
@@ -216,13 +216,20 @@ function ReportPage({ ctx }: { ctx: PluginContext }) {
           </p>
         </div>
         <div className="nkr-controls">
-          <select className="nkr-select" value={year ?? ''} onChange={(event) => setYear(Number(event.target.value))}>
-            {years.map((item) => (
-              <option key={item} value={item}>
-                {item} 年
-              </option>
-            ))}
-          </select>
+          {years.length > 1 && (
+            <div className="nkr-years">
+              {years.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  className={`nkr-month${year === item ? ' on' : ''}`}
+                  onClick={() => setYear(item)}
+                >
+                  {item} 年
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </header>
 

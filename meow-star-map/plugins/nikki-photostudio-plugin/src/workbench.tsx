@@ -273,6 +273,54 @@ function NumberInput({
   )
 }
 
+/** 鸿蒙风格下拉：胶囊触发器 + 圆角浮层菜单，避免系统原生下拉外观 */
+function FontSelect({
+  value,
+  fonts,
+  onChange
+}: {
+  value: string
+  fonts: string[]
+  onChange(family: string): void
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="psc-menu-wrap">
+      <button
+        type="button"
+        className="psc-input psc-select"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        {value || '默认字体'}
+      </button>
+      {open && (
+        <>
+          <div className="psc-menu-mask" onClick={() => setOpen(false)} />
+          <div className="psc-menu" role="listbox">
+            {['', ...fonts].map((family) => (
+              <button
+                key={family || '__default__'}
+                type="button"
+                role="option"
+                aria-selected={family === value}
+                className={family === value ? 'on' : ''}
+                onClick={() => {
+                  onChange(family)
+                  setOpen(false)
+                }}
+              >
+                {family || '默认字体'}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
 /** 第 1 步：把照片排成拼图底图（关闭拼图时直接用原图） */
 function renderCollage(
   images: HTMLImageElement[],
@@ -543,7 +591,7 @@ const STYLES = `
 .wb-video-bar button:hover{background:var(--hover-bg)}
 .wb-video-bar button.on{background:var(--accent-soft);color:var(--accent-deep)}
 .wb-video-time{flex:none;font-size:11px;font-variant-numeric:tabular-nums;color:var(--text-secondary);white-space:nowrap}
-.wb-video-range{flex:1;min-width:90px;accent-color:var(--accent-deep);cursor:pointer}
+.wb-video-range{flex:1;min-width:90px;cursor:pointer}
 .wb-progress{height:6px;border-radius:999px;background:var(--divider);overflow:hidden;margin-top:4px}
 .wb-progress span{display:block;height:100%;background:var(--accent);transition:width .2s}
 .wb-modal-mask{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(30,18,26,.38)}
@@ -565,12 +613,15 @@ const STYLES = `
 .psc-seg button:hover{background:var(--hover-bg)}
 .psc-seg button.on{border-color:transparent;background:var(--accent);color:#fff}
 .psc-row{display:flex;align-items:center;gap:10px}
-.psc-row input[type=range]{flex:1;min-width:56px;accent-color:var(--accent)}
+.psc-row input[type=range],.wb-video-range{-webkit-appearance:none;appearance:none;height:18px;background:transparent}
+.psc-row input[type=range]::-webkit-slider-runnable-track,.wb-video-range::-webkit-slider-runnable-track{height:4px;border-radius:999px;background:var(--divider)}
+.psc-row input[type=range]::-webkit-slider-thumb,.wb-video-range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.28)}
+.psc-row input[type=range]:disabled,.wb-video-range:disabled{opacity:.45;cursor:default}
 .psc-row span{width:42px;text-align:right;font-size:11px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
 .psc-colors{display:flex;gap:8px}
 .psc-color{width:26px;height:26px;border-radius:999px;border:2px solid var(--divider);cursor:pointer;padding:0}
 .psc-color.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
-.psc-input{height:30px;padding:0 10px;border:1px solid var(--divider);border-radius:var(--radius-sm);background:var(--bg-secondary);color:var(--text-primary);font:inherit;font-size:12px;outline:none}
+.psc-input{height:30px;padding:0 12px;border:1px solid var(--divider);border-radius:999px;background:var(--bg-secondary);color:var(--text-primary);font:inherit;font-size:12px;outline:none}
 .psc-input:focus{border-color:var(--accent)}
 .psc-watermark-input{flex:1;min-width:0}
 .psc-watermark-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--text-secondary)}
@@ -581,7 +632,13 @@ const STYLES = `
 .psc-num-wrap{display:flex;align-items:center;justify-content:flex-end;gap:4px;width:84px;font-size:11px;color:var(--text-secondary)}
 .psc-num-unit{font-size:11px;color:var(--text-secondary)}
 .psc-degree::-webkit-outer-spin-button,.psc-degree::-webkit-inner-spin-button{-webkit-appearance:none;appearance:none;margin:0}
-.psc-select{width:100%;padding-right:4px;cursor:pointer}
+.psc-select{display:block;width:100%;padding:0 30px 0 12px;text-align:left;cursor:pointer;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238c8494' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 9 6 6 6-6'/></svg>");background-repeat:no-repeat;background-position:right 12px center}
+.psc-menu-wrap{position:relative}
+.psc-menu-mask{position:fixed;inset:0;z-index:40}
+.psc-menu{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:41;max-height:220px;overflow-y:auto;padding:4px;border:1px solid var(--divider);border-radius:14px;background:var(--bg-primary);box-shadow:0 18px 40px rgba(0,0,0,.28)}
+.psc-menu button{display:block;width:100%;padding:7px 10px;border:none;border-radius:9px;background:transparent;color:var(--text-primary);font:inherit;font-size:12px;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.psc-menu button:hover{background:var(--hover-bg)}
+.psc-menu button.on{background:var(--accent-soft);color:var(--accent-deep)}
 .psc-inline{display:flex;gap:8px}
 .psc-mini{height:28px;flex:1;border:1px solid var(--divider);border-radius:var(--radius-sm);background:transparent;color:var(--text-primary);font:inherit;font-size:11px;cursor:pointer}
 .psc-mini:hover:not(:disabled){background:var(--hover-bg)}
@@ -599,7 +656,9 @@ const STYLES = `
 .psc-success{font-size:11px;line-height:1.6;color:var(--success-deep);word-break:break-all}
 .psi-checks{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
 .psi-check{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);cursor:pointer;user-select:none}
-.psi-check input{accent-color:var(--accent)}
+.psi-check input{appearance:none;-webkit-appearance:none;width:16px;height:16px;margin:0;flex:none;border:1px solid var(--divider);border-radius:5px;background:var(--bg-primary);cursor:pointer;transition:background-color .15s,border-color .15s}
+.psi-check input:checked{border-color:var(--accent);background:var(--accent) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'><path d='m5 12.5 4.5 4.5L19 7'/></svg>") center/10px no-repeat}
+.psi-check input:disabled{cursor:default}
 .psi-check.disabled{opacity:.5;cursor:default}
 .psi-notice{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1px solid var(--divider);border-left:3px solid var(--text-tertiary);border-radius:var(--radius-sm);background:var(--bg-secondary);font-size:11px;line-height:1.6;color:var(--text-secondary)}
 .psi-notice.warn{border-left-color:var(--warning-text)}
@@ -2055,18 +2114,11 @@ export function Workbench({
                     <span className="psc-label">水印样式 · {label}</span>
                     {active.kind === 'text' && (
                       <>
-                        <select
-                          className="psc-input psc-select"
+                        <FontSelect
                           value={active.fontFamily}
-                          onChange={(event) => updateWatermark(active.id, { fontFamily: event.target.value })}
-                        >
-                          <option value="">默认字体</option>
-                          {fonts.map((family) => (
-                            <option key={family} value={family}>
-                              {family}
-                            </option>
-                          ))}
-                        </select>
+                          fonts={fonts}
+                          onChange={(family) => updateWatermark(active.id, { fontFamily: family })}
+                        />
                         <div className="psc-colors">
                           {WATERMARK_COLORS.map((color) => (
                             <button
