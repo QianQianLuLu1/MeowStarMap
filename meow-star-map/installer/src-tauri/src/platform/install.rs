@@ -14,7 +14,9 @@ use crate::legacy_identity as legacy_id;
 use super::detect::{
     classify_install_target, detect_state, detected_legacy_install_dirs, InstallTargetState,
 };
-use super::fsutil::{copy_dir_all, dir_size, retry_io, unique_path};
+use super::fsutil::{
+    copy_dir_all, dir_size, overwrite_tree, rename_blockers, retry_io, unique_path,
+};
 use super::lock::InstallLock;
 use super::manifest::{payload_manifest_version, read_manifest_version};
 use super::payload::{extract_archive_script, payload_offset, payload_path, verify_payload};
@@ -238,13 +240,40 @@ pub(crate) fn swap_in(
     let backup = unique_path(parent, &format!(".{name}.backup"));
     let had_existing = install_dir.exists();
     if had_existing {
-        // 杀进程后句柄释放、杀软扫描都可能短暂占用目录，重试几秒再判定失败
-        retry_io(10, Duration::from_millis(200), || {
+        // 杀进程后句柄释放、杀软扫描都可能短暂占用目录，重试十几秒再判定失败
+        match retry_io(30, Duration::from_millis(400), || {
             fs::rename(install_dir, &backup)
-        })
-        .map_err(|err| format!("备份旧版本失败: {err}"))?;
-        mark_commit_point();
-        steps.push("已备份旧版本".to_string());
+        }) {
+            Ok(()) => {
+                mark_commit_point();
+                steps.push("已备份旧版本".to_string());
+            }
+            Err(err) => {
+                // 目录里有只共享读写的文件句柄（编辑器、预览、索引器）时，目录改名必然失败；
+                // 文件本身仍可写，就地覆盖是继续安装的唯一出路。
+                let blockers = rename_blockers(install_dir, 5);
+                log_line(format!(
+                    "备份改名失败（{err}），占用文件: [{}]，尝试就地覆盖",
+                    blockers.join(", ")
+                ));
+                overwrite_tree(staging, install_dir).map_err(|fallback| {
+                    let hint = if blockers.is_empty() {
+                        String::new()
+                    } else {
+                        format!("；被占用文件: {}", blockers.join("、"))
+                    };
+                    format!("备份旧版本失败: {err}{hint}；就地覆盖失败: {fallback}")
+                })?;
+                mark_commit_point();
+                warnings.push(
+                    "安装目录被其它程序占用，已就地覆盖安装（旧版多余文件可能残留）".to_string(),
+                );
+                steps.push(format!("安装文件已就地覆盖: {}", install_dir.display()));
+                log_line("就地覆盖安装完成");
+                let _ = fs::remove_dir_all(staging);
+                return Ok(());
+            }
+        }
     }
 
     match fs::rename(staging, install_dir) {

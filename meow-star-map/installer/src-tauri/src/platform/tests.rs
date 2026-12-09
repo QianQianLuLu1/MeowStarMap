@@ -761,3 +761,91 @@ fn retry_io_surfaces_the_last_error_after_exhausting_attempts() {
     );
     assert_eq!(attempts, 3);
 }
+
+#[cfg(windows)]
+#[test]
+fn rename_blockers_lists_files_held_without_delete_sharing() {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_SHARE_READ_WRITE: u32 = 0x0000_0001 | 0x0000_0002;
+
+    let dir = temp_dir("rename-blockers");
+    let nested = dir.join("resources");
+    fs::create_dir_all(&nested).unwrap();
+    fs::write(dir.join("free.bin"), b"stub").unwrap();
+    let held = nested.join("app.asar");
+    fs::write(&held, b"stub").unwrap();
+
+    let handle = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .share_mode(FILE_SHARE_READ_WRITE)
+        .open(&held)
+        .unwrap();
+    let blockers = rename_blockers(&dir, 5);
+    drop(handle);
+
+    assert_eq!(blockers.len(), 1);
+    assert!(blockers[0].ends_with("app.asar"));
+    assert!(rename_blockers(&dir, 5).is_empty());
+}
+
+#[cfg(windows)]
+#[test]
+fn overwrite_tree_updates_files_despite_a_write_shared_handle() {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_SHARE_READ_WRITE: u32 = 0x0000_0001 | 0x0000_0002;
+
+    let root = temp_dir("overwrite-shared");
+    let source = root.join("staging");
+    let target = root.join("installed");
+    fs::create_dir_all(source.join("resources")).unwrap();
+    fs::create_dir_all(target.join("resources")).unwrap();
+    fs::write(source.join("resources").join("app.asar"), b"new").unwrap();
+    fs::write(source.join("app.bin"), b"newbin").unwrap();
+    let existing = target.join("resources").join("app.asar");
+    fs::write(&existing, b"old").unwrap();
+
+    // 模拟编辑器：读写共享、不含删除共享
+    let handle = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .share_mode(FILE_SHARE_READ_WRITE)
+        .open(&existing)
+        .unwrap();
+
+    let outcome = overwrite_tree(&source, &target);
+    drop(handle);
+
+    assert!(outcome.is_ok(), "{outcome:?}");
+    assert_eq!(fs::read(&existing).unwrap(), b"new");
+    assert_eq!(fs::read(target.join("app.bin")).unwrap(), b"newbin");
+}
+
+#[cfg(windows)]
+#[test]
+fn overwrite_tree_refuses_when_a_target_denies_write() {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_SHARE_READ: u32 = 0x0000_0001;
+
+    let root = temp_dir("overwrite-denied");
+    let source = root.join("staging");
+    let target = root.join("installed");
+    fs::create_dir_all(&source).unwrap();
+    fs::create_dir_all(&target).unwrap();
+    fs::write(source.join("app.asar"), b"new").unwrap();
+    let existing = target.join("app.asar");
+    fs::write(&existing, b"old").unwrap();
+
+    let handle = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(&existing)
+        .unwrap();
+
+    let outcome = overwrite_tree(&source, &target);
+    drop(handle);
+
+    let message = outcome.unwrap_err();
+    assert!(message.contains("app.asar"), "{message}");
+    assert_eq!(fs::read(&existing).unwrap(), b"old");
+}

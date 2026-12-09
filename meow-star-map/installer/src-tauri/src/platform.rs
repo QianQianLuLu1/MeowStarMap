@@ -36,7 +36,7 @@ pub(crate) use detect::{
     classify_install_target, find_expected_app_exe, is_sane_install_path, InstallTargetState,
 };
 #[cfg(test)]
-pub(crate) use fsutil::retry_io;
+pub(crate) use fsutil::{overwrite_tree, rename_blockers, retry_io};
 #[cfg(test)]
 pub(crate) use install::swap_in;
 #[cfg(test)]
