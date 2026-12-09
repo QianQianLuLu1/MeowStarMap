@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { app, ipcMain, shell } from 'electron'
@@ -32,6 +33,8 @@ import type { PluginHost } from './plugins/host'
 import type { PluginNetworkService } from './plugins/network'
 import type { PluginStorageStore } from './plugins/plugin-storage'
 import { detectSuggestedImportPath } from './scanner/roots'
+import { installFonts, listFontFamilies, readFontData } from './system/fonts'
+import type { FfmpegService } from './tools/ffmpeg'
 import type { ScannerManager } from './scanner/scanner-manager'
 import type { UpdateSourceRegistry } from './update/update-sources'
 import type { Updater } from './update/updater'
@@ -85,6 +88,8 @@ export interface WindowControlServices {
   close(): void
   isMaximized(): boolean
   setFullscreen(fullscreen: boolean): boolean
+  /** 将本窗口打开的子窗口置顶并聚焦，返回处理的窗口数 */
+  raisePopups(): number
 }
 
 export interface IpcDeps {
@@ -101,6 +106,10 @@ export interface IpcDeps {
   notify: (event: string, payload: unknown) => void
   /** 系统目录选择框；用户取消返回 null */
   pickDirectory: () => Promise<string | null>
+  /** 系统保存文件框；用户取消返回 null */
+  pickSavePath: (suggestedName: string, mimeType: string) => Promise<string | null>
+  /** 字体文件选择框（多选）；用户取消返回 null */
+  pickFontFiles: () => Promise<string[] | null>
   /** 应用信息（关于页展示） */
   appInfo: { version: string; platform: string; arch: string }
   /** 故障诊断：系统版本、Windows 激活与宿主完整性 */
@@ -111,6 +120,8 @@ export interface IpcDeps {
   updater: Updater
   /** 自绘标题栏的窗口控制 */
   windowControl: WindowControlServices
+  /** 视频模板导出用的 FFmpeg（按需下载到用户目录） */
+  ffmpeg: FfmpegService
   /** 插件启用状态变化后刷新宿主侧联动（如托盘驻留） */
   onPluginsChanged: () => void
   /** hybrid 后台进程与局域网监听状态（插件管理页展示） */
@@ -150,6 +161,8 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
       const { fullscreen } = input as ParsedInput<'window:set-fullscreen'>
       return { fullscreen: deps.windowControl.setFullscreen(fullscreen) }
     }
+    case 'window:raise-popups':
+      return { raised: deps.windowControl.raisePopups() }
     case 'plugins:list':
       return deps.host.list()
     case 'plugins:set-enabled': {
@@ -244,8 +257,7 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
     }
     case 'net:request':
       return deps.network.request(input as ParsedInput<'net:request'>)
-    case 'health:ui-ready': {
-      const { plugin } = input as ParsedInput<'health:ui-ready'>
+    case 'health:ui-ready': {      const { plugin } = input as ParsedInput<'health:ui-ready'>
       deps.monitor.markReady(plugin)
       deps.log(`[health] ui-ready received plugin=${plugin}`)
       return { ok: true }
@@ -257,6 +269,28 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
       const action = deps.host.markAbnormal(plugin, message)
       deps.log(`[health] plugin-error plugin=${plugin} action=${action}`)
       return { action }
+    }
+    case 'system:fonts:list':
+      return { fonts: await listFontFamilies() }
+    case 'system:fonts:install': {
+      const picked = await deps.pickFontFiles()
+      if (!picked || picked.length === 0) return { cancelled: true, installed: [], failed: [] }
+      const result = await installFonts(picked)
+      deps.log(
+        `[fonts] 导入字体 ${result.installed.length} 个，失败 ${result.failed.length} 个`
+      )
+      return { cancelled: false, ...result }
+    }
+    case 'system:fonts:read': {
+      const { path: fontPath } = input as ParsedInput<'system:fonts:read'>
+      return readFontData(fontPath)
+    }
+    case 'tools:ffmpeg:status':
+      return deps.ffmpeg.getStatus()
+    case 'tools:ffmpeg:install': {
+      const result = deps.ffmpeg.install()
+      deps.log(result.started ? '[ffmpeg] 开始下载' : '[ffmpeg] 无需下载')
+      return result
     }
     case 'media:list':
       return deps.data.media.list(input as ParsedInput<'media:list'>)
@@ -307,6 +341,88 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
         namingPattern?.trim() ||
         deps.data.settings.get<string>('export.namingPattern', '{name}{ext}')
       return deps.data.files.export(ids, dir, pattern)
+    }
+    case 'media:save-image': {
+      const { suggestedName, mimeType, dataBase64, targetDir } = input as ParsedInput<'media:save-image'>
+      const raw = Buffer.from(dataBase64, 'base64')
+      if (raw.byteLength === 0) throw new Error('图片数据为空')
+      if (raw.byteLength > 48 * 1024 * 1024) throw new Error('图片超过 48MB 上限')
+      let target: string | null
+      if (targetDir) {
+        const dir = path.resolve(targetDir)
+        const ext = mimeType === 'image/jpeg' ? 'jpg' : mimeType === 'image/webp' ? 'webp' : 'png'
+        const baseName = path.basename(suggestedName).replace(/\.[^.]+$/, '') || '喵星图导出'
+        let candidate = path.join(dir, `${baseName}.${ext}`)
+        for (let index = 2; existsSync(candidate); index += 1) {
+          candidate = path.join(dir, `${baseName} (${index}).${ext}`)
+        }
+        target = candidate
+      } else {
+        target = await deps.pickSavePath(path.basename(suggestedName), mimeType)
+      }
+      if (!target) return { cancelled: true }
+      await fsp.mkdir(path.dirname(target), { recursive: true })
+      await fsp.writeFile(target, raw)
+      return { cancelled: false, path: target }
+    }
+    case 'media:render-video': {
+      const { id, overlayBase64, width, height, suggestedName } =
+        input as ParsedInput<'media:render-video'>
+      const file = deps.data.media.get(id)
+      if (!file || file.fileType !== 'video') throw new Error('目标不是视频')
+      if (deps.ffmpeg.getStatus().state !== 'ready') {
+        return { cancelled: false, message: 'FFmpeg 尚未就绪，请先在工坊中下载' }
+      }
+      const overlay = Buffer.from(overlayBase64, 'base64')
+      if (overlay.byteLength === 0) throw new Error('叠加图数据为空')
+      if (overlay.byteLength > 48 * 1024 * 1024) throw new Error('叠加图超过 48MB 上限')
+      const picked = await deps.pickSavePath(path.basename(suggestedName), 'video/mp4')
+      if (!picked) return { cancelled: true }
+      const target = picked.toLowerCase().endsWith('.mp4') ? picked : `${picked}.mp4`
+      const tempDir = await fsp.mkdtemp(path.join(app.getPath('temp'), 'msm-video-'))
+      try {
+        const overlayPath = path.join(tempDir, 'overlay.png')
+        await fsp.writeFile(overlayPath, overlay)
+        const filter = `[1:v]scale=${width}:${height}[ov];[0:v][ov]overlay=0:0:format=auto[v]`
+        const result = await deps.ffmpeg.run([
+          '-y',
+          '-hide_banner',
+          '-i',
+          file.filePath,
+          '-i',
+          overlayPath,
+          '-filter_complex',
+          filter,
+          '-map',
+          '[v]',
+          '-map',
+          '0:a?',
+          '-c:v',
+          'libx264',
+          '-preset',
+          'veryfast',
+          '-crf',
+          '20',
+          '-pix_fmt',
+          'yuv420p',
+          '-c:a',
+          'aac',
+          '-b:a',
+          '192k',
+          '-shortest',
+          '-movflags',
+          '+faststart',
+          target
+        ])
+        if (result.code !== 0) {
+          const tail = result.stderr.trim().split(/\r?\n/).slice(-3).join(' ')
+          deps.log(`[ffmpeg] 合成失败 code=${result.code} ${tail}`)
+          return { cancelled: false, message: `视频合成失败：${tail || `退出码 ${result.code}`}` }
+        }
+        return { cancelled: false, path: target }
+      } finally {
+        await fsp.rm(tempDir, { recursive: true, force: true }).catch(() => {})
+      }
     }
     case 'media:transfer': {
       const { ids, mode, targetDir } = input as ParsedInput<'media:transfer'>

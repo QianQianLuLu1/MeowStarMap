@@ -19,11 +19,13 @@ import { MediaLifecycleService } from './media/media-lifecycle'
 import { MediaMetadataService } from './media/metadata-service'
 import { MediaFileService } from './media/file-operations'
 import { registerMediaProtocol, registerMediaSchemePrivileges } from './media/protocol'
+import { registerPluginProtocol, registerPluginSchemePrivileges } from './plugins/asset-protocol'
 import { MediaDimensionBackfill } from './media/dimension-backfill'
 import { ThumbnailService } from './media/thumbnail-service'
 import { BUILTIN_PLUGINS } from './plugins/builtin'
 import { createDialogTimeoutResolver } from './plugins/dialogs'
 import { ExternalPluginStore } from './plugins/external-store'
+import { seedDevPlugins } from './plugins/dev-seed'
 import { HealthMonitor, type HealthDecision, type HealthTarget } from './plugins/health'
 import { PluginFilesService } from './plugins/background/files-service'
 import { PluginLibraryService } from './plugins/background/library-service'
@@ -34,6 +36,7 @@ import { assertPluginUpgrade, inspectPluginZip, installFromZip, readPluginEntry,
 import { BrowserDiscoveryServer } from './plugins/browser-discovery-server'
 import { BrowserServiceRegistry } from './plugins/browser-services'
 import { SystemDiagnosticsService } from './diagnostics/system-diagnostics'
+import { FfmpegService } from './tools/ffmpeg'
 import { configuredMarketplaceKeys, PluginAuthorKeyStore } from './plugins/signature'
 import { PluginNetworkService } from './plugins/network'
 import { NetworkApprovalStore } from './plugins/network-store'
@@ -59,6 +62,7 @@ const DIALOG_TIMEOUT_MS = 30_000
 const BUILTIN_NAMES = new Set(BUILTIN_PLUGINS.map((manifest) => manifest.name))
 
 registerMediaSchemePrivileges()
+registerPluginSchemePrivileges()
 
 // 任务栏分组/图标身份：与安装器快捷方式使用同一 AppUserModelID
 if (process.platform === 'win32') {
@@ -110,6 +114,9 @@ function resolveWindowIcon(): string | null {
       ]
   return candidates.find((candidate) => fs.existsSync(candidate)) ?? null
 }
+
+/** 主窗口通过 window.open 打开的插件独立窗口；用于再次点击入口时置顶 */
+const mainWindowPopups = new Set<BrowserWindow>()
 
 function createWindow(): BrowserWindow {
   const windowIcon = resolveWindowIcon()
@@ -178,8 +185,28 @@ function createWindow(): BrowserWindow {
     logger.error('renderer', '渲染进程退出', { reason: details.reason })
   })
   win.webContents.setWindowOpenHandler(({ url }) => {
+    // 插件把工具 UI 渲染到独立窗口（about:blank + opener 侧 React portal）：
+    // 只允许空白页，其余链接仍交给系统浏览器。
+    if (url === 'about:blank') {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 1440,
+          height: 900,
+          minWidth: 960,
+          minHeight: 640,
+          autoHideMenuBar: true,
+          backgroundColor: '#17121f',
+          ...(windowIcon ? { icon: windowIcon } : {})
+        }
+      }
+    }
     void shell.openExternal(url)
     return { action: 'deny' }
+  })
+  win.webContents.on('did-create-window', (child) => {
+    mainWindowPopups.add(child)
+    child.on('closed', () => mainWindowPopups.delete(child))
   })
 
   const devUrl = process.env['ELECTRON_RENDERER_URL']
@@ -318,6 +345,18 @@ app.whenReady().then(async () => {
     path.join(app.getPath('userData'), 'plugins-state.json')
   )
   const externalStore = new ExternalPluginStore(path.join(app.getPath('userData'), 'plugins'))
+  if (!app.isPackaged) {
+    seedDevPlugins(
+      path.join(app.getAppPath(), 'plugins'),
+      externalStore,
+      (message) => logger.info('plugins', message)
+    )
+  }
+  registerPluginProtocol({
+    rootDir: externalStore.rootDir,
+    hasPlugin: (name) => Boolean(externalStore.get(name)),
+    log: (message) => logger.warn('plugins', message)
+  })
   const authorKeys = new PluginAuthorKeyStore(
     path.join(app.getPath('userData'), 'plugins', 'author-keys.json')
   )
@@ -357,6 +396,9 @@ app.whenReady().then(async () => {
     }
   )
   const systemDiagnostics = new SystemDiagnosticsService()
+  const ffmpeg = new FfmpegService(path.join(app.getPath('userData'), 'tools', 'ffmpeg'), (message) =>
+    logger.info('ffmpeg', message)
+  )
   const browserServices = new BrowserServiceRegistry()
   const browserDiscovery = new BrowserDiscoveryServer({
     registry: browserServices,
@@ -793,12 +835,47 @@ app.whenReady().then(async () => {
         : await dialog.showOpenDialog(options)
       return result.canceled ? null : (result.filePaths[0] ?? null)
     },
+    pickSavePath: async (suggestedName, mimeType) => {
+      const video = mimeType === 'video/mp4'
+      const ext = video
+        ? 'mp4'
+        : mimeType === 'image/jpeg'
+          ? 'jpg'
+          : mimeType === 'image/webp'
+            ? 'webp'
+            : 'png'
+      const baseName = suggestedName.replace(/\.[^.]+$/, '') || '喵星图导出'
+      const options = {
+        title: video ? '保存视频' : '保存图片',
+        defaultPath: path.join(
+          video ? app.getPath('videos') : app.getPath('pictures'),
+          `${baseName}.${ext}`
+        ),
+        filters: [{ name: video ? 'MP4 视频' : ext.toUpperCase(), extensions: [ext] }]
+      }
+      const result = mainWindow
+        ? await dialog.showSaveDialog(mainWindow, options)
+        : await dialog.showSaveDialog(options)
+      return result.canceled || !result.filePath ? null : result.filePath
+    },
+    pickFontFiles: async () => {
+      const options = {
+        title: '选择要安装到系统的字体',
+        properties: ['openFile' as const, 'multiSelections' as const],
+        filters: [{ name: '字体文件', extensions: ['ttf', 'otf', 'ttc'] }]
+      }
+      const result = mainWindow
+        ? await dialog.showOpenDialog(mainWindow, options)
+        : await dialog.showOpenDialog(options)
+      return result.canceled ? null : result.filePaths
+    },
     appInfo: {
       version: app.getVersion(),
       platform: process.platform,
       arch: process.arch
     },
     appDiagnostics: () => systemDiagnostics.inspect(),
+    ffmpeg,
     updateSources,
     updater,
     windowControl: {
@@ -815,6 +892,20 @@ app.whenReady().then(async () => {
         if (!mainWindow) return false
         mainWindow.setFullScreen(fullscreen)
         return mainWindow.isFullScreen()
+      },
+      raisePopups: () => {
+        let raised = 0
+        for (const popup of mainWindowPopups) {
+          if (popup.isDestroyed()) continue
+          if (popup.isMinimized()) popup.restore()
+          popup.show()
+          // Windows 前台锁会拦下普通 focus()，短暂置顶再把焦点交还
+          popup.setAlwaysOnTop(true)
+          popup.focus()
+          popup.setAlwaysOnTop(false)
+          raised += 1
+        }
+        return raised
       }
     },
     onPluginsChanged: () => refreshServiceTray(),

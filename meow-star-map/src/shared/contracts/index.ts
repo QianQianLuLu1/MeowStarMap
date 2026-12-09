@@ -10,6 +10,7 @@ import { pluginsChannels } from './domains/plugins'
 import { profilesChannels } from './domains/profiles'
 import { scannerChannels } from './domains/scanner'
 import { settingsChannels } from './domains/settings'
+import { systemChannels } from './domains/system'
 import { updateChannels } from './domains/update'
 import { windowChannels } from './domains/window'
 import type { ChannelContract } from './registry'
@@ -26,6 +27,7 @@ export const channels = {
   ...scannerChannels,
   ...importChannels,
   ...settingsChannels,
+  ...systemChannels,
   ...appChannels,
   ...updateChannels,
   ...windowChannels
