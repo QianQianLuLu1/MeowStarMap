@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { invoke } from '@shared/plugin-sdk'
 import { useShellChrome } from '@shared/plugin-ui/contexts'
-import { Button, Checkbox, SelectField, TextInput } from './components/ui'
+import { Button, SelectField, Switch, TextInput } from './components/ui'
 
 type FontSize = 'small' | 'normal' | 'large' | 'xlarge'
 
@@ -105,21 +105,24 @@ export function SettingsPage() {
 
       <div className="rounded-xl border border-line bg-surface px-4">
         <Row label="启动时自动扫描" description="打开应用后立即按默认增量扫描已启用的根目录。">
-          <Checkbox
+          <Switch
+            aria-label="启动时自动扫描"
             checked={settings.autoScanOnLaunch}
-            onChange={(event) => update({ autoScanOnLaunch: event.target.checked })}
+            onChange={(checked) => update({ autoScanOnLaunch: checked })}
           />
         </Row>
         <Row label="开机自启" description="仅安装版生效；开发实例不改系统启动项。">
-          <Checkbox
+          <Switch
+            aria-label="开机自启"
             checked={settings.launchAtLogin}
-            onChange={(event) => update({ launchAtLogin: event.target.checked })}
+            onChange={(checked) => update({ launchAtLogin: checked })}
           />
         </Row>
         <Row label="扫描默认使用增量" description="扫描弹层初始选中的模式。">
-          <Checkbox
+          <Switch
+            aria-label="扫描默认使用增量"
             checked={settings.incrementalScan}
-            onChange={(event) => update({ incrementalScan: event.target.checked })}
+            onChange={(checked) => update({ incrementalScan: checked })}
           />
         </Row>
       </div>

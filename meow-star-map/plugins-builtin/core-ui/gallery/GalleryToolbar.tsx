@@ -9,6 +9,7 @@ import type { GalleryQuery } from './use-gallery-media'
 import type { GalleryFacets } from './use-gallery-facets'
 import type { ScannerController } from './use-scanner'
 import { Select } from '../components/Select'
+import { Segmented } from '../components/Segmented'
 
 const SOURCE_OPTIONS: { value: GalleryQuery['mediaSource']; label: string }[] = [
   { value: 'gallery', label: '图库' },
@@ -29,10 +30,10 @@ const SORT_OPTIONS: { value: string; label: string; sortBy: GalleryQuery['sortBy
 ]
 
 const selectClass =
-  'h-8 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] px-3 text-xs text-ink shadow-xs outline-none transition-shadow focus:shadow-[var(--focus-ring)]'
+  'h-8 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] px-3 text-xs text-ink shadow-xs outline-none transition-[box-shadow,transform] focus:shadow-[var(--focus-ring)] active:scale-[0.97]'
 
 const floatingSelectClass =
-  'h-9 rounded-full border-0 bg-[var(--hover-bg)] px-3.5 text-xs text-ink shadow-none outline-none transition-colors hover:bg-[var(--hover-bg-strong)] focus:bg-[var(--hover-bg-strong)]'
+  'h-9 rounded-full border-0 bg-[var(--hover-bg)] px-3.5 text-xs text-ink shadow-none outline-none transition-[background-color,transform] hover:bg-[var(--hover-bg-strong)] focus:bg-[var(--hover-bg-strong)] active:scale-[0.97]'
 
 interface GalleryToolbarProps {
   query: GalleryQuery
@@ -128,12 +129,12 @@ export function GalleryToolbar({
         onClick={() => onChange({ favoriteOnly: !query.favoriteOnly })}
         className={
           variant === 'floating'
-            ? `flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+            ? `flex h-9 w-9 items-center justify-center rounded-full transition-[background-color,transform] active:scale-90 ${
                 query.favoriteOnly
                   ? 'bg-accent-soft text-accent-deep'
                   : 'bg-[var(--hover-bg)] text-ink-3 hover:bg-[var(--hover-bg-strong)] hover:text-ink'
               }`
-            : `flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
+            : `flex h-8 w-8 items-center justify-center rounded-full border transition-[color,transform] active:scale-90 ${
                 query.favoriteOnly
                   ? 'border-favorite bg-[var(--bg-tertiary)] text-favorite'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-tertiary)] text-ink-3 shadow-xs hover:text-ink'
@@ -208,12 +209,12 @@ export function GalleryToolbar({
           onClick={onToggleSelecting}
           className={
             variant === 'floating'
-              ? `flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs transition-colors ${
+              ? `flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs transition-[background-color,transform] active:scale-95 ${
                   selecting
                     ? 'bg-accent-soft text-accent-deep'
                     : 'bg-[var(--hover-bg)] text-ink-3 hover:bg-[var(--hover-bg-strong)] hover:text-ink'
                 }`
-              : `flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs transition-colors ${
+              : `flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs transition-[color,border-color,background-color,transform] active:scale-95 ${
                   selecting
                     ? 'border-accent/40 bg-accent-soft text-accent-deep'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-tertiary)] text-ink-3 shadow-xs hover:text-ink'
@@ -228,43 +229,20 @@ export function GalleryToolbar({
       {showLayout && (
         <div className="flex items-center gap-2">
           {views.length > 1 && (
-            <div className="flex h-8 items-center rounded-full bg-[var(--hover-bg)] p-0.5">
-              {views.map((view) => (
-                <button
-                  key={view.id}
-                  type="button"
-                  onClick={() => startViewTransition(() => setActiveViewId(view.id))}
-                  className={`h-7 rounded-full px-3 text-xs transition-all ${
-                    view.id === activeViewId
-                      ? 'bg-[var(--bg-tertiary)] text-ink shadow-xs'
-                      : 'text-ink-3 hover:text-ink-2'
-                  }`}
-                >
-                  {view.label}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              ariaLabel="图库视图"
+              value={activeViewId ?? ''}
+              onChange={(id) => startViewTransition(() => setActiveViewId(id))}
+              items={views.map((view) => ({ value: view.id, label: view.label }))}
+            />
           )}
           {activeViewId === 'waterfall' && (
-            <div
-              title="卡片大小"
-              className="flex h-8 items-center rounded-full bg-[var(--hover-bg)] p-0.5"
-            >
-              {DENSITY_OPTIONS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => onDensityChange(option.value)}
-                  className={`h-7 rounded-full px-2.5 text-xs transition-all ${
-                    density === option.value
-                      ? 'bg-[var(--bg-tertiary)] text-ink shadow-xs'
-                      : 'text-ink-3 hover:text-ink-2'
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              ariaLabel="卡片大小"
+              value={density}
+              onChange={onDensityChange}
+              items={DENSITY_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
+            />
           )}
         </div>
       )}
@@ -296,7 +274,7 @@ export function GalleryViewCapsule({
         <button
           type="button"
           onClick={() => (scanner.running ? scanner.stop() : setScanOpen(true))}
-          className="flex h-9 items-center gap-1.5 rounded-full bg-[var(--hover-bg)] px-3.5 text-xs text-ink transition-colors hover:bg-[var(--hover-bg-strong)]"
+          className="flex h-9 items-center gap-1.5 rounded-full bg-[var(--hover-bg)] px-3.5 text-xs text-ink transition-[background-color,transform] hover:bg-[var(--hover-bg-strong)] active:scale-95"
         >
           <IconScan size={14} />
           {scanner.running ? '停止扫描' : '扫描'}
@@ -305,7 +283,7 @@ export function GalleryViewCapsule({
           type="button"
           title="刷新列表"
           onClick={onRefresh}
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hover-bg)] text-ink transition-colors hover:bg-[var(--hover-bg-strong)]"
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--hover-bg)] text-ink transition-[background-color,transform] hover:bg-[var(--hover-bg-strong)] active:scale-90"
         >
           <IconRefresh size={14} />
         </button>
@@ -315,7 +293,7 @@ export function GalleryViewCapsule({
               key={view.id}
               type="button"
               onClick={() => startViewTransition(() => setActiveViewId(view.id))}
-              className={`h-9 rounded-full px-3.5 text-xs transition-colors ${
+              className={`h-9 rounded-full px-3.5 text-xs transition-[background-color,transform] active:scale-95 ${
                 view.id === activeViewId
                   ? 'bg-[var(--hover-bg-strong)] text-ink'
                   : 'bg-[var(--hover-bg)] text-ink'
@@ -331,7 +309,7 @@ export function GalleryViewCapsule({
               type="button"
               title="卡片大小"
               onClick={() => onDensityChange(option.value)}
-              className={`h-9 rounded-full px-3.5 text-xs transition-colors ${
+              className={`h-9 rounded-full px-3.5 text-xs transition-[background-color,transform] active:scale-95 ${
                 density === option.value
                   ? 'bg-[var(--hover-bg-strong)] text-ink'
                   : 'bg-[var(--hover-bg)] text-ink'

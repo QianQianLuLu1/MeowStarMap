@@ -72,18 +72,43 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   )
 })
 
-export const Checkbox = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
-  function Checkbox({ className = '', ...rest }, ref) {
-    return (
-      <input
-        {...rest}
-        ref={ref}
-        type="checkbox"
-        className={`h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent)] ${className}`}
+export interface SwitchProps {
+  checked: boolean
+  onChange?(checked: boolean): void
+  disabled?: boolean
+  className?: string
+  'aria-label'?: string
+}
+
+/** 鸿蒙风格开关：胶囊轨道 + 弹簧滑动的圆点 */
+export function Switch({
+  checked,
+  onChange,
+  disabled = false,
+  className = '',
+  ...rest
+}: SwitchProps) {
+  return (
+    <button
+      {...rest}
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange?.(!checked)}
+      className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50 ${
+        checked ? 'bg-accent' : 'bg-[var(--hover-bg-strong)]'
+      } ${className}`}
+    >
+      <span
+        className={`absolute left-0.5 h-5 w-5 rounded-full bg-white shadow-[var(--shadow-xs)] transition-transform duration-300 ${
+          checked ? 'translate-x-4' : 'translate-x-0'
+        }`}
+        style={{ transitionTimingFunction: 'cubic-bezier(.34,1.3,.5,1)' }}
       />
-    )
-  }
-)
+    </button>
+  )
+}
 
 export interface TextInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> {
   size?: ControlSize
