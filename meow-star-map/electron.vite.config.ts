@@ -14,6 +14,12 @@ const alias = {
 
 // 发布包端点必须构建期固化（终端用户不会设置环境变量）；dev 仍可用运行时 env 覆盖
 const telemetryUrl = (process.env.MSM_TELEMETRY_URL ?? '').trim()
+// 视频模板导出：FFmpeg 不打进安装包，首次使用时按此地址下载（运行期可用同名环境变量覆盖）
+// 默认取官方 essentials 构建；正式发布建议通过 MSM_FFMPEG_URL / MSM_FFMPEG_SHA256 指向自有镜像并校验
+const ffmpegUrl =
+  (process.env.MSM_FFMPEG_URL ?? '').trim() ||
+  'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip'
+const ffmpegSha256 = (process.env.MSM_FFMPEG_SHA256 ?? '').trim()
 // 市场公钥默认取仓库内置值（保证本地/CI 包一致）；环境变量用于轮换或临时覆盖
 const marketplacePubkeys =
   (process.env.MSM_MARKETPLACE_PUBKEYS ?? '').trim() || MARKETPLACE_PUBKEYS
@@ -24,6 +30,8 @@ export default defineConfig({
     resolve: { alias },
     define: {
       __MSM_TELEMETRY_URL__: JSON.stringify(telemetryUrl),
+      __MSM_FFMPEG_URL__: JSON.stringify(ffmpegUrl),
+      __MSM_FFMPEG_SHA256__: JSON.stringify(ffmpegSha256),
       __MSM_MARKETPLACE_PUBKEYS__: JSON.stringify(marketplacePubkeys)
     },
     build: {
