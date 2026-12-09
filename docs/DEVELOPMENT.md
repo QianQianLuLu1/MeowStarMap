@@ -50,6 +50,8 @@ cd meow-star-map && npm install && npm run rebuild:electron && npm run build && 
 
 客户端未打包运行（dev / 冒烟）的 userData 强制使用 `%APPDATA%/meow-star-map-dev`，与已安装正式版的 `%APPDATA%/meow-star-map` 隔离，调试不会触碰正式版数据。
 
+开发环境启动时会自动把仓库 `meow-star-map/plugins/` 下已具备 manifest 与构建产物（`dist/`）的扩展插件同步安装进 dev userData：按安装后目录结构复制入口、`assets/`、`lib/`、`NOTICE.txt` 与 `dependencies`（含依赖包 `optionalDependencies`，如 koffi 的预编译模块），并写入注册表；跳过 `hello-plugin` 示例与 `com.example.*`。仓库外手动安装的插件不受影响；插件代码改动后重启 dev 即可加载新产物。
+
 ### 脚本与 Vite 命令
 
 `package.json` 不支持注释，脚本说明集中在这里，各 README 只保留入口。两套 Vite 配置各归其主：客户端 `meow-star-map/electron.vite.config.ts`（electron-vite 三端）、安装器 `meow-star-map/installer/vite.config.ts`（1420）。
@@ -113,7 +115,7 @@ npm run build:payload # 只生成安装器载荷
 
 ### 渲染层界面与主题
 
-- 窗口为**无边框自绘**：`BrowserWindow({ frame:false })`，标题栏与最小化/最大化/关闭全部自绘，窗控统一走 `window:*` 契约（`window:get-state/minimize/toggle-maximize/close/set-fullscreen`）。`window:set-fullscreen` 由主进程调用 `setFullScreen`，用于详情页幻灯片；全屏下 ESC 由主进程 `before-input-event` 拦截并退出，`window:fullscreen` 事件回推状态。最大化状态经 `window:state` 回推，手动缩放结束经 `window:resized` 回推内容宽高（渲染层据此恢复瀑布流落位）。
+- 窗口为**无边框自绘**：`BrowserWindow({ frame:false })`，标题栏与最小化/最大化/关闭全部自绘，窗控统一走 `window:*` 契约（`window:get-state/minimize/toggle-maximize/close/set-fullscreen/raise-popups`）；`window:raise-popups` 把主窗口打开的子窗口（插件独立窗口）置顶聚焦，规避 Windows 前台锁。`window:set-fullscreen` 由主进程调用 `setFullScreen`，用于详情页幻灯片；全屏下 ESC 由主进程 `before-input-event` 拦截并退出，`window:fullscreen` 事件回推状态。最大化状态经 `window:state` 回推，手动缩放结束经 `window:resized` 回推内容宽高（渲染层据此恢复瀑布流落位）。
 - 壳层（`src/renderer/src/App.tsx`）：主区域铺满整个窗口，顶栏（48px）、悬浮玻璃侧边栏（三级：展开 224px ↔ 紧凑 50px ↔ 首页悬浮球 56px）与 32px 状态栏都是**覆盖层**，不挤占页面布局；页面可用 `PageContribution.edgeToEdge` 声明自行铺满（图库页即如此），否则壳层注入 `--shell-inset-left` 与顶栏内边距，并把页面内容包进一张与图库面板同款的玻璃卡片（`--panel-bg` / `--panel-border`、圆角 + `backdrop-blur`），保证各页底色一致。侧栏默认：首页悬浮球、其他页面二级紧凑胶囊；点击展开三级，进入首页时重置为球，从首页带三级离开则保持三级；首页三级点击侧栏外部收起；宽/高/圆角 250ms 变形、内容 180ms 淡入，`--shell-inset-left` 用 `@property` 同步过渡。页面来自插件插槽；菜单树由宿主解析页面 `menu` 元数据（分组/顺序/图标）后交给 Shell，UI 插件不再写死整棵树，旧 `sidebar.entry` 仅作兼容合并。
 - **首页 / 画廊：同一滚动面，两段菜单**：`core:home`（首页）与 `core:gallery`（画廊）注册的是**同一个组件**（`GalleryPage`，均 `edgeToEdge`），React 按元素类型复用实例，切换 pageId 不重建、滚动位置不丢，所以观感上始终是一个页面：上面是整屏轮播（最多 8 条；向左推进切换 + Ken Burns，视频/Live 静音自动循环，底部渐变固定在窗口），下面是工具栏 + 瀑布流，面板与首屏之间留了等于标题栏高度的安全区（`mt-14`），停在画廊边界时工具栏不会被标题栏盖住；滚动中可以出现「一半首页一半画廊」的中间态。侧边栏两条菜单点按只是 `openPage` + 平滑滚动到对应段落（首页 0 / 画廊 = 首屏高度），滚动动画期间用 `programmaticRef` 屏蔽反写；高亮只在**首屏完全滑出窗口**（`scrollTop >= heroHeight`）后才切到「画廊」，往回滚只要露出一像素首屏就回到「首页」。选中态是一条在菜单项之间滑动的共享指示器（`.msm-nav-indicator`，此前原地淡入淡出被判「太硬」）：按激活项实测矩形定位，`transform/width/height` 过渡 240ms、强调减速曲线 `cubic-bezier(0.2,0,0,1)`，对应鸿蒙动效规范「局部切换约 200ms、连续减速、共享元素」。首次下滑（`scrollTop > 8`）展开菜单/顶栏，本会话常驻。菜单隐藏时没有标题栏，因此顶部另铺一条与标题栏等高的 `app-drag` 拖拽带（48px），窗口仍可拖动、双击最大化；悬浮关闭键与标题栏关闭键同尺寸同位置（46×48、纯图标），展开瞬间不跳动。窗口控件与关闭键的悬停态用语义色半透明底（浅底黑 ≤12%、深底白 18%），不使用 Windows 红。
 - **滚动指示条**：原生滚动条全局隐藏，Shell 的 `ScrollIndicator` 绘制 8px 悬浮圆头条——任意容器滚动时出现、静止 2 秒淡出，**支持按住拖动**（pointer capture，拖动期间常显，覆盖式不占布局）。图库视图是插件贡献：`gallery.view` 插槽注册 `{ id, label, component, order? }`，宿主通过 React 上下文注入 `files` 与打开/收藏/加载更多回调；数据获取（分页、刷新、收藏乐观更新）留在 Shell，视图只负责呈现。内置四个视图均由 `core-ui` 注册：瀑布流 `waterfall`（默认，按原始宽高比、2–5 列响应式，支持小/中/大三档密度）、网格 `grid`、列表 `list`、时间线 `timeline`（按自然日分组）。
@@ -156,7 +158,7 @@ npm run build:payload # 只生成安装器载荷
 
 - `media:list` 的 `keyword` 同时匹配文件名、路径、标签、备注（大小写不敏感，`%`/`_` 按字面量）；工具栏输入 250ms 防抖。
 - 工具栏筛选项来自 `media:facets`（账号/场景/套装，只取未删除且非空值）；另有收藏、分类、最低评分、排序与四种视图（瀑布流/网格/列表/时间线）。
-- 文件操作（`MediaFileService`）：`media:reveal` 在系统文件管理器中定位；`media:rename` 重命名并同步库内路径（需保留扩展名、拒绝重名）；`media:export` 按模板导出（`{name}{ext}{date}{album}`，重名自动加序号）；`media:transfer` 批量复制/移动，移动后同步 `file_path/source_path`。
+- 文件操作（`MediaFileService`）：`media:reveal` 在系统文件管理器中定位；`media:rename` 重命名并同步库内路径（需保留扩展名、拒绝重名）；`media:export` 按模板导出（`{name}{ext}{date}{album}`，重名自动加序号）；`media:transfer` 批量复制/移动，移动后同步 `file_path/source_path`；`media:save-image` 保存插件生成的图片（可选 `targetDir` 跳过保存框批量写入，重名加序号）。
 - 重命名与移动写入 `operation_history`（`history:list/undo`）；撤销把文件与库内路径一起还原，原路径被占用或文件已不存在时拒绝。删除类操作不进入历史。
 
 ### 设置、游戏档案与诊断
@@ -194,6 +196,8 @@ cd meow-star-map
 # 发布包端点必须构建期注入（安装器与客户端共用）；当前发布端点为 api.qianqianlulu.cn
 MSM_TELEMETRY_URL=https://api.qianqianlulu.cn/api/v1/telemetry/events npm run dist:win
 ```
+
+视频模板导出依赖的 FFmpeg **不打进安装包**：首次使用时由主进程下载到 `{userData}/tools/ffmpeg`。下载地址可在构建期用 `MSM_FFMPEG_URL` 覆盖（默认 gyan.dev essentials），配套 `MSM_FFMPEG_SHA256` 做完整性校验；运行期同名环境变量可临时覆盖，方便调试自有镜像。
 
 `dist:win` 的产物全部在 `release/`：
 

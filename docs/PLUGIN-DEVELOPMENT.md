@@ -4,7 +4,7 @@
 
 > 当前为 3.0 首个版本，支持**渲染层扩展插件**（`type: renderer`）、**hybrid 插件**（渲染层 UI + 后台入口）与**纯主进程插件**（`type: main-process`）。插件后台可注册 `main.handlers` 供渲染层 RPC 调用，并可上报长任务进度/取消；插件包支持 Ed25519 作者签名与市场签名离线校验。见文末「能力现状」。 宿主能力的完整清单（契约/插槽/SDK/权限/限额）见 [`docs/HOST-CAPABILITIES.md`](HOST-CAPABILITIES.md)。
 >
-> 可直接构建/打包/安装的示例工程：[`meow-star-map/plugins/hello-plugin`](../meow-star-map/plugins/hello-plugin/) —— 页面 + 侧边栏 + 图库视图 + 契约调用；hybrid 完整参考：[`meow-star-map/plugins/nikkisync-plugin`](../meow-star-map/plugins/nikkisync-plugin/) —— 监听、TLS、只读媒体库、配对与鉴权、媒体流与 JPEG 导出；工具型 UI 参考（独立仓库）：[`QianQianLuLu1/MeowStar-Map-Plugin`](https://github.com/QianQianLuLu1/MeowStar-Map-Plugin) —— `media.actions` + `ui.openOverlay` 的模板匹配示例。
+> 可直接构建/打包/安装的示例工程：[`meow-star-map/plugins/hello-plugin`](../meow-star-map/plugins/hello-plugin/) —— 页面 + 侧边栏 + 图库视图 + 契约调用；hybrid 完整参考：[`meow-star-map/plugins/nikkisync-plugin`](../meow-star-map/plugins/nikkisync-plugin/) —— 监听、TLS、只读媒体库、配对与鉴权、媒体流与 JPEG 导出；工具型 UI 参考（独立仓库）：[`QianQianLuLu1/MeowStar-Map-Plugin`](https://github.com/QianQianLuLu1/MeowStar-Map-Plugin) —— `media.actions` + `ui.openOverlay` 的模板匹配示例；本仓库另有大喵相机工坊（`plugins/nikki-photostudio-plugin`，图库入口「照片工坊 / 视频工坊」，拼图 + 信息卡 + 视频模板）、数据报告（`plugins/nikki-report-plugin`）与离线解码器（`plugins/nikki-decoder-plugin`，`callOther` 跨插件调用示例）。
 
 ## 加载模型：走注册，不做目录发现
 
@@ -298,7 +298,7 @@ new Function('MSM_HOST', source + '\n;return MSM_PLUGIN')(MSM_HOST)
 
 因此：
 
-- `react` / `react/jsx-runtime` 必须标为 external，并映射到 `MSM_HOST.*`
+- `react` / `react/jsx-runtime` 必须标为 external，并映射到 `MSM_HOST.*`；需要独立窗口时 `react-dom` / `react-dom/client` 同样走 external（`MSM_HOST.ReactDOM` / `MSM_HOST.ReactDOMClient`）
 - 不要打包或直接 import 宿主 SDK：契约调用用 `ctx.invoke`，其它 SDK 能力从 `MSM_HOST.sdk` 读取
 - 入口必须导出 `activate(ctx)`；`deactivate()` 可导出但当前不会调用（启停/卸载通过整窗重载生效）
 
@@ -308,7 +308,17 @@ new Function('MSM_HOST', source + '\n;return MSM_PLUGIN')(MSM_HOST)
 | --- | --- |
 | `React` | React 19 命名空间 |
 | `jsxRuntime` | `react/jsx-runtime` |
+| `ReactDOM` | `react-dom`（`createPortal` 等） |
+| `ReactDOMClient` | `react-dom/client`（`createRoot`） |
 | `sdk` | 宿主 plugin-sdk（`invoke`、`thumbnailUrl` / `photoUrl` 等运行时导出） |
+
+### 独立窗口（可选）
+
+需要比主窗口更大的编辑区时，插件可以把浮层里的 UI 渲染成独立原生窗口：`window.open('about:blank', 名称, 'width=…,height=…')`，把主题属性与样式复制进子窗口 `<head>`，再用 `MSM_HOST.ReactDOM.createPortal` 将同一份 React 组件挂到子窗口 `document.body`。插件代码仍运行在主窗口渲染进程，`ctx.invoke` / `ctx.handlers` 等能力照常可用。
+
+- 宿主只允许 `about:blank` 弹窗；其它 URL 仍交给系统浏览器。
+- 子窗口随主窗口关闭；首次打开失败（被拦截）应回退到 `ctx.ui.openOverlay`。
+- 参考实现：[`plugins/nikki-photostudio-plugin/src/studio-window.tsx`](../meow-star-map/plugins/nikki-photostudio-plugin/src/studio-window.tsx)。
 
 其中 `sdk.thumbnailUrl(filePath, 'low' | 'standard' | 'high')` 与 `sdk.photoUrl(filePath)` 直接生成图库视图需要的 `media://` 地址，避免插件自己拼协议字符串。
 
@@ -567,6 +577,9 @@ await ctx.storage.set('decoder.options', { outputDir: '...' })
 
 - 动作用 `media.actions` 声明；宿主在单图详情浮层与图库多选栏注入，按 `when.fileTypes/minFiles/maxFiles` 过滤。批量动作需显式声明 `minFiles`（可大于 1）和足够的 `maxFiles`；`run(files)` 会收到全部选中媒体，未声明 `maxFiles` 时默认 1，不会出现在多选栏。图库视图组件（包括插件注册的布局）会收到 `selection` 属性，可复用宿主的选择状态；插件自身不需要再实现一套多选。
 - UI 用 `ctx.ui.openOverlay` 显示；层级、遮罩、关闭、ESC 由宿主处理。
+- 插件生成的图片用 `ctx.invoke('media:save-image', { suggestedName, mimeType, dataBase64 })` 保存：不带 `targetDir` 时宿主弹保存框；批量导出先经 `import:pick-directory` 选目录，再带 `targetDir` 逐张写入（重名自动加序号）。单张上限 48MB，PNG/JPEG/WebP。
+- 视频叠加合成用 `ctx.invoke('tools:ffmpeg:status')` 检查 FFmpeg（首次用 `tools:ffmpeg:install` 触发下载到用户目录，不随安装包分发），再用 `ctx.invoke('media:render-video', { id, overlayBase64, width, height, suggestedName })` 把透明 PNG 逐帧合进视频并另存 MP4（保留原声）。`overlayBase64` 不超过 48MB；FFmpeg 未就绪时返回 `message` 而不抛错。
+- 需要本机字体（水印、字幕等）时用 `system:fonts:list` 取字体族列表；`system:fonts:install` 让用户选 TTF/OTF/TTC 并安装到当前用户字库（复制到 `%LOCALAPPDATA%\Microsoft\Windows\Fonts` + 写 HKCU 注册表，不需要管理员权限）；`system:fonts:read` 只读字体目录内的文件，供 `FontFace` 立即预览新导入字体。安装仅对当前用户生效。
 - 设置用 `settings.section` 挂到设置页，不进入主菜单。
 - 参数、最近目录等用 `ctx.storage` 持久化；卸载插件会清空该插件的存储。
 - 不得通过 DOM 注入伪造工具栏入口。
@@ -580,7 +593,7 @@ const plugins = await ctx.invoke('plugins:list', undefined)
 await ctx.invoke('plugins:set-enabled', { name: 'com.example.other', enabled: false })
 ```
 
-当前可用通道：`plugins:*`、`net:request`、`health:*`，以及业务域 `media:*`、`categories:*`、`profiles:*`、`history:*`、`settings:*`、`diagnostics:*`、`scanner:*`、`import:*`、`app:get-info`、`app:diagnostics`、`update:*`（通道表见 `src/shared/contracts/index.ts`）。第三方插件不能自行注册新通道；插件间协作请通过公开通道或 `main.handlers`（`callOther`，需 `handlers.call` 权限）。
+当前可用通道：`plugins:*`、`net:request`、`health:*`，以及业务域 `media:*`、`categories:*`、`profiles:*`、`history:*`、`settings:*`、`diagnostics:*`、`scanner:*`、`import:*`、`system:*`、`app:get-info`、`app:diagnostics`、`update:*`（通道表见 `src/shared/contracts/index.ts`）。第三方插件不能自行注册新通道；插件间协作请通过公开通道或 `main.handlers`（`callOther`，需 `handlers.call` 权限）。
 
 ### 生命周期与健康监测
 
