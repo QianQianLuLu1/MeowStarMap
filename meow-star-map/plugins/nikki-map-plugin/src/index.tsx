@@ -201,20 +201,18 @@ function ciciaLocal(point: CachedPoint): { x: number; y: number } | null {
     const indoor = CICIA_INDOOR[point.worldId]
     if (indoor) return indoor
   }
-  if (
-    point.worldId === 1 &&
-    point.x >= 400000 &&
-    point.x <= 900000 &&
-    point.y >= -520000 &&
-    point.y <= -300000
-  ) {
-    const px = point.x / 100
-    const py = point.y / 100
-    return {
-      x: CICIA_AFFINE.cos * px - CICIA_AFFINE.sin * py + CICIA_AFFINE.tx,
-      y: CICIA_AFFINE.sin * px + CICIA_AFFINE.cos * py + CICIA_AFFINE.ty
-    }
-  }
+  if (point.worldId !== 1) return null
+  const world1 = WORLDS[1]
+  const world1Coords = MAP_CONFIG.worlds.find((world) => world.worldId === '1')?.coordinate
+  if (!world1 || !world1Coords) return null
+  // 奇迹大陆正规坐标上界之外才可能是西西亚（3.0 照片原始坐标量级更大）
+  if (point.x <= world1.mapSize - world1Coords.xBias) return null
+  const px = point.x / 100
+  const py = point.y / 100
+  const x = CICIA_AFFINE.cos * px - CICIA_AFFINE.sin * py + CICIA_AFFINE.tx
+  const y = CICIA_AFFINE.sin * px + CICIA_AFFINE.cos * py + CICIA_AFFINE.ty
+  // 换算后落在西西亚底图范围内即属于该区域；比矩形粗判更稳，避免边缘照片漏判
+  if (Math.abs(x) <= CICIA_HALF && Math.abs(y) <= CICIA_HALF) return { x, y }
   return null
 }
 

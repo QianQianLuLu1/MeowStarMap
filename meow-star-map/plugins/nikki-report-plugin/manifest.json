@@ -1,0 +1,16 @@
+{
+  "name": "nikki.report",
+  "version": "1.0.0",
+  "kind": "extension",
+  "type": "renderer",
+  "description": "年度/月度拍摄报告：出片量、活跃天数、场景与套装排行、月度趋势与环比",
+  "author": "喵星图",
+  "engines": {
+    "meowStarMap": "^3.0.0"
+  },
+  "entry": "dist/index.js",
+  "slots": [
+    "page"
+  ],
+  "permissions": []
+}
