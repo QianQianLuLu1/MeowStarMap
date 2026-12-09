@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { MediaFileDto, MediaMetadata } from '@shared/contracts/domains/media'
 import type { CategoryDto } from '@shared/contracts/domains/categories'
 import { albumLabel } from '@shared/media/album-types'
@@ -538,12 +538,20 @@ export function DetailOverlay({
             </span>
             <input
               type="range"
-              className="min-w-0 flex-1 accent-white"
+              className="msm-range min-w-0 flex-1"
               min={0}
               max={Math.max(0.1, videoDuration ?? 0)}
               step={0.05}
               value={Math.min(videoTime, Math.max(0.1, videoDuration ?? 0))}
               onChange={(event) => seekVideo(Number(event.target.value))}
+              style={
+                {
+                  '--msm-range-fill': `${Math.min(
+                    100,
+                    Math.round((videoTime / Math.max(0.1, videoDuration ?? 0)) * 100)
+                  )}%`
+                } as CSSProperties
+              }
               aria-label="播放进度"
             />
             <button

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { PluginBackgroundState, PluginInfo } from '@shared/contracts/domains/plugins'
 import { invoke } from '@shared/plugin-sdk'
 import { Button } from './components/ui'
+import { ConfirmDialog } from './gallery/ConfirmDialog'
 import { useShellChrome } from '@shared/plugin-ui/contexts'
 
 const PERMISSION_LABEL: Record<string, string> = {
@@ -17,6 +18,7 @@ export function SyncPage() {
   const [states, setStates] = useState<Record<string, PluginBackgroundState>>({})
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  const [resetTarget, setResetTarget] = useState<PluginInfo | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -62,13 +64,6 @@ export function SyncPage() {
   }
 
   const resetListen = async (info: PluginInfo): Promise<void> => {
-    if (
-      !window.confirm(
-        `重置插件 ${info.name} 的同步监听授权？插件会重启，并在需要监听时重新征求你的同意。`
-      )
-    ) {
-      return
-    }
     setBusy(info.name)
     setError(null)
     try {
@@ -78,6 +73,7 @@ export function SyncPage() {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
       setBusy(null)
+      setResetTarget(null)
     }
   }
 
@@ -192,7 +188,7 @@ export function SyncPage() {
                       variant="outline"
                       size="sm"
                       disabled={busy !== null}
-                      onClick={() => void resetListen(info)}
+                      onClick={() => setResetTarget(info)}
                       className="text-danger hover:text-danger"
                     >
                       重新授权
@@ -222,6 +218,16 @@ export function SyncPage() {
             )
           })}
         </div>
+      )}
+      {resetTarget && (
+        <ConfirmDialog
+          title="重置同步监听授权"
+          description={`重置插件 ${resetTarget.name} 的同步监听授权？插件会重启，并在需要监听时重新征求你的同意。`}
+          confirmLabel="重置"
+          busy={busy === resetTarget.name}
+          onConfirm={() => void resetListen(resetTarget)}
+          onCancel={() => setResetTarget(null)}
+        />
       )}
     </section>
   )

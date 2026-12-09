@@ -3,6 +3,7 @@ import type { GalleryViewProps } from '@shared/plugin-sdk'
 import { albumLabel } from '@shared/media/album-types'
 import { formatDateTime, formatFileSize } from '@shared/media/format'
 import { photoUrl, thumbnailUrl } from '@shared/media/media-url'
+import { Checkbox } from '../components/ui'
 
 const ROW_HEIGHT = 64
 const OVERSCAN = 600
@@ -116,10 +117,8 @@ export function ListGalleryView({
                 }`}
               >
                 {selection?.enabled && (
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={selected}
-                    onClick={(event) => event.stopPropagation()}
                     onChange={() => selection.onToggle(file.id)}
                     aria-label={`选择 ${file.fileName}`}
                   />

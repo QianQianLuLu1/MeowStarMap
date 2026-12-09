@@ -7,6 +7,7 @@ import type {
 import { invoke } from '@shared/plugin-sdk'
 import { useShellChrome } from '@shared/plugin-ui/contexts'
 import { Button, TextInput } from './components/ui'
+import { ConfirmDialog } from './gallery/ConfirmDialog'
 
 const INSTALL_BUSY = '__install__'
 
@@ -74,6 +75,7 @@ export function PluginsPage() {
   const [network, setNetwork] = useState<Record<string, NetworkState>>({})
   const [endpointInput, setEndpointInput] = useState<Record<string, string>>({})
   const [probes, setProbes] = useState<Record<string, NetworkProbeResult>>({})
+  const [pendingUninstall, setPendingUninstall] = useState<PluginInfo | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -197,7 +199,6 @@ export function PluginsPage() {
   }
 
   const uninstall = async (info: PluginInfo): Promise<void> => {
-    if (!window.confirm(`确定卸载插件 ${info.name}？插件文件、网络授权与密钥会一并删除。`)) return
     setBusy(info.name)
     setError(null)
     try {
@@ -206,6 +207,7 @@ export function PluginsPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
       setBusy(null)
+      setPendingUninstall(null)
     }
   }
 
@@ -360,7 +362,7 @@ export function PluginsPage() {
                     variant="outline"
                     size="sm"
                     disabled={busy !== null}
-                    onClick={() => void uninstall(info)}
+                    onClick={() => setPendingUninstall(info)}
                     className="text-danger hover:text-danger"
                   >
                     卸载
@@ -400,6 +402,16 @@ export function PluginsPage() {
             )
           })}
         </section>
+      )}
+      {pendingUninstall && (
+        <ConfirmDialog
+          title="卸载插件"
+          description={`确定卸载 ${pendingUninstall.name}？插件文件、网络授权与密钥会一并删除。`}
+          confirmLabel="卸载"
+          busy={busy === pendingUninstall.name}
+          onConfirm={() => void uninstall(pendingUninstall)}
+          onCancel={() => setPendingUninstall(null)}
+        />
       )}
     </section>
   )
