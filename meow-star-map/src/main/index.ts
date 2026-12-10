@@ -36,6 +36,7 @@ import { assertPluginUpgrade, inspectPluginZip, installFromZip, readPluginEntry,
 import { BrowserDiscoveryServer } from './plugins/browser-discovery-server'
 import { BrowserServiceRegistry } from './plugins/browser-services'
 import { SystemDiagnosticsService } from './diagnostics/system-diagnostics'
+import { runWithForegroundWindow } from './system/window-focus'
 import { FfmpegService } from './tools/ffmpeg'
 import { configuredMarketplaceKeys, PluginAuthorKeyStore } from './plugins/signature'
 import { PluginNetworkService } from './plugins/network'
@@ -830,10 +831,14 @@ app.whenReady().then(async () => {
         title: '选择要纳入图库的目录',
         properties: ['openDirectory' as const]
       }
-      const result = mainWindow
-        ? await dialog.showOpenDialog(mainWindow, options)
-        : await dialog.showOpenDialog(options)
-      return result.canceled ? null : (result.filePaths[0] ?? null)
+      const pick = async (): Promise<string | null> => {
+        const result = mainWindow
+          ? await dialog.showOpenDialog(mainWindow, options)
+          : await dialog.showOpenDialog(options)
+        return result.canceled ? null : (result.filePaths[0] ?? null)
+      }
+      // 网页经插件调用时窗口可能在浏览器后面，先带到前台，选完再恢复原状态
+      return mainWindow ? runWithForegroundWindow(mainWindow, pick) : pick()
     },
     pickSavePath: async (suggestedName, mimeType) => {
       const video = mimeType === 'video/mp4'

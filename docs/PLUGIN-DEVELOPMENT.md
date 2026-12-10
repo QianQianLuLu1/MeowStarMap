@@ -577,7 +577,7 @@ await ctx.storage.set('decoder.options', { outputDir: '...' })
 
 - 动作用 `media.actions` 声明；宿主在单图详情浮层与图库多选栏注入，按 `when.fileTypes/minFiles/maxFiles` 过滤。批量动作需显式声明 `minFiles`（可大于 1）和足够的 `maxFiles`；`run(files)` 会收到全部选中媒体，未声明 `maxFiles` 时默认 1，不会出现在多选栏。图库视图组件（包括插件注册的布局）会收到 `selection` 属性，可复用宿主的选择状态；插件自身不需要再实现一套多选。
 - UI 用 `ctx.ui.openOverlay` 显示；层级、遮罩、关闭、ESC 由宿主处理。
-- 插件生成的图片用 `ctx.invoke('media:save-image', { suggestedName, mimeType, dataBase64 })` 保存：不带 `targetDir` 时宿主弹保存框；批量导出先经 `import:pick-directory` 选目录，再带 `targetDir` 逐张写入（重名自动加序号）。单张上限 48MB，PNG/JPEG/WebP。
+- 插件生成的图片用 `ctx.invoke('media:save-image', { suggestedName, mimeType, dataBase64 })` 保存：不带 `targetDir` 时宿主弹保存框；批量导出先经 `import:pick-directory` 选目录，再带 `targetDir` 逐张写入（重名自动加序号）。单张上限 48MB，PNG/JPEG/WebP。`import:pick-directory` 由网页/插件在后台触发时，宿主会先把主窗口临时带到前台再弹目录选择框，取消、完成或异常后恢复原本的隐藏/最小化/置顶/焦点状态。
 - 视频叠加合成用 `ctx.invoke('tools:ffmpeg:status')` 检查 FFmpeg（首次用 `tools:ffmpeg:install` 触发下载到用户目录，不随安装包分发），再用 `ctx.invoke('media:render-video', { id, overlayBase64, width, height, suggestedName })` 把透明 PNG 逐帧合进视频并另存 MP4（保留原声）。`overlayBase64` 不超过 48MB；FFmpeg 未就绪时返回 `message` 而不抛错。
 - 需要本机字体（水印、字幕等）时用 `system:fonts:list` 取字体族列表；`system:fonts:install` 让用户选 TTF/OTF/TTC 并安装到当前用户字库（复制到 `%LOCALAPPDATA%\Microsoft\Windows\Fonts` + 写 HKCU 注册表，不需要管理员权限）；`system:fonts:read` 只读字体目录内的文件，供 `FontFace` 立即预览新导入字体。安装仅对当前用户生效。
 - 设置用 `settings.section` 挂到设置页，不进入主菜单。
