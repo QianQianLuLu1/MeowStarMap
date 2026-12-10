@@ -1,0 +1,12 @@
+{
+  "name": "nikki.decoder",
+  "version": "1.0.0",
+  "kind": "extension",
+  "type": "main-process",
+  "description": "本地离线解码 Nikki 游戏照片参数（相机、时间、坐标、天气），供报告/信息卡/足迹地图等插件调用",
+  "author": "喵星图",
+  "engines": { "meowStarMap": "^3.0.0" },
+  "slots": ["main.handlers"],
+  "permissions": ["library.read"],
+  "background": { "entry": "background.js", "mode": "scheduled" }
+}

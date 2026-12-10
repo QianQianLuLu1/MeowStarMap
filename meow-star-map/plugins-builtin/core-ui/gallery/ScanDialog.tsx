@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { invoke } from '@shared/plugin-sdk'
 import { IconClose, IconScan } from '@shared/plugin-ui/icons'
+import { Checkbox } from '../components/ui'
 import { DialogPortal } from './DialogPortal'
 import type { ScannerController } from './use-scanner'
 
@@ -137,11 +138,11 @@ export function ScanDialog({ scanner, onClose }: ScanDialogProps) {
                   key={candidate.path}
                   className="flex items-center gap-2 rounded-md border border-line px-3 py-2"
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     disabled={!candidate.exists}
                     checked={candidate.exists && selected.has(candidate.path)}
                     onChange={() => toggle(candidate)}
+                    aria-label={`选择 ${candidate.path}`}
                   />
                   <span
                     className={`min-w-0 flex-1 break-all text-xs ${

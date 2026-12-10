@@ -103,6 +103,7 @@ npm run build        # tauri build --no-bundle（产出独立 exe，不内嵌 pa
 - [x] 静默模式安装完成后直接退出进程（供旧 electron-updater 等待退出码）
 - [x] 取消安装：提取/校验阶段可取消（保留旧版本目录、清理 staging）；失败自动回滚
 - [x] 替换文件前失败/取消不会修改安装目录；`swap_in` 失败会恢复旧目录
+- [x] 安装目录被外部程序占用（文件只共享读写、目录无法整体改名）时，重试后自动就地覆盖安装，失败才报出占用文件名
 - [x] 版本号回退 payload 清单（`payload.zip.json` 的 version）
 - [x] 进程互斥/结束旧应用（taskkill）
 - [x] 快捷方式 + HKCU 卸载项 + 内嵌根证书导入（PS1 加 UTF-8 BOM + 预建目录，修复开始菜单 lnk 缺失）

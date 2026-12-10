@@ -40,7 +40,7 @@
   - `src/main/` 主进程：`logging/` 日志、`telemetry/` 埋点、数据库、扫描、媒体、更新、插件宿主；
   - `src/preload/` 桥；`src/renderer/` Shell + 内置 UI；
   - `src/shared/` 契约（zod）、插件内核、插件 SDK、主题注册表；
-  - `plugins-builtin/` 内置插件；`plugins/hello-plugin/` renderer 示例、`plugins/nikkisync-plugin/` hybrid 同步参考插件、`plugins/custom-update-source/` 更新源外部插件、`plugins/plugin-market/` 插件市场外部插件、`plugins/host-doctor/` 宿主检查外部插件；
+  - `plugins-builtin/` 内置插件；`plugins/hello-plugin/` renderer 示例、`plugins/nikkisync-plugin/` hybrid 同步参考插件、`plugins/custom-update-source/` 更新源外部插件、`plugins/plugin-market/` 插件市场外部插件、`plugins/host-doctor/` 宿主检查外部插件、`plugins/nikki-decoder-plugin/` 离线解码主进程插件（`callOther` 参考）、`plugins/nikki-photostudio-plugin/` 大喵相机工坊（图库入口：照片工坊 = 拼图 + 信息卡/水印 + 模板推荐；视频工坊 = 视频模板逐帧合成）、`plugins/nikki-map-plugin/` 足迹地图（游戏坐标渲染）、`plugins/nikki-report-plugin/` 年度/月度报告；
   - `installer/` 自研 Tauri v2 安装器（独立构建）。
 - `meow-star-map-admin/`：已拆分至独立私有仓库 `MeowStarMap-Admin`，本仓库不再包含。
 - `docs/DEVELOPMENT.md`：架构、材质/主题、埋点、全部脚本与 Vite 命令的集中说明。
@@ -75,7 +75,7 @@ cd src-tauri && cargo test && cargo fmt --check
 ## 5. 客户端架构约定
 
 - 三进程：main / preload / renderer。所有 IPC 走单一通道 `contract:call` + `src/shared/contracts` 的 zod 契约；不要新增旁路通道。
-- 插件注册制：只有安装进 `userData/plugins/registry.json` 的插件会加载，不做目录扫描；manifest `.strict()`，第三方仅允许 `kind: extension`，`type` 可为 `renderer`、`hybrid` 或 `main-process`（后两者必须提供 `background` 入口）。
+- 插件注册制：只有安装进 `userData/plugins/registry.json` 的插件会加载，不做目录扫描；manifest `.strict()`，第三方仅允许 `kind: extension`，`type` 可为 `renderer`、`hybrid` 或 `main-process`（后两者必须提供 `background` 入口）。开发环境（未打包运行）启动时会把本仓库 `plugins/` 下已具备构建产物的扩展插件自动同步安装进 dev userData 并注册（跳过 `hello-plugin` 示例与 `com.example.*`，详见 `docs/DEVELOPMENT.md`），示例插件按需手动安装。
 - 插件构建：产物 IIFE、全局名 `MSM_PLUGIN`、入口导出 `activate(ctx)`；React / jsx-runtime 由宿主 `MSM_HOST` 注入，不得打进包；页面/视图 id 不得使用 `core:` 前缀；`gallery.view` / `page.widget` 等贡献需在 manifest `slots` 声明；`activate` 只做轻量注册（20s 健康窗口）。
 - 样式只用语义令牌（`text-ink` / `bg-surface` / `border-line` 等），必须同时兼容日间与夜间主题；日间玻璃保持亮色，深色玻璃只属于夜间主题。硬编码颜色会直接破坏主题。
 - 日志：主进程统一 `LogEntry`（time/level/scope/event/message/data）写入 `{userData}/logs/main.log`（JSON Lines）。埋点只由观察者从白名单日志事件（当前 `app.launch`）抽取，经有界队列后台发送；失败只记日志，不阻塞启动。

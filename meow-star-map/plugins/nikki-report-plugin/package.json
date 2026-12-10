@@ -1,0 +1,22 @@
+{
+  "name": "msm-plugin-nikki-report",
+  "version": "1.0.1",
+  "private": true,
+  "type": "module",
+  "description": "喵星图年度/月度拍摄报告插件",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "pack": "npm run build && node scripts/pack.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.2.2",
+    "esbuild": "^0.25.0",
+    "typescript": "^6.0.3"
+  }
+}

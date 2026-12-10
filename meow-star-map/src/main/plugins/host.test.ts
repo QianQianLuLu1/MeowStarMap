@@ -17,7 +17,6 @@ class MemoryStore {
 }
 
 const CORE = 'meow-star-map.core-ui'
-const EXT = 'meow-star-map.example-extension'
 const THIRD = 'com.example.third-party'
 
 function thirdPartyManifest(overrides: Partial<PluginManifest> = {}): PluginManifest {
@@ -50,23 +49,31 @@ describe('PluginHost', () => {
   it('内置插件默认全部启用，core-ui 恒启用', () => {
     const { host } = createHost()
     const list = host.list()
-    expect(list.map((p) => p.name)).toEqual([CORE, EXT])
+    expect(list.map((p) => p.name)).toEqual([CORE])
     expect(list.every((p) => p.enabled)).toBe(true)
     expect(list.every((p) => p.builtin)).toBe(true)
   })
 
   it('禁用扩展插件并持久化原因，重新构造后生效', () => {
-    const { host, store } = createHost()
-    const info = host.setEnabled(EXT, false)
+    const external: ExternalRegistry = {
+      list: () => [thirdPartyManifest()],
+      get: (name) => (name === THIRD ? thirdPartyManifest() : undefined)
+    }
+    const { host, store } = createHost('3.0.0', external)
+    const info = host.setEnabled(THIRD, false)
     expect(info.enabled).toBe(false)
     expect(info.disabledReason).toBe('已被用户禁用')
-    expect(store.state[EXT]).toEqual({ enabled: false, disabledReason: '已被用户禁用' })
+    expect(store.state[THIRD]).toEqual({ enabled: false, disabledReason: '已被用户禁用' })
 
-    const rebuilt = new PluginHost(store as unknown as PluginStateStore, {
-      appVersion: '3.0.0',
-      onCoreUiRollback: vi.fn()
-    })
-    expect(rebuilt.get(EXT)?.enabled).toBe(false)
+    const rebuilt = new PluginHost(
+      store as unknown as PluginStateStore,
+      {
+        appVersion: '3.0.0',
+        onCoreUiRollback: vi.fn()
+      },
+      external
+    )
+    expect(rebuilt.get(THIRD)?.enabled).toBe(false)
   })
 
   it('默认 UI 插件不可禁用', () => {
@@ -76,8 +83,12 @@ describe('PluginHost', () => {
   })
 
   it('引擎不兼容的扩展被禁用并标注原因；core-ui 不受影响', () => {
-    const { host } = createHost('2.0.0')
-    expect(host.get(EXT)).toMatchObject({
+    const external: ExternalRegistry = {
+      list: () => [thirdPartyManifest()],
+      get: (name) => (name === THIRD ? thirdPartyManifest() : undefined)
+    }
+    const { host } = createHost('2.0.0', external)
+    expect(host.get(THIRD)).toMatchObject({
       enabled: false,
       disabledReason: '与当前应用版本（2.0.0）不兼容'
     })
@@ -85,10 +96,14 @@ describe('PluginHost', () => {
   })
 
   it('markAbnormal 对扩展：禁用并持久化健康原因', () => {
-    const { host, store } = createHost()
-    expect(host.markAbnormal(EXT, '启动后未响应')).toBe('disabled')
-    expect(host.get(EXT)?.enabled).toBe(false)
-    expect(store.state[EXT]).toEqual({ enabled: false, disabledReason: '健康监测：启动后未响应' })
+    const external: ExternalRegistry = {
+      list: () => [thirdPartyManifest()],
+      get: (name) => (name === THIRD ? thirdPartyManifest() : undefined)
+    }
+    const { host, store } = createHost('3.0.0', external)
+    expect(host.markAbnormal(THIRD, '启动后未响应')).toBe('disabled')
+    expect(host.get(THIRD)?.enabled).toBe(false)
+    expect(store.state[THIRD]).toEqual({ enabled: false, disabledReason: '健康监测：启动后未响应' })
   })
 
   it('markAbnormal 对 core-ui：触发回滚回调', () => {

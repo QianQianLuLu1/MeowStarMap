@@ -11,12 +11,12 @@ interface ThemePreview {
 const FALLBACK_PREVIEW: ThemePreview = {
   canvas: '#f5f5f5',
   surface: '#ffffff',
-  accent: '#0078d4',
+  accent: '#cc4d83',
   ink: '#1a1a1a'
 }
 
 const PREVIEWS: Record<string, ThemePreview> = {
-  default: { canvas: '#f3eef8', surface: '#ffffff', accent: '#0078d4', ink: '#141417' },
+  default: { canvas: '#f3eef8', surface: '#ffffff', accent: '#cc4d83', ink: '#141417' },
   night: { canvas: '#17121f', surface: '#231c30', accent: '#b3a3ff', ink: '#f3eff9' }
 }
 

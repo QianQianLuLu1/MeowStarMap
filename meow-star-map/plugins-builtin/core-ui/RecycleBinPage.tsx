@@ -4,6 +4,7 @@ import { formatDateTime } from '@shared/media/format'
 import { useShellStatus } from '@shared/plugin-ui/contexts'
 import { IconRefresh, IconTrash, IconUndo } from '@shared/plugin-ui/icons'
 import { Button } from './components/ui'
+import { Segmented } from './components/Segmented'
 import { ConfirmDialog } from './gallery/ConfirmDialog'
 import { DetailOverlay } from './gallery/DetailOverlay'
 import { MediaCard } from './gallery/MediaCard'
@@ -104,25 +105,18 @@ export function RecycleBinPage() {
   return (
     <section className="flex h-full flex-col p-5">
       <div className="flex flex-wrap items-center gap-2 pb-3">
-        <div className="flex items-center rounded-full bg-[var(--hover-bg)] p-0.5">
-          {SECTIONS.map((item) => (
-            <button
-              key={item}
-              type="button"
-              onClick={() => setSection(item)}
-              className={`h-7 rounded-full px-3 text-xs transition-colors ${
-                section === item
-                  ? 'bg-[var(--bg-tertiary)] text-ink shadow-xs'
-                  : 'text-ink-3 hover:text-ink-2'
-              }`}
-            >
-              {SECTION_LABELS[item]}
-              {!media.loading && item === section && media.total !== null
-                ? `（${media.total}）`
-                : ''}
-            </button>
-          ))}
-        </div>
+        <Segmented<TrashSection>
+          ariaLabel="回收站分区"
+          value={section}
+          onChange={setSection}
+          items={SECTIONS.map((item) => ({
+            value: item,
+            label:
+              !media.loading && item === section && media.total !== null
+                ? `${SECTION_LABELS[item]}（${media.total}）`
+                : SECTION_LABELS[item]
+          }))}
+        />
         <Button
           variant="outline"
           disabled={selectionIds.length === 0 || actions.busy}

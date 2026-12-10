@@ -13,14 +13,5 @@ export const BUILTIN_PLUGINS: PluginManifest[] = [
     description: '内置默认界面：图库默认 UI（内置插件，不可禁用）',
     engines: { meowStarMap: '^3.0.0' },
     slots: ['page', 'sidebar.entry', 'settings.section', 'gallery.view']
-  }),
-  validateManifest({
-    name: 'meow-star-map.example-extension',
-    version: '3.0.0',
-    kind: 'extension',
-    type: 'renderer',
-    description: '示例扩展插件：演示运行时启停与热拔插',
-    engines: { meowStarMap: '^3.0.0' },
-    slots: ['page', 'sidebar.entry']
   })
 ]

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { MediaFileDto, MediaMetadata } from '@shared/contracts/domains/media'
 import type { CategoryDto } from '@shared/contracts/domains/categories'
 import { albumLabel } from '@shared/media/album-types'
@@ -12,7 +12,10 @@ import {
   IconExport,
   IconFolder,
   IconInfo,
+  IconLoop,
+  IconPause,
   IconPencil,
+  IconPlay,
   IconRotate,
   IconStar,
   IconTrash
@@ -161,6 +164,49 @@ export function DetailOverlay({
   const [rotation, setRotation] = useState(0)
   const stageRef = useRef<HTMLDivElement | null>(null)
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 })
+  const [videoPlaying, setVideoPlaying] = useState(false)
+  const [videoTime, setVideoTime] = useState(0)
+  const [videoLoop, setVideoLoop] = useState(true)
+  const [videoFit, setVideoFit] = useState<'width' | 'height'>('width')
+  const [fullscreen, setFullscreen] = useState(false)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+
+  useEffect(() => {
+    setVideoPlaying(false)
+    setVideoTime(0)
+    setVideoDuration(null)
+  }, [file.id])
+
+  useEffect(() => {
+    const bridge = typeof window === 'undefined' ? undefined : window.msm
+    return bridge?.on('window:fullscreen', (payload) => {
+      setFullscreen((payload as { fullscreen?: boolean } | null)?.fullscreen === true)
+    })
+  }, [])
+
+  const toggleFullscreen = (): void => {
+    void invoke('window:set-fullscreen', { fullscreen: !fullscreen }).catch(() => {})
+  }
+
+  const toggleVideo = (): void => {
+    const video = videoRef.current
+    if (!video) return
+    if (video.paused) void video.play().catch(() => {})
+    else video.pause()
+  }
+
+  const seekVideo = (value: number): void => {
+    const video = videoRef.current
+    if (!video) return
+    video.currentTime = value
+    setVideoTime(value)
+  }
+
+  const formatClock = (seconds: number): string => {
+    if (!Number.isFinite(seconds) || seconds < 0) return '0:00'
+    const total = Math.floor(seconds)
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+  }
 
   useLayoutEffect(() => {
     const stage = stageRef.current
@@ -401,15 +447,27 @@ export function DetailOverlay({
         {file.fileType === 'video' ? (
           <video
             key={file.id}
+            ref={videoRef}
             src={photoUrl(file.filePath)}
-            controls
             autoPlay
-            className="relative max-h-full max-w-full"
+            loop={videoLoop}
+            className="relative"
+            style={
+              videoFit === 'width'
+                ? { height: '100%', width: 'auto', maxWidth: 'none', maxHeight: 'none' }
+                : { width: '100%', height: 'auto', maxWidth: 'none', maxHeight: 'none' }
+            }
             onLoadedMetadata={(event) => {
               const value = event.currentTarget.duration
               if (Number.isFinite(value)) setVideoDuration(value)
             }}
-            onClick={(event) => event.stopPropagation()}
+            onTimeUpdate={(event) => setVideoTime(event.currentTarget.currentTime || 0)}
+            onPlay={() => setVideoPlaying(true)}
+            onPause={() => setVideoPlaying(false)}
+            onClick={(event) => {
+              event.stopPropagation()
+              toggleVideo()
+            }}
           />
         ) : (
           <img
@@ -460,6 +518,76 @@ export function DetailOverlay({
           <IconChevronRight size={20} />
         </GlassButton>
         </>
+        {file.fileType === 'video' && (
+          <div
+            className="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-white/15 bg-black/45 px-4 py-1.5 text-white shadow-[0_12px_32px_rgba(0,0,0,.35)] backdrop-blur-md"
+            style={{ width: 'min(620px, calc(100% - 48px))' }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/15"
+              title={videoPlaying ? '暂停' : '播放'}
+              aria-label={videoPlaying ? '暂停' : '播放'}
+              onClick={toggleVideo}
+            >
+              {videoPlaying ? <IconPause size={16} /> : <IconPlay size={16} />}
+            </button>
+            <span className="shrink-0 text-xs tabular-nums text-white/80">
+              {formatClock(videoTime)} / {formatClock(videoDuration ?? 0)}
+            </span>
+            <input
+              type="range"
+              className="msm-range min-w-0 flex-1"
+              min={0}
+              max={Math.max(0.1, videoDuration ?? 0)}
+              step={0.05}
+              value={Math.min(videoTime, Math.max(0.1, videoDuration ?? 0))}
+              onChange={(event) => seekVideo(Number(event.target.value))}
+              style={
+                {
+                  '--msm-range-fill': `${Math.min(
+                    100,
+                    Math.round((videoTime / Math.max(0.1, videoDuration ?? 0)) * 100)
+                  )}%`
+                } as CSSProperties
+              }
+              aria-label="播放进度"
+            />
+            <button
+              type="button"
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition ${
+                videoLoop ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/15'
+              }`}
+              title="循环播放"
+              aria-label="循环播放"
+              onClick={() => setVideoLoop((value) => !value)}
+            >
+              <IconLoop size={16} />
+            </button>
+            <span className="h-4 w-px shrink-0 bg-white/20" />
+            <button
+              type="button"
+              className="h-7 shrink-0 whitespace-nowrap rounded-full px-2.5 text-[11px] font-medium text-white/90 transition hover:bg-white/15"
+              title={
+                videoFit === 'width'
+                  ? '切换为纵向自适应：按宽度铺满，上下裁切'
+                  : '切换为横向自适应：按高度铺满，左右裁切'
+              }
+              onClick={() => setVideoFit((value) => (value === 'width' ? 'height' : 'width'))}
+            >
+              {videoFit === 'width' ? '横向自适应' : '纵向自适应'}
+            </button>
+            <button
+              type="button"
+              className="h-7 shrink-0 whitespace-nowrap rounded-full px-2.5 text-[11px] font-medium text-white/90 transition hover:bg-white/15"
+              title="窗口全屏"
+              onClick={toggleFullscreen}
+            >
+              {fullscreen ? '退出全屏' : '全屏'}
+            </button>
+          </div>
+        )}
         </div>
 
         {/* 顶部空白区域作为窗口拖拽判定；按钮容器显式 no-drag，剩余空白仍可拖动 */}

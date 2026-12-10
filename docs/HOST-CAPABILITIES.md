@@ -88,8 +88,9 @@
 | 域 | 代表性通道 | 状态 |
 | --- | --- | --- |
 | app | `app:get-info` / `app:diagnostics` | 已支持；诊断含系统版本、Windows 激活、宿主签名与 app.asar 哈希 |
-| window | `window:get-state/minimize/toggle-maximize/close/set-fullscreen` | 已支持 |
-| media | `media:list/get/get-metadata/facets/set-rating/set-tags/set-notes/set-favorite/set-category/set-account/rename/reveal/export/transfer/restore/permanent-delete` 等 | 已支持 |
+| window | `window:get-state/minimize/toggle-maximize/close/set-fullscreen/raise-popups` | 已支持（raise-popups 置顶插件独立窗口） |
+| media | `media:list/get/get-metadata/facets/set-rating/set-tags/set-notes/set-favorite/set-category/set-account/rename/reveal/export/transfer/restore/permanent-delete`、`media:save-image`、`media:render-video` | 已支持；`media:render-video` 把插件生成的透明叠加图逐帧合进视频并另存 MP4（保留原声），依赖 FFmpeg |
+| tools | `tools:ffmpeg:status` / `tools:ffmpeg:install` | 已支持；FFmpeg 不打进安装包，首次使用时下载到 `{userData}/tools/ffmpeg`（无管理员）；构建期 `MSM_FFMPEG_URL` / `MSM_FFMPEG_SHA256` 注入，运行期同名环境变量可覆盖 |
 | categories | 分类树增删改查与排序 | 已支持 |
 | profiles | 游戏档案列表/新增/删除 | 已支持 |
 | scanner | `scanner:status/start/stop/detect-roots/...` | 已支持 |
@@ -140,4 +141,4 @@
 - 浏览器本地服务提供证书信任、固定端口和可选 Origin/CORS/PNA 处理；服务发现、配对鉴权与 source 优先级仍由插件处理。
 - 通用长任务 UI 仅覆盖插件后台 `ctx.task`；扫描进度单独走 `scanner:*`。
 - `permissions` 非安全沙箱；后台为共享 utilityProcess。
-- i18n 暂缓；2.x 进阶能力（pHash、编辑器/转码、分享、备份/共鸣、水印/解密等）为独立插件规划，不在宿主核心。
+- i18n 暂缓；2.x 进阶能力（pHash、编辑器、分享、备份/共鸣、水印/解密等）为独立插件规划，不在宿主核心；视频转码以 `media:render-video`（FFmpeg 叠加合成）提供最小载体。

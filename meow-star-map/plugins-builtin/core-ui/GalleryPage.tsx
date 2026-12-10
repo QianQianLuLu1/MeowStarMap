@@ -5,6 +5,7 @@ import { ImmersiveGlass } from '@shared/plugin-ui/immersive-glass'
 import { IconList, IconScan } from '@shared/plugin-ui/icons'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
 import { DetailOverlay } from './gallery/DetailOverlay'
+import { SelectionBar } from './gallery/SelectionBar'
 import { GalleryToolbar, GalleryViewCapsule } from './gallery/GalleryToolbar'
 import { HeroCarousel } from './gallery/HeroCarousel'
 import { useCategories } from './gallery/use-categories'
@@ -46,13 +47,15 @@ export function GalleryPage() {
   const [query, setQuery] = useState<GalleryQuery>(DEFAULT_GALLERY_QUERY)
   const [detailId, setDetailId] = useState<number | null>(null)
   const [density, setDensity] = useState<GalleryDensity>(readDensity)
+  const [selecting, setSelecting] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<number[]>([])
   const media = useGalleryMedia(query)
   const scanner = useScanner()
   const actions = useMediaActions()
   const categories = useCategories()
   const facets = useGalleryFacets()
   const { views, activeViewId } = useGalleryViews()
-  const { revealChrome, openPage, activePageId } = useShellChrome()
+  const { revealChrome, openPage, activePageId, mediaActions } = useShellChrome()
   const scrollRef = useRef<HTMLDivElement | null>(null)
   useWheelScroll(scrollRef)
   const toolbarRef = useRef<HTMLDivElement | null>(null)
@@ -285,13 +288,61 @@ export function GalleryPage() {
     })
   }
 
+  const exitSelection = (): void => {
+    setSelecting(false)
+    setSelectedIds([])
+  }
+  const toggleSelecting = (): void => {
+    if (selecting) exitSelection()
+    else setSelecting(true)
+  }
+  const toggleSelection = (id: number): void => {
+    setSelectedIds((ids) => (ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id]))
+  }
+  const selectedFiles = useMemo(
+    () => media.files.filter((file) => selectedIds.includes(file.id)),
+    [media.files, selectedIds]
+  )
+  const allLoadedSelected = media.files.length > 0 && selectedFiles.length >= media.files.length
+  const toggleSelectAll = (): void => {
+    setSelectedIds(allLoadedSelected ? [] : media.files.map((file) => file.id))
+  }
+  const trashSelected = (): void => {
+    const ids = [...selectedIds]
+    exitSelection()
+    void actions.trash(ids)
+  }
+
+  // 列表刷新/删除后剔除已不存在的选择，避免动作拿到过期条目
+  useEffect(() => {
+    if (!selecting) return
+    setSelectedIds((ids) => {
+      const alive = new Set(media.files.map((file) => file.id))
+      const next = ids.filter((id) => alive.has(id))
+      return next.length === ids.length ? ids : next
+    })
+  }, [media.files, selecting])
+
+  useEffect(() => {
+    if (!selecting) return
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return
+      setSelecting(false)
+      setSelectedIds([])
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selecting])
+
   const toolbarProps = {
     query,
     onChange: (patch: Partial<GalleryQuery>) => setQuery((prev) => ({ ...prev, ...patch })),
     categories: categories.categories,
     facets,
     density,
-    onDensityChange: changeDensity
+    onDensityChange: changeDensity,
+    selecting,
+    onToggleSelecting: toggleSelecting
   }
 
   return (
@@ -331,6 +382,11 @@ export function GalleryPage() {
                   onLoadMore={media.loadMore}
                   loadingMore={media.loadingMore}
                   density={density}
+                  selection={
+                    selecting
+                      ? { enabled: true, selectedIds, onToggle: toggleSelection }
+                      : undefined
+                  }
                 />
               </div>
             )
@@ -339,7 +395,7 @@ export function GalleryPage() {
       </div>
         </div>
       </div>
-      {toolbarFloating && (
+      {toolbarFloating && !selecting && (
         <div
           className="fixed z-40 flex items-center gap-2"
           style={{
@@ -410,6 +466,16 @@ export function GalleryPage() {
             </button>
           </ImmersiveGlass>
         </div>
+      )}
+      {selecting && (
+        <SelectionBar
+          files={selectedFiles}
+          loadedCount={media.files.length}
+          actions={mediaActions}
+          onClear={exitSelection}
+          onSelectAll={toggleSelectAll}
+          onTrash={trashSelected}
+        />
       )}
       {detailFile && (
         <DetailOverlay

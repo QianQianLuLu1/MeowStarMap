@@ -1,13 +1,15 @@
 import * as React from 'react'
 import * as jsxRuntime from 'react/jsx-runtime'
+import * as ReactDOM from 'react-dom'
+import * as ReactDOMClient from 'react-dom/client'
 import * as sdk from '@shared/plugin-sdk'
 import type { RendererPlugin } from '@shared/plugin-sdk'
 
 /**
  * 第三方插件构建约定：rollup IIFE，`output.name = 'MSM_PLUGIN'`，
- * 外部依赖映射到 `MSM_HOST`（react / react/jsx-runtime / sdk）。
+ * 外部依赖映射到 `MSM_HOST`（react / react/jsx-runtime / react-dom / react-dom/client / sdk）。
  */
-const HOST_GLOBALS = Object.freeze({ React, jsxRuntime, sdk })
+const HOST_GLOBALS = Object.freeze({ React, jsxRuntime, ReactDOM, ReactDOMClient, sdk })
 
 export interface PluginModule {
   activate(ctx: Parameters<RendererPlugin['activate']>[0]): void | Promise<void>

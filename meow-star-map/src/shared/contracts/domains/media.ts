@@ -245,6 +245,33 @@ export const mediaChannels = {
       cancelled: z.boolean()
     })
   },
+  /** 保存插件生成的图片（拼图/信息卡导出）：由主进程弹保存框并写盘 */
+  'media:save-image': {
+    input: z.object({
+      suggestedName: z.string().trim().min(1).max(180),
+      mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']),
+      /** base64 载荷上限对应约 48MB 图片 */
+      dataBase64: z.string().min(1).max(64 * 1024 * 1024),
+      /** 指定目录时跳过保存框直接批量写入（插件批量导出用） */
+      targetDir: z.string().max(4096).optional()
+    }),
+    output: z.object({ cancelled: z.boolean(), path: z.string().optional() })
+  },
+  /** 视频模板导出：把透明叠加图逐帧合进视频并另存 MP4（依赖 FFmpeg） */
+  'media:render-video': {
+    input: z.object({
+      id: positiveId,
+      overlayBase64: z.string().min(1).max(64 * 1024 * 1024),
+      width: z.number().int().min(16).max(7680),
+      height: z.number().int().min(16).max(4320),
+      suggestedName: z.string().trim().min(1).max(180)
+    }),
+    output: z.object({
+      cancelled: z.boolean(),
+      path: z.string().optional(),
+      message: z.string().optional()
+    })
+  },
   /** 复制/移动文件到目录；移动会同步更新库内路径 */
   'media:transfer': {
     input: z.object({

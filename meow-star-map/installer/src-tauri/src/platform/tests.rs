@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
 
 use crate::legacy_identity as legacy_id;
 
+use super::win::write_powershell_script;
 use super::*;
 
 static NEXT_TEMP: AtomicU64 = AtomicU64::new(0);
@@ -471,6 +472,37 @@ fn install_path_validation_accepts_unicode_and_rejects_windows_invalid_chars() {
     assert!(is_sane_install_path(Path::new(r"C:\用户\喵星图")));
     assert!(!is_sane_install_path(Path::new(r"C:\bad?")));
     assert!(!is_sane_install_path(Path::new("C:\\bad\npath")));
+    // 编码错误的替换字符：不能当成可安装目录
+    assert!(!is_sane_install_path(Path::new("C:\\bad\u{FFFD}path")));
+}
+
+/// 回归：reg.exe 输出按 ANSI 解码会把中文安装目录读成替换字符/问号。
+#[cfg(windows)]
+#[test]
+fn registry_reader_preserves_unicode_values() {
+    use winreg::enums::HKEY_CURRENT_USER;
+    use winreg::RegKey;
+
+    let sub = format!(
+        "Software\\MeowStarMap-Installer-Test-{}",
+        std::process::id()
+    );
+    let root = RegKey::predef(HKEY_CURRENT_USER);
+    let (key, _) = root.create_subkey(&sub).unwrap();
+    key.set_value("InstallLocation", &r"D:\AAA\喵星图").unwrap();
+    drop(key);
+    let value = super::registry::query_reg_value(&format!("HKCU\\{sub}"), "InstallLocation");
+    let _ = root.delete_subkey_all(&sub);
+    assert_eq!(value.as_deref(), Some(r"D:\AAA\喵星图"));
+}
+
+#[test]
+fn powershell_scripts_are_written_with_utf8_bom() {
+    let path = write_powershell_script("Write-Output '喵星图'\n", "meow-bom").unwrap();
+    let bytes = fs::read(&path).unwrap();
+    let _ = fs::remove_file(&path);
+    assert_eq!(&bytes[..3], &[0xEF, 0xBB, 0xBF]);
+    assert!(String::from_utf8_lossy(&bytes[3..]).contains("喵星图"));
 }
 
 #[test]
@@ -728,4 +760,92 @@ fn retry_io_surfaces_the_last_error_after_exhausting_attempts() {
         std::io::ErrorKind::PermissionDenied
     );
     assert_eq!(attempts, 3);
+}
+
+#[cfg(windows)]
+#[test]
+fn rename_blockers_lists_files_held_without_delete_sharing() {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_SHARE_READ_WRITE: u32 = 0x0000_0001 | 0x0000_0002;
+
+    let dir = temp_dir("rename-blockers");
+    let nested = dir.join("resources");
+    fs::create_dir_all(&nested).unwrap();
+    fs::write(dir.join("free.bin"), b"stub").unwrap();
+    let held = nested.join("app.asar");
+    fs::write(&held, b"stub").unwrap();
+
+    let handle = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .share_mode(FILE_SHARE_READ_WRITE)
+        .open(&held)
+        .unwrap();
+    let blockers = rename_blockers(&dir, 5);
+    drop(handle);
+
+    assert_eq!(blockers.len(), 1);
+    assert!(blockers[0].ends_with("app.asar"));
+    assert!(rename_blockers(&dir, 5).is_empty());
+}
+
+#[cfg(windows)]
+#[test]
+fn overwrite_tree_updates_files_despite_a_write_shared_handle() {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_SHARE_READ_WRITE: u32 = 0x0000_0001 | 0x0000_0002;
+
+    let root = temp_dir("overwrite-shared");
+    let source = root.join("staging");
+    let target = root.join("installed");
+    fs::create_dir_all(source.join("resources")).unwrap();
+    fs::create_dir_all(target.join("resources")).unwrap();
+    fs::write(source.join("resources").join("app.asar"), b"new").unwrap();
+    fs::write(source.join("app.bin"), b"newbin").unwrap();
+    let existing = target.join("resources").join("app.asar");
+    fs::write(&existing, b"old").unwrap();
+
+    // 模拟编辑器：读写共享、不含删除共享
+    let handle = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .share_mode(FILE_SHARE_READ_WRITE)
+        .open(&existing)
+        .unwrap();
+
+    let outcome = overwrite_tree(&source, &target);
+    drop(handle);
+
+    assert!(outcome.is_ok(), "{outcome:?}");
+    assert_eq!(fs::read(&existing).unwrap(), b"new");
+    assert_eq!(fs::read(target.join("app.bin")).unwrap(), b"newbin");
+}
+
+#[cfg(windows)]
+#[test]
+fn overwrite_tree_refuses_when_a_target_denies_write() {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_SHARE_READ: u32 = 0x0000_0001;
+
+    let root = temp_dir("overwrite-denied");
+    let source = root.join("staging");
+    let target = root.join("installed");
+    fs::create_dir_all(&source).unwrap();
+    fs::create_dir_all(&target).unwrap();
+    fs::write(source.join("app.asar"), b"new").unwrap();
+    let existing = target.join("app.asar");
+    fs::write(&existing, b"old").unwrap();
+
+    let handle = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(&existing)
+        .unwrap();
+
+    let outcome = overwrite_tree(&source, &target);
+    drop(handle);
+
+    let message = outcome.unwrap_err();
+    assert!(message.contains("app.asar"), "{message}");
+    assert_eq!(fs::read(&existing).unwrap(), b"old");
 }

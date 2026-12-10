@@ -22,5 +22,10 @@ export const windowChannels = {
   'window:set-fullscreen': {
     input: z.object({ fullscreen: z.boolean() }),
     output: z.object({ fullscreen: z.boolean() })
+  },
+  /** 把当前窗口打开的子窗口（插件独立窗口）置顶并聚焦 */
+  'window:raise-popups': {
+    input: z.void(),
+    output: z.object({ raised: z.number() })
   }
 }

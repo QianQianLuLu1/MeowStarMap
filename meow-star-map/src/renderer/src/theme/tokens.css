@@ -19,10 +19,10 @@
   --text-primary: #141417;
   --text-secondary: #6b6b72;
   --text-tertiary: #9c9ca3;
-  --accent: #0078d4;
-  --accent-light: #60cdff;
-  --accent-deep: #005a9e;
-  --accent-soft: rgba(0, 120, 212, 0.12);
+  --accent: #cc4d83;
+  --accent-light: #f2a7c3;
+  --accent-deep: #a63a68;
+  --accent-soft: rgba(204, 77, 131, 0.13);
   --divider: rgba(20, 20, 23, 0.07);
   --hover-bg: rgba(20, 20, 23, 0.05);
   --hover-bg-strong: rgba(20, 20, 23, 0.09);
@@ -35,8 +35,8 @@
   );
   --border-subtle: rgba(20, 20, 23, 0.06);
   --border-strong: rgba(20, 20, 23, 0.12);
-  --focus-ring: 0 0 0 3px rgba(0, 120, 212, 0.18);
-  --selection-halo: rgba(0, 120, 212, 0.38);
+  --focus-ring: 0 0 0 3px rgba(204, 77, 131, 0.2);
+  --selection-halo: rgba(204, 77, 131, 0.38);
 
   --overlay-bg: rgba(0, 0, 0, 0.4);
   --overlay-bg-medium: rgba(0, 0, 0, 0.5);
@@ -567,3 +567,35 @@ html[data-font-size='xlarge'] {
 .msm-marquee > span {
   padding-right: 32px;
 }
+
+/* 深色媒体浮层上的鸿蒙风格滑杆：胶囊轨道 + 白色圆形滑块 */
+.msm-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 18px;
+  background: transparent;
+  cursor: pointer;
+}
+.msm-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    #fff var(--msm-range-fill, 0%),
+    rgba(255, 255, 255, 0.22) var(--msm-range-fill, 0%)
+  );
+}
+.msm-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.msm-range:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+

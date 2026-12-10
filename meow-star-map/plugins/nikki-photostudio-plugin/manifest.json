@@ -1,0 +1,18 @@
+{
+  "name": "nikki.photostudio",
+  "version": "1.0.2",
+  "kind": "extension",
+  "type": "renderer",
+  "description": "大喵相机工坊：照片工坊（拼图/长图/九宫格、信息卡/水印与模板推荐）与视频工坊（视频模板逐帧合成导出）",
+  "author": "本兮味的紫诏",
+  "engines": {
+    "meowStarMap": "^3.0.0"
+  },
+  "entry": "dist/index.js",
+  "slots": [
+    "media.actions"
+  ],
+  "permissions": [
+    "handlers.call"
+  ]
+}
