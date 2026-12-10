@@ -1,6 +1,6 @@
 {
   "name": "msm-plugin-nikki-report",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "喵星图年度/月度拍摄报告插件",

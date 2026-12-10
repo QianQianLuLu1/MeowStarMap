@@ -25,7 +25,7 @@ cd meow-star-map/plugins/nikki-photostudio-plugin
 npm install
 npm run build:places   # 仅在 nikki-map-plugin 地图数据更新后需要重新生成地点表
 npm run build && npm run typecheck
-npm run pack   # release/nikki.photostudio-1.0.1.zip
+npm run pack   # release/nikki.photostudio-1.0.2.zip
 ```
 
 作者签名见 `docs/PLUGIN-DEVELOPMENT.md`（`scripts/sign-plugin.mjs`）。安装按「设置 → 插件管理 → 安装插件」选择 zip；坐标相关功能需同时安装 `nikki.decoder`。

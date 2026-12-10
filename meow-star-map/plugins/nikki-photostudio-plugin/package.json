@@ -1,6 +1,6 @@
 {
   "name": "msm-plugin-nikki-photostudio",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "喵星图照片工坊：拼图/长图/九宫格与信息卡/水印",
