@@ -29,6 +29,7 @@
 - `docs/plans/` 是本机进度文件（已被 `.git/info/exclude` 排除，当前不存在），不要纳入 git，如涉及多人接力，请先要求用户与其他贡献者进行沟通交接后再纳入git，并在任务完成后及时提醒用户从git中删除，仅保留历史提交记录作为快照。
 - 验证、测试等非开发产生的脚本与文件禁止纳入 git。
 - 不提交密钥与本地文件：`.env*`（`.env.example` 除外）、`release/`、`out/`、`*.zip`、SQLite 数据库。
+- 发布签名私钥不入库：Authenticode 证书 `meowstarmap-codesign.pfx`、密码与指纹只在本机 `%USERPROFILE%\.msm-signing/`，或打包时用 `MSM_SIGN_PFX` / `CSC_LINK` + `MSM_SIGN_PFX_PASSWORD` / `CSC_KEY_PASSWORD` 提供；仓库只保留签名脚本 `meow-star-map/scripts/windows-signing.mjs` 和公钥根证书 `meow-star-map/installer/src-tauri/trust/root.cer`（须与私钥证书对应，安装器用它校验更新包）。缺证书会产出未签名包，设置 `MSM_SIGN_REQUIRED=1` 时直接失败。
 - 先修根因，不用 `--no-verify`、不绕过门禁；类型/测试/格式坏了就修。
 - 提交信息用 Conventional Commits：`feat(client|installer|telemetry)`、`fix`、`refactor`、`docs`、`chore`。
 - `pre-commit` 默认调用同级 `MeowStarMap-Gates`（`docs:links` + `verify:staged`）；只有架构开发者邮箱可自动直通，其他贡献者缺门禁仓或缺依赖一律阻断。
