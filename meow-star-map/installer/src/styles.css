@@ -273,6 +273,23 @@ button:disabled {
   background: rgba(31, 36, 48, 0.06);
 }
 
+.danger {
+  color: #fff;
+  background: linear-gradient(135deg, #e5675f 0%, #c9382f 100%);
+}
+
+.option-hint {
+  margin: -4px 0 16px;
+  padding-left: 24px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.option-hint.danger-text {
+  color: #b3261e;
+}
+
 .error {
   color: #b3261e;
   font-size: 12px;

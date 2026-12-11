@@ -20,6 +20,13 @@ pub struct InstallerState {
     pub legacy_generation: Option<String>,
     /// 是否由更新流程/命令行以静默模式启动（/S、--silent、-s、--updated）
     pub silent: bool,
+    /// 由 Uninstall.exe / `--uninstall` 启动：UI 走卸载流程
+    pub uninstall: bool,
+    /// 客户端 userData 目录（卸载选项展示用；仅卸载模式填充）
+    pub app_data_dir: Option<String>,
+    pub app_data_exists: bool,
+    /// 当前用户证书存储里是否有安装时导入的根证书
+    pub certificate_installed: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -164,15 +171,18 @@ pub fn cancel_install() -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn uninstall() -> Result<(), String> {
+pub async fn start_uninstall(
+    app: tauri::AppHandle,
+    options: platform::UninstallOptions,
+) -> Result<platform::UninstallSummary, String> {
     // 卸载会删掉卸载项注册表键：版本必须先读，删完 DisplayVersion 就查不到了
     let version = platform::installed_version().unwrap_or_default();
-    let performed = platform::uninstall().map_err(|err| err.to_string())?;
-    // 托管重启（本进程只拉起临时卸载器）时 performed = false，由子进程报那一次
-    if performed {
-        telemetry::report_uninstall(&version);
-    }
-    Ok(())
+    let summary =
+        tauri::async_runtime::spawn_blocking(move || platform::uninstall(Some(&app), options))
+            .await
+            .map_err(|err| format!("卸载线程异常: {err}"))??;
+    telemetry::report_uninstall(&version);
+    Ok(summary)
 }
 
 #[tauri::command]

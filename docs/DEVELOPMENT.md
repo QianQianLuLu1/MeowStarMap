@@ -248,7 +248,7 @@ npm test            # Vitest
 - 本机执行 `npm run sign:cert` 生成项目自签名代码签名证书：私钥落在 `%USERPROFILE%\.msm-signing`（不入仓，`*.pfx`/`*.p12` 已忽略），公开根证书同步到 `installer/src-tauri/trust/root.cer` 并随安装器内嵌。
 - 构建时自动签名（无证书则保持未签名并提示）：先签 `win-unpacked/喵星图.exe` 再打载荷，最后签内嵌后的安装器；`latest.yml` 在签名后生成，sha512 与最终文件一致。`MSM_SIGN_REQUIRED=1` 可要求必须签名。
 - CI 发布使用 secrets `WINDOWS_SIGN_PFX_BASE64` 与 `WINDOWS_SIGN_PFX_PASSWORD`；证书必须与仓库内的 `root.cer` 一致，否则构建直接失败。`MSM_SIGN_TIMESTAMP=0` 可关闭时间戳（时间戳服务默认 `http://timestamp.digicert.com`）。
-- 安装结束时把 `root.cer` 导入当前用户根证书库；外部 `root.cer` 可覆盖内嵌证书。自签名首次运行仍会提示未知发布者，只有公共 CA 证书能消除首次提示；安装目录内的 `Uninstall.exe` 由安装器截取 PE 本体生成，不带签名。
+- 安装结束时把 `root.cer` 导入当前用户根证书库；卸载向导默认从当前用户根证书库移除该证书（可取消勾选）。外部 `root.cer` 可覆盖内嵌证书。自签名首次运行仍会提示未知发布者，只有公共 CA 证书能消除首次提示；安装目录内的 `Uninstall.exe` 由安装器截取 PE 本体生成，不带签名。
 - 签名后的安装器证书表位于 footer 之后，安装器与 `scripts/verify-release-artifacts.mjs` 均同时兼容“footer 在文件末尾”和“footer 位于证书表之前”的布局。
 
 ## legacy/ 说明

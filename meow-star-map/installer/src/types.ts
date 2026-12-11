@@ -15,12 +15,29 @@ export interface InstallerState {
   legacyGeneration?: string | null
   /** 是否由更新流程/命令行以静默模式启动（/S、--silent、-s、--updated） */
   silent: boolean
+  /** 由 Uninstall.exe / --uninstall 启动：UI 走卸载流程 */
+  uninstall: boolean
+  /** 客户端 userData 目录（仅卸载模式返回） */
+  appDataDir: string | null
+  appDataExists: boolean
+  /** 当前用户证书存储里是否有安装时导入的根证书 */
+  certificateInstalled: boolean
 }
 
 export interface InstallOptions {
   installDir: string
   createDesktopShortcut: boolean
   importCertificate: boolean
+}
+
+export interface UninstallOptions {
+  removeCertificate: boolean
+  removeUserData: boolean
+}
+
+export interface UninstallSummary {
+  steps: string[]
+  warnings: string[]
 }
 
 export interface InstallSummary {

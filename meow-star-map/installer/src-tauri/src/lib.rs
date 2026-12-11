@@ -4,42 +4,58 @@ mod legacy_identity;
 mod platform;
 mod telemetry;
 
+use tauri::Manager;
+
 pub fn run() {
-    // 卸载模式（UninstallString 调用，或直接双击安装目录内的 Uninstall.exe）
-    let is_uninstaller_binary = std::env::current_exe()
-        .ok()
-        .and_then(|path| {
-            path.file_name()
-                .map(|name| name.to_string_lossy().to_string())
-        })
-        .map(|name| name.eq_ignore_ascii_case("Uninstall.exe"))
-        .unwrap_or(false);
-    if platform::is_uninstall_requested() || is_uninstaller_binary {
-        // 版本要在卸载删键之前读，删完 DisplayVersion 就查不到了
-        let version = platform::installed_version().unwrap_or_default();
-        let code = match platform::run_uninstall() {
-            Ok(performed) => {
-                // 托管重启时父进程只负责拉起临时卸载器（performed = false），
-                // 真正删完东西的是子进程，埋点也只在子进程里上报这一次。
-                if performed {
-                    telemetry::report_uninstall(&version);
-                }
-                0
+    // 卸载模式（UninstallString / 双击 Uninstall.exe / --uninstall）：默认弹卸载向导。
+    let uninstall_mode = platform::is_uninstall_mode();
+    if uninstall_mode {
+        // 安装目录内的 Uninstall.exe 会先复制到临时目录再托管启动：
+        // 当前进程仍映射着待删目录里的 exe，Windows 不允许删除运行中的镜像。
+        match platform::relaunch_uninstaller_if_needed() {
+            Ok(true) => std::process::exit(0),
+            Ok(false) => {}
+            Err(err) => {
+                platform::log_line(format!("托管重启卸载器失败，直接在当前进程卸载: {err}"))
             }
-            Err(_) => 1,
-        };
-        std::process::exit(code);
+        }
+        // 临时副本退出后自删除（成功、取消、直接关窗都由同一段脚本兜底）
+        platform::schedule_temp_uninstaller_cleanup();
+
+        if platform::is_silent() {
+            // 静默卸载保持无窗口（安装器 /S 的语义），默认移除根证书、保留用户数据
+            let version = platform::installed_version().unwrap_or_default();
+            let code = match platform::uninstall(None, platform::UninstallOptions::default()) {
+                Ok(_) => {
+                    telemetry::report_uninstall(&version);
+                    0
+                }
+                Err(err) => {
+                    platform::log_line(format!("静默卸载失败: {err}"));
+                    1
+                }
+            };
+            std::process::exit(code);
+        }
     }
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .setup(move |app| {
+            if uninstall_mode {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.set_title("喵星图 卸载程序");
+                }
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::detect_state,
             commands::get_install_progress,
             commands::get_install_log,
             commands::start_install,
             commands::cancel_install,
-            commands::uninstall,
+            commands::start_uninstall,
             commands::close_installer,
             commands::launch_app
         ])

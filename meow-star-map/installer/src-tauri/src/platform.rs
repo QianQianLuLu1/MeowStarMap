@@ -16,12 +16,15 @@ mod state;
 mod uninstall;
 mod win;
 
-pub use args::{is_force_run, is_silent, is_uninstall_requested};
+pub use args::{is_force_run, is_silent, is_uninstall_mode};
 pub use detect::detect_state;
 pub use install::install;
 pub use process::launch_app;
-pub use state::{install_log, progress_snapshot, request_cancel};
-pub use uninstall::{run_uninstall, uninstall};
+pub use state::{install_log, log_line, progress_snapshot, request_cancel};
+pub use uninstall::{
+    relaunch_uninstaller_if_needed, schedule_temp_uninstaller_cleanup, uninstall, UninstallOptions,
+    UninstallSummary,
+};
 
 /// 安装埋点要区分「用户取消」与「真异常」：取消不产生任何事件
 pub(crate) use state::is_cancel_requested;

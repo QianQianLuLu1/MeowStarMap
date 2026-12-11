@@ -5,11 +5,12 @@ use std::path::{Path, PathBuf};
 use crate::commands::InstallerState;
 use crate::legacy_identity as legacy_id;
 
-use super::args::is_silent;
+use super::args::{is_silent, is_uninstall_mode};
 use super::manifest::read_manifest_version;
 use super::payload::payload_hint;
 use super::process::is_app_running;
 use super::registry::{query_reg_value, registry_install_dir};
+use super::uninstall::{certificate_installed, user_data_dir};
 
 /// 已存在的安装：目录 + 代际（`tauri` / `nsis` / `wxnn`）。
 pub(crate) struct DetectedInstall {
@@ -177,7 +178,16 @@ pub fn detect_state() -> InstallerState {
         .as_ref()
         .filter(|item| item.generation != legacy_id::GENERATION_TAURI);
     let app_running = is_app_running().unwrap_or(true);
-    let mode = if installed { "upgrade" } else { "install" };
+    let uninstall = is_uninstall_mode();
+    // 卸载页只在卸载模式下探测证书与用户数据目录：安装流程不该为两个选项多起 PowerShell
+    let app_data_dir = uninstall.then(user_data_dir).flatten();
+    let mode = if uninstall {
+        "uninstall"
+    } else if installed {
+        "upgrade"
+    } else {
+        "install"
+    };
 
     InstallerState {
         installed,
@@ -192,6 +202,12 @@ pub fn detect_state() -> InstallerState {
         silent: is_silent(),
         legacy_install_dir: legacy.map(|item| item.dir.to_string_lossy().to_string()),
         legacy_generation: legacy.map(|item| item.generation.to_string()),
+        uninstall,
+        app_data_dir: app_data_dir
+            .as_ref()
+            .map(|dir| dir.to_string_lossy().to_string()),
+        app_data_exists: app_data_dir.is_some_and(|dir| dir.exists()),
+        certificate_installed: uninstall && certificate_installed(),
     }
 }
 
