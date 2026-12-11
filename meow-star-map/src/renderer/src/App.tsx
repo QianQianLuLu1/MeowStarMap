@@ -421,7 +421,7 @@ function Sidebar({
   }
 
   const leafClass = (active: boolean): string =>
-    'relative z-10 flex items-center rounded-full text-sm transition-colors duration-normal ' +
+    'relative z-10 flex shrink-0 items-center rounded-full text-sm transition-colors duration-normal ' +
     (iconOnly ? 'h-10 w-10 justify-center ' : 'gap-3 px-3 py-2.5 ') +
     (active ? 'text-ink' : 'text-ink-2 hover:bg-hover hover:text-ink')
 
@@ -491,7 +491,7 @@ function Sidebar({
       className={`msm-sidebar absolute left-3 top-1/2 z-30 flex -translate-y-1/2 flex-col overflow-hidden transition-[width,height,border-radius] duration-normal ${
         showBall
           ? 'h-[50px] w-[50px] rounded-full'
-          : `h-[60vh] ${iconOnly ? 'w-[50px] rounded-[25px]' : 'w-[224px] rounded-[24px]'}`
+          : `min-h-[60vh] max-h-[calc(100vh-7rem)] ${iconOnly ? 'w-[50px] rounded-[25px]' : 'w-[224px] rounded-[24px]'}`
       }`}
     >
       {glassFilter}
@@ -507,7 +507,7 @@ function Sidebar({
       ) : (
         <>
       {iconOnly ? (
-        <nav ref={navRef} className="msm-sidebar-content relative flex flex-1 flex-col items-center gap-1.5 py-2">
+        <nav ref={navRef} className="msm-sidebar-content relative flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto py-2">
           {pill && (
             <span
               aria-hidden
@@ -559,7 +559,7 @@ function Sidebar({
         <>
           <nav
             ref={navRef}
-            className="msm-sidebar-content relative flex flex-1 flex-col gap-1 overflow-y-auto px-[5px] pb-2 pt-2"
+            className="msm-sidebar-content relative flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-[5px] pb-2 pt-2"
           >
             {pill && (
               <span
@@ -585,7 +585,7 @@ function Sidebar({
                       aria-expanded={!isCollapsed}
                       onClick={() => toggleGroup(key)}
                       className={
-                        'flex items-center justify-between rounded-full px-3.5 py-3 text-left text-sm transition-colors duration-fast hover:bg-hover hover:text-ink ' +
+                        'flex shrink-0 items-center justify-between rounded-full px-3.5 py-3 text-left text-sm transition-colors duration-fast hover:bg-hover hover:text-ink ' +
                         (hasActive ? 'text-ink' : 'text-ink-2')
                       }
                     >
