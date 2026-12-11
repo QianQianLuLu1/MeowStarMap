@@ -12,7 +12,7 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "dist:win": "npm run rebuild:electron && npm run build && electron-builder --win --dir && npm run build:installer",
+    "dist:win": "npm run rebuild:electron && npm run build && npm run build:builtin && electron-builder --win --dir && npm run build:installer",
     "rebuild:electron": "electron-rebuild --force --only better-sqlite3 && electron-rebuild --force --only sharp",
     "build:installer": "node scripts/build-installer.mjs",
     "build:installer:payload": "node scripts/build-installer.mjs --payload-only",
@@ -20,7 +20,8 @@
     "dev-cert": "tsx scripts/dev-cert.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "build:builtin": "node scripts/build-builtin.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^12.11.1",
@@ -77,6 +78,10 @@
       {
         "from": "resources/icons/icon.ico",
         "to": "icons/icon.ico"
+      },
+      {
+        "from": "build/builtin-plugins",
+        "to": "builtin-plugins"
       }
     ],
     "npmRebuild": true,

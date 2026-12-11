@@ -97,6 +97,7 @@ jobs:
           cache-dependency-path: |
             meow-star-map/package-lock.json
             meow-star-map/installer/package-lock.json
+            meow-star-map/plugins/nikki-decoder-plugin/package-lock.json
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           components: rustfmt
@@ -115,6 +116,9 @@ jobs:
         run: npm ci
       - name: 安装安装器前端依赖
         working-directory: meow-star-map/installer
+        run: npm ci
+      - name: 安装内置解码器依赖
+        working-directory: meow-star-map/plugins/nikki-decoder-plugin
         run: npm ci
 
       # 发布端点由工作流级 env 固定为 api.qianqianlulu.cn，构建期注入

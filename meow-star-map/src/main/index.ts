@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { app, BrowserWindow, crashReporter, dialog, Menu, safeStorage, shell, Tray } from 'electron'
 import { CONTRACT_EVENT } from '../shared/contracts/events'
+import type { PluginManifest } from '../shared/plugin-kernel/manifest'
 import { MAX_INSTALL_PACKAGE_BYTES } from '../shared/contracts/domains/plugins'
 import { DatabaseManager, resolveDatabasePath } from './database/connection'
 import { runLegacyImportOnStartup } from './database/legacy-import-runner'
@@ -22,7 +23,7 @@ import { registerMediaProtocol, registerMediaSchemePrivileges } from './media/pr
 import { registerPluginProtocol, registerPluginSchemePrivileges } from './plugins/asset-protocol'
 import { MediaDimensionBackfill } from './media/dimension-backfill'
 import { ThumbnailService } from './media/thumbnail-service'
-import { BUILTIN_PLUGINS } from './plugins/builtin'
+import { BUILTIN_BACKGROUND_SOURCES, BUILTIN_PLUGINS } from './plugins/builtin'
 import { createDialogTimeoutResolver } from './plugins/dialogs'
 import { ExternalPluginStore } from './plugins/external-store'
 import { seedDevPlugins } from './plugins/dev-seed'
@@ -350,7 +351,8 @@ app.whenReady().then(async () => {
     seedDevPlugins(
       path.join(app.getAppPath(), 'plugins'),
       externalStore,
-      (message) => logger.info('plugins', message)
+      (message) => logger.info('plugins', message),
+      BUILTIN_NAMES
     )
   }
   registerPluginProtocol({
@@ -373,6 +375,26 @@ app.whenReady().then(async () => {
     },
     externalStore
   )
+
+  /** 内置插件清单优先：同名的第三方注册记录（旧版安装的解码器）被忽略 */
+  const resolveManifest = (name: string): PluginManifest | undefined =>
+    BUILTIN_PLUGINS.find((manifest) => manifest.name === name) ?? externalStore.get(name)
+  const builtinRuntimeDir = (name: string): string | null => {
+    const source = BUILTIN_BACKGROUND_SOURCES[name]
+    if (!source) return null
+    return app.isPackaged
+      ? path.join(process.resourcesPath, 'builtin-plugins', name)
+      : path.join(app.getAppPath(), source)
+  }
+  const resolveEntry = (name: string, entry: string): string => {
+    if (!BUILTIN_NAMES.has(name)) {
+      return path.join(externalStore.pluginDir(name), ...entry.split('/'))
+    }
+    const dir = builtinRuntimeDir(name) ?? ''
+    const direct = path.join(dir, ...entry.split('/'))
+    // dev 源工程入口在 dist/ 下，打包副本由 build-builtin.mjs 平铺到插件根目录
+    return fs.existsSync(direct) ? direct : path.join(dir, 'dist', path.basename(entry))
+  }
 
   const pluginStorage = new PluginStorageStore(
     path.join(app.getPath('userData'), 'plugins', 'storage.json')
@@ -435,9 +457,8 @@ app.whenReady().then(async () => {
     mediaService: pluginMedia,
     files: pluginFiles,
     isMediaPath: (filePath) => Boolean(isMediaPathStmt.get(filePath)),
-    getManifest: (name) => externalStore.get(name),
-    resolveEntry: (name, entry) =>
-      path.join(externalStore.pluginDir(name), ...entry.split('/')),
+    getManifest: (name) => resolveManifest(name),
+    resolveEntry,
     approveListen: async (name, version) => {
       const status = listenApprovals.status(name, version)
       if (status !== 'unknown') return status === 'approved'
@@ -550,14 +571,14 @@ app.whenReady().then(async () => {
 
   for (const info of host.list()) {
     if (!info.enabled || (info.type !== 'hybrid' && info.type !== 'main-process')) continue
-    const manifest = externalStore.get(info.name)
+    const manifest = resolveManifest(info.name)
     if (manifest) background.start(manifest)
   }
 
   const hasServiceBackground = (): boolean =>
     host.list().some((info) => {
       if (!info.enabled || (info.type !== 'hybrid' && info.type !== 'main-process')) return false
-      return externalStore.get(info.name)?.background?.mode === 'service'
+      return resolveManifest(info.name)?.background?.mode === 'service'
     })
   const showMainWindow = (): void => {
     if (!mainWindow) mainWindow = createWindow()
@@ -780,6 +801,7 @@ app.whenReady().then(async () => {
       }
     },
     uninstall(name) {
+      if (host.get(name)?.builtin) throw new Error('内置插件不可卸载')
       background.stop(name)
       uninstallPlugin(externalStore, name)
       network.forget(name)
@@ -915,7 +937,7 @@ app.whenReady().then(async () => {
     },
     onPluginsChanged: () => refreshServiceTray(),
     backgroundState: (name) => {
-      const manifest = externalStore.get(name)
+      const manifest = resolveManifest(name)
       const listeners = background.listenInfo(name)
       const first = listeners[0]
       return {
@@ -941,7 +963,7 @@ app.whenReady().then(async () => {
     resetListenApproval: (name) => {
       listenApprovals.forget(name)
       browserListenApprovals.forget(name)
-      const manifest = externalStore.get(name)
+      const manifest = resolveManifest(name)
       if (!manifest || host.get(name)?.enabled !== true) return
       background.stop(name)
       background.start(manifest)

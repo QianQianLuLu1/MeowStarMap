@@ -253,6 +253,11 @@ export function PluginsPage() {
                   <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
                     {info.kind === 'core-ui' ? '默认 UI' : '扩展'}
                   </span>
+                  {info.builtin && info.kind !== 'core-ui' && (
+                    <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
+                      内置
+                    </span>
+                  )}
                   {!info.builtin && (
                     <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
                       第三方
@@ -380,7 +385,7 @@ export function PluginsPage() {
                     卸载
                   </Button>
                 )}
-                {info.kind === 'core-ui' ? (
+                {info.builtin ? (
                   <span className="text-xs text-ink-3">不可禁用</span>
                 ) : (
                   <Button

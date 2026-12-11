@@ -60,7 +60,8 @@ function copyIfExists(from: string, to: string): void {
 export function seedDevPlugins(
   sourceRoot: string,
   store: ExternalPluginStore,
-  log: (message: string) => void
+  log: (message: string) => void,
+  reservedNames: ReadonlySet<string> = new Set()
 ): void {
   let dirs: fs.Dirent[]
   try {
@@ -80,7 +81,14 @@ export function seedDevPlugins(
     } catch {
       continue
     }
-    if (manifest.kind !== 'extension' || manifest.name.startsWith('com.example.')) continue
+    // 内置插件直接走宿主装配，不再拷进 userData 注册表
+    if (
+      manifest.kind !== 'extension' ||
+      manifest.name.startsWith('com.example.') ||
+      reservedNames.has(manifest.name)
+    ) {
+      continue
+    }
     const entry = resolveEntry(pluginDir, manifest.entry)
     const background = resolveEntry(pluginDir, manifest.background?.entry)
     if (!entry && !background) continue

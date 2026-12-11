@@ -18,7 +18,7 @@ main（主进程）                  preload                  renderer（Shell +
 - **插件宿主**：`src/main/plugins` — 内置清单、已注册第三方插件、启停状态持久化（`userData/plugins-state.json`，原子写）、健康 watchdog、超时弹窗定责。
 - **第三方插件（注册制）**：仅经客户端内安装、写入 `userData/plugins/registry.json` 的插件才会加载；不扫描插件目录，避免被随意投放文件注入。
 - **日志与埋点**：`src/main/logging` 提供统一日志器（`LogEntry { time, level, scope, event, message, data }`，控制台 + `userData/logs/main.log` JSON Lines，超限轮转）；`src/main/telemetry` 用观察者只订阅白名单日志事件（当前 `app.launch`）触发日活上报，上报走容量 8 的有界队列，端点由构建期 `MSM_TELEMETRY_URL` 注入。
-- **内置插件**：`plugins-builtin/core-ui`（默认 UI，内置不可禁用）；扩展示例见 `plugins/hello-plugin`。
+- **内置插件**：`plugins-builtin/core-ui`（默认 UI，内置不可禁用）与 `nikki.decoder`（源码在 `plugins/nikki-decoder-plugin/`，后台解码，内置不可禁用、不可卸载）；扩展示例见 `plugins/hello-plugin`。
 
 ## 插槽与插件规则
 
@@ -146,7 +146,7 @@ src/preload/       预加载桥：window.msm.call / window.msm.on
 src/shared/        契约层、插件内核、插件 SDK、主题注册表、领域常量（三端共享类型）
 src/renderer/      Shell：插件装配、插槽注册表、错误边界、主题令牌
 plugins-builtin/   内置插件（core-ui 含四种图库视图、详情、设置/档案/历史/诊断、外观）
-plugins/           第三方插件示例（hello-plugin renderer；nikkisync-plugin hybrid 同步参考；custom-update-source 更新源）
+plugins/           插件源码与第三方示例（nikki-decoder-plugin 内置解码器；hello-plugin renderer；nikkisync-plugin hybrid 同步参考；custom-update-source 更新源）
 ```
 
 ## 当前阶段（3.0）

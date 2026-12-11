@@ -16,7 +16,7 @@
 
 入口按文件类型区分：图库多选图片后点「照片工坊」，多选视频后点「视频工坊」；打开时默认带入当前选中的文件，窗口标题与入口一致。工坊在独立原生窗口中打开（不受主窗口大小限制），右上角「添加图片」可继续从图库挑选，「保存 / 导出视频」在右上角；宿主不允许弹窗时自动回退为主窗口浮层。
 
-信息卡的拍摄地点、游戏时间与相机参数（焦距 mm、变焦倍率、照片内 f/x 光圈、晕影）来自 `nikki.decoder`（`handlers.call` 跨插件调用），字段名与单位对齐游戏内相机面板；地点名与坐标换算参数由 `npm run build:places` 从 `nikki-map-plugin` 的离线地图数据生成（`src/places.generated.ts`），两者更新地图时重新生成即可。未安装或未启用解码器时面板会明确提示，对应开关置灰，时间/相机参数回退 EXIF/文件时间，并提供「重新检测」。解码器只支持游戏内「拍照」原图（路径里带账号 UID 的游戏相册/游戏目录照片）；系统截图（`X6Game\ScreenShot`）与编辑、压缩过的图片没有拍照参数，此时面板会说明原因并禁用对应开关。设备信息与曝光参数只来自 EXIF（游戏截图通常没有，会留空）；解码器也会复用同一套 EXIF 格式。导出走宿主 `media:save-image`：单张弹保存框，多张先选目录再批量写入。
+信息卡的拍摄地点、游戏时间与相机参数（焦距 mm、变焦倍率、照片内 f/x 光圈、晕影）来自内置的 `nikki.decoder`（`handlers.call` 跨插件调用），字段名与单位对齐游戏内相机面板；地点名与坐标换算参数由 `npm run build:places` 从 `nikki-map-plugin` 的离线地图数据生成（`src/places.generated.ts`），两者更新地图时重新生成即可。解码器随客户端内置且不可禁用，正常无需处理；解码失败（非 Windows 或原生库不可用）时面板会明确提示，对应开关置灰，时间/相机参数回退 EXIF/文件时间，并提供「重新检测」。解码器只支持游戏内「拍照」原图（路径里带账号 UID 的游戏相册/游戏目录照片）；系统截图（`X6Game\ScreenShot`）与编辑、压缩过的图片没有拍照参数，此时面板会说明原因并禁用对应开关。设备信息与曝光参数只来自 EXIF（游戏截图通常没有，会留空）；解码器也会复用同一套 EXIF 格式。导出走宿主 `media:save-image`：单张弹保存框，多张先选目录再批量写入。
 
 ## 构建与安装
 
@@ -28,4 +28,4 @@ npm run build && npm run typecheck
 npm run pack   # release/nikki.photostudio-1.0.2.zip
 ```
 
-作者签名见 `docs/PLUGIN-DEVELOPMENT.md`（`scripts/sign-plugin.mjs`）。安装按「设置 → 插件管理 → 安装插件」选择 zip；坐标相关功能需同时安装 `nikki.decoder`。
+作者签名见 `docs/PLUGIN-DEVELOPMENT.md`（`scripts/sign-plugin.mjs`）。安装按「设置 → 插件管理 → 安装插件」选择 zip；坐标相关功能由内置 `nikki.decoder` 提供，无需另行安装。

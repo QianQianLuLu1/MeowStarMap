@@ -23,7 +23,7 @@ npm run build && npm run typecheck
 npm run pack   # release/nikki.map-1.0.0.zip（包含 assets/maps 离线底图）
 ```
 
-需要同时启用 `nikki.decoder`（主进程解码插件）。安装按「设置 → 插件管理 → 安装插件」选择 zip。
+`nikki.decoder` 已随客户端内置并始终启用，无需单独安装。本插件按「设置 → 插件管理 → 安装插件」选择 zip 安装。
 
 ## 更新离线地图
 
