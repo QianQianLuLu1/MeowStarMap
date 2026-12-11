@@ -340,3 +340,41 @@ export function IconLoop(props: IconProps) {
     </Icon>
   )
 }
+
+export function IconChart(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 4v16h16" />
+      <path d="M8 16v-5M12.5 16V8M17 16v-3" />
+    </Icon>
+  )
+}
+
+export function IconMapPin(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 21s-6.5-5.6-6.5-10.2A6.5 6.5 0 0 1 18.5 10.8C18.5 15.4 12 21 12 21Z" />
+      <circle cx="12" cy="10.5" r="2.5" />
+    </Icon>
+  )
+}
+
+export function IconStore(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 9.5 5.2 4.8A1 1 0 0 1 6.2 4h11.6a1 1 0 0 1 1 .8L20 9.5" />
+      <path d="M4 9.5h16" />
+      <path d="M5 9.5V20h14V9.5" />
+      <path d="M9.5 20v-5.5h5V20" />
+    </Icon>
+  )
+}
+
+export function IconShield(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3 5 6v5.5c0 4.4 3 7.6 7 9.5 4-1.9 7-5.1 7-9.5V6l-7-3Z" />
+      <path d="m9 12 2 2 4-4" />
+    </Icon>
+  )
+}

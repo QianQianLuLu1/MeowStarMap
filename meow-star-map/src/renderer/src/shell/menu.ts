@@ -27,13 +27,15 @@ function leafNode(
   key: string,
   label: string,
   pageId: string,
-  order: number | undefined
+  order: number | undefined,
+  icon?: string
 ): MenuNode {
   return {
     id: key,
     label,
     pageId,
-    order: order ?? DEFAULT_ORDER
+    order: order ?? DEFAULT_ORDER,
+    ...(icon ? { icon } : {})
   }
 }
 
@@ -95,7 +97,8 @@ export function buildMenu(
       `page:${page.id}`,
       meta.label ?? page.title,
       page.id,
-      meta.order
+      meta.order,
+      meta.icon
     )
     const group = meta.parent ? groups.get(meta.parent) : undefined
     if (group) group.children?.push(node)

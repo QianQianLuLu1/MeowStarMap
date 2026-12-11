@@ -31,6 +31,7 @@ import {
   type RegisteredGalleryView
 } from '@shared/plugin-ui/contexts'
 import {
+  IconChart,
   IconChevronLeft,
   IconChevronRight,
   IconClose,
@@ -40,12 +41,15 @@ import {
   IconImport,
   IconInfo,
   IconList,
+  IconMapPin,
   IconMaximize,
   IconMinimize,
   IconMoon,
   IconPalette,
   IconPulse,
   IconRefresh,
+  IconShield,
+  IconStore,
   IconSun,
   IconRestore,
   IconSettings,
@@ -288,6 +292,16 @@ function entryIcon(pageId: string): ReactNode {
   if (pageId === 'core:settings.appearance') return <IconPalette size={20} />
   if (pageId.startsWith('extension:')) return <IconStar size={20} />
   return <IconList size={20} />
+}
+
+/** 菜单图标：优先取插件声明的 icon 名，未声明时按内置页面规则回落 */
+function menuIcon(icon: string | undefined, pageId?: string): ReactNode {
+  if (icon === 'settings') return <IconSettings size={20} />
+  if (icon === 'chart') return <IconChart size={20} />
+  if (icon === 'map') return <IconMapPin size={20} />
+  if (icon === 'store') return <IconStore size={20} />
+  if (icon === 'shield') return <IconShield size={20} />
+  return pageId ? entryIcon(pageId) : <IconList size={20} />
 }
 
 function TitleBar({
@@ -533,7 +547,7 @@ function Sidebar({
                         onClick={() => onOpenPage(child.pageId!)}
                         className={leafClass(child.pageId === activePageId)}
                       >
-                        {entryIcon(child.pageId)}
+                        {menuIcon(child.icon, child.pageId)}
                       </button>
                     ]
                   : []
@@ -549,7 +563,7 @@ function Sidebar({
                     onClick={() => onOpenPage(entry.pageId!)}
                     className={leafClass(entry.pageId === activePageId)}
                   >
-                    {entryIcon(entry.pageId)}
+                    {menuIcon(entry.icon, entry.pageId)}
                   </button>
                 ]
               : []
@@ -590,11 +604,7 @@ function Sidebar({
                       }
                     >
                       <span className="flex items-center gap-2.5">
-                        {entry.icon === 'settings' ? (
-                          <IconSettings size={20} />
-                        ) : (
-                          <IconList size={20} />
-                        )}
+                        {menuIcon(entry.icon)}
                         <span>{entry.label}</span>
                       </span>
                       <IconChevronRight
@@ -612,7 +622,7 @@ function Sidebar({
                             onClick={() => onOpenPage(child.pageId!)}
                             className={leafClass(child.pageId === activePageId)}
                           >
-                            {entryIcon(child.pageId)}
+                            {menuIcon(child.icon, child.pageId)}
                             <span>{child.label}</span>
                           </button>
                         ) : null
@@ -629,7 +639,7 @@ function Sidebar({
                   onClick={() => onOpenPage(entry.pageId!)}
                   className={leafClass(entry.pageId === activePageId)}
                 >
-                  {entryIcon(entry.pageId)}
+                  {menuIcon(entry.icon, entry.pageId)}
                   <span>{entry.label}</span>
                 </button>
               )
