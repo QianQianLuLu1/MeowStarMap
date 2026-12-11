@@ -23,6 +23,7 @@
 ### 客户端插件化
 
 - 核心七能力（扫描 / 浏览 / 导入 / 删除 / 收藏 / 回收站 / 分类）留在内核并提供插槽；UI 由插件接管——内置一个默认 UI 插件包办核心界面（内置、不可卸载、可回滚），其余功能以扩展插件接入，支持运行时启停。
+- 内置插件由宿主静态装配（`src/main/plugins/builtin.ts`），随包发行、不可安装同名包、不可禁用/卸载；目前有默认 UI（`meow-star-map.core-ui`）与解码器（`nikki.decoder`，源码在 `plugins/nikki-decoder-plugin/`，打包副本由 `npm run build:builtin` 生成到 `resources/builtin-plugins/`）。
 - hybrid / 主进程插件：manifest `type: "hybrid"`（含渲染 UI）或 `type: "main-process"`（仅后台）+ `background` 入口；宿主按 `job/scheduled/service` 三类共享 utilityProcess 加载后台代码，进程生命周期、崩溃重启与存储/网络/媒体库 RPC 归宿主，插件只提供 `activate/deactivate`。后台可用 `ctx.handlers` 暴露 handler 供渲染层 RPC，用 `ctx.task` 上报长任务进度并接收取消。
 - 局域网 TLS 身份：宿主在 `{userData}/sync/` 生成并持久化自签证书/私钥（损坏自动重建），通过后台 RPC 只暴露证书 PEM 与 SHA-256 指纹；私钥不出宿主。
 - 局域网监听：宿主托管 HTTPS + WebSocket（默认 27124，占用 +1 重试），插件经 `ctx.net.serve()` 处理请求/WS，并拿到局域网 IPv4 列表；插件须声明 `net.listen` 权限，首次监听弹窗授权（按插件版本持久化）。Windows 打包环境可在同一授权窗内经 UAC 添加防火墙放行规则（专用/私有网络）。媒体文件只允许已入库路径，宿主负责 Range/206；同一时间一个插件占用监听。存在启用的 `service` 类 hybrid / main-process 插件时宿主显示托盘，关闭窗口仅隐藏，托盘菜单可显示主窗口或退出。
@@ -50,7 +51,7 @@ cd meow-star-map && npm install && npm run rebuild:electron && npm run build && 
 
 客户端未打包运行（dev / 冒烟）的 userData 强制使用 `%APPDATA%/meow-star-map-dev`，与已安装正式版的 `%APPDATA%/meow-star-map` 隔离，调试不会触碰正式版数据。
 
-开发环境启动时会自动把仓库 `meow-star-map/plugins/` 下已具备 manifest 与构建产物（`dist/`）的扩展插件同步安装进 dev userData：按安装后目录结构复制入口、`assets/`、`lib/`、`NOTICE.txt` 与 `dependencies`（含依赖包 `optionalDependencies`，如 koffi 的预编译模块），并写入注册表；跳过 `hello-plugin` 示例与 `com.example.*`。仓库外手动安装的插件不受影响；插件代码改动后重启 dev 即可加载新产物。
+开发环境启动时会自动把仓库 `meow-star-map/plugins/` 下已具备 manifest 与构建产物（`dist/`）的扩展插件同步安装进 dev userData：按安装后目录结构复制入口、`assets/`、`lib/`、`NOTICE.txt` 与 `dependencies`（含依赖包 `optionalDependencies`，如 koffi 的预编译模块），并写入注册表；跳过 `hello-plugin` 示例、`com.example.*` 与内置插件（`meow-star-map.core-ui`、`nikki.decoder` 由宿主直接装配，不拷进注册表）。仓库外手动安装的插件不受影响；插件代码改动后重启 dev 即可加载新产物。
 
 ### 脚本与 Vite 命令
 
@@ -61,10 +62,11 @@ cd meow-star-map && npm install && npm run rebuild:electron && npm run build && 
 ```bash
 npm run dev                       # 开发：主进程/预加载改动自动重启，渲染层 HMR
 npm run build                     # 生产构建：out/main、out/preload、out/renderer（不生成安装包）
+npm run build:builtin             # 组装内置插件运行时目录 build/builtin-plugins（解码器 esbuild + 平铺依赖）
 npm run preview                   # 用 build 产物启动 Electron 预览（验证资源路径，无热更新）
 npm run rebuild:electron          # better-sqlite3 / sharp 按 Electron ABI 重建
 npm run dev-cert -- [--no-install|--reset] # 开发机 localhost TLS 证书（Dev CA + 叶子，默认装 CurrentUser 根信任）
-npm run dist:win                  # 原生模块 → build → electron-builder --dir → Tauri 安装器与更新元数据
+npm run dist:win                  # 原生模块 → build → build:builtin → electron-builder --dir → Tauri 安装器与更新元数据
 npm run build:installer           # 只构建 Tauri 安装器（复用 release/win-unpacked 与 payload.zip）
 npm run build:installer:payload   # 只重做安装器内嵌载荷
 npm run test                      # vitest
