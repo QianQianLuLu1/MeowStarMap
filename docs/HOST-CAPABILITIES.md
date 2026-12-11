@@ -90,7 +90,7 @@
 | app | `app:get-info` / `app:diagnostics` | 已支持；诊断含系统版本、Windows 激活、宿主签名与 app.asar 哈希 |
 | window | `window:get-state/minimize/toggle-maximize/close/set-fullscreen/raise-popups` | 已支持（raise-popups 置顶插件独立窗口） |
 | media | `media:list/get/get-metadata/facets/set-rating/set-tags/set-notes/set-favorite/set-category/set-account/rename/reveal/export/transfer/restore/permanent-delete`、`media:save-image`、`media:render-video` | 已支持；`media:render-video` 把插件生成的透明叠加图逐帧合进视频并另存 MP4（保留原声），依赖 FFmpeg |
-| tools | `tools:ffmpeg:status` / `tools:ffmpeg:install` | 已支持；FFmpeg 不打进安装包，首次使用时下载到 `{userData}/tools/ffmpeg`（无管理员）；构建期 `MSM_FFMPEG_URL` / `MSM_FFMPEG_SHA256` 注入，运行期同名环境变量可覆盖 |
+| tools | `tools:ffmpeg:status` / `tools:ffmpeg:install` | 已支持；FFmpeg 不打进安装包，首次使用时下载到 `{userData}/tools/ffmpeg`（无管理员）；构建期 `MSM_FFMPEG_SOURCES` 注入多个候选源（`url#sha256`），运行时测速选最快、失败自动切换，运行期同名环境变量可覆盖 |
 | categories | 分类树增删改查与排序 | 已支持 |
 | profiles | 游戏档案列表/新增/删除 | 已支持 |
 | scanner | `scanner:status/start/stop/detect-roots/...` | 已支持 |

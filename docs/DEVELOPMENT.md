@@ -197,7 +197,7 @@ cd meow-star-map
 MSM_TELEMETRY_URL=https://api.qianqianlulu.cn/api/v1/telemetry/events npm run dist:win
 ```
 
-视频模板导出依赖的 FFmpeg **不打进安装包**：首次使用时由主进程下载到 `{userData}/tools/ffmpeg`。下载地址可在构建期用 `MSM_FFMPEG_URL` 覆盖（默认 gyan.dev essentials），配套 `MSM_FFMPEG_SHA256` 做完整性校验；运行期同名环境变量可临时覆盖，方便调试自有镜像。
+视频模板导出依赖的 FFmpeg **不打进安装包**：首次使用时由主进程下载到 `{userData}/tools/ffmpeg`。构建期用 `MSM_FFMPEG_SOURCES` 配置候选源（JSON 数组或逗号分隔的 `url#sha256`，可同时放自有镜像与 gyan.dev essentials；未配置时默认 gyan.dev），运行前逐个测速，选最快的下载，校验 `sha256`，失败自动切换下一个源。运行时同名环境变量可覆盖，旧的 `MSM_FFMPEG_URL` / `MSM_FFMPEG_SHA256` 仍按单一源兼容。
 
 `dist:win` 的产物全部在 `release/`：
 
