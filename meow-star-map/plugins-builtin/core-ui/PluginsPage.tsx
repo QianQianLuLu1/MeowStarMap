@@ -219,6 +219,18 @@ export function PluginsPage() {
           <p className="mt-1 text-sm text-ink-2">
             扩展插件可停启用，内置插件不可禁用；第三方插件须经安装注册后才会加载。
           </p>
+          <p className="mt-1 text-sm text-ink-2">
+            插件平台：
+            <a
+              href="https://plugin.qianqianlulu.cn"
+              target="_blank"
+              rel="noreferrer"
+              className="text-accent-deep underline-offset-2 hover:underline"
+            >
+              plugin.qianqianlulu.cn
+            </a>
+            ，可在线浏览、下载并安装第三方插件。
+          </p>
         </div>
         <Button variant="primary" disabled={busy !== null} onClick={() => void install()}>
           {busy === INSTALL_BUSY ? '安装中…' : '安装插件'}
