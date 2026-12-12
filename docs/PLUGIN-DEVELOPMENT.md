@@ -666,7 +666,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | 主题注册（`ctx.registerTheme`） | 已支持（注册 / 进入外观列表 / 未选过主题时默认继承 / 停用后回落日间；样式由插件注入，**须同时覆盖日间与夜间**，切换由宿主接管） |
 | `settings.section` 设置分区 | 已支持（宿主聚合到设置页） |
 | `page.widget` 页面小组件 | 已支持（按 `pageId` 挂到宿主页面；同步页按提供方分卡嵌入，插件管理页可挂自托管更新入口） |
-| `media.actions` 媒体动作 | 已支持（详情浮层） |
+| `media.actions` 媒体动作 | 已支持（单图详情浮层 + 图库多选栏） |
 | 宿主浮层 `ui.openOverlay` | 已支持（单层，ESC/遮罩关闭） |
 | 媒体详情 `ui.openMediaDetail` | 已支持（复用图库全屏详情页，按媒体 id 打开） |
 | 插件存储 `ctx.storage` | 已支持（JSON、限额、卸载清理） |

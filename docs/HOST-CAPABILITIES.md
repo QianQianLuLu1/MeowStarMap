@@ -25,12 +25,12 @@
 
 | 插槽 | 用途 | 状态 |
 | --- | --- | --- |
-| `page` | 注册页面，`menu` 元数据由宿主解析菜单树 | 已支持 |
+| `page` | 注册页面，`menu` 元数据由宿主解析菜单树；`menu.icon` 可用内置图标名（`chart`/`map`/`store`/`shield` 等），声明了 `manifest.icon` 的插件也可用自己的图片 | 已支持 |
 | `sidebar.entry` | 旧侧边栏入口（兼容路径） | **@deprecated**：可用但弃用中，宿主输出警告 |
 | `gallery.view` | 图库布局切换（`{ id, label, component }`） | 已支持 |
 | `settings.section` | 设置分区，宿主聚合到设置页 | 已支持 |
 | `page.widget` | 嵌入指定宿主页面（`core:sync`、`core:settings.plugins`） | 已支持 |
-| `media.actions` | 照片详情/媒体上下文动作 | 已支持（单文件详情） |
+| `media.actions` | 照片详情/媒体上下文动作 | 已支持（单图详情浮层 + 图库多选栏；批量动作需声明 `minFiles`/`maxFiles`，图库视图会收到 `selection`） |
 | `main.handlers` | 后台注册 handler 供渲染层 RPC | 已支持 |
 
 ## 3. 渲染层插件 SDK（`ctx`）
@@ -41,6 +41,7 @@
 | `registerPage / registerGalleryView / registerSettingsSection / registerMediaAction / registerPageWidget / registerSidebarEntry / registerTheme` | 已支持 | 暂存后提交；id 不得使用 `core:` 前缀 |
 | `storage.get/set/remove` | 已支持 | JSON，单值/单插件总量 ≤ 512KB，卸载清理 |
 | `ui.openOverlay / closeOverlay` | 已支持 | 单层浮层，ESC/遮罩关闭 |
+| `ui.openMediaDetail(mediaId)` | 已支持 | 打开宿主图库的全屏媒体详情页（与双击图库照片一致，含插件媒体动作） |
 | `net.request` | 已支持 | 仅 https；域名/端点需授权；含 SSRF 防护与限额 |
 | `install.requestPackage(packageBase64)` | 已支持 | 所有插件可用；请求宿主安装/更新插件包，宿主重解析、验签、确认后落盘；返回 `cancelled` / `installed` / `updated` |
 | `secrets.set/remove/has` | 已支持 | safeStorage 加密，只写不读 |
@@ -94,7 +95,8 @@
 | categories | 分类树增删改查与排序 | 已支持 |
 | profiles | 游戏档案列表/新增/删除 | 已支持 |
 | scanner | `scanner:status/start/stop/detect-roots/...` | 已支持 |
-| import | 导入根列表/添加/移除/启用 | 已支持 |
+| import | 导入根列表/添加/移除/启用；`import:pick-directory` | 已支持；后台触发时宿主先把主窗口带到前台，取消/完成/异常后恢复原隐藏、最小化、置顶与焦点状态 |
+| system | `system:fonts:list` / `system:fonts:install` / `system:fonts:read` | 已支持；字体族列表、当前用户字库安装（写 `%LOCALAPPDATA%\Microsoft\Windows\Fonts` + HKCU，无需管理员）、读取字体文件供 `FontFace` 预览 |
 | settings | 通用设置读写 | 已支持 |
 | history | 操作历史与撤销 | 已支持 |
 | diagnostics | 日志/崩溃目录与清理 | 已支持 |
@@ -125,6 +127,8 @@
 | 网络请求体/响应体 | 5MB / 20MB；超限直接失败，不自动重试或放大，插件应减少分页/批量 |
 | 入站 HTTP 请求体（`net.serve`） | 1MB；超限立即 413，插件应减少分页/批量 |
 | `ctx.files` 单文件读取/写入 | 16MB / 8MB |
+| `media:save-image` 单张图片 | 48MB（PNG/JPEG/WebP） |
+| `media:render-video` 叠加图 | 48MB（透明 PNG；输出 MP4 保留原声） |
 
 ## 9. 签名与来源
 
