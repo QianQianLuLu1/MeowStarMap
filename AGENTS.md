@@ -29,6 +29,7 @@
 - `docs/plans/` 是本机进度文件（已被 `.git/info/exclude` 排除，当前不存在），不要纳入 git，如涉及多人接力，请先要求用户与其他贡献者进行沟通交接后再纳入git，并在任务完成后及时提醒用户从git中删除，仅保留历史提交记录作为快照。
 - 验证、测试等非开发产生的脚本与文件禁止纳入 git。
 - 不提交密钥与本地文件：`.env*`（`.env.example` 除外）、`release/`、`out/`、`*.zip`、SQLite 数据库。
+- 发布签名私钥不入库：Authenticode 证书 `meowstarmap-codesign.pfx`、密码与指纹只在本机 `%USERPROFILE%\.msm-signing/`，或打包时用 `MSM_SIGN_PFX` / `CSC_LINK` + `MSM_SIGN_PFX_PASSWORD` / `CSC_KEY_PASSWORD` 提供；仓库只保留签名脚本 `meow-star-map/scripts/windows-signing.mjs` 和公钥根证书 `meow-star-map/installer/src-tauri/trust/root.cer`（须与私钥证书对应，安装器用它校验更新包）。缺证书会产出未签名包，设置 `MSM_SIGN_REQUIRED=1` 时直接失败。
 - 先修根因，不用 `--no-verify`、不绕过门禁；类型/测试/格式坏了就修。
 - 提交信息用 Conventional Commits：`feat(client|installer|telemetry)`、`fix`、`refactor`、`docs`、`chore`。
 - `pre-commit` 默认调用同级 `MeowStarMap-Gates`（`docs:links` + `verify:staged`）；只有架构开发者邮箱可自动直通，其他贡献者缺门禁仓或缺依赖一律阻断。
@@ -40,7 +41,7 @@
   - `src/main/` 主进程：`logging/` 日志、`telemetry/` 埋点、数据库、扫描、媒体、更新、插件宿主；
   - `src/preload/` 桥；`src/renderer/` Shell + 内置 UI；
   - `src/shared/` 契约（zod）、插件内核、插件 SDK、主题注册表；
-  - `plugins-builtin/` 内置插件；`plugins/hello-plugin/` renderer 示例、`plugins/nikkisync-plugin/` hybrid 同步参考插件、`plugins/custom-update-source/` 更新源外部插件、`plugins/plugin-market/` 插件市场外部插件、`plugins/host-doctor/` 宿主检查外部插件、`plugins/nikki-decoder-plugin/` 离线解码主进程插件（`callOther` 参考）、`plugins/nikki-photostudio-plugin/` 大喵相机工坊（图库入口：照片工坊 = 拼图 + 信息卡/水印 + 模板推荐；视频工坊 = 视频模板逐帧合成）、`plugins/nikki-map-plugin/` 足迹地图（游戏坐标渲染）、`plugins/nikki-report-plugin/` 年度/月度报告；
+  - `plugins-builtin/` 内置插件；`plugins/hello-plugin/` renderer 示例、`plugins/nikkisync-plugin/` hybrid 同步参考插件、`plugins/custom-update-source/` 更新源外部插件、`plugins/plugin-market/` 插件市场外部插件、`plugins/host-doctor/` 宿主检查外部插件、`plugins/nikki-decoder-plugin/` 离线解码插件（源码工程，已内置随包发行、不可卸载，`callOther` 参考）、`plugins/nikki-photostudio-plugin/` 大喵相机工坊（图库入口：照片工坊 = 拼图 + 信息卡/水印 + 模板推荐；视频工坊 = 视频模板逐帧合成）、`plugins/nikki-map-plugin/` 足迹地图（游戏坐标渲染）、`plugins/nikki-report-plugin/` 年度/月度报告；
   - `installer/` 自研 Tauri v2 安装器（独立构建）。
 - `meow-star-map-admin/`：已拆分至独立私有仓库 `MeowStarMap-Admin`，本仓库不再包含。
 - `docs/DEVELOPMENT.md`：架构、材质/主题、埋点、全部脚本与 Vite 命令的集中说明。
@@ -75,7 +76,7 @@ cd src-tauri && cargo test && cargo fmt --check
 ## 5. 客户端架构约定
 
 - 三进程：main / preload / renderer。所有 IPC 走单一通道 `contract:call` + `src/shared/contracts` 的 zod 契约；不要新增旁路通道。
-- 插件注册制：只有安装进 `userData/plugins/registry.json` 的插件会加载，不做目录扫描；manifest `.strict()`，第三方仅允许 `kind: extension`，`type` 可为 `renderer`、`hybrid` 或 `main-process`（后两者必须提供 `background` 入口）。开发环境（未打包运行）启动时会把本仓库 `plugins/` 下已具备构建产物的扩展插件自动同步安装进 dev userData 并注册（跳过 `hello-plugin` 示例与 `com.example.*`，详见 `docs/DEVELOPMENT.md`），示例插件按需手动安装。
+- 插件注册制：只有安装进 `userData/plugins/registry.json` 的插件会加载，不做目录扫描；manifest `.strict()`，第三方仅允许 `kind: extension`，`type` 可为 `renderer`、`hybrid` 或 `main-process`（后两者必须提供 `background` 入口）。内置插件（默认 UI 与解码器）由宿主静态装配，不可安装同名包、不可禁用/卸载。开发环境（未打包运行）启动时会把本仓库 `plugins/` 下已具备构建产物的扩展插件自动同步安装进 dev userData 并注册（跳过 `hello-plugin` 示例、`com.example.*` 与内置插件，详见 `docs/DEVELOPMENT.md`），示例插件按需手动安装。
 - 插件构建：产物 IIFE、全局名 `MSM_PLUGIN`、入口导出 `activate(ctx)`；React / jsx-runtime 由宿主 `MSM_HOST` 注入，不得打进包；页面/视图 id 不得使用 `core:` 前缀；`gallery.view` / `page.widget` 等贡献需在 manifest `slots` 声明；`activate` 只做轻量注册（20s 健康窗口）。
 - 样式只用语义令牌（`text-ink` / `bg-surface` / `border-line` 等），必须同时兼容日间与夜间主题；日间玻璃保持亮色，深色玻璃只属于夜间主题。硬编码颜色会直接破坏主题。
 - 日志：主进程统一 `LogEntry`（time/level/scope/event/message/data）写入 `{userData}/logs/main.log`（JSON Lines）。埋点只由观察者从白名单日志事件（当前 `app.launch`）抽取，经有界队列后台发送；失败只记日志，不阻塞启动。

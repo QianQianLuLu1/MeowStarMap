@@ -98,6 +98,7 @@ const PACKAGED_INPUT_PATHS = [
   'package.json',
   'package-lock.json',
   'electron.vite.config.ts',
+  'plugins/nikki-decoder-plugin',
   'installer',
   'scripts',
   '.github'

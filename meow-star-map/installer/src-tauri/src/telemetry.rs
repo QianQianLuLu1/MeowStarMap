@@ -1,7 +1,8 @@
 //! 安装器埋点：安装 / 卸载 / 安装异常各上报一次。
 //!
 //! 两条不能违反的：上报失败只记日志、绝不影响安装结果；一次动作恰好上报一次（托管卸载只由
-//! 真正删完东西的子进程报，见 `platform::run_uninstall`）。契约见后台 `contracts/telemetry.ts`。
+//! 真正删完东西的临时副本上报，见 `platform::relaunch_uninstaller_if_needed`）。契约见后台
+//! `contracts/telemetry.ts`。
 
 use std::env;
 use std::fs;

@@ -6,8 +6,7 @@ import path from 'node:path'
 import { net } from 'electron'
 import { unzipSync } from 'fflate'
 
-declare const __MSM_FFMPEG_URL__: string | undefined
-declare const __MSM_FFMPEG_SHA256__: string | undefined
+declare const __MSM_FFMPEG_SOURCES__: string | undefined
 
 export type FfmpegState = 'missing' | 'downloading' | 'ready' | 'error'
 
@@ -18,12 +17,63 @@ export interface FfmpegStatus {
   message: string | null
 }
 
+export interface FfmpegSource {
+  url: string
+  sha256?: string
+}
+
 const DOWNLOAD_TIMEOUT_MS = 5 * 60 * 1000
 const RUN_TIMEOUT_MS = 15 * 60 * 1000
+const PROBE_BYTES = 256 * 1024
+const PROBE_TIMEOUT_MS = 6 * 1000
+
+/** 兼容 JSON 数组与逗号/换行分隔的 `url#sha256` 写法 */
+export function parseFfmpegSources(raw: string | undefined | null): FfmpegSource[] {
+  const text = (raw ?? '').trim()
+  if (!text) return []
+  try {
+    const data: unknown = JSON.parse(text)
+    if (Array.isArray(data)) {
+      return data
+        .flatMap((item): FfmpegSource[] => {
+          if (typeof item === 'string') return [{ url: item.trim() }]
+          if (item === null || typeof item !== 'object') return []
+          const record = item as { url?: unknown; sha256?: unknown }
+          if (typeof record.url !== 'string') return []
+          return [
+            {
+              url: record.url.trim(),
+              ...(typeof record.sha256 === 'string' && record.sha256.trim()
+                ? { sha256: record.sha256.trim() }
+                : {})
+            }
+          ]
+        })
+        .filter((source) => source.url.length > 0)
+    }
+  } catch {
+    // 非 JSON，按逗号/换行分隔解析
+  }
+  return text
+    .split(/[\r\n,]+/)
+    .map((part) => {
+      const [url, sha256] = part.split('#')
+      return { url: (url ?? '').trim(), ...(sha256?.trim() ? { sha256: sha256.trim() } : {}) }
+    })
+    .filter((source) => source.url.length > 0)
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host
+  } catch {
+    return url
+  }
+}
 
 /**
  * 视频模板导出依赖的 FFmpeg：不打进安装包，首次使用时下载到用户目录（无需管理员）。
- * 下载源与摘要由构建期注入，运行期环境变量可覆盖。
+ * 候选下载源与摘要由构建期注入，运行期同名环境变量可覆盖；下载前测速选最快，失败自动切换。
  */
 export class FfmpegService {
   private status: FfmpegStatus
@@ -59,6 +109,25 @@ export class FfmpegService {
     return { ...this.status }
   }
 
+  private sources(): FfmpegSource[] {
+    const runtime = parseFfmpegSources(process.env['MSM_FFMPEG_SOURCES'])
+    if (runtime.length > 0) return runtime
+    const legacyUrl = (process.env['MSM_FFMPEG_URL'] ?? '').trim()
+    if (legacyUrl) {
+      return [
+        {
+          url: legacyUrl,
+          ...((process.env['MSM_FFMPEG_SHA256'] ?? '').trim()
+            ? { sha256: (process.env['MSM_FFMPEG_SHA256'] ?? '').trim() }
+            : {})
+        }
+      ]
+    }
+    return parseFfmpegSources(
+      typeof __MSM_FFMPEG_SOURCES__ === 'string' ? __MSM_FFMPEG_SOURCES__ : undefined
+    )
+  }
+
   install(): { started: boolean } {
     if (this.status.state === 'downloading') return { started: true }
     const exe = this.locate()
@@ -66,11 +135,8 @@ export class FfmpegService {
       this.status = { state: 'ready', path: exe, progress: 100, message: null }
       return { started: false }
     }
-    const url = (process.env.MSM_FFMPEG_URL ?? __MSM_FFMPEG_URL__ ?? '').trim()
-    const sha256 = (process.env.MSM_FFMPEG_SHA256 ?? __MSM_FFMPEG_SHA256__ ?? '')
-      .trim()
-      .toLowerCase()
-    if (!/^https:\/\//i.test(url)) {
+    const sources = this.sources().filter((source) => /^https:\/\//i.test(source.url))
+    if (sources.length === 0) {
       this.status = {
         state: 'error',
         path: null,
@@ -79,18 +145,96 @@ export class FfmpegService {
       }
       return { started: false }
     }
-    this.status = { state: 'downloading', path: null, progress: 0, message: null }
-    this.downloading = this.downloadAndExtract(url, sha256).finally(() => {
-      this.downloading = null
-    })
+    this.status = {
+      state: 'downloading',
+      path: null,
+      progress: 0,
+      message: '正在测试下载源…'
+    }
+    this.downloading = this.installFromSources(sources)
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error)
+        this.status = { state: 'error', path: null, progress: 0, message }
+        this.log(`FFmpeg 下载失败：${message}`)
+      })
+      .finally(() => {
+        this.downloading = null
+      })
     return { started: true }
   }
 
-  private async downloadAndExtract(url: string, sha256: string): Promise<void> {
+  private async installFromSources(sources: FfmpegSource[]): Promise<void> {
+    const ordered = await this.orderBySpeed(sources)
+    let lastError: Error | null = null
+    for (let index = 0; index < ordered.length; index += 1) {
+      const source = ordered[index]
+      if (!source) continue
+      if (index > 0) {
+        this.status = { ...this.status, progress: 0, message: '下载失败，切换备用源…' }
+        this.log(`FFmpeg 切换下载源：${hostOf(source.url)}`)
+      }
+      try {
+        await this.downloadAndExtract(source)
+        return
+      } catch (error) {
+        lastError = error instanceof Error ? error : new Error(String(error))
+        this.log(`FFmpeg 源 ${hostOf(source.url)} 失败：${lastError.message}`)
+      }
+    }
+    throw lastError ?? new Error('没有可用的 FFmpeg 下载源')
+  }
+
+  /** 每个源先拉取一小段测吞吐，快的排前面；全部不可达时保持原顺序交给下载阶段报错 */
+  private async orderBySpeed(sources: FfmpegSource[]): Promise<FfmpegSource[]> {
+    const probes = await Promise.all(
+      sources.map(async (source) => {
+        const started = Date.now()
+        let bytes = 0
+        const controller = new AbortController()
+        const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS)
+        try {
+          const response = await net.fetch(source.url, {
+            headers: { Range: `bytes=0-${PROBE_BYTES - 1}` },
+            signal: controller.signal
+          })
+          if (!response.ok && response.status !== 206) {
+            throw new Error(`HTTP ${response.status}`)
+          }
+          const reader = response.body?.getReader()
+          if (reader) {
+            while (bytes < PROBE_BYTES) {
+              const { done, value } = await reader.read()
+              if (done) break
+              bytes += value.byteLength
+            }
+            await reader.cancel().catch(() => undefined)
+          }
+        } catch {
+          bytes = 0
+        } finally {
+          clearTimeout(timer)
+        }
+        return { source, bytes, elapsed: Math.max(1, Date.now() - started) }
+      })
+    )
+    const reachable = probes
+      .filter((probe) => probe.bytes > 0)
+      .sort((a, b) => b.bytes / b.elapsed - a.bytes / a.elapsed)
+    const unreachable = probes.filter((probe) => probe.bytes === 0)
+    return [...reachable, ...unreachable].map((probe) => probe.source)
+  }
+
+  private async downloadAndExtract(source: FfmpegSource): Promise<void> {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS)
     try {
-      const response = await net.fetch(url, { signal: controller.signal })
+      this.status = {
+        state: 'downloading',
+        path: null,
+        progress: 0,
+        message: `正在从 ${hostOf(source.url)} 下载`
+      }
+      const response = await net.fetch(source.url, { signal: controller.signal })
       if (!response.ok) throw new Error(`下载失败：HTTP ${response.status}`)
       const total = Number(response.headers.get('content-length') ?? 0)
       const reader = response.body?.getReader()
@@ -109,6 +253,7 @@ export class FfmpegService {
         this.status = { ...this.status, progress }
       }
       const archive = Buffer.concat(chunks)
+      const sha256 = (source.sha256 ?? '').trim().toLowerCase()
       if (sha256) {
         const digest = crypto.createHash('sha256').update(archive).digest('hex')
         if (digest !== sha256) throw new Error('FFmpeg 校验失败，请重试')
@@ -127,11 +272,10 @@ export class FfmpegService {
       await fsp.writeFile(temp, executable)
       await fsp.rename(temp, target)
       this.status = { state: 'ready', path: target, progress: 100, message: null }
-      this.log('FFmpeg 已就绪')
+      this.log(`FFmpeg 已就绪（${hostOf(source.url)}）`)
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      this.status = { state: 'error', path: null, progress: 0, message }
-      this.log(`FFmpeg 下载失败：${message}`)
+      if (controller.signal.aborted) throw new Error('下载超时')
+      throw error
     } finally {
       clearTimeout(timer)
     }

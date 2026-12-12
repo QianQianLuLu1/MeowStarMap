@@ -123,7 +123,7 @@ interface PageContribution {
   id: string
   title: string
   component: ComponentType
-  menu?: { label?: string; order?: number; hidden?: boolean; parent?: string }
+  menu?: { label?: string; icon?: string; order?: number; hidden?: boolean; parent?: string }
 }
 
 interface MarketContext {
@@ -550,6 +550,6 @@ export function activate(ctx: MarketContext): void {
     id: 'plugin-market:main',
     title: '插件市场',
     component: BoundMarketPage,
-    menu: { label: '插件市场', order: 180 }
+    menu: { label: '插件市场', order: 180, icon: 'store' }
   })
 }

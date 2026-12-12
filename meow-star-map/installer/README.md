@@ -12,7 +12,8 @@
 - 内嵌自签名根证书，安装结束用 `certutil -user -addstore -f` 导入当前用户根证书库（外部 `root.cer` 可覆盖，失败仅告警）；
 - 快捷方式（桌面/开始菜单）、HKCU 卸载项、版本登记；
 - 兼容旧客户端更新契约：`--updated` / `--force-run` / `/S`（静默）/ `/D=<dir>`；载荷可由单文件内嵌、同级 `payload.zip` 或 `MEOW_INSTALLER_PAYLOAD` 提供；
-- 更新元数据 `latest.yml` 由主仓库 `scripts/generate-update-feed.ts` 生成（随安装包上传）。
+- 更新元数据 `latest.yml` 由主仓库 `scripts/generate-update-feed.ts` 生成（随安装包上传）；
+- 卸载向导：进度条 + 日志，可选移除安装时导入的根证书、是否一并删除用户配置与图库数据库（默认保留）。
 
 ## 2. 目录结构
 
@@ -41,18 +42,20 @@ installer/
 | `--force-run` | 安装完成后启动应用                         | 安装/升级结束时启动 `喵星图.exe`                      |
 | `/S`          | 静默安装（旧 electron-updater 客户端会传） | 无 UI，直接按默认选项安装/升级                        |
 | `/D=<dir>`    | 指定安装目录                               | 优先于注册表 `InstallLocation`                        |
+| `--uninstall` | 卸载（`UninstallString` 与 `Uninstall.exe` 默认带） | 打开卸载向导；配合 `/S` 时静默卸载（移除根证书、保留用户数据） |
 
 ### 3.2 载荷与安装布局
 
 - 默认安装目录 `%LOCALAPPDATA%\Programs\MeowStarMap`；旧代默认目录（`meow-star-map`、`wxnn-photo-manager`）升级时迁到该目录并清理旧目录，用户自定义目录保持原位；
 - 载荷 = `electron-builder --dir` 产出的 `win-unpacked` 目录打成的 zip（保持原目录树）；
 - 解压后目录必须与 `win-unpacked` 逐字节一致（`resources/app.asar`、`app.asar.unpacked`、`resources/nikkisync`、VC++ DLL 与 exe 同级等）；
-- 用户数据目录 `%APPDATA%\meow-star-map` 永不删除。
+- 用户数据目录 `%APPDATA%\meow-star-map`（图库数据库、缩略图、插件配置）：安装/升级始终保留；卸载默认保留，勾选「同时删除用户配置与图库数据库」才会清除（导入的原图不受影响）。
 
 ### 3.3 安装登记
 
 - HKCU `Software\Microsoft\Windows\CurrentVersion\Uninstall\{GUID}`（与 NSIS 字段兼容：DisplayName/DisplayVersion/InstallLocation/UninstallString/DisplayIcon/Publisher）；
-- 卸载器 `Uninstall.exe`（安装时截取安装器 PE 本体）；`UninstallString` 指向安装目录内副本，卸载时先复制到临时目录并等待原进程退出，再清理自身。
+- 卸载器 `Uninstall.exe`（安装时截取安装器 PE 本体）；`UninstallString` 指向安装目录内副本，卸载时先复制到临时目录并等待原进程退出，再清理自身；临时副本退出（成功、取消、关窗）时由后台脚本自删除。
+- 卸载向导：确认页展示安装目录/版本与两个选项（移除根证书、删除用户数据），执行页实时显示进度与日志且不提供取消；完成后列出执行记录与警告。
 - 快捷方式：桌面 + 开始菜单（lnk 名称「喵星图」）。
 
 ## 4. 开发前置
@@ -109,8 +112,8 @@ npm run build        # tauri build --no-bundle（产出独立 exe，不内嵌 pa
 - [x] 快捷方式 + HKCU 卸载项 + 内嵌根证书导入（PS1 加 UTF-8 BOM + 预建目录，修复开始菜单 lnk 缺失）
 - [x] `/S`、`--silent`、`-s` 静默检测；静默模式自动安装并在完成后退出
 - [x] `/D=` / `--install-dir=` 目录覆盖参数
-- [x] `--uninstall` CLI：删除安装目录、桌面/开始菜单快捷方式与 HKCU 卸载项，退出码 0
-- [x] 卸载器“自删除”边界（卸载器位于安装目录内时先复制到临时目录）
+- [x] `--uninstall`：卸载向导（进度/日志/完成页），可选移除根证书与用户数据；`/S` 仍为无窗口静默卸载，退出码 0
+- [x] 卸载器“自删除”边界（卸载器位于安装目录内时先复制到临时目录；临时副本退出时自删除）
 - [ ] 覆盖安装“旧 NSIS 注册表”迁移联调
 - [ ] 旧客户端更新联调（2.5.6 实包 → 自定义安装器）
 - [x] 打包流程接入（`dist:win` 产 NSIS 与同源构建标识 → `build:installer` 构建并内嵌 Tauri → latest.yml）

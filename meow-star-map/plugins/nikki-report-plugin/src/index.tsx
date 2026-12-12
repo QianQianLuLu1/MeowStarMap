@@ -16,7 +16,7 @@ interface PluginContext {
     id: string
     title: string
     component: ComponentType<Record<string, unknown>>
-    menu?: { parent?: string; label?: string; order?: number; hidden?: boolean }
+    menu?: { parent?: string; label?: string; icon?: string; order?: number; hidden?: boolean }
   }): void
 }
 
@@ -361,6 +361,6 @@ export function activate(ctx: PluginContext): void {
     id: 'nikki.report',
     title: '数据报告',
     component: () => <ReportPage ctx={ctx} />,
-    menu: { label: '年度报告', order: 30 }
+    menu: { label: '年度报告', order: 30, icon: 'chart' }
   })
 }

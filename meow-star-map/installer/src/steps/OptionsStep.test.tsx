@@ -13,6 +13,10 @@ const state = (overrides: Partial<InstallerState> = {}): InstallerState => ({
   payloadPath: null,
   defaultInstallDir: 'C:\\Users\\u\\AppData\\Local\\Programs\\MeowStarMap',
   silent: false,
+  uninstall: false,
+  appDataDir: null,
+  appDataExists: false,
+  certificateInstalled: false,
   ...overrides
 })
 

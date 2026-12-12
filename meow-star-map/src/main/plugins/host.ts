@@ -56,17 +56,16 @@ export class PluginHost {
 
   private buildInfo(manifest: PluginManifest): PluginInfo {
     const entry = this.state[manifest.name]
+    const builtin = this.builtinNames.has(manifest.name)
     const compatible = this.engineOk(manifest)
-    const enabled =
-      manifest.kind === 'core-ui' ? true : (entry?.enabled ?? true) && compatible
-    const disabledReason =
-      manifest.kind === 'core-ui'
-        ? undefined
-        : !compatible
-          ? `与当前应用版本（${this.options.appVersion}）不兼容`
-          : enabled
-            ? undefined
-            : (entry?.disabledReason ?? '已被用户禁用')
+    const enabled = builtin ? true : (entry?.enabled ?? true) && compatible
+    const disabledReason = builtin
+      ? undefined
+      : !compatible
+        ? `与当前应用版本（${this.options.appVersion}）不兼容`
+        : enabled
+          ? undefined
+          : (entry?.disabledReason ?? '已被用户禁用')
     const signature = this.builtinNames.has(manifest.name)
       ? undefined
       : this.external?.signatureOf?.(manifest.name)
@@ -130,8 +129,8 @@ export class PluginHost {
   setEnabled(name: string, enabled: boolean): PluginInfo {
     const manifest = this.manifests.get(name)
     if (!manifest) throw new Error(`插件不存在: ${name}`)
-    if (manifest.kind === 'core-ui' && !enabled) {
-      throw new Error('默认 UI 插件不可禁用')
+    if (!enabled && this.builtinNames.has(name)) {
+      throw new Error(manifest.kind === 'core-ui' ? '默认 UI 插件不可禁用' : '内置插件不可禁用')
     }
     this.state[name] = enabled ? { enabled: true } : { enabled: false, disabledReason: '已被用户禁用' }
     this.store.save(this.state)
@@ -145,7 +144,7 @@ export class PluginHost {
     this.store.save(this.state)
   }
 
-  /** 插件异常处置：core-ui 回滚默认 UI；扩展插件禁用并持久化原因 */
+  /** 插件异常处置：core-ui 回滚默认 UI；内置扩展不处置（记录已在后台日志）；第三方禁用并持久化原因 */
   markAbnormal(name: string, reason: string): AbnormalAction {
     const manifest = this.manifests.get(name)
     if (!manifest) return 'none'
@@ -155,6 +154,7 @@ export class PluginHost {
       this.options.onCoreUiRollback(reason)
       return 'rollback'
     }
+    if (this.builtinNames.has(name)) return 'none'
     this.state[name] = { enabled: false, disabledReason: `健康监测：${reason}` }
     this.store.save(this.state)
     return 'disabled'

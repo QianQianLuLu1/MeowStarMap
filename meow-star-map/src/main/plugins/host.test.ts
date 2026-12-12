@@ -17,6 +17,7 @@ class MemoryStore {
 }
 
 const CORE = 'meow-star-map.core-ui'
+const DECODER = 'nikki.decoder'
 const THIRD = 'com.example.third-party'
 
 function thirdPartyManifest(overrides: Partial<PluginManifest> = {}): PluginManifest {
@@ -49,7 +50,7 @@ describe('PluginHost', () => {
   it('内置插件默认全部启用，core-ui 恒启用', () => {
     const { host } = createHost()
     const list = host.list()
-    expect(list.map((p) => p.name)).toEqual([CORE])
+    expect(list.map((p) => p.name)).toEqual([CORE, DECODER])
     expect(list.every((p) => p.enabled)).toBe(true)
     expect(list.every((p) => p.builtin)).toBe(true)
   })
@@ -82,6 +83,17 @@ describe('PluginHost', () => {
     expect(host.get(CORE)?.enabled).toBe(true)
   })
 
+  it('内置扩展插件不可禁用，旧禁用状态不生效', () => {
+    const store = new MemoryStore()
+    store.state[DECODER] = { enabled: false, disabledReason: '已被用户禁用' }
+    const host = new PluginHost(
+      store as unknown as PluginStateStore,
+      { appVersion: '3.0.0', onCoreUiRollback: vi.fn() }
+    )
+    expect(host.get(DECODER)?.enabled).toBe(true)
+    expect(() => host.setEnabled(DECODER, false)).toThrow('内置插件不可禁用')
+  })
+
   it('引擎不兼容的扩展被禁用并标注原因；core-ui 不受影响', () => {
     const external: ExternalRegistry = {
       list: () => [thirdPartyManifest()],
@@ -93,6 +105,7 @@ describe('PluginHost', () => {
       disabledReason: '与当前应用版本（2.0.0）不兼容'
     })
     expect(host.get(CORE)?.enabled).toBe(true)
+    expect(host.get(DECODER)?.enabled).toBe(true)
   })
 
   it('markAbnormal 对扩展：禁用并持久化健康原因', () => {

@@ -45,7 +45,7 @@ interface PluginContext {
     id: string
     title: string
     component: () => ReactElement
-    menu?: { label: string; order?: number; hidden?: boolean }
+    menu?: { label: string; icon?: string; order?: number; hidden?: boolean }
     edgeToEdge?: boolean
   }): void
 }
@@ -959,6 +959,6 @@ export function activate(ctx: PluginContext): void {
     id: 'nikki:map',
     title: '足迹地图',
     component: BoundPage,
-    menu: { label: '足迹地图', order: 120 }
+    menu: { label: '足迹地图', order: 120, icon: 'map' }
   })
 }

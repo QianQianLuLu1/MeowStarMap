@@ -7,7 +7,8 @@ const mocks = vi.hoisted(() => ({
   closeInstaller: vi.fn(),
   detectState: vi.fn(),
   getInstallLog: vi.fn(),
-  startInstall: vi.fn()
+  startInstall: vi.fn(),
+  startUninstall: vi.fn()
 }))
 
 vi.mock('./api', () => mocks)
@@ -24,7 +25,11 @@ beforeEach(() => {
     mode: 'install',
     payloadPath: 'payload.zip',
     defaultInstallDir: 'C:\\Apps\\MeowStarMap',
-    silent: false
+    silent: false,
+    uninstall: false,
+    appDataDir: null,
+    appDataExists: false,
+    certificateInstalled: false
   })
 })
 
@@ -38,7 +43,11 @@ describe('App', () => {
       mode: 'upgrade',
       payloadPath: 'payload.zip',
       defaultInstallDir: 'C:\\Apps\\MeowStarMap',
-      silent: false
+      silent: false,
+      uninstall: false,
+      appDataDir: null,
+      appDataExists: false,
+      certificateInstalled: false
     })
     render(<App />)
 

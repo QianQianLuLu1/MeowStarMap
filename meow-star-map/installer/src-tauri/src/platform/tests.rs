@@ -706,8 +706,17 @@ fn uninstaller_relaunch_waits_for_the_parent_installer_pid() {
     // 安装目录内的 Uninstall.exe 会把自身复制到临时目录再托管卸载；父进程此时
     // 仍映射着安装目录里的 exe，子进程必须先等它退出，否则删除目录必然撞上占用。
     assert_eq!(
-        uninstaller_relaunch_args(4321),
+        uninstaller_relaunch_args(4321, false),
         vec!["--uninstall".to_string(), "--wait-pid=4321".to_string()]
+    );
+    // 静默卸载必须把 /S 传给临时副本，否则中途会冒出卸载窗口
+    assert_eq!(
+        uninstaller_relaunch_args(4321, true),
+        vec![
+            "--uninstall".to_string(),
+            "--wait-pid=4321".to_string(),
+            "/S".to_string()
+        ]
     );
     assert_eq!(parse_wait_pid(&["--uninstall".to_string()]), None);
     assert_eq!(
@@ -715,6 +724,19 @@ fn uninstaller_relaunch_waits_for_the_parent_installer_pid() {
         Some(99)
     );
     assert_eq!(parse_wait_pid(&["--wait-pid=abc".to_string()]), None);
+}
+
+#[test]
+fn uninstall_options_default_to_removing_certificate_and_keeping_user_data() {
+    let options = UninstallOptions::default();
+    assert!(options.remove_certificate);
+    assert!(!options.remove_user_data);
+
+    // 前端命令参数是 camelCase，字段改名会让选项静默失效
+    let parsed: UninstallOptions =
+        serde_json::from_str(r#"{"removeCertificate":false,"removeUserData":true}"#).unwrap();
+    assert!(!parsed.remove_certificate);
+    assert!(parsed.remove_user_data);
 }
 
 #[test]

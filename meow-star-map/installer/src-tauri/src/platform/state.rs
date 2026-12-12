@@ -60,15 +60,20 @@ pub(crate) fn reset_cancel_on_drop() -> CancelResetGuard {
 
 pub(crate) fn begin_install() -> Result<(), String> {
     COMMIT_POINT.store(false, Ordering::SeqCst);
-    // 重试安装时清掉上一轮的进度，否则首屏会先显示上轮残留的 92%/100%
-    PROGRESS_PERCENT.store(0, Ordering::SeqCst);
-    if let Ok(mut guard) = PROGRESS_MESSAGE.lock() {
-        guard.clear();
-    }
+    reset_progress();
     if CANCEL_REQUESTED.swap(false, Ordering::SeqCst) {
         Err("安装已取消".to_string())
     } else {
         Ok(())
+    }
+}
+
+/// 卸载没有回滚点与取消语义，只复用同一套进度通道。
+pub(crate) fn reset_progress() {
+    // 重试/换任务时清掉上一轮的进度，否则首屏会先显示残留的高百分比
+    PROGRESS_PERCENT.store(0, Ordering::SeqCst);
+    if let Ok(mut guard) = PROGRESS_MESSAGE.lock() {
+        guard.clear();
     }
 }
 

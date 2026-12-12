@@ -135,7 +135,7 @@ interface DoctorContext {
     id: string
     title: string
     component: ComponentType
-    menu?: { label?: string; order?: number; hidden?: boolean; parent?: string }
+    menu?: { label?: string; icon?: string; order?: number; hidden?: boolean; parent?: string }
   }): void
   invoke<T = unknown>(channel: string, input?: unknown): Promise<T>
   net: {
@@ -868,6 +868,6 @@ export function activate(ctx: DoctorContext): void {
     id: 'host-doctor:main',
     title: '宿主检查',
     component: BoundDoctorPage,
-    menu: { label: '宿主检查', order: 900 }
+    menu: { label: '宿主检查', order: 900, icon: 'shield' }
   })
 }

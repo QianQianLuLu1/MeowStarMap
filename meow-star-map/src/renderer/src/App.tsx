@@ -31,6 +31,7 @@ import {
   type RegisteredGalleryView
 } from '@shared/plugin-ui/contexts'
 import {
+  IconChart,
   IconChevronLeft,
   IconChevronRight,
   IconClose,
@@ -40,12 +41,15 @@ import {
   IconImport,
   IconInfo,
   IconList,
+  IconMapPin,
   IconMaximize,
   IconMinimize,
   IconMoon,
   IconPalette,
   IconPulse,
   IconRefresh,
+  IconShield,
+  IconStore,
   IconSun,
   IconRestore,
   IconSettings,
@@ -290,6 +294,16 @@ function entryIcon(pageId: string): ReactNode {
   return <IconList size={20} />
 }
 
+/** 菜单图标：优先取插件声明的 icon 名，未声明时按内置页面规则回落 */
+function menuIcon(icon: string | undefined, pageId?: string): ReactNode {
+  if (icon === 'settings') return <IconSettings size={20} />
+  if (icon === 'chart') return <IconChart size={20} />
+  if (icon === 'map') return <IconMapPin size={20} />
+  if (icon === 'store') return <IconStore size={20} />
+  if (icon === 'shield') return <IconShield size={20} />
+  return pageId ? entryIcon(pageId) : <IconList size={20} />
+}
+
 function TitleBar({
   maximized,
   settingsActive,
@@ -421,7 +435,7 @@ function Sidebar({
   }
 
   const leafClass = (active: boolean): string =>
-    'relative z-10 flex items-center rounded-full text-sm transition-colors duration-normal ' +
+    'relative z-10 flex shrink-0 items-center rounded-full text-sm transition-colors duration-normal ' +
     (iconOnly ? 'h-10 w-10 justify-center ' : 'gap-3 px-3 py-2.5 ') +
     (active ? 'text-ink' : 'text-ink-2 hover:bg-hover hover:text-ink')
 
@@ -491,7 +505,7 @@ function Sidebar({
       className={`msm-sidebar absolute left-3 top-1/2 z-30 flex -translate-y-1/2 flex-col overflow-hidden transition-[width,height,border-radius] duration-normal ${
         showBall
           ? 'h-[50px] w-[50px] rounded-full'
-          : `h-[60vh] ${iconOnly ? 'w-[50px] rounded-[25px]' : 'w-[224px] rounded-[24px]'}`
+          : `min-h-[60vh] max-h-[calc(100vh-7rem)] ${iconOnly ? 'w-[50px] rounded-[25px]' : 'w-[224px] rounded-[24px]'}`
       }`}
     >
       {glassFilter}
@@ -507,7 +521,7 @@ function Sidebar({
       ) : (
         <>
       {iconOnly ? (
-        <nav ref={navRef} className="msm-sidebar-content relative flex flex-1 flex-col items-center gap-1.5 py-2">
+        <nav ref={navRef} className="msm-sidebar-content relative flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto py-2">
           {pill && (
             <span
               aria-hidden
@@ -533,7 +547,7 @@ function Sidebar({
                         onClick={() => onOpenPage(child.pageId!)}
                         className={leafClass(child.pageId === activePageId)}
                       >
-                        {entryIcon(child.pageId)}
+                        {menuIcon(child.icon, child.pageId)}
                       </button>
                     ]
                   : []
@@ -549,7 +563,7 @@ function Sidebar({
                     onClick={() => onOpenPage(entry.pageId!)}
                     className={leafClass(entry.pageId === activePageId)}
                   >
-                    {entryIcon(entry.pageId)}
+                    {menuIcon(entry.icon, entry.pageId)}
                   </button>
                 ]
               : []
@@ -559,7 +573,7 @@ function Sidebar({
         <>
           <nav
             ref={navRef}
-            className="msm-sidebar-content relative flex flex-1 flex-col gap-1 overflow-y-auto px-[5px] pb-2 pt-2"
+            className="msm-sidebar-content relative flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-[5px] pb-2 pt-2"
           >
             {pill && (
               <span
@@ -585,16 +599,12 @@ function Sidebar({
                       aria-expanded={!isCollapsed}
                       onClick={() => toggleGroup(key)}
                       className={
-                        'flex items-center justify-between rounded-full px-3.5 py-3 text-left text-sm transition-colors duration-fast hover:bg-hover hover:text-ink ' +
+                        'flex shrink-0 items-center justify-between rounded-full px-3.5 py-3 text-left text-sm transition-colors duration-fast hover:bg-hover hover:text-ink ' +
                         (hasActive ? 'text-ink' : 'text-ink-2')
                       }
                     >
                       <span className="flex items-center gap-2.5">
-                        {entry.icon === 'settings' ? (
-                          <IconSettings size={20} />
-                        ) : (
-                          <IconList size={20} />
-                        )}
+                        {menuIcon(entry.icon)}
                         <span>{entry.label}</span>
                       </span>
                       <IconChevronRight
@@ -612,7 +622,7 @@ function Sidebar({
                             onClick={() => onOpenPage(child.pageId!)}
                             className={leafClass(child.pageId === activePageId)}
                           >
-                            {entryIcon(child.pageId)}
+                            {menuIcon(child.icon, child.pageId)}
                             <span>{child.label}</span>
                           </button>
                         ) : null
@@ -629,7 +639,7 @@ function Sidebar({
                   onClick={() => onOpenPage(entry.pageId!)}
                   className={leafClass(entry.pageId === activePageId)}
                 >
-                  {entryIcon(entry.pageId)}
+                  {menuIcon(entry.icon, entry.pageId)}
                   <span>{entry.label}</span>
                 </button>
               )

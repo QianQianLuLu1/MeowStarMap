@@ -1,5 +1,11 @@
 import { invoke } from '@tauri-apps/api/core'
-import type { InstallOptions, InstallSummary, InstallerState } from './types'
+import type {
+  InstallOptions,
+  InstallSummary,
+  InstallerState,
+  UninstallOptions,
+  UninstallSummary
+} from './types'
 
 /** 读取当前安装状态（是否已安装、版本、目录、应用是否在运行、推断模式）。 */
 export function detectState(): Promise<InstallerState> {
@@ -30,9 +36,9 @@ export function cancelInstall(): Promise<void> {
   return invoke<void>('cancel_install')
 }
 
-/** 卸载当前安装。 */
-export function uninstall(): Promise<void> {
-  return invoke<void>('uninstall')
+/** 执行卸载；返回执行记录与警告。 */
+export function startUninstall(options: UninstallOptions): Promise<UninstallSummary> {
+  return invoke<UninstallSummary>('start_uninstall', { options })
 }
 
 /** 关闭安装器进程（避免只关 WebView 留下白屏窗口）。 */

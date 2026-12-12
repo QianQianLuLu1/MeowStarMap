@@ -30,7 +30,7 @@ use super::state::{
 use super::win::{hidden_command, write_powershell_script};
 
 /// 自签名根证书随单文件安装器内嵌；外部 root.cer 仍可覆盖（便于换证不重编）。
-const EMBEDDED_ROOT_CER: &[u8] = include_bytes!("../../trust/root.cer");
+pub(crate) const EMBEDDED_ROOT_CER: &[u8] = include_bytes!("../../trust/root.cer");
 
 pub fn install(options: InstallOptions, app: &AppHandle) -> Result<InstallSummary, String> {
     let install_dir = PathBuf::from(options.install_dir.trim());

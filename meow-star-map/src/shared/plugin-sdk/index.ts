@@ -17,6 +17,8 @@ export interface PageMenuMeta {
   parent?: string
   /** 菜单文案；缺省用页面 title */
   label?: string
+  /** 菜单图标名：宿主内置 chart / map / store / shield 等，缺省按页面规则回落 */
+  icon?: string
   order?: number
   hidden?: boolean
 }
