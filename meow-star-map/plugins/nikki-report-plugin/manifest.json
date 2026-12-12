@@ -1,6 +1,6 @@
 {
   "name": "nikki.report",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "kind": "extension",
   "type": "renderer",
   "description": "年度/月度时光绘卷：人设与年度关键词、奇迹大陆年度小档案、《奇迹周刊》年度封面",
