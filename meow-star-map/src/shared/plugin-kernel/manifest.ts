@@ -323,9 +323,11 @@ export function validateManifest(raw: unknown): PluginManifest {
 
 /** 极简引擎约束检查：支持 ^x.y.z（caret 语义，0.x 锁次版本）与 x.y.z（完全相等） */
 export function satisfiesEngine(range: string, appVersion: string): boolean {
+  // 预发布/构建元数据（3.0.0-beta2）不参与引擎比较，否则 patch 会被解析成 NaN
   const parse = (v: string) =>
     v
       .replace(/^\^/, '')
+      .split(/[-+]/)[0]!
       .split('.')
       .map((n) => Number(n)) as [number, number, number]
   const [rMajor, rMinor, rPatch] = parse(range)
