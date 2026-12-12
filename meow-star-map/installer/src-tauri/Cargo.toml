@@ -1,6 +1,6 @@
 [package]
 name = "meowstarmap-installer"
-version = "3.0.0-beta2"
+version = "3.0.0-beta"
 description = "MeowStarMap custom installer (Tauri)"
 authors = ["MeowStarMap"]
 edition = "2021"
