@@ -33,6 +33,10 @@ export interface DecodedPhoto {
   taken: { day: number; hour: number; minute: number; second: number } | null
   location: { x: number; y: number; z: number } | null
   worldId: number | null
+  /** 解码器给出的「世界 · 地点」完整地点名 */
+  place?: string | null
+  /** 解码器给出的城市名（世界名） */
+  city?: string | null
   camera: {
     focalLength: number
     aperture: string | null
@@ -42,6 +46,7 @@ export interface DecodedPhoto {
     filterStrength: number | null
     lightId: string | null
     lightStrength: number | null
+    rotation: number
   } | null
   /** 解码器顺带返回的 EXIF（格式与宿主 media:get-metadata 一致） */
   exif?: PhotoExif | null
@@ -226,6 +231,41 @@ export function ellipsis(
     value = value.slice(0, -1)
   }
   return `${value}…`
+}
+
+/** 按空白切分后贪心换行；超出 maxLines 时把剩余内容压到末行并省略 */
+export function wrapText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const tokens = text.split(/(\s+)/).filter((token) => token.length > 0)
+  const lines: string[] = []
+  let line = ''
+  for (let i = 0; i < tokens.length; i++) {
+    let token = tokens[i]
+    if (!line) {
+      if (/^\s+$/.test(token)) continue
+      if (ctx.measureText(token).width > maxWidth) token = ellipsis(ctx, token, maxWidth)
+    }
+    const candidate = line + token
+    if (!line || ctx.measureText(candidate.trimEnd()).width <= maxWidth) {
+      line = candidate
+      continue
+    }
+    lines.push(line.trimEnd())
+    line = ''
+    if (lines.length === maxLines) {
+      let rest = ''
+      for (let j = i; j < tokens.length; j++) rest += tokens[j]
+      lines[maxLines - 1] = ellipsis(ctx, `${lines[maxLines - 1]}${rest.trim()}`, maxWidth)
+      return lines
+    }
+    i--
+  }
+  if (line.trim()) lines.push(line.trimEnd())
+  return lines
 }
 
 export function pad2(value: number): string {
