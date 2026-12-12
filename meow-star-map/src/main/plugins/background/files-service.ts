@@ -93,6 +93,11 @@ export class PluginFilesService {
     }
   }
 
+  /** 供宿主内部服务（入库、plugin:// 文件协议）解析绝对路径；越界直接抛错 */
+  resolvePath(plugin: string, rel: string): string {
+    return this.resolve(plugin, rel)
+  }
+
   readBase64(plugin: string, rel: string): string {
     const target = this.resolve(plugin, rel)
     const stats = fs.statSync(target)

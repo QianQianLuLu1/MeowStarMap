@@ -7,6 +7,8 @@ import { pathToFileURL } from 'node:url'
 import type { PluginManifest } from '../../../shared/plugin-kernel/manifest'
 import type {
   BackgroundLibraryCount,
+  BackgroundLibraryImportInput,
+  BackgroundLibraryImportResult,
   BackgroundLibraryItem,
   BackgroundLibraryListInput,
   BackgroundLibraryListResult,
@@ -107,6 +109,8 @@ interface BackgroundContext {
     rename(id: number, fileName: string): Promise<unknown>
     /** 复制/移动文件到目录；需 library.write */
     transfer(ids: number[], mode: 'copy' | 'move', targetDir: string): Promise<unknown>
+    /** 把 plugin-files 暂存文件迁入图库；需 library.import */
+    import(input: BackgroundLibraryImportInput): Promise<BackgroundLibraryImportResult>
     /** 物理删除/清空回收站；需 library.delete */
     permanentDelete(ids: number[], skipSystemTrash?: boolean): Promise<unknown>
     emptyTrash(skipSystemTrash?: boolean): Promise<unknown>
@@ -237,6 +241,7 @@ function requestLibrary(
     | 'restore'
     | 'rename'
     | 'transfer'
+    | 'import'
     | 'permanent-delete'
     | 'empty-trash',
   input?: unknown
@@ -398,6 +403,8 @@ function contextFor(plugin: BackgroundPluginDescriptor): BackgroundContext {
         await requestLibrary(plugin.name, 'rename', { id, fileName }),
       transfer: async (ids, mode, targetDir) =>
         await requestLibrary(plugin.name, 'transfer', { ids, mode, targetDir }),
+      import: async (input) =>
+        (await requestLibrary(plugin.name, 'import', input)) as BackgroundLibraryImportResult,
       permanentDelete: async (ids, skipSystemTrash = false) =>
         await requestLibrary(plugin.name, 'permanent-delete', { ids, skipSystemTrash }),
       emptyTrash: async (skipSystemTrash = false) =>

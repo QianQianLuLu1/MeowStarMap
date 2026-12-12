@@ -29,6 +29,7 @@ import { ExternalPluginStore } from './plugins/external-store'
 import { seedDevPlugins } from './plugins/dev-seed'
 import { HealthMonitor, type HealthDecision, type HealthTarget } from './plugins/health'
 import { PluginFilesService } from './plugins/background/files-service'
+import { PluginLibraryImportService } from './plugins/background/library-import-service'
 import { PluginLibraryService } from './plugins/background/library-service'
 import { PluginMediaService } from './plugins/background/media-service'
 import { PluginBackgroundManager } from './plugins/background/manager'
@@ -347,6 +348,7 @@ app.whenReady().then(async () => {
     path.join(app.getPath('userData'), 'plugins-state.json')
   )
   const externalStore = new ExternalPluginStore(path.join(app.getPath('userData'), 'plugins'))
+  const pluginFiles = new PluginFilesService(path.join(app.getPath('userData'), 'plugin-files'))
   if (!app.isPackaged) {
     seedDevPlugins(
       path.join(app.getAppPath(), 'plugins'),
@@ -358,6 +360,7 @@ app.whenReady().then(async () => {
   registerPluginProtocol({
     rootDir: externalStore.rootDir,
     hasPlugin: (name) => Boolean(externalStore.get(name)),
+    resolvePluginFile: (name, relative) => pluginFiles.resolvePath(name, relative),
     log: (message) => logger.warn('plugins', message)
   })
   const authorKeys = new PluginAuthorKeyStore(
@@ -399,7 +402,6 @@ app.whenReady().then(async () => {
   const pluginStorage = new PluginStorageStore(
     path.join(app.getPath('userData'), 'plugins', 'storage.json')
   )
-  const pluginFiles = new PluginFilesService(path.join(app.getPath('userData'), 'plugin-files'))
   const tlsIdentity = new TlsIdentityService(path.join(app.getPath('userData'), 'sync'), (message) =>
     logger.info('sync', message)
   )
@@ -440,8 +442,18 @@ app.whenReady().then(async () => {
   const isMediaPathStmt = database.db.prepare<{ ok: number }>(
     'SELECT 1 AS ok FROM media_files WHERE file_path = ? LIMIT 1'
   )
+  const pluginLibrary = new PluginLibraryService(database.db)
+  const pluginLibraryImport = new PluginLibraryImportService({
+    db: database.db,
+    writer: writeBridge,
+    files: pluginFiles,
+    library: pluginLibrary,
+    importDir: path.join(app.getPath('userData'), 'library-import'),
+    onChanged: (reason) => broadcast('media:updated', { reason }),
+    log: (message) => logger.info('plugins', message)
+  })
   const pluginMedia = new PluginMediaService({
-    library: new PluginLibraryService(database.db),
+    library: pluginLibrary,
     media,
     files: data.files,
     lifecycle,
@@ -455,6 +467,7 @@ app.whenReady().then(async () => {
     browserTls,
     browserServices,
     mediaService: pluginMedia,
+    libraryImport: pluginLibraryImport,
     files: pluginFiles,
     isMediaPath: (filePath) => Boolean(isMediaPathStmt.get(filePath)),
     getManifest: (name) => resolveManifest(name),

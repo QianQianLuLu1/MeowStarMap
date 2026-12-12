@@ -104,6 +104,41 @@ export interface BackgroundLibraryCount {
   deleted: number
 }
 
+export interface BackgroundLibraryImportItem {
+  /** plugin-files 内的相对路径（分块下载的暂存文件） */
+  path: string
+  /** 入库文件名；默认取源文件名，扩展名必须仍是图片/视频 */
+  fileName?: string
+  /** 期望的 sha256；宿主始终重算，不一致则单项失败 */
+  sha256?: string
+  tags?: string[]
+  /** 稳定相册键；默认 unknown */
+  albumKey?: string
+  /** 写入 media_source 的来源标记；默认 plugin */
+  source?: string
+}
+
+export interface BackgroundLibraryImportInput {
+  items: BackgroundLibraryImportItem[]
+  /** 默认 true：成功入库或判定重复后删除暂存源文件 */
+  removeSource?: boolean
+}
+
+export interface BackgroundLibraryImportResultItem {
+  path: string
+  status: 'imported' | 'duplicate' | 'failed'
+  mediaId?: number
+  message?: string
+  item?: BackgroundLibraryItem
+}
+
+export interface BackgroundLibraryImportResult {
+  items: BackgroundLibraryImportResultItem[]
+  imported: number
+  duplicates: number
+  failed: number
+}
+
 export type BackgroundTaskState = 'running' | 'done' | 'error' | 'cancelled'
 
 export interface BackgroundTaskUpdate {
@@ -201,6 +236,7 @@ export type RuntimeToHostMessage =
         | 'restore'
         | 'rename'
         | 'transfer'
+        | 'import'
         | 'permanent-delete'
         | 'empty-trash'
       input?: unknown

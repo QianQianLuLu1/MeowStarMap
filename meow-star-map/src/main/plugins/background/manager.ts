@@ -7,9 +7,11 @@ import type { BrowserServiceRegistry } from '../browser-services'
 import type { TlsIdentityService } from '../../sync/tls-identity'
 import type { PluginStorageStore } from '../plugin-storage'
 import type { PluginFilesService } from './files-service'
+import type { PluginLibraryImportService } from './library-import-service'
 import type { PluginMediaService } from './media-service'
 import type {
   BackgroundClass,
+  BackgroundLibraryImportInput,
   BackgroundLibraryListInput,
   BackgroundPluginDescriptor,
   BackgroundTaskUpdate,
@@ -32,6 +34,7 @@ interface ManagerOptions {
   browserTls: BrowserTlsIdentityService
   browserServices: BrowserServiceRegistry
   mediaService: PluginMediaService
+  libraryImport: PluginLibraryImportService
   files: PluginFilesService
   isMediaPath(filePath: string): boolean
   getManifest(name: string): PluginManifest | undefined
@@ -494,8 +497,16 @@ export class PluginBackgroundManager {
       const manifest = this.options.getManifest(message.plugin)
       if (!manifest) throw new Error(`插件未注册：${message.plugin}`)
       const destructive = message.op === 'permanent-delete' || message.op === 'empty-trash'
-      const write = message.op !== 'list' && message.op !== 'get' && message.op !== 'count'
-      const permission = destructive ? 'library.delete' : write ? 'library.write' : 'library.read'
+      const write =
+        message.op !== 'list' && message.op !== 'get' && message.op !== 'count'
+      const permission =
+        message.op === 'import'
+          ? 'library.import'
+          : destructive
+            ? 'library.delete'
+            : write
+              ? 'library.write'
+              : 'library.read'
       if (!manifest.permissions.includes(permission)) {
         throw new Error(`插件未声明 ${permission} 权限`)
       }
@@ -525,6 +536,11 @@ export class PluginBackgroundManager {
           throw new Error('无效的目标目录')
         }
         value = await this.options.mediaService.transfer(ids, input.mode, input.targetDir)
+      } else if (message.op === 'import') {
+        value = await this.options.libraryImport.import(
+          message.plugin,
+          input as unknown as BackgroundLibraryImportInput
+        )
       } else if (message.op === 'permanent-delete') {
         value = await this.options.mediaService.permanentDelete(
           normalizeLibraryIds(input.ids),

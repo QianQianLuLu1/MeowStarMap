@@ -21,14 +21,19 @@ export function registerPluginSchemePrivileges(): void {
 }
 
 const ASSET_EXT = new Set(['.webp', '.png', '.jpg', '.jpeg'])
+/** 保留段：plugin://<name>/__files__/<相对路径> 指向 plugin-files/<name>，仅图片 */
+const FILES_SEGMENT = '__files__'
 
 /**
- * plugin://<plugin-name>/<相对路径> —— 只读插件安装目录内的图片资源，
- * 供地图等插件离线加载随包资源，避免联网与 CSP 放开外部域名。
+ * plugin://<plugin-name>/<相对路径> —— 只读插件安装目录内的图片资源；
+ * 前缀 `__files__/` 时读取该插件的 plugin-files 私有目录（缩略图等运行时缓存），
+ * 均只放行图片，避免联网与 CSP 放开外部域名。
  */
 export function registerPluginProtocol(deps: {
   rootDir: string
   hasPlugin: (name: string) => boolean
+  /** 解析 plugin-files 内路径（越界会抛错）；未提供时禁用 __files__ */
+  resolvePluginFile?: (name: string, relative: string) => string
   log: (message: string) => void
 }): void {
   protocol.handle(PLUGIN_SCHEME, async (request) => {
@@ -38,11 +43,19 @@ export function registerPluginProtocol(deps: {
       if (!name || !deps.hasPlugin(name)) return new Response('', { status: 404 })
       const relative = decodeURIComponent(url.pathname).replace(/^\/+/, '')
       if (!relative || relative.includes('\0')) return new Response('', { status: 404 })
-      const pluginDir = path.join(deps.rootDir, name)
-      const target = path.resolve(pluginDir, relative)
-      const prefix = `${path.resolve(pluginDir)}${path.sep}`
-      if (!target.toLowerCase().startsWith(prefix.toLowerCase())) {
-        return new Response('', { status: 404 })
+      let target: string
+      if (relative === FILES_SEGMENT || relative.startsWith(`${FILES_SEGMENT}/`)) {
+        if (!deps.resolvePluginFile) return new Response('', { status: 404 })
+        const fileRelative = relative.slice(FILES_SEGMENT.length).replace(/^\/+/, '')
+        if (!fileRelative) return new Response('', { status: 404 })
+        target = deps.resolvePluginFile(name, fileRelative)
+      } else {
+        const pluginDir = path.join(deps.rootDir, name)
+        target = path.resolve(pluginDir, relative)
+        const prefix = `${path.resolve(pluginDir)}${path.sep}`
+        if (!target.toLowerCase().startsWith(prefix.toLowerCase())) {
+          return new Response('', { status: 404 })
+        }
       }
       if (!ASSET_EXT.has(path.extname(target).toLowerCase())) {
         return new Response('', { status: 404 })

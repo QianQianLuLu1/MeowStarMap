@@ -48,6 +48,7 @@
 | `handlers.call(name, payload?)` | 已支持 | 调用本插件后台 handler；入参/出参 ≤ 1MB，30s 超时 |
 | `handlers.callOther(plugin, name, payload?)` | 已支持 | 跨插件调用；调用方需 `handlers.call` 权限 |
 | `events.on(name, listener)` | 已支持 | 订阅本插件后台 `ctx.events.emit` 推送（≤ 256KB） |
+| `plugin://<插件>/__files__/<路径>` | 已支持 | 渲染层直接展示插件私有目录中的图片（仅 webp/png/jpg/jpeg，`no-store`）；安装目录资源仍走 `plugin://<插件>/<路径>` |
 
 ## 4. 后台插件 SDK（`ctx`）
 
@@ -68,6 +69,7 @@
 | `library.list/get/count` | 已支持 | 只读媒体库分页/单条/计数，需 `library.read` |
 | `library.trash(ids)` / `restore(ids)` | 已支持 | 宿主软删除/恢复媒体记录（1–500 个），需 `library.write`；文件仍由宿主管理 |
 | `library.rename(id, fileName)` / `transfer(ids, mode, targetDir)` | 已支持 | 宿主重命名/复制/移动文件并维护库内路径与撤销历史，需 `library.write` |
+| `library.import({ items, removeSource? })` | 已支持 | 把 plugin-files 暂存文件迁入图库：宿主重算 sha256 去重、重名加序号、解析图片宽高、可写标签/相册/来源，默认移走暂存文件；单次 ≤ 50 项，需 `library.import` |
 | `library.permanentDelete(ids)` / `emptyTrash()` | 已支持 | 宿主物理删除/清空回收站，需 `library.delete`；带失败熔断与记录保留 |
 | `files.list/stat/readBase64/writeBase64/appendBase64/remove` | 已支持 | 插件私有目录；读取 ≤ 16MB，单次写入/追加 ≤ 8MB，暂存文件 ≤ 2GB；需 `files.read` / `files.write` |
 
@@ -80,6 +82,7 @@
 | `library.read` | 是 | 只读媒体库 |
 | `library.write` | 是 | 软删除/恢复、重命名、复制/移动媒体文件 |
 | `library.delete` | 是 | 物理删除/清空回收站；比 `library.write` 更危险 |
+| `library.import` | 是 | 把插件暂存文件迁入图库（写库 + 移出插件目录） |
 | `files.read` / `files.write` | 是 | 插件私有文件目录 |
 | `handlers.call` | 是 | 跨插件 handler 调用 |
 | 其他声明 | 否 | 仅记录，不代表能力存在；权限不是安全沙箱 |
