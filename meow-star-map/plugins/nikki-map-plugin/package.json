@@ -1,6 +1,6 @@
 {
   "name": "msm-plugin-nikki-map",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "喵星图足迹地图：游戏世界坐标渲染",

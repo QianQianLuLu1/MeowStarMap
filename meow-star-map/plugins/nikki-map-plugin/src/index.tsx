@@ -37,6 +37,7 @@ type WorldConfig = BundledWorld
 interface PluginContext {
   invoke(channel: string, input?: unknown): Promise<unknown>
   handlers: { callOther(plugin: string, name: string, payload?: unknown): Promise<unknown> }
+  ui: { openMediaDetail(mediaId: number): void }
   storage: {
     get<T = unknown>(key: string): Promise<T | null>
     set(key: string, value: unknown): Promise<void>
@@ -116,7 +117,7 @@ ${leafletCss}
 .nm-notice{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--divider);border-left:3px solid var(--warning-text);border-radius:var(--radius-sm);background:var(--bg-secondary);font-size:11px;line-height:1.6;color:var(--text-secondary)}
 .nm-notice strong{color:var(--warning-text)}
 .nm-body{position:relative;flex:1;min-height:360px}
-.nm-wrap{position:absolute;inset:0;border:1px solid var(--divider);border-radius:var(--radius-lg);background:var(--bg-secondary);overflow:hidden}
+.nm-wrap{position:absolute;inset:0;border:1px solid var(--divider);border-radius:var(--radius-lg);background:var(--bg-secondary);overflow:hidden;z-index:0}
 .nm-map{position:absolute;inset:0}
 .nm-map-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:12px;line-height:1.7;color:var(--text-tertiary)}
 .nm-attribution{position:absolute;right:8px;bottom:6px;z-index:500;font-size:10px;color:var(--text-tertiary);background:var(--bg-secondary);padding:1px 6px;border-radius:4px;opacity:.9;pointer-events:none}
@@ -173,9 +174,9 @@ function pointInPolygon(x: number, y: number, polygon: Array<{ x: number; y: num
 }
 
 function resolveConfigWorld(point: CachedPoint): MapConfigWorld | null {
+  // 归属不明的坐标不画到默认底图上，避免把其它层级/室内关卡的照片错标在奇迹大陆
   if (point.worldId !== null) {
-    const direct = MAP_CONFIG.worlds.find((world) => world.worldId === String(point.worldId))
-    if (direct) return direct
+    return MAP_CONFIG.worlds.find((world) => world.worldId === String(point.worldId)) ?? null
   }
   for (const world of MAP_CONFIG.worlds) {
     for (const rule of world.rules) {
@@ -187,7 +188,7 @@ function resolveConfigWorld(point: CachedPoint): MapConfigWorld | null {
       if (pointInPolygon(point.x, point.y, rule.polygon)) return world
     }
   }
-  return MAP_CONFIG.worlds.find((world) => world.worldId === MAP_CONFIG.defaultWorldId) ?? null
+  return null
 }
 
 function normalizeAxis(value: number, bias: number, mapSize: number): number {
@@ -231,13 +232,6 @@ function resolvePlace(point: CachedPoint): ResolvedPlace | null {
   const lat = y * world.coordinate.yScale + world.coordinate.yBias
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null
   return { worldId: art.id, lat, lng }
-}
-
-function officialWorldIdOf(internalId: number): string {
-  return (
-    MAP_CONFIG.worlds.find((world) => world.worldId === String(internalId))?.officialWorldId ??
-    `${internalId}.1`
-  )
 }
 
 // 照官网：CRS.Simple + 自定义 transformation/scale
@@ -667,17 +661,20 @@ function MapPage({ ctx }: { ctx: PluginContext }) {
                 `plugin://nikki.map/assets/maps/${worldConfig.id}-q${Math.floor(index / grid)}-${index % grid}.webp?v=3`
             )
           : [`plugin://nikki.map/assets/maps/${worldConfig.id}.webp?v=3`]
-      new LocalMapLayer(urls, grid, () => setMapError('离线底图加载失败，请重新安装地图插件')).addTo(map)
-      const labels = worldConfig.labels ?? []
+      new LocalMapLayer(urls, grid, () => setMapError('离线底图加载失败，请更新或重新安装足迹地图插件')).addTo(map)
+      // 花焰群岛/无忧岛/丹青屿/丹青之境/万相境在官方数据里是叠在奇迹大陆同一坐标的子地图入口，
+      // 官方母图不标注这些入口名（游戏内靠层级隐藏），各子地图由顶部标签切换
+      const labels = (worldConfig.labels ?? []).filter(
+        (place) => !BUNDLED_WORLDS.some((world) => world.name === place.name)
+      )
       if (labels.length > 0) {
         const detailGroup = L.layerGroup()
+        const escapeName = (name: string): string =>
+          name.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
         for (const place of labels) {
           const icon = L.divIcon({
             className: 'nm-place-wrap',
-            html: `<span class="nm-place${place.tier === 1 ? ' major' : ''}">${place.name
-              .replace(/&/g, '&amp;')
-              .replace(/</g, '&lt;')
-              .replace(/>/g, '&gt;')}</span>`,
+            html: `<span class="nm-place${place.tier === 1 ? ' major' : ''}">${escapeName(place.name)}</span>`,
             iconSize: [0, 0]
           })
           L.marker(L.latLng(place.lat, place.lng), {
@@ -796,19 +793,12 @@ function MapPage({ ctx }: { ctx: PluginContext }) {
           }
           meta.textContent = lines.join(String.fromCharCode(10))
           meta.style.whiteSpace = 'pre-line'
-          if (item.place.worldId !== CICIA_WORLD_ID) {
-            const button = document.createElement('button')
-            button.type = 'button'
-            button.className = 'nm-btn'
-            button.textContent = '在暖暖地图打开'
-            button.addEventListener('click', () => {
-              const url = `https://myl.nuanpaper.com/tools/map?lat=${item.place.lat}&lng=${item.place.lng}&worldId=${officialWorldIdOf(item.place.worldId)}&zoom=6`
-              window.open(url, '_blank', 'noopener')
-            })
-            root.append(image, name, meta, button)
-          } else {
-            root.append(image, name, meta)
-          }
+          const button = document.createElement('button')
+          button.type = 'button'
+          button.className = 'nm-btn'
+          button.textContent = '打开'
+          button.addEventListener('click', () => ctx.ui.openMediaDetail(item.file.id))
+          root.append(image, name, meta, button)
           return root
         },
         { maxWidth: 280, minWidth: 220 }
@@ -861,7 +851,7 @@ function MapPage({ ctx }: { ctx: PluginContext }) {
           <div className="nm-sub">
             已解析 {pointIds.length} 张照片的坐标
             {worldsInPoints.length > 1 ? ` · ${worldsInPoints.length} 个世界` : ''}
-            {resolved.unlocated > 0 ? ` · ${resolved.unlocated} 张无法定位（缺世界底图）` : ''}
+            {resolved.unlocated > 0 ? ` · ${resolved.unlocated} 张不在离线底图范围内` : ''}
           </div>
         </div>
         <div className="nm-controls">
