@@ -4,6 +4,7 @@ import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import exifr from 'exifr'
+import { placeNameFor } from './place-name'
 
 const require = createRequire(import.meta.url)
 interface KoffiLibrary {
@@ -128,6 +129,10 @@ interface DecodedPhoto {
   photoMode: number | null
   multiplayer: boolean
   edited: boolean
+  /** 「世界 · 地点」完整地点名；缺少世界或坐标、或离线地图未收录时为 null */
+  place: string | null
+  /** 城市粒度（世界名，如 西西亚、蜗牛城）；无坐标时为 null */
+  city: string | null
   camera: {
     focalLength: number
     /** 照片里保存的 f 值文本（如 f/1.4）；旧格式没有该字段时为 null */
@@ -441,8 +446,48 @@ function buildPhoto(uid: string, photoText: string, cameraArr: unknown[] | null)
       position: cameraLoc
     }
   }
-  return { uid, worldId, taken, location, weather, photoMode, multiplayer, edited, camera }
+  const place =
+    worldId !== null && location ? placeNameFor(worldId, location.x, location.y) : null
+  const city = place ? place.split(' · ')[0] : null
+  return { uid, worldId, taken, location, weather, photoMode, multiplayer, edited, place, city, camera }
 }
+
+/** 低清副本/系统截图本身不携带载荷：解出成功但所有字段为空 */
+function isSparsePhoto(photo: DecodedPhoto): boolean {
+  return (
+    photo.worldId === null &&
+    photo.taken === null &&
+    photo.location === null &&
+    photo.camera === null
+  )
+}
+
+/** 游戏会为同一张照片另存高质版本；元数据只在 NikkiPhotos_HighQuality 里 */
+async function findHighQualityCopy(filePath: string): Promise<string | null> {
+  const dir = path.dirname(filePath)
+  const base = path.basename(filePath)
+  const dirName = path.basename(dir).toLowerCase()
+  const candidates: string[] = []
+  if (dirName.startsWith('nikkiphotos_')) {
+    candidates.push(path.join(path.dirname(dir), 'NikkiPhotos_HighQuality', base))
+  } else if (dirName === 'screenshot') {
+    const root = path.join(path.dirname(dir), 'Saved', 'GamePlayPhotos')
+    const accounts = await fsp.readdir(root).catch(() => [] as string[])
+    for (const account of accounts) {
+      candidates.push(path.join(root, account, 'NikkiPhotos_HighQuality', base))
+    }
+  }
+  for (const candidate of candidates) {
+    if (candidate === filePath) continue
+    const stat = await fsp.stat(candidate).catch(() => null)
+    if (stat?.isFile() && stat.size <= MAX_FILE_SIZE) return candidate
+  }
+  return null
+}
+
+type DecodeAttempt =
+  | { ok: true; photo: DecodedPhoto }
+  | { ok: false; status: number }
 
 async function decodeOne(ctx: BackgroundContext, id: number, uidOverride?: string) {
   const item = await ctx.library.get(id)
@@ -457,9 +502,15 @@ async function decodeOne(ctx: BackgroundContext, id: number, uidOverride?: strin
   if (!fileData) return { ok: false as const, error: '文件不可读', exif: null }
   const exif = await readExif(fileData)
 
+  // 低清副本解不出数据时改用同名高质照片；两者是同一张照片，只差分辨率与载荷
+  const siblingPath = await findHighQualityCopy(item.filePath)
+  const siblingData = siblingPath ? await fsp.readFile(siblingPath).catch(() => null) : null
+
   const uid =
     (uidOverride && /^\d{9,16}$/.test(uidOverride) ? uidOverride : null) ??
-    extractUidFromPath(item.filePath)
+    extractUidFromPath(item.filePath) ??
+    // 系统截图路径不含 UID 目录，用高质副本的路径反推
+    (siblingPath ? extractUidFromPath(siblingPath) : null)
   if (!uid) {
     return { ok: false as const, error: '无法从路径识别 UID（可在插件参数中手动指定）', exif }
   }
@@ -468,71 +519,88 @@ async function decodeOne(ctx: BackgroundContext, id: number, uidOverride?: strin
     const api = ensureDll()
     const camKey = api.mediaKeyCameraParam() as unknown
     if (!camKey) return { ok: false as const, error: '相机密钥创建失败', exif }
-    let uidKey = api.mediaKeyFromStr(uid) as unknown
-    const usedFallback = !uidKey
-    if (!uidKey) uidKey = camKey
 
-    try {
-      const flag = Buffer.from([0xff, 0xd9])
-      const first = api.mediaDecodeFileBytesUnchecked(
-        flag,
-        flag.length,
-        fileData,
-        fileData.length,
-        uidKey
-      ) as MediaResult
-      let body = first.status === 0 ? readBytes(first.bytes) : null
+    const attempt = (buffer: Buffer, pathUid: string): DecodeAttempt => {
+      let uidKey = api.mediaKeyFromStr(pathUid) as unknown
+      const usedFallback = !uidKey
+      if (!uidKey) uidKey = camKey
       try {
-        api.freeCBytes(first.bytes)
-      } catch {
-        /* ignore */
-      }
-      if (first.status !== 0 && !usedFallback) {
-        const retry = api.mediaDecodeFileBytesUnchecked(
+        const flag = Buffer.from([0xff, 0xd9])
+        const first = api.mediaDecodeFileBytesUnchecked(
           flag,
           flag.length,
-          fileData,
-          fileData.length,
-          camKey
+          buffer,
+          buffer.length,
+          uidKey
         ) as MediaResult
-        body = retry.status === 0 ? readBytes(retry.bytes) : null
+        let body = first.status === 0 ? readBytes(first.bytes) : null
         try {
-          api.freeCBytes(retry.bytes)
+          api.freeCBytes(first.bytes)
+        } catch {
+          /* ignore */
+        }
+        if (first.status !== 0 && !usedFallback) {
+          const retry = api.mediaDecodeFileBytesUnchecked(
+            flag,
+            flag.length,
+            buffer,
+            buffer.length,
+            camKey
+          ) as MediaResult
+          body = retry.status === 0 ? readBytes(retry.bytes) : null
+          try {
+            api.freeCBytes(retry.bytes)
+          } catch {
+            /* ignore */
+          }
+        }
+        if (!body) return { ok: false, status: first.status }
+
+        const photoText = body.toString('utf-8')
+        const match = photoText.match(/"CameraParams":"([^"]+)"/)
+        if (!match) return { ok: true, photo: buildPhoto(pathUid, photoText, null) }
+        const b64 = Buffer.from(match[1].replace(/\\\//g, '/'), 'utf-8')
+        const second = api.mediaDecrypt(b64, b64.length, camKey) as MediaResult
+        let cameraText: string | null = null
+        if (second.status === 0) {
+          cameraText = readBytes(second.bytes).toString('utf-8')
+        }
+        try {
+          api.freeCBytes(second.bytes)
+        } catch {
+          /* ignore */
+        }
+        return { ok: true, photo: buildPhoto(pathUid, photoText, cameraText ? toCamera(cameraText) : null) }
+      } finally {
+        try {
+          if (uidKey !== camKey) api.freeMediaKey(uidKey)
         } catch {
           /* ignore */
         }
       }
-      if (!body) {
-        const status = first.status
-        return {
-          ok: false as const,
-          status,
-          error: STATUS_MESSAGES[status] ?? `解码失败（${status}）`,
-          exif
+    }
+
+    try {
+      const primary = attempt(fileData, uid)
+      if (primary.ok && !isSparsePhoto(primary.photo)) {
+        return { ok: true as const, photo: primary.photo, exif }
+      }
+      if (siblingData && siblingPath) {
+        const siblingUid = extractUidFromPath(siblingPath) ?? uid
+        const fallback = attempt(siblingData, siblingUid)
+        if (fallback.ok && !isSparsePhoto(fallback.photo)) {
+          return { ok: true as const, photo: fallback.photo, exif }
         }
       }
-
-      const photoText = body.toString('utf-8')
-      const match = photoText.match(/"CameraParams":"([^"]+)"/)
-      if (!match) {
-        return { ok: true as const, photo: buildPhoto(uid, photoText, null), exif }
+      if (primary.ok) return { ok: true as const, photo: primary.photo, exif }
+      return {
+        ok: false as const,
+        status: primary.status,
+        error: STATUS_MESSAGES[primary.status] ?? `解码失败（${primary.status}）`,
+        exif
       }
-      const b64 = Buffer.from(match[1].replace(/\\\//g, '/'), 'utf-8')
-      const second = api.mediaDecrypt(b64, b64.length, camKey) as MediaResult
-      let cameraText: string | null = null
-      if (second.status === 0) {
-        cameraText = readBytes(second.bytes).toString('utf-8')
-      }
-      try {
-        api.freeCBytes(second.bytes)
-      } catch {
-        /* ignore */
-      }
-      const cameraArr = cameraText ? toCamera(cameraText) : null
-      return { ok: true as const, photo: buildPhoto(uid, photoText, cameraArr), exif }
     } finally {
       try {
-        if (uidKey && uidKey !== camKey) api.freeMediaKey(uidKey)
         api.freeMediaKey(camKey)
       } catch {
         /* ignore */
