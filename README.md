@@ -18,8 +18,7 @@
 <p align="center">
   <a href="docs/DEVELOPMENT.md">开发指南</a> ·
   <a href="meow-star-map/">客户端源码</a> ·
-  <a href="#贡献">贡献</a> ·
-  <a href="#支持作者">支持作者</a>
+  <a href="#贡献">贡献</a>
 </p>
 
 ---
@@ -89,15 +88,7 @@
 
 - [QianQianLuLu1](https://github.com/QianQianLuLu1) — 开源作者
 - [Utaoki-henji](https://github.com/Utaoki-henji) — 核心贡献者
-- gcw_UrA9sdDn — 历史提交贡献
 
-## 支持作者
-
-如果这个项目对你有帮助，欢迎在爱发电支持作者：
-
-<a href="https://afdian.com/a/utaoki">
-  <img src="https://img.shields.io/badge/%E7%88%B1%E5%8F%91%E7%94%B5-%E6%94%AF%E6%8C%81%E4%BD%9C%E8%80%85-946ce6?style=flat-square" alt="爱发电">
-</a>
 
 ## 致谢
 
