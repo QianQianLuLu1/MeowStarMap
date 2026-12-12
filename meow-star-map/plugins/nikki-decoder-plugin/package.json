@@ -1,6 +1,6 @@
 {
   "name": "msm-plugin-nikki-decoder",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "喵星图 Nikki 游戏照片参数离线解码插件",
@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "build:places": "node scripts/build-places.mjs",
     "watch": "node scripts/build.mjs --watch",
     "pack": "npm run build && node scripts/pack.mjs",
     "typecheck": "tsc --noEmit",

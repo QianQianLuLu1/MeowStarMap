@@ -296,6 +296,12 @@ describe('satisfiesEngine', () => {
     expect(satisfiesEngine('1.2.3', '1.2.3')).toBe(true)
     expect(satisfiesEngine('1.2.3', '1.2.4')).toBe(false)
   })
+
+  it('应用版本带预发布/构建元数据时按数值部分比较', () => {
+    expect(satisfiesEngine('^3.0.0', '3.0.0-beta2')).toBe(true)
+    expect(satisfiesEngine('^3.0.0', '3.0.0-rc.1+build.7')).toBe(true)
+    expect(satisfiesEngine('^3.1.0', '3.0.0-beta2')).toBe(false)
+  })
 })
 
 describe('isCoreSlotId', () => {

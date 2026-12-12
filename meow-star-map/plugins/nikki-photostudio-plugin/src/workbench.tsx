@@ -24,7 +24,7 @@ import {
   type PhotoMeta,
   type PluginContext
 } from './shared'
-import { buildCardData, renderCard } from './infocard'
+import { buildCardData, cameraPartItems, renderCard, type CameraPart } from './infocard'
 import {
   matchTemplates,
   renderTemplateCard,
@@ -655,6 +655,7 @@ const STYLES = `
 .psc-error{font-size:11px;line-height:1.6;color:var(--danger)}
 .psc-success{font-size:11px;line-height:1.6;color:var(--success-deep);word-break:break-all}
 .psi-checks{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.psi-sub{grid-column:1 / -1;display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-left:20px;padding-left:10px;border-left:1px solid var(--divider)}
 .psi-check{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);cursor:pointer;user-select:none}
 .psi-check input{appearance:none;-webkit-appearance:none;width:16px;height:16px;margin:0;flex:none;border:1px solid var(--divider);border-radius:5px;background:var(--bg-primary);cursor:pointer;transition:background-color .15s,border-color .15s}
 .psi-check input:checked{border-color:var(--accent);background:var(--accent) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'><path d='m5 12.5 4.5 4.5L19 7'/></svg>") center/10px no-repeat}
@@ -880,6 +881,19 @@ export function Workbench({
   const [infoStyle, setInfoStyle] = useState<'frame' | 'watermark'>('frame')
   const [infoTheme, setInfoTheme] = useState<'light' | 'dark'>('light')
   const [show, setShow] = useState({ date: true, location: true, camera: true, device: true })
+  const [cameraParts, setCameraParts] = useState<Record<CameraPart, boolean>>({
+    focal: true,
+    zoom: true,
+    aperture: true,
+    vignette: true,
+    filter: true,
+    filterStrength: true,
+    light: true,
+    lightStrength: true,
+    rotation: true,
+    exposure: true,
+    iso: true
+  })
   const [videoTemplateId, setVideoTemplateId] = useState(VIDEO_TEMPLATES[0].id)
   const [ffmpeg, setFfmpeg] = useState<FfmpegStatus | null>(null)
   const [ffmpegPrompt, setFfmpegPrompt] = useState(false)
@@ -1058,16 +1072,13 @@ export function Workbench({
   }, [ctx, first, decoderCheck])
 
   const exifFor = (id: number): PhotoExif | null => decoderExif[id] ?? metas[id]?.exif ?? null
-  const hasCameraExif = (exif: PhotoExif | null | undefined): boolean =>
-    Boolean(exif && (exif.focalLength || exif.aperture || exif.exposureTime || exif.iso))
-  const locationAvailable = first ? Boolean(decoded[first.id]?.location) : false
-  const cameraAvailable = first
-    ? Boolean(decoded[first.id]?.camera) || hasCameraExif(exifFor(first.id))
-    : false
-  const deviceAvailable = first ? Boolean(exifFor(first.id)?.make || exifFor(first.id)?.model) : false
-  const missingDecoder = decoderState === 'missing'
+  const cameraItems = first ? cameraPartItems(exifFor(first.id), decoded[first.id] ?? null) : []
   const decodedFirst = first ? decoded[first.id] : undefined
   const gameScreenshot = first ? /[\\/]ScreenShot[\\/]/i.test(first.filePath) : false
+  const lowQualityCopy = first ? /[\\/]NikkiPhotos_LowQuality[\\/]/i.test(first.filePath) : false
+  const decodedUsable = Boolean(
+    decodedFirst && (decodedFirst.location || decodedFirst.camera || decodedFirst.taken)
+  )
 
   const templateCanvas = useMemo(() => {
     if (!enabled.collage || usedFiles.length <= 1) {
@@ -1140,7 +1151,12 @@ export function Workbench({
       }
       if (enabled.template) {
         if (templateKind === 'info') {
-          const data = buildCardData(first, exifFor(first.id), decoded[first.id] ?? null, show)
+          const data = buildCardData(first, exifFor(first.id), decoded[first.id] ?? null, {
+            ...show,
+            cameraParts: cameraItems
+              .filter((item) => cameraParts[item.key])
+              .map((item) => item.key)
+          })
           canvas = renderCard(canvas, first, data, infoStyle, infoTheme)
         } else {
           const template = templateById(templateId)
@@ -1170,6 +1186,7 @@ export function Workbench({
       infoStyle,
       infoTheme,
       show,
+      cameraParts,
       decoded,
       metas,
       decoderExif,
@@ -2290,34 +2307,46 @@ export function Workbench({
                         />{' '}
                         拍摄时间
                       </label>
-                      <label className={`psi-check${locationAvailable ? '' : ' disabled'}`}>
+                      <label className="psi-check">
                         <input
                           type="checkbox"
-                          checked={show.location && locationAvailable}
-                          disabled={!locationAvailable}
+                          checked={show.location}
                           onChange={() => setShow((prev) => ({ ...prev, location: !prev.location }))}
                         />{' '}
                         拍摄地点
-                        {locationAvailable ? '' : missingDecoder ? '（需解码器）' : '（此照片无位置数据）'}
                       </label>
-                      <label className={`psi-check${cameraAvailable ? '' : ' disabled'}`}>
+                      <label className="psi-check">
                         <input
                           type="checkbox"
-                          checked={show.camera && cameraAvailable}
-                          disabled={!cameraAvailable}
+                          checked={show.camera}
                           onChange={() => setShow((prev) => ({ ...prev, camera: !prev.camera }))}
                         />{' '}
                         相机参数
-                        {cameraAvailable ? '' : missingDecoder ? '（需解码器/EXIF）' : '（无相机参数）'}
                       </label>
-                      <label className={`psi-check${deviceAvailable ? '' : ' disabled'}`}>
+                      {show.camera && cameraItems.length > 0 && (
+                        <div className="psi-sub">
+                          {cameraItems.map((item) => (
+                            <label className={`psi-check${item.available ? '' : ' disabled'}`} key={item.key}>
+                              <input
+                                type="checkbox"
+                                checked={item.available && cameraParts[item.key]}
+                                disabled={!item.available}
+                                onChange={() =>
+                                  setCameraParts((prev) => ({ ...prev, [item.key]: !prev[item.key] }))
+                                }
+                              />{' '}
+                              {item.text}
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                      <label className="psi-check">
                         <input
                           type="checkbox"
-                          checked={show.device && deviceAvailable}
-                          disabled={!deviceAvailable}
+                          checked={show.device}
                           onChange={() => setShow((prev) => ({ ...prev, device: !prev.device }))}
                         />{' '}
-                        设备信息{deviceAvailable ? '' : '（需 EXIF）'}
+                        设备信息
                       </label>
                     </div>
                   </div>
@@ -2331,7 +2360,7 @@ export function Workbench({
                       </button>
                     </div>
                   )}
-                  {decoderState === 'ready' && decodedFirst && (!decodedFirst.location || !decodedFirst.camera) && (
+                  {decoderState === 'ready' && decodedUsable && decodedFirst && (!decodedFirst.location || !decodedFirst.camera) && (
                     <div className="psi-notice">
                       <strong>这张照片缺少部分游戏数据</strong>
                       <span>
@@ -2339,7 +2368,7 @@ export function Workbench({
                         {[decodedFirst.location ? '' : '位置', decodedFirst.camera ? '' : '相机参数（焦距/变焦/光圈）']
                           .filter(Boolean)
                           .join('和')}
-                        ，对应开关已禁用。
+                        ，卡片上不会出现对应内容。
                       </span>
                     </div>
                   )}
@@ -2349,13 +2378,15 @@ export function Workbench({
                       <span>工坊会截取视频中的一帧作为画面；视频本身不带拍摄地点与相机参数。</span>
                     </div>
                   )}
-                  {decoderState === 'ready' && !decodedFirst && first?.fileType !== 'video' && (
+                  {decoderState === 'ready' && !decodedUsable && first?.fileType !== 'video' && (
                     <div className="psi-notice">
-                      <strong>解码器已启用，但这张照片没有可解析的游戏数据</strong>
+                      <strong>这张照片没有可解析的游戏数据</strong>
                       <span>
-                        {gameScreenshot
-                          ? '这是游戏系统截图（X6Game\\ScreenShot），截图本身不带拍照参数。'
-                          : '照片可能被编辑、压缩过，或不在游戏拍照目录。'}
+                        {lowQualityCopy
+                          ? '这是低质量副本（NikkiPhotos_LowQuality），文件本身不携带游戏数据；同一张照片的高质量版本才能读取拍照参数。'
+                          : gameScreenshot
+                            ? '这是游戏系统截图（X6Game\\ScreenShot），截图本身不带拍照参数。'
+                            : '照片可能被编辑、压缩过，或不在游戏拍照目录。'}
                       </span>
                       <button className="psi-mini" type="button" onClick={() => setDecoderCheck((n) => n + 1)}>
                         重新检测

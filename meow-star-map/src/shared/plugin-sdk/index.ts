@@ -192,6 +192,8 @@ export interface RendererPluginContext {
   ui: {
     openOverlay(descriptor: OverlayDescriptor): string
     closeOverlay(id?: string): void
+    /** 打开宿主媒体详情预览（全屏详情浮层，含照片工坊等媒体动作） */
+    openMediaDetail(mediaId: number): void
   }
   /** 宿主代理网络：只允许 manifest 声明且用户批准的域名/端点 */
   net: {

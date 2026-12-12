@@ -72,6 +72,7 @@ import { TaskOverlay } from './shell/TaskOverlay'
 import { useLiquidGlass } from '@shared/plugin-ui/liquid-glass'
 import { buildMenu, firstPageId } from './shell/menu'
 import { closeOverlay, openOverlay, OverlayHost } from './shell/overlay-host'
+import { MediaDetailHost, openMediaDetail } from './shell/media-detail-host'
 import { SlotRegistry, type RegisteredPage } from './shell/slot-registry'
 
 
@@ -177,7 +178,8 @@ async function activatePlugins(): Promise<ActivatedShell> {
         },
         ui: {
           openOverlay: (descriptor) => openOverlay(plugin.manifest.name, descriptor),
-          closeOverlay
+          closeOverlay,
+          openMediaDetail
         },
         install: {
           requestPackage: (packageBase64) =>
@@ -864,6 +866,7 @@ export default function App() {
           <ScrollIndicator />
           <TaskOverlay />
           <OverlayHost />
+          <MediaDetailHost />
         </div>
       </ShellStatusProvider>
     </ShellChromeProvider>

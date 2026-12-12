@@ -355,6 +355,7 @@ export function activate(ctx) {
 | `registerPageWidget(widget)` | `{ id, pageId, component, order? }`；把组件挂到指定宿主页面（`core:sync`、`core:settings.plugins`），需在清单 `slots` 声明 `page.widget`；id 不得以 `core:` 开头，页面按自己的布局渲染该插槽 |
 | `storage.get/set/remove(key)` | 插件命名空间 JSON 存储，宿主持久化、限额、卸载清理 |
 | `ui.openOverlay(descriptor)` / `ui.closeOverlay(id?)` | 宿主浮层；用于解码器这类没有菜单入口的工具 UI |
+| `ui.openMediaDetail(mediaId)` | 打开宿主图库的全屏媒体详情预览（与双击图库照片一致，含照片工坊等媒体动作） |
 | `net.request(input)` | 宿主代理网络；只能访问已授权域名/端点，见「网络权限」 |
 | `install.requestPackage(packageBase64)` | 请求宿主安装/更新插件包；宿主重新解析清单、校验签名并弹窗确认后才落盘，返回 `cancelled` / `installed` / `updated`。插件自身没有写插件目录的能力 |
 | `secrets.set/remove/has` | 宿主托管密钥，只写不读；供 `net.request` 的 `auth` 引用 |
@@ -667,6 +668,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | `page.widget` 页面小组件 | 已支持（按 `pageId` 挂到宿主页面；同步页按提供方分卡嵌入，插件管理页可挂自托管更新入口） |
 | `media.actions` 媒体动作 | 已支持（详情浮层） |
 | 宿主浮层 `ui.openOverlay` | 已支持（单层，ESC/遮罩关闭） |
+| 媒体详情 `ui.openMediaDetail` | 已支持（复用图库全屏详情页，按媒体 id 打开） |
 | 插件存储 `ctx.storage` | 已支持（JSON、限额、卸载清理） |
 | `main.handlers` 插槽 | 已支持：后台注册 handler，渲染层 `ctx.handlers.call` 直调；跨插件 `callOther` 需 `handlers.call` 权限 |
 | 长任务进度/取消 `ctx.task` | 已支持：宿主右下角进度浮层、取消信号、取消监听 |

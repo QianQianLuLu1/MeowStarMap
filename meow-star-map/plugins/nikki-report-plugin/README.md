@@ -13,7 +13,7 @@
 cd meow-star-map/plugins/nikki-report-plugin
 npm install
 npm run build && npm run typecheck
-npm run pack   # release/nikki.report-1.0.1.zip
+npm run pack   # release/nikki.report-1.0.4.zip
 ```
 
 安装后菜单出现「年度报告」（一级入口，排在「同步」之后）。
