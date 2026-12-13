@@ -6,6 +6,9 @@ import type { BrowserTlsIdentityService } from '../../sync/browser-tls-identity'
 import type { BrowserServiceRegistry } from '../browser-services'
 import type { TlsIdentityService } from '../../sync/tls-identity'
 import type { PluginStorageStore } from '../plugin-storage'
+import type { PluginIdentityService } from '../identity'
+import type { PluginWsClientService } from '../ws-client'
+import type { NetworkProbeService } from '../probe/probe-service'
 import type { PluginFilesService } from './files-service'
 import type { PluginLibraryImportService } from './library-import-service'
 import type { PluginMediaService } from './media-service'
@@ -36,6 +39,9 @@ interface ManagerOptions {
   mediaService: PluginMediaService
   libraryImport: PluginLibraryImportService
   files: PluginFilesService
+  identity: PluginIdentityService
+  ws: PluginWsClientService
+  probe: NetworkProbeService
   isMediaPath(filePath: string): boolean
   getManifest(name: string): PluginManifest | undefined
   resolveEntry(name: string, entry: string): string
@@ -170,6 +176,7 @@ export class PluginBackgroundManager {
     const state = this.states[mode]
     state.plugins.delete(name)
     this.closePluginListeners(name)
+    this.options.ws.forget(name)
     this.send(mode, { type: 'stop', name })
     if (state.plugins.size === 0) this.disposeClass(mode)
   }
@@ -177,6 +184,13 @@ export class PluginBackgroundManager {
   isRunning(name: string): boolean {
     const mode = this.pluginClass.get(name)
     return mode ? this.states[mode].plugins.has(name) : false
+  }
+
+  /** 宿主主动向后台插件推送消息（WebSocket 事件等）；插件未运行时丢弃 */
+  sendToPlugin(plugin: string, message: HostToRuntimeMessage): void {
+    const mode = this.pluginClass.get(plugin)
+    if (!mode) return
+    this.send(mode, message)
   }
 
   /** 调用后台插件注册的 handler；超时或插件停止都会 reject */
@@ -372,6 +386,21 @@ export class PluginBackgroundManager {
         return
       case 'files-request':
         this.handleFiles(mode, message)
+        return
+      case 'identity-request':
+        this.handleIdentity(mode, message)
+        return
+      case 'probe-request':
+        void this.handleProbe(mode, message)
+        return
+      case 'ws-open-request':
+        void this.handleWsOpen(mode, message)
+        return
+      case 'ws-send-request':
+        this.handleWsSend(mode, message)
+        return
+      case 'ws-close-request':
+        this.handleWsClose(mode, message)
         return
       case 'http-response':
         this.listeners
@@ -604,8 +633,128 @@ export class PluginBackgroundManager {
     }
   }
 
-  private closePluginListeners(plugin: string): void {
-    for (const [key, entry] of [...this.listeners]) {
+  private handleIdentity(
+    mode: BackgroundClass,
+    message: Extract<RuntimeToHostMessage, { type: 'identity-request' }>
+  ): void {
+    const state = this.states[mode]
+    try {
+      const manifest = this.requireManifest(message.plugin)
+      if (!manifest.permissions.includes('identity')) {
+        throw new Error('插件未声明 identity 权限')
+      }
+      if (message.op === 'summary') {
+        state.worker?.postMessage({
+          type: 'identity-result',
+          id: message.id,
+          identity: this.options.identity.summary(message.plugin)
+        } satisfies HostToRuntimeMessage)
+        return
+      }
+      if (typeof message.purpose !== 'string' || typeof message.dataBase64 !== 'string') {
+        throw new Error('签名请求缺少 purpose 或 data')
+      }
+      const data = Buffer.from(message.dataBase64, 'base64')
+      if (data.byteLength === 0) throw new Error('签名数据为空')
+      state.worker?.postMessage({
+        type: 'identity-result',
+        id: message.id,
+        signature: this.options.identity.sign(message.plugin, message.purpose, data)
+      } satisfies HostToRuntimeMessage)
+    } catch (error) {
+      state.worker?.postMessage({
+        type: 'identity-result',
+        id: message.id,
+        error: error instanceof Error ? error.message : String(error)
+      } satisfies HostToRuntimeMessage)
+    }
+  }
+
+  private async handleProbe(
+    mode: BackgroundClass,
+    message: Extract<RuntimeToHostMessage, { type: 'probe-request' }>
+  ): Promise<void> {
+    const state = this.states[mode]
+    try {
+      const manifest = this.requireManifest(message.plugin)
+      if (!manifest.permissions.includes('net.probe')) {
+        throw new Error('插件未声明 net.probe 权限')
+      }
+      const summary = await this.options.probe.probe(message.force)
+      state.worker?.postMessage({
+        type: 'probe-result',
+        id: message.id,
+        summary
+      } satisfies HostToRuntimeMessage)
+    } catch (error) {
+      state.worker?.postMessage({
+        type: 'probe-result',
+        id: message.id,
+        error: error instanceof Error ? error.message : String(error)
+      } satisfies HostToRuntimeMessage)
+    }
+  }
+
+  private async handleWsOpen(
+    mode: BackgroundClass,
+    message: Extract<RuntimeToHostMessage, { type: 'ws-open-request' }>
+  ): Promise<void> {
+    const state = this.states[mode]
+    try {
+      const manifest = this.requireManifest(message.plugin)
+      if (!manifest.permissions.includes('net.ws')) {
+        throw new Error('插件未声明 net.ws 权限')
+      }
+      const hosts = manifest.network?.hosts ?? []
+      if (hosts.length === 0) throw new Error('manifest.network.hosts 未声明 WebSocket 域名')
+      const connectionId = await this.options.ws.open(message.plugin, message.url, hosts)
+      state.worker?.postMessage({
+        type: 'ws-open-result',
+        id: message.id,
+        connectionId
+      } satisfies HostToRuntimeMessage)
+    } catch (error) {
+      state.worker?.postMessage({
+        type: 'ws-open-result',
+        id: message.id,
+        error: error instanceof Error ? error.message : String(error)
+      } satisfies HostToRuntimeMessage)
+    }
+  }
+
+  private handleWsSend(
+    mode: BackgroundClass,
+    message: Extract<RuntimeToHostMessage, { type: 'ws-send-request' }>
+  ): void {
+    const state = this.states[mode]
+    try {
+      this.options.ws.send(message.plugin, message.connectionId, message.data)
+      state.worker?.postMessage({ type: 'ws-op-result', id: message.id } satisfies HostToRuntimeMessage)
+    } catch (error) {
+      state.worker?.postMessage({
+        type: 'ws-op-result',
+        id: message.id,
+        error: error instanceof Error ? error.message : String(error)
+      } satisfies HostToRuntimeMessage)
+    }
+  }
+
+  private handleWsClose(
+    mode: BackgroundClass,
+    message: Extract<RuntimeToHostMessage, { type: 'ws-close-request' }>
+  ): void {
+    const state = this.states[mode]
+    this.options.ws.close(message.plugin, message.connectionId)
+    state.worker?.postMessage({ type: 'ws-op-result', id: message.id } satisfies HostToRuntimeMessage)
+  }
+
+  private requireManifest(plugin: string): PluginManifest {
+    const manifest = this.options.getManifest(plugin)
+    if (!manifest) throw new Error(`插件未注册：${plugin}`)
+    return manifest
+  }
+
+  private closePluginListeners(plugin: string): void {    for (const [key, entry] of [...this.listeners]) {
       if (entry.plugin !== plugin) continue
       this.listeners.delete(key)
       if (entry.browser) this.options.browserServices.unregister(plugin, entry.listenerId)

@@ -107,6 +107,8 @@ export const pluginNetworkSchema = z
     hosts: z.array(networkHostSchema).max(20).default([]),
     /** 固定域名允许的方法 */
     methods: z.array(networkMethodSchema).min(1).max(NETWORK_METHODS.length).default(['GET']),
+    /** 允许经宿主 net.ws 连接这些域名的 WSS（权限仍须 net.ws） */
+    ws: z.boolean().default(false),
     /** 用户自行配置的端点（如 WebDAV），保存前由宿主探测 */
     userEndpoint: z
       .object({
@@ -230,18 +232,34 @@ export const pluginManifestSchema = z
   })
   .strict()
   .superRefine((manifest, ctx) => {
-    if (manifest.network && !manifest.permissions.includes('net.request')) {
+    const hasHttp = manifest.permissions.includes('net.request')
+    const hasWs = manifest.permissions.includes('net.ws')
+    if (manifest.network && !hasHttp && !hasWs) {
       ctx.addIssue({
         code: 'custom',
         path: ['permissions'],
-        message: '声明 network 时必须包含 net.request 权限'
+        message: '声明 network 时必须包含 net.request 或 net.ws 权限'
       })
     }
-    if (manifest.permissions.includes('net.request') && !manifest.network) {
+    if (hasHttp && !manifest.network) {
       ctx.addIssue({
         code: 'custom',
         path: ['network'],
         message: '声明 net.request 权限时必须提供 network 配置'
+      })
+    }
+    if (hasWs && (!manifest.network || manifest.network.ws !== true)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['network', 'ws'],
+        message: '声明 net.ws 权限时必须在 network 中设置 ws: true'
+      })
+    }
+    if (manifest.network?.ws === true && !hasWs) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['permissions'],
+        message: 'network.ws 为 true 时必须包含 net.ws 权限'
       })
     }
     if (manifest.type === 'hybrid' && !manifest.background) {

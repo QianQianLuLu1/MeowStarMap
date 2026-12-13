@@ -43,6 +43,7 @@
 | `ui.openOverlay / closeOverlay` | 已支持 | 单层浮层，ESC/遮罩关闭 |
 | `ui.openMediaDetail(mediaId)` | 已支持 | 打开宿主图库的全屏媒体详情页（与双击图库照片一致，含插件媒体动作） |
 | `net.request` | 已支持 | 仅 https；域名/端点需授权；含 SSRF 防护与限额 |
+| `net.p2p` | 已支持 | 渲染层受管 DataChannel：授权、上传确认线与速率预算由宿主执行；仅声明 `net.p2p` 时注入 |
 | `install.requestPackage(packageBase64)` | 已支持 | 所有插件可用；请求宿主安装/更新插件包，宿主重解析、验签、确认后落盘；返回 `cancelled` / `installed` / `updated` |
 | `secrets.set/remove/has` | 已支持 | safeStorage 加密，只写不读 |
 | `handlers.call(name, payload?)` | 已支持 | 调用本插件后台 handler；入参/出参 ≤ 1MB，30s 超时 |
@@ -61,6 +62,9 @@
 | `task.report({ label, percent, message, state })` | 已支持 | 宿主右下角进度浮层；`done/cancelled` 自动收起，`error` 保留 |
 | `task.onCancel(fn)` / `task.isCancelled()` | 已支持 | 用户取消信号 |
 | `tls.identity()` | 已支持 | 返回 `{ fingerprintSha256, certificatePem }`，私钥宿主保管 |
+| `identity.summary()` / `identity.sign(purpose, dataBase64)` | 已支持 | 每插件 Ed25519 身份，私钥不可导出；签名消息 `purpose\0 + data`，卸载清除 |
+| `net.ws.open(url)` / `send` / `close` / `onEvent` | 已支持 | 宿主代连 WSS，地址限 `network.hosts` 且需 `net.ws`；退避重连、每插件 ≤ 2 条、单条 ≤ 1MB |
+| `net.probe({ force? })` | 已支持 | 只读网络探测（NAT 类型/出口/IPv6/UDP/上行预算/用量），带缓存，失败返回降级结果 |
 | `net.serve({ id?, port?, browser?, bind?, origins?, strictPort?, onRequest, onWebSocket })` | 已支持 | 多 Listener HTTPS+WS 监听；`id` 区分同一插件监听器，`bind` 选 `lan`/`loopback`；`browser: true` 使用本地 CA；`origins` 由宿主处理 CORS/PNA，`strictPort` 禁止端口回退 |
 | 浏览器本地服务证书 | 已支持 | 独立本地 CA + 叶子证书（SAN `localhost` / `127.0.0.1` / `wxnn.local`），仅监听 `127.0.0.1`；根证书装入 CurrentUser 受信任根，不影响 NikkiSync 自签证书；卸载不自动删除该根证书 |
 | 插件 HTTP 缩略图响应 | 已支持 | `onRequest` 返回 `{ thumbnail: { mediaId, quality? } }`；宿主优先原生缩略图/内存映射/磁盘 hash 缓存，全部未命中才生成，插件不接触缩略图路径；`file`/`thumbnail` 均需 `library.read` |
@@ -78,6 +82,9 @@
 | 权限 | 强制 | 说明 |
 | --- | --- | --- |
 | `net.request` | 是 | 必须同时声明 `network`；域名/端点授权后可用 |
+| `net.ws` | 是 | 受管 WSS；必须同时声明 `network.ws: true`，且只连 `network.hosts` 内的 `wss://` |
+| `net.probe` | 是 | 只读网络探测 |
+| `net.p2p` | 是 | 点对点传输；首次使用弹窗授权，上传按预算确认 |
 | `net.listen` | 是 | 首次监听弹窗授权，按插件版本持久化；`browser: true` 另需一次根证书安装授权 |
 | `library.read` | 是 | 只读媒体库 |
 | `library.write` | 是 | 软删除/恢复、重命名、复制/移动媒体文件 |

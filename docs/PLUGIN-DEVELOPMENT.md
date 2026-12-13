@@ -81,9 +81,9 @@ hello-plugin.zip
 | `entry` | 否 | 包内相对路径，默认 `index.js`；拒绝绝对路径、盘符、`\`、`.`、`..` |
 | `icon` | 否 | 插件图标，包内相对路径，支持 png/jpg/webp/gif/svg，≤ 512KB；声明后文件必须存在。未声明或读取失败时插件管理页显示默认图标 |
 | `slots` | 否 | 声明需要的插槽，默认 `[]`；`main.handlers` 仅 hybrid / main-process 可声明 |
-| `permissions` | 否 | 权限声明，默认 `[]`；声明 `net.request` 时必须同时提供 `network`，网络请求会校验该权限；hybrid 调用入站监听必须声明 `net.listen`，读取媒体库必须声明 `library.read`，软删除/恢复/重命名/移动必须声明 `library.write`，物理删除必须声明 `library.delete`，从插件暂存目录导入图库必须声明 `library.import`，插件文件能力必须声明 `files.read` / `files.write` |
+| `permissions` | 否 | 权限声明，默认 `[]`；声明 `net.request` 时必须同时提供 `network`，网络请求会校验该权限；hybrid 调用入站监听必须声明 `net.listen`，读取媒体库必须声明 `library.read`，软删除/恢复/重命名/移动必须声明 `library.write`，物理删除必须声明 `library.delete`，从插件暂存目录导入图库必须声明 `library.import`，插件文件能力必须声明 `files.read` / `files.write`；受管 WSS 必须声明 `net.ws` 且 `network.ws: true`，网络探测需 `net.probe`，点对点传输需 `net.p2p`；每插件 Ed25519 身份固定可用（无需权限） |
 | `listeners` | 否 | 声明入站 Listener：`{ id, transport:'https', bind?, port?, strictPort?, tls:'sync'\|'browser', origins?, discoverable? }`；最多 8 个，id/端口不能重复；声明后运行时必须用相同 id 调用 `ctx.net.serve` |
-| `network` | 否 | 网络能力声明：`hosts`（固定域名）、`methods`、`userEndpoint`（用户配置端点）、`probe`（只读探测路径）；详见「网络权限」 |
+| `network` | 否 | 网络能力声明：`hosts`（固定域名）、`methods`、`ws`（允许 `ctx.net.ws` 连接 `hosts` 内的 `wss://` 地址）、`userEndpoint`（用户配置端点）、`probe`（只读探测路径）；详见「网络权限」 |
 | `background` | hybrid / main-process 必填 | `{ entry, mode, protocol?, schedule? }`；`entry` 为包内后台入口（默认 `background.js`），`mode` 为 `job` / `scheduled` / `service`，`protocol` 为对端互通协议标识（如 `NikkiSync v1`，展示在「同步」页卡片），`schedule.intervalMinutes` 仅供 `scheduled` 使用 |
 | `updateProviders` | 否 | 更新源声明（最多 5 个）：`{ id, label, feedUrl?, configurable? }`；`id` 为小写字母/数字/`.`/`-`（2–32），不得占用内置 `atomgit`；`feedUrl` 必须为 `https://`，返回 electron-updater 兼容的 `latest.yml`（或等价 JSON：`version` + `files[0].url/sha512(base64)/size`）。`configurable: true` 允许不声明地址，由用户在「关于」页填写（https，持久化覆盖初始值） |
 | `signatures.author` | 否 | 作者 Ed25519 签名（`msm1:author:公钥:签名`）；安装时校验，公钥指纹按插件名固定 |
@@ -190,7 +190,7 @@ function MyUpdatePanel() {
 ```
 
 - `hosts` 只写主机名（不含协议、路径、端口、IP）；固定域名仅允许 443。
-- 固定域名在**安装时**弹授权；用户拒绝后仍可安装，但请求会被拒绝，可在插件管理页补授权。
+- 固定域名在**安装时**弹授权；用户拒绝后仍可安装，但请求会被拒绝，可在插件管理页补授权。域名授权由 `net.request` 与 `net.ws` 共用，只声明 `net.ws` 的插件同样适用。
 - `userEndpoint` 用于无法预知的用户端点：在插件管理页填写地址，宿主先探测（DNS/TLS/HTTP 可达，5–8s），探测通过才保存；只放行该 origin 与声明的方法。
 - `probe` 可选，仅 GET/HEAD/OPTIONS，用于“测试连接”的只读路径；不携带凭据。
 - 宿主强制安全规则：仅 https；公网 IP；DNS 固定到解析结果；不跟随重定向；不读 cookie/系统代理；请求/响应体与并发受限；固定域名不允许非 443 端口。
@@ -357,6 +357,7 @@ export function activate(ctx) {
 | `ui.openOverlay(descriptor)` / `ui.closeOverlay(id?)` | 宿主浮层；用于解码器这类没有菜单入口的工具 UI |
 | `ui.openMediaDetail(mediaId)` | 打开宿主图库的全屏媒体详情预览（与双击图库照片一致，含照片工坊等媒体动作） |
 | `net.request(input)` | 宿主代理网络；只能访问已授权域名/端点，见「网络权限」 |
+| `net.p2p` | 渲染层点对点传输：`ctx.net.p2p.connect({ role: 'sender' | 'receiver', transferBytes? })` 返回受管会话（`send/onMessage/onStateChange/onOpen/onClose/createOffer/createAnswer/setRemoteDescription/addIceCandidate/dtlsFingerprints/close`）；仅声明 `net.p2p` 时注入，授权、上传预算与日志由宿主处理 |
 | `install.requestPackage(packageBase64)` | 请求宿主安装/更新插件包；宿主重新解析清单、校验签名并弹窗确认后才落盘，返回 `cancelled` / `installed` / `updated`。插件自身没有写插件目录的能力 |
 | `secrets.set/remove/has` | 宿主托管密钥，只写不读；供 `net.request` 的 `auth` 引用 |
 | `handlers.call(name, payload?)` | 调用本插件后台注册的 handler（渲染层 ↔ 后台 RPC），返回 JSON 值；无需轮询 storage |
@@ -408,7 +409,10 @@ export async function deactivate() {}
 
 - 宿主按 `mode` 把插件加载进 **job / scheduled / service** 三类共享后台进程；同一进程可承载多个插件，卸载/停用会调用 `deactivate`。
 - 生命周期：`service` 启动后常驻；`job` 在 `activate` 完成后由宿主停用（一次性任务需在 `activate` 内 await 完成）；`scheduled` 可在清单声明 `background.schedule.intervalMinutes`（1–1440），宿主按间隔停用/重启插件，未声明则只启动一次。
-- 后台能力当前提供 `ctx.storage`、`ctx.log`、`ctx.handlers`、`ctx.events`、`ctx.task`、`ctx.tls.identity()`、`ctx.net.serve()` 与 `ctx.files`；TLS 私钥由宿主持有，插件只拿到 `{ fingerprintSha256, certificatePem }`，用于配对二维码/证书固定。
+- 后台能力当前提供 `ctx.storage`、`ctx.log`、`ctx.handlers`、`ctx.events`、`ctx.task`、`ctx.tls.identity()`、`ctx.net.serve()`、`ctx.net.ws`、`ctx.net.probe`、`ctx.identity` 与 `ctx.files`；TLS 私钥由宿主持有，插件只拿到 `{ fingerprintSha256, certificatePem }`，用于配对二维码/证书固定。
+- **受管 WSS（`ctx.net.ws`）**：后台不能自行建 WebSocket，统一用 `ctx.net.ws.open(url)` 拿到连接 id，再 `send/close`，事件经 `onEvent` 订阅 `open/message/close/error`；地址必须落在 `network.hosts` 且 `network.ws: true`，并已获域名授权（与 `net.request` 共用授权记录，`net.ws` 插件无需声明 `net.request`），未授权时提示到插件管理页补授权（渲染层 CSP 不透传 `wss`）。宿主负责退避重连（1s×2ⁿ 至 30s）、单插件最多 2 条连接、单条消息 ≤ 1MB。
+- **网络探测（`ctx.net.probe({ force? })`）**：只读、带缓存，返回 NAT 映射类型、出口与网络路径、IPv6 可用性、UDP 可达性、置信度、上行预算与今日/本月用量；失败时返回降级结果而非抛错。
+- **插件身份（`ctx.identity`）**：`.summary()` 返回 `{ publicKey, fingerprint }`（32B Ed25519 公钥与 SHA-256 指纹，base64url）；`.sign(purpose, dataBase64)` 用不可导出的私钥签名，签名消息为 `purpose + "\0" + data`，`purpose` 限 `[A-Za-z0-9._-]{1,64}`、数据 ≤ 64KB。私钥按插件名持久化在 `{userData}/plugins/identities/`，卸载插件时由宿主清除。
 - **handler RPC（`main.handlers`）**：后台 `activate` 中调用 `ctx.handlers.register(name, fn)` 注册处理器（需在清单 `slots` 声明 `main.handlers`）；渲染层用 `ctx.handlers.call(name, payload)` 直接调用，`await` 得到返回值。handler 名限 `[a-zA-Z0-9._-]`，入参与返回值须可 JSON 序列化且不超过 1MB（大对象走 storage/files），宿主 30s 超时；插件停止/后台退出会让进行中的调用 reject。参考实现：`plugins/nikkisync-plugin` 的 `command` handler。
 - **后台→渲染层事件（`ctx.events`）**：后台 `ctx.events.emit(name, payload)` 推送给本插件的渲染层（同插件的多个窗口都会收到），渲染层用 `ctx.events.on(name, listener)` 订阅；事件名限 `[a-zA-Z0-9._-]`，payload 须可 JSON 序列化且不超过 256KB。跨插件不互通。
 - **长任务（`ctx.task`）**：后台调用 `ctx.task.report({ label, percent, message, state })` 上报进度，宿主在窗口右下角统一展示进度浮层与「取消」按钮；`state` 为 `running` 时更新，`done`/`cancelled` 自动收起，`error` 保留并显示关闭按钮。用户取消时宿主发送取消信号，插件用 `ctx.task.onCancel(fn)` 监听或 `ctx.task.isCancelled()` 轮询，自行停止并上报 `cancelled`。

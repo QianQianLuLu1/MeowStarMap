@@ -137,6 +137,36 @@ export interface IpcDeps {
   }): Promise<unknown>
   /** 取消插件当前长任务 */
   cancelTask: (name: string) => void
+  /** P2P 首次使用授权 + STUN 配置 + 预算状态 */
+  p2pConfig: (name: string) => Promise<{
+    approved: boolean
+    iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }>
+    uploadedTodayBytes: number
+    uploadedMonthBytes: number
+    capMbps: number
+    throttled: boolean
+  }>
+  /** 传输前预算检查（越确认线时弹窗） */
+  p2pAuthorize: (name: string, bytes: number) => Promise<{
+    approved: boolean
+    needsConfirm: boolean
+    softLimit: boolean
+    message?: string
+    uploadedTodayBytes: number
+    uploadedMonthBytes: number
+    capMbps: number
+    throttled: boolean
+    iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }>
+  }>
+  /** 发送记账；越过确认线返回 paused */
+  p2pReport: (name: string, bytes: number) => {
+    uploadedTodayBytes: number
+    uploadedMonthBytes: number
+    capMbps: number
+    throttled: boolean
+    paused: boolean
+    message?: string
+  }
 }
 
 function normalizeRootPath(value: string): string {
@@ -257,6 +287,18 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
     }
     case 'net:request':
       return deps.network.request(input as ParsedInput<'net:request'>)
+    case 'net:p2p-config': {
+      const { plugin } = input as ParsedInput<'net:p2p-config'>
+      return deps.p2pConfig(plugin)
+    }
+    case 'net:p2p-authorize': {
+      const { plugin, bytes } = input as ParsedInput<'net:p2p-authorize'>
+      return deps.p2pAuthorize(plugin, bytes)
+    }
+    case 'net:p2p-report': {
+      const { plugin, bytes } = input as ParsedInput<'net:p2p-report'>
+      return deps.p2pReport(plugin, bytes)
+    }
     case 'health:ui-ready': {      const { plugin } = input as ParsedInput<'health:ui-ready'>
       deps.monitor.markReady(plugin)
       deps.log(`[health] ui-ready received plugin=${plugin}`)

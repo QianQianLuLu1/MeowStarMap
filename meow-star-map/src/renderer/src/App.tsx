@@ -73,6 +73,7 @@ import { useLiquidGlass } from '@shared/plugin-ui/liquid-glass'
 import { buildMenu, firstPageId } from './shell/menu'
 import { closeOverlay, openOverlay, OverlayHost } from './shell/overlay-host'
 import { MediaDetailHost, openMediaDetail } from './shell/media-detail-host'
+import { createP2PApi } from './plugin-host/p2p'
 import { SlotRegistry, type RegisteredPage } from './shell/slot-registry'
 
 
@@ -187,7 +188,8 @@ async function activatePlugins(): Promise<ActivatedShell> {
         },
         net: {
           request: (request) =>
-            invoke('net:request', { ...request, plugin: plugin.manifest.name })
+            invoke('net:request', { ...request, plugin: plugin.manifest.name }),
+          p2p: createP2PApi(plugin.manifest.name)
         },
         secrets: {
           set: async (secretId, value) => {

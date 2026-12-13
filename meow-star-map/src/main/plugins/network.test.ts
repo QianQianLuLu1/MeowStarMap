@@ -76,6 +76,29 @@ describe('PluginNetworkService 核心域名状态', () => {
       'api.qianqianlulu.cn'
     ])
   })
+
+  it('只声明 net.ws 的插件也能授权域名', () => {
+    const manifest = {
+      name: 'demo',
+      permissions: ['net.ws'],
+      network: {
+        hosts: ['signal.example.com'],
+        methods: ['GET'],
+        ws: true
+      }
+    } as unknown as PluginManifest
+    const service = new PluginNetworkService({
+      approvals: new NetworkApprovalStore(tempFile()),
+      secrets: {} as PluginSecretStore,
+      source: {
+        getManifest: (name) => (name === 'demo' ? manifest : undefined),
+        isEnabled: () => true
+      },
+      log: () => {}
+    })
+
+    expect(service.approvePending('demo').approvedHosts).toEqual(['signal.example.com'])
+  })
 })
 
 describe('NetworkApprovalStore', () => {

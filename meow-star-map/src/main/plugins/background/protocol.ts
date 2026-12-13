@@ -141,6 +141,50 @@ export interface BackgroundLibraryImportResult {
 
 export type BackgroundTaskState = 'running' | 'done' | 'error' | 'cancelled'
 
+export interface BackgroundIdentitySummary {
+  publicKey: string
+  fingerprint: string
+}
+
+export interface BackgroundWsEvent {
+  connectionId: number
+  event: 'open' | 'message' | 'close' | 'error'
+  data?: string
+  code?: number
+  reason?: string
+  reconnected?: boolean
+  willRetry?: boolean
+  message?: string
+}
+
+export interface BackgroundProbeSummary {
+  version: 1
+  probedAt: string
+  interfaces: { kind: string }[]
+  ipv4: {
+    egress: 'public' | 'cgnat' | 'private' | 'unknown'
+    udpAllowed: boolean
+    mapping: string
+    filtering: string
+  }
+  ipv6: {
+    available: boolean
+    outbound: boolean
+    inbound: string
+    prefixStable: boolean
+  }
+  quality: { rttMs?: number; jitterMs?: number; lossPct?: number }
+  budget: {
+    uploadedTodayBytes: number
+    uploadedMonthBytes: number
+    capMbps: number
+    throttled: boolean
+  }
+  path: 'direct' | 'proxy' | 'vpn' | 'unknown'
+  confidence: 'high' | 'medium' | 'low'
+  reasons: string[]
+}
+
 export interface BackgroundTaskUpdate {
   plugin: string
   label: string
@@ -171,6 +215,17 @@ export type HostToRuntimeMessage =
     }
   | { type: 'library-result'; id: number; value?: unknown; error?: string }
   | { type: 'files-result'; id: number; value?: unknown; error?: string }
+  | {
+      type: 'identity-result'
+      id: number
+      identity?: BackgroundIdentitySummary
+      signature?: string
+      error?: string
+    }
+  | { type: 'probe-result'; id: number; summary?: BackgroundProbeSummary; error?: string }
+  | { type: 'ws-open-result'; id: number; connectionId?: number; error?: string }
+  | { type: 'ws-op-result'; id: number; error?: string }
+  | { type: 'ws-event'; plugin: string; event: BackgroundWsEvent }
   | {
       type: 'http-request'
       id: number
@@ -249,6 +304,18 @@ export type RuntimeToHostMessage =
       path?: string
       dataBase64?: string
     }
+  | {
+      type: 'identity-request'
+      id: number
+      plugin: string
+      op: 'summary' | 'sign'
+      purpose?: string
+      dataBase64?: string
+    }
+  | { type: 'probe-request'; id: number; plugin: string; force: boolean }
+  | { type: 'ws-open-request'; id: number; plugin: string; url: string }
+  | { type: 'ws-send-request'; id: number; plugin: string; connectionId: number; data: string }
+  | { type: 'ws-close-request'; id: number; plugin: string; connectionId: number }
   | {
       type: 'http-response'
       id: number

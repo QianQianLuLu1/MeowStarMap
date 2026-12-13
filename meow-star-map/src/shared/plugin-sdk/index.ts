@@ -165,6 +165,25 @@ export async function invoke<K extends ChannelName>(
 
 export type PluginNetRequest = Omit<NetRequestInput, 'plugin'>
 
+/** 宿主注入的 P2P 封装：只暴露 DataChannel；限速与预算由宿主执行 */
+export interface PluginP2PSession {
+  readonly id: string
+  readonly role: 'sender' | 'receiver'
+  send(data: Uint8Array | string): Promise<void>
+  onMessage(listener: (data: Uint8Array | string) => void): () => void
+  onIceCandidate(listener: (candidate: RTCIceCandidateInit) => void): () => void
+  onStateChange(listener: (state: RTCPeerConnectionState) => void): () => void
+  onOpen(listener: () => void): () => void
+  onClose(listener: () => void): () => void
+  createOffer(): Promise<RTCSessionDescriptionInit>
+  createAnswer(): Promise<RTCSessionDescriptionInit>
+  setRemoteDescription(description: RTCSessionDescriptionInit): Promise<void>
+  addIceCandidate(candidate: RTCIceCandidateInit): Promise<void>
+  /** DTLS 证书指纹（用于 SAS 人工核对；不可用时为空） */
+  dtlsFingerprints(): Promise<{ local?: string; remote?: string }>
+  close(): void
+}
+
 export interface RendererPluginContext {
   manifest: PluginManifest
   registerPage(page: PageContribution): void
@@ -198,6 +217,13 @@ export interface RendererPluginContext {
   /** 宿主代理网络：只允许 manifest 声明且用户批准的域名/端点 */
   net: {
     request(input: PluginNetRequest): Promise<NetResponse>
+    /** 点对点 DataChannel（需 net.p2p 权限，首次使用弹窗授权） */
+    p2p: {
+      connect(options: {
+        role: 'sender' | 'receiver'
+        transferBytes?: number
+      }): Promise<PluginP2PSession>
+    }
   }
   /** 宿主托管密钥：只写不读，供 net.request 的 auth 引用 */
   secrets: {

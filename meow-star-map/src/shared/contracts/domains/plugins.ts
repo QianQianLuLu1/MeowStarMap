@@ -189,6 +189,44 @@ export const netResponseSchema = z.object({
 
 export type NetResponse = z.infer<typeof netResponseSchema>
 
+const p2pBudgetSchema = z.object({
+  uploadedTodayBytes: z.number().int().nonnegative(),
+  uploadedMonthBytes: z.number().int().nonnegative(),
+  capMbps: z.number().positive(),
+  throttled: z.boolean()
+})
+
+const p2pIceServerSchema = z.object({
+  urls: z.union([z.string(), z.array(z.string())]),
+  username: z.string().optional(),
+  credential: z.string().optional()
+})
+
+const p2pConfigSchema = z.object({
+  approved: z.boolean(),
+  iceServers: z.array(p2pIceServerSchema),
+  ...p2pBudgetSchema.shape
+})
+
+const p2pAuthorizeInput = pluginInput.extend({
+  bytes: z.number().int().nonnegative()
+})
+
+const p2pAuthorizeResultSchema = p2pConfigSchema.extend({
+  needsConfirm: z.boolean(),
+  softLimit: z.boolean(),
+  message: z.string().optional()
+})
+
+const p2pReportInput = pluginInput.extend({
+  bytes: z.number().int().nonnegative().max(256 * 1024 * 1024)
+})
+
+const p2pReportResultSchema = p2pBudgetSchema.extend({
+  paused: z.boolean(),
+  message: z.string().optional()
+})
+
 export const pluginsChannels = {
   'plugins:list': {
     input: z.void(),
@@ -300,5 +338,20 @@ export const pluginsChannels = {
   'net:request': {
     input: netRequestInputSchema,
     output: netResponseSchema
+  },
+  /** 建立 P2P 前取 STUN 配置与预算；首次使用弹窗授权（按插件版本持久化） */
+  'net:p2p-config': {
+    input: pluginInput,
+    output: p2pConfigSchema
+  },
+  /** 传输前预算检查；越确认线时由宿主弹窗确认 */
+  'net:p2p-authorize': {
+    input: p2pAuthorizeInput,
+    output: p2pAuthorizeResultSchema
+  },
+  /** 发送中途记账；越过确认线返回 paused，封装应暂停传输 */
+  'net:p2p-report': {
+    input: p2pReportInput,
+    output: p2pReportResultSchema
   }
 }

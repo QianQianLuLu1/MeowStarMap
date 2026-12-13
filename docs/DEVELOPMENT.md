@@ -51,6 +51,8 @@ cd meow-star-map && npm install && npm run rebuild:electron && npm run build && 
 
 客户端未打包运行（dev / 冒烟）的 userData 强制使用 `%APPDATA%/meow-star-map-dev`，与已安装正式版的 `%APPDATA%/meow-star-map` 隔离，调试不会触碰正式版数据。
 
+客户端打包态是单实例：重复启动不会开第二个窗口，只把已有窗口恢复并聚焦；开发态默认同样单实例，需要本机多开调试（如互传/同步）时设 `MSM_ALLOW_MULTI_INSTANCE=1`。
+
 开发环境启动时会自动把仓库 `meow-star-map/plugins/` 下已具备 manifest 与构建产物（`dist/`）的扩展插件同步安装进 dev userData：按安装后目录结构复制入口、`assets/`、`lib/`、`NOTICE.txt` 与 `dependencies`（含依赖包 `optionalDependencies`，如 koffi 的预编译模块），并写入注册表；跳过 `hello-plugin` 示例、`com.example.*` 与内置插件（`meow-star-map.core-ui`、`nikki.decoder` 由宿主直接装配，不拷进注册表）。仓库外手动安装的插件不受影响；插件代码改动后重启 dev 即可加载新产物。
 
 ### 脚本与 Vite 命令

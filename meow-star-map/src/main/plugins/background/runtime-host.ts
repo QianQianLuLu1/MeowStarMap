@@ -6,6 +6,7 @@
 import { pathToFileURL } from 'node:url'
 import type { PluginManifest } from '../../../shared/plugin-kernel/manifest'
 import type {
+  BackgroundIdentitySummary,
   BackgroundLibraryCount,
   BackgroundLibraryImportInput,
   BackgroundLibraryImportResult,
@@ -15,6 +16,8 @@ import type {
   BackgroundPluginDescriptor,
   BackgroundPluginFile,
   BackgroundPluginFileStat,
+  BackgroundProbeSummary,
+  BackgroundWsEvent,
   HostToRuntimeMessage,
   RuntimeToHostMessage
 } from './protocol'
@@ -96,6 +99,20 @@ interface BackgroundContext {
       ) => BackgroundHttpResponse | Promise<BackgroundHttpResponse>
       onWebSocket?: (socket: BackgroundSocket) => void
     }): Promise<{ listenerId: string; port: number; addresses: string[] }>
+    /** 宿主代连的 WSS 客户端；域名只能是 manifest.network.hosts，重连由宿主退避 */
+    ws: {
+      open(url: string): Promise<number>
+      send(connectionId: number, data: string): void
+      close(connectionId: number): void
+      onEvent(listener: (event: BackgroundWsEvent) => void): () => void
+    }
+    /** 网络探针：只读、带缓存；失败不等于不可用 */
+    probe(options?: { force?: boolean }): Promise<BackgroundProbeSummary>
+  }
+  /** 每插件 Ed25519 身份：私钥不可导出，签名带 purpose 域分离 */
+  identity: {
+    summary(): Promise<BackgroundIdentitySummary>
+    sign(purpose: string, dataBase64: string): Promise<string>
   }
   /** 只读媒体库（manifest 需声明 library.read）；不含写操作与任意 SQL */
   library: {
@@ -158,6 +175,23 @@ const libraryPending = new Map<
   number,
   { resolve: (value: unknown) => void; reject: (error: Error) => void }
 >()
+const identityPending = new Map<
+  number,
+  { resolve: (value: unknown) => void; reject: (error: Error) => void }
+>()
+const probePending = new Map<
+  number,
+  { resolve: (value: unknown) => void; reject: (error: Error) => void }
+>()
+const wsOpenPending = new Map<
+  number,
+  { resolve: (value: unknown) => void; reject: (error: Error) => void }
+>()
+const wsOpPending = new Map<
+  number,
+  { resolve: (value: unknown) => void; reject: (error: Error) => void }
+>()
+const wsListeners = new Map<string, Set<(event: BackgroundWsEvent) => void>>()
 const serverPending = new Map<
   number,
   {
@@ -253,8 +287,52 @@ function requestLibrary(
   })
 }
 
-function requestServer(
+function requestIdentity(
   plugin: string,
+  op: 'summary' | 'sign',
+  purpose?: string,
+  dataBase64?: string
+): Promise<unknown> {
+  const id = ++requestSeq
+  return new Promise((resolve, reject) => {
+    identityPending.set(id, { resolve, reject })
+    post({ type: 'identity-request', id, plugin, op, purpose, dataBase64 })
+  })
+}
+
+function requestProbe(plugin: string, force: boolean): Promise<unknown> {
+  const id = ++requestSeq
+  return new Promise((resolve, reject) => {
+    probePending.set(id, { resolve, reject })
+    post({ type: 'probe-request', id, plugin, force })
+  })
+}
+
+function requestWsOpen(plugin: string, url: string): Promise<unknown> {
+  const id = ++requestSeq
+  return new Promise((resolve, reject) => {
+    wsOpenPending.set(id, { resolve, reject })
+    post({ type: 'ws-open-request', id, plugin, url })
+  })
+}
+
+function requestWsSend(plugin: string, connectionId: number, data: string): Promise<unknown> {
+  const id = ++requestSeq
+  return new Promise((resolve, reject) => {
+    wsOpPending.set(id, { resolve, reject })
+    post({ type: 'ws-send-request', id, plugin, connectionId, data })
+  })
+}
+
+function requestWsClose(plugin: string, connectionId: number): Promise<unknown> {
+  const id = ++requestSeq
+  return new Promise((resolve, reject) => {
+    wsOpPending.set(id, { resolve, reject })
+    post({ type: 'ws-close-request', id, plugin, connectionId })
+  })
+}
+
+function requestServer(  plugin: string,
   options: {
     listenerId: string
     port?: number
@@ -387,7 +465,40 @@ function contextFor(plugin: BackgroundPluginDescriptor): BackgroundContext {
           sockets: new Map()
         })
         return result
-      }
+      },
+      ws: {
+        open: async (url) => (await requestWsOpen(plugin.name, url)) as number,
+        send: (connectionId, data) => {
+          void requestWsSend(plugin.name, connectionId, data).catch((error: unknown) => {
+            logFor(
+              plugin.name,
+              'warn',
+              `WebSocket 发送失败：${error instanceof Error ? error.message : String(error)}`
+            )
+          })
+        },
+        close: (connectionId) => {
+          void requestWsClose(plugin.name, connectionId).catch(() => {})
+        },
+        onEvent: (listener) => {
+          let set = wsListeners.get(plugin.name)
+          if (!set) {
+            set = new Set()
+            wsListeners.set(plugin.name, set)
+          }
+          set.add(listener)
+          return () => {
+            set.delete(listener)
+          }
+        }
+      },
+      probe: async (probeOptions) =>
+        (await requestProbe(plugin.name, probeOptions?.force === true)) as BackgroundProbeSummary
+    },
+    identity: {
+      summary: async () => (await requestIdentity(plugin.name, 'summary')) as BackgroundIdentitySummary,
+      sign: async (purpose, dataBase64) =>
+        (await requestIdentity(plugin.name, 'sign', purpose, dataBase64)) as string
     },
     library: {
       list: async (input) =>
@@ -638,6 +749,49 @@ process.parentPort?.on('message', (event: { data: unknown }) => {
       libraryPending.delete(message.id)
       if (message.error) pending.reject(new Error(message.error))
       else pending.resolve(message.value)
+      return
+    }
+    case 'identity-result': {
+      const pending = identityPending.get(message.id)
+      if (!pending) return
+      identityPending.delete(message.id)
+      if (message.error) pending.reject(new Error(message.error))
+      else if (message.signature !== undefined) pending.resolve(message.signature)
+      else pending.resolve(message.identity)
+      return
+    }
+    case 'probe-result': {
+      const pending = probePending.get(message.id)
+      if (!pending) return
+      probePending.delete(message.id)
+      if (message.error) pending.reject(new Error(message.error))
+      else pending.resolve(message.summary)
+      return
+    }
+    case 'ws-open-result': {
+      const pending = wsOpenPending.get(message.id)
+      if (!pending) return
+      wsOpenPending.delete(message.id)
+      if (message.error) pending.reject(new Error(message.error))
+      else pending.resolve(message.connectionId)
+      return
+    }
+    case 'ws-op-result': {
+      const pending = wsOpPending.get(message.id)
+      if (!pending) return
+      wsOpPending.delete(message.id)
+      if (message.error) pending.reject(new Error(message.error))
+      else pending.resolve(null)
+      return
+    }
+    case 'ws-event': {
+      for (const listener of wsListeners.get(message.plugin) ?? []) {
+        try {
+          listener(message.event)
+        } catch (error) {
+          logFor(message.plugin, 'warn', `WebSocket 事件回调失败：${String(error)}`)
+        }
+      }
       return
     }
     case 'server-result': {
