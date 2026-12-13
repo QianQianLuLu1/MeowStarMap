@@ -12,7 +12,8 @@ use crate::legacy;
 use crate::legacy_identity as legacy_id;
 
 use super::detect::{
-    classify_install_target, detect_state, detected_legacy_install_dirs, InstallTargetState,
+    classify_install_target, detect_state, detected_legacy_install_dirs, dir_has_expected_exe,
+    InstallTargetState,
 };
 use super::fsutil::{
     copy_dir_all, dir_size, overwrite_tree, rename_blockers, retry_io, unique_path,
@@ -41,7 +42,13 @@ pub fn install(options: InstallOptions, app: &AppHandle) -> Result<InstallSummar
 
     let installed_before = detect_state().installed;
     // 覆盖升级可能落在旧代目录上，清理时必须跳过当前安装目录，先留快照。
-    let legacy_dirs = detected_legacy_install_dirs();
+    let mut legacy_dirs = detected_legacy_install_dirs();
+    // 现役安装换盘/换目录：旧目录同样在成功后清理，避免留下第二份安装
+    if let Some(previous) =
+        install_relocation_cleanup_dir(read_install_dir(), &install_dir, &legacy_dirs)
+    {
+        legacy_dirs.push(previous);
+    }
     let mut steps: Vec<String> = Vec::new();
     let mut warnings: Vec<String> = Vec::new();
     begin_install()?;
@@ -142,6 +149,26 @@ pub fn install(options: InstallOptions, app: &AppHandle) -> Result<InstallSummar
         steps,
         warnings,
     })
+}
+
+/// 现役安装迁到新目录时返回成功后应清理的旧目录；目标未变、旧目录已无程序本体、
+/// 或已在旧代清理列表里时跳过，避免误删当前安装或重复清理。
+pub(crate) fn install_relocation_cleanup_dir(
+    previous: Option<PathBuf>,
+    install_dir: &Path,
+    legacy_dirs: &[PathBuf],
+) -> Option<PathBuf> {
+    let previous = previous?;
+    let same_target = previous
+        .canonicalize()
+        .map(|path| {
+            path == install_dir
+                .canonicalize()
+                .unwrap_or_else(|_| install_dir.to_path_buf())
+        })
+        .unwrap_or(false);
+    (!same_target && dir_has_expected_exe(&previous) && !legacy_dirs.contains(&previous))
+        .then_some(previous)
 }
 
 fn staging_dir(install_dir: &Path) -> Result<PathBuf, String> {

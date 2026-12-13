@@ -1,8 +1,11 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { describe, expect, it, vi } from 'vitest'
 import OptionsStep from './OptionsStep'
+import { pickInstallDir } from '../api'
 import type { InstallerState } from '../types'
+
+vi.mock('../api', () => ({ pickInstallDir: vi.fn() }))
 
 const state = (overrides: Partial<InstallerState> = {}): InstallerState => ({
   installed: true,
@@ -69,5 +72,25 @@ describe('OptionsStep 旧代安装提示', () => {
   it('现役安装（无旧代字段）沿用原有升级文案', () => {
     renderStep({ legacyInstallDir: null, legacyGeneration: null })
     expect(screen.getByText('检测到已有安装，将覆盖升级到新版本；安装目录保持不变。')).toBeInTheDocument()
+  })
+})
+
+describe('OptionsStep 手选目录', () => {
+  it('手选父级目录时自动追加 MeowStarMap 子目录', async () => {
+    vi.mocked(pickInstallDir).mockResolvedValue('D:\\1app')
+    renderStep({ mode: 'upgrade' })
+    fireEvent.click(screen.getByRole('button', { name: /浏览…/ }))
+    await waitFor(() =>
+      expect(screen.getByLabelText('安装目录')).toHaveValue('D:\\1app\\MeowStarMap')
+    )
+  })
+
+  it('手选目录已是 MeowStarMap 时不重复追加', async () => {
+    vi.mocked(pickInstallDir).mockResolvedValue('D:\\Games\\MeowStarMap\\')
+    renderStep({ mode: 'upgrade' })
+    fireEvent.click(screen.getByRole('button', { name: /浏览…/ }))
+    await waitFor(() =>
+      expect(screen.getByLabelText('安装目录')).toHaveValue('D:\\Games\\MeowStarMap')
+    )
   })
 })
