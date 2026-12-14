@@ -29,6 +29,7 @@ import { ExternalPluginStore } from './plugins/external-store'
 import { seedDevPlugins } from './plugins/dev-seed'
 import { HealthMonitor, type HealthDecision, type HealthTarget } from './plugins/health'
 import { PluginFilesService } from './plugins/background/files-service'
+import { PluginLibraryImportService } from './plugins/background/library-import-service'
 import { PluginLibraryService } from './plugins/background/library-service'
 import { PluginMediaService } from './plugins/background/media-service'
 import { PluginBackgroundManager } from './plugins/background/manager'
@@ -41,11 +42,15 @@ import { runWithForegroundWindow } from './system/window-focus'
 import { FfmpegService } from './tools/ffmpeg'
 import { configuredMarketplaceKeys, PluginAuthorKeyStore } from './plugins/signature'
 import { PluginNetworkService } from './plugins/network'
-import { NetworkApprovalStore } from './plugins/network-store'
+import { NetworkApprovalStore, CORE_NETWORK_ALLOWLIST } from './plugins/network-store'
 import { ListenApprovalStore } from './plugins/listen-store'
 import { PluginStorageStore } from './plugins/plugin-storage'
 import { PluginStateStore } from './plugins/registry-store'
 import { PluginSecretStore } from './plugins/secrets'
+import { PluginIdentityService } from './plugins/identity'
+import { PluginWsClientService } from './plugins/ws-client'
+import { NetworkProbeService } from './plugins/probe/probe-service'
+import { P2pBudgetService } from './plugins/p2p-budget'
 import { ScannerManager } from './scanner/scanner-manager'
 import { TelemetryReporter } from './telemetry/reporter'
 import { APP_LAUNCH_EVENT, observeTelemetry } from './telemetry/observer'
@@ -62,6 +67,14 @@ const SMOKE = process.env.MSM_SMOKE === '1'
 const UI_READY_TIMEOUT_MS = 20_000
 const DIALOG_TIMEOUT_MS = 30_000
 const BUILTIN_NAMES = new Set(BUILTIN_PLUGINS.map((manifest) => manifest.name))
+const STUN_ENDPOINTS = (process.env.MSM_STUN_SERVERS ?? 'stun.miwifi.com:3478,stun.chat.bilibili.com:3478,stun.hitv.com:3478,stun.cloudflare.com:3478')
+  .split(',')
+  .map((item) => item.trim())
+  .filter(Boolean)
+  .map((item) => {
+    const [host, port] = item.split(':')
+    return { host: host!, port: Number(port ?? 3478) }
+  })
 
 registerMediaSchemePrivileges()
 registerPluginSchemePrivileges()
@@ -220,7 +233,23 @@ function createWindow(): BrowserWindow {
   return win
 }
 
-app.whenReady().then(async () => {
+// 打包态单实例：重复启动只聚焦已有窗口；开发态可用 MSM_ALLOW_MULTI_INSTANCE=1 多开调试
+const primaryInstance =
+  (!app.isPackaged && process.env.MSM_ALLOW_MULTI_INSTANCE === '1') ||
+  app.requestSingleInstanceLock()
+if (!primaryInstance) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    const win = mainWindow
+    if (!win) return
+    if (win.isMinimized()) win.restore()
+    if (!win.isVisible()) win.show()
+    win.focus()
+  })
+}
+
+if (primaryInstance) app.whenReady().then(async () => {
   const database = new DatabaseManager(resolveDatabasePath(app.getPath('userData')), (message) =>
     logger.info('database', message)
   )
@@ -336,6 +365,7 @@ app.whenReady().then(async () => {
       dimensionBackfill.dispose()
       await telemetryReporter?.whenIdle().catch(() => {})
       background.dispose()
+      pluginWs.dispose()
       await scanner.dispose().catch(() => {})
       await writeBridge.dispose().catch(() => {})
       database.close()
@@ -347,6 +377,7 @@ app.whenReady().then(async () => {
     path.join(app.getPath('userData'), 'plugins-state.json')
   )
   const externalStore = new ExternalPluginStore(path.join(app.getPath('userData'), 'plugins'))
+  const pluginFiles = new PluginFilesService(path.join(app.getPath('userData'), 'plugin-files'))
   if (!app.isPackaged) {
     seedDevPlugins(
       path.join(app.getAppPath(), 'plugins'),
@@ -358,6 +389,7 @@ app.whenReady().then(async () => {
   registerPluginProtocol({
     rootDir: externalStore.rootDir,
     hasPlugin: (name) => Boolean(externalStore.get(name)),
+    resolvePluginFile: (name, relative) => pluginFiles.resolvePath(name, relative),
     log: (message) => logger.warn('plugins', message)
   })
   const authorKeys = new PluginAuthorKeyStore(
@@ -399,7 +431,6 @@ app.whenReady().then(async () => {
   const pluginStorage = new PluginStorageStore(
     path.join(app.getPath('userData'), 'plugins', 'storage.json')
   )
-  const pluginFiles = new PluginFilesService(path.join(app.getPath('userData'), 'plugin-files'))
   const tlsIdentity = new TlsIdentityService(path.join(app.getPath('userData'), 'sync'), (message) =>
     logger.info('sync', message)
   )
@@ -437,11 +468,81 @@ app.whenReady().then(async () => {
   const browserListenApprovals = new ListenApprovalStore(
     path.join(app.getPath('userData'), 'plugins', 'browser-listen-approvals.json')
   )
+  const p2pApprovals = new ListenApprovalStore(
+    path.join(app.getPath('userData'), 'plugins', 'p2p-approvals.json')
+  )
+  const p2pBudget = new P2pBudgetService(
+    path.join(app.getPath('userData'), 'plugins', 'p2p-budget.json')
+  )
+  const pluginIdentity = new PluginIdentityService(
+    path.join(app.getPath('userData'), 'plugins', 'identities')
+  )
+  const iceServers = STUN_ENDPOINTS.map((endpoint) => ({
+    urls: `stun:${endpoint.host}:${endpoint.port}`
+  }))
+  const pluginProbe = new NetworkProbeService({
+    endpoints: STUN_ENDPOINTS,
+    getBudget: () => p2pBudget.state()
+  })
+  const networkApprovals = new NetworkApprovalStore(
+    path.join(app.getPath('userData'), 'plugins', 'network-approvals.json')
+  )
+  let backgroundRef: PluginBackgroundManager | null = null
+  const pluginWs = new PluginWsClientService({
+    allowInsecureLocalhost: !app.isPackaged,
+    isApprovedHost: (plugin, host) =>
+      CORE_NETWORK_ALLOWLIST.has(host) || networkApprovals.get(plugin).approvedHosts.includes(host),
+    onEvent: (event) => {
+      const plugin = event.plugin
+      if (event.type === 'open') {
+        backgroundRef?.sendToPlugin(plugin, {
+          type: 'ws-event',
+          plugin,
+          event: { connectionId: event.id, event: 'open', reconnected: event.reconnected }
+        })
+      } else if (event.type === 'message') {
+        backgroundRef?.sendToPlugin(plugin, {
+          type: 'ws-event',
+          plugin,
+          event: { connectionId: event.id, event: 'message', data: event.data }
+        })
+      } else if (event.type === 'close') {
+        backgroundRef?.sendToPlugin(plugin, {
+          type: 'ws-event',
+          plugin,
+          event: {
+            connectionId: event.id,
+            event: 'close',
+            code: event.code,
+            reason: event.reason,
+            willRetry: event.willRetry
+          }
+        })
+      } else {
+        backgroundRef?.sendToPlugin(plugin, {
+          type: 'ws-event',
+          plugin,
+          event: { connectionId: event.id, event: 'error', message: event.message }
+        })
+      }
+    },
+    log: (message) => logger.info('plugins', message)
+  })
   const isMediaPathStmt = database.db.prepare<{ ok: number }>(
     'SELECT 1 AS ok FROM media_files WHERE file_path = ? LIMIT 1'
   )
+  const pluginLibrary = new PluginLibraryService(database.db)
+  const pluginLibraryImport = new PluginLibraryImportService({
+    db: database.db,
+    writer: writeBridge,
+    files: pluginFiles,
+    library: pluginLibrary,
+    importDir: path.join(app.getPath('userData'), 'library-import'),
+    onChanged: (reason) => broadcast('media:updated', { reason }),
+    log: (message) => logger.info('plugins', message)
+  })
   const pluginMedia = new PluginMediaService({
-    library: new PluginLibraryService(database.db),
+    library: pluginLibrary,
     media,
     files: data.files,
     lifecycle,
@@ -455,7 +556,11 @@ app.whenReady().then(async () => {
     browserTls,
     browserServices,
     mediaService: pluginMedia,
+    libraryImport: pluginLibraryImport,
     files: pluginFiles,
+    identity: pluginIdentity,
+    ws: pluginWs,
+    probe: pluginProbe,
     isMediaPath: (filePath) => Boolean(isMediaPathStmt.get(filePath)),
     getManifest: (name) => resolveManifest(name),
     resolveEntry,
@@ -555,11 +660,10 @@ app.whenReady().then(async () => {
     onPluginEvent: (event) => broadcast('plugins:event', event),
     log: (message) => logger.info('plugins', message)
   })
+  backgroundRef = background
 
   const network = new PluginNetworkService({
-    approvals: new NetworkApprovalStore(
-      path.join(app.getPath('userData'), 'plugins', 'network-approvals.json')
-    ),
+    approvals: networkApprovals,
     secrets: new PluginSecretStore(path.join(app.getPath('userData'), 'plugins', 'secrets.json')),
     source: {
       getManifest: (name) =>
@@ -807,6 +911,8 @@ app.whenReady().then(async () => {
       network.forget(name)
       listenApprovals.forget(name)
       browserListenApprovals.forget(name)
+      p2pApprovals.forget(name)
+      pluginIdentity.remove(name)
       pluginStorage.forget(name)
       pluginFiles.forget(name)
       host.forget(name)
@@ -980,7 +1086,84 @@ app.whenReady().then(async () => {
       }
       return background.callHandler(target, name, payload)
     },
-    cancelTask: (name) => background.cancelTask(name)
+    cancelTask: (name) => background.cancelTask(name),
+    p2pConfig: async (name) => {
+      const manifest = resolveManifest(name)
+      if (!manifest) throw new Error(`插件未注册：${name}`)
+      if (!manifest.permissions.includes('net.p2p')) {
+        throw new Error('插件未声明 net.p2p 权限')
+      }
+      const budget = p2pBudget.state()
+      const status = p2pApprovals.status(name, manifest.version)
+      if (status === 'denied') return { approved: false, iceServers: [], ...budget }
+      if (status === 'approved') return { approved: true, iceServers, ...budget }
+      if (SMOKE) return { approved: false, iceServers: [], ...budget }
+      const options = {
+        type: 'question' as const,
+        title: '点对点传输',
+        message: `插件 ${name} 请求建立设备间点对点连接`,
+        detail:
+          '允许后，插件可通过 WebRTC DataChannel 直接与其他设备传输文件；' +
+          '宿主会限制上行速率并统计每日/每月上传量，不提供中继。\n' +
+          '文件内容不经过信令服务器。',
+        buttons: ['允许', '拒绝'],
+        defaultId: 1,
+        cancelId: 1
+      }
+      const { response } =
+        mainWindow && !mainWindow.isDestroyed()
+          ? await dialog.showMessageBox(mainWindow, options)
+          : await dialog.showMessageBox(options)
+      const approved = response === 0
+      p2pApprovals.set(name, manifest.version, approved)
+      logger.info('plugins', approved ? '已授权点对点传输' : '已拒绝点对点传输', {
+        name,
+        version: manifest.version
+      })
+      return {
+        approved,
+        iceServers: approved ? iceServers : [],
+        ...budget
+      }
+    },
+    p2pAuthorize: async (name, bytes) => {
+      const manifest = resolveManifest(name)
+      if (!manifest) throw new Error(`插件未注册：${name}`)
+      if (!manifest.permissions.includes('net.p2p')) {
+        throw new Error('插件未声明 net.p2p 权限')
+      }
+      if (p2pApprovals.status(name, manifest.version) !== 'approved') {
+        return { ...p2pBudget.state(), iceServers: [], approved: false, needsConfirm: false, softLimit: false }
+      }
+      const decision = p2pBudget.authorize(bytes)
+      if (!decision.needsConfirm || SMOKE) {
+        return { ...decision, iceServers }
+      }
+      const options = {
+        type: 'warning' as const,
+        title: '上传额度确认',
+        message: '本次传输将超过本地上传确认线',
+        detail: `${decision.message ?? ''}\n\n确认仅允许继续本次传输，不会放开速率上限。`,
+        buttons: ['继续本次传输', '取消'],
+        defaultId: 1,
+        cancelId: 1
+      }
+      const { response } =
+        mainWindow && !mainWindow.isDestroyed()
+          ? await dialog.showMessageBox(mainWindow, options)
+          : await dialog.showMessageBox(options)
+      return {
+        ...decision,
+        iceServers,
+        approved: response === 0
+      }
+    },
+    p2pReport: (name, bytes) => {
+      if (!resolveManifest(name)) throw new Error(`插件未注册：${name}`)
+      const result = p2pBudget.report(bytes)
+      if (result.paused) logger.warn('plugins', '点对点上行越过确认线，传输暂停', { name, bytes })
+      return result
+    }
   })
 
   mainWindow = createWindow()

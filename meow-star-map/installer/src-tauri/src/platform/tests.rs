@@ -871,3 +871,55 @@ fn overwrite_tree_refuses_when_a_target_denies_write() {
     assert!(message.contains("app.asar"), "{message}");
     assert_eq!(fs::read(&existing).unwrap(), b"old");
 }
+
+#[test]
+fn relocation_cleanup_targets_previous_install_when_moving() {
+    let root = temp_dir("relocate-move");
+    let previous = root.join("old");
+    fs::create_dir_all(&previous).unwrap();
+    fs::write(previous.join("喵星图.exe"), b"stub").unwrap();
+    let target = root.join("new");
+    assert_eq!(
+        install_relocation_cleanup_dir(Some(previous.clone()), &target, &[]),
+        Some(previous)
+    );
+}
+
+#[test]
+fn relocation_cleanup_skips_same_target_dir() {
+    let root = temp_dir("relocate-same");
+    let target = root.join("app");
+    fs::create_dir_all(&target).unwrap();
+    fs::write(target.join("喵星图.exe"), b"stub").unwrap();
+    assert_eq!(
+        install_relocation_cleanup_dir(Some(target.clone()), &target, &[]),
+        None
+    );
+}
+
+#[test]
+fn relocation_cleanup_skips_previous_dir_without_app_exe() {
+    let root = temp_dir("relocate-gone");
+    let previous = root.join("old");
+    fs::create_dir_all(&previous).unwrap();
+    assert_eq!(
+        install_relocation_cleanup_dir(Some(previous), &root.join("new"), &[]),
+        None
+    );
+}
+
+#[test]
+fn relocation_cleanup_skips_dir_already_queued_for_legacy_cleanup() {
+    let root = temp_dir("relocate-dup");
+    let previous = root.join("old");
+    fs::create_dir_all(&previous).unwrap();
+    fs::write(previous.join("喵星图.exe"), b"stub").unwrap();
+    assert_eq!(
+        install_relocation_cleanup_dir(
+            Some(previous.clone()),
+            &root.join("new"),
+            std::slice::from_ref(&previous)
+        ),
+        None
+    );
+}

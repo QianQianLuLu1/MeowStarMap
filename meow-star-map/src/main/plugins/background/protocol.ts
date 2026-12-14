@@ -104,7 +104,86 @@ export interface BackgroundLibraryCount {
   deleted: number
 }
 
+export interface BackgroundLibraryImportItem {
+  /** plugin-files 内的相对路径（分块下载的暂存文件） */
+  path: string
+  /** 入库文件名；默认取源文件名，扩展名必须仍是图片/视频 */
+  fileName?: string
+  /** 期望的 sha256；宿主始终重算，不一致则单项失败 */
+  sha256?: string
+  tags?: string[]
+  /** 稳定相册键；默认 unknown */
+  albumKey?: string
+  /** 写入 media_source 的来源标记；默认 plugin */
+  source?: string
+}
+
+export interface BackgroundLibraryImportInput {
+  items: BackgroundLibraryImportItem[]
+  /** 默认 true：成功入库或判定重复后删除暂存源文件 */
+  removeSource?: boolean
+}
+
+export interface BackgroundLibraryImportResultItem {
+  path: string
+  status: 'imported' | 'duplicate' | 'failed'
+  mediaId?: number
+  message?: string
+  item?: BackgroundLibraryItem
+}
+
+export interface BackgroundLibraryImportResult {
+  items: BackgroundLibraryImportResultItem[]
+  imported: number
+  duplicates: number
+  failed: number
+}
+
 export type BackgroundTaskState = 'running' | 'done' | 'error' | 'cancelled'
+
+export interface BackgroundIdentitySummary {
+  publicKey: string
+  fingerprint: string
+}
+
+export interface BackgroundWsEvent {
+  connectionId: number
+  event: 'open' | 'message' | 'close' | 'error'
+  data?: string
+  code?: number
+  reason?: string
+  reconnected?: boolean
+  willRetry?: boolean
+  message?: string
+}
+
+export interface BackgroundProbeSummary {
+  version: 1
+  probedAt: string
+  interfaces: { kind: string }[]
+  ipv4: {
+    egress: 'public' | 'cgnat' | 'private' | 'unknown'
+    udpAllowed: boolean
+    mapping: string
+    filtering: string
+  }
+  ipv6: {
+    available: boolean
+    outbound: boolean
+    inbound: string
+    prefixStable: boolean
+  }
+  quality: { rttMs?: number; jitterMs?: number; lossPct?: number }
+  budget: {
+    uploadedTodayBytes: number
+    uploadedMonthBytes: number
+    capMbps: number
+    throttled: boolean
+  }
+  path: 'direct' | 'proxy' | 'vpn' | 'unknown'
+  confidence: 'high' | 'medium' | 'low'
+  reasons: string[]
+}
 
 export interface BackgroundTaskUpdate {
   plugin: string
@@ -136,6 +215,17 @@ export type HostToRuntimeMessage =
     }
   | { type: 'library-result'; id: number; value?: unknown; error?: string }
   | { type: 'files-result'; id: number; value?: unknown; error?: string }
+  | {
+      type: 'identity-result'
+      id: number
+      identity?: BackgroundIdentitySummary
+      signature?: string
+      error?: string
+    }
+  | { type: 'probe-result'; id: number; summary?: BackgroundProbeSummary; error?: string }
+  | { type: 'ws-open-result'; id: number; connectionId?: number; error?: string }
+  | { type: 'ws-op-result'; id: number; error?: string }
+  | { type: 'ws-event'; plugin: string; event: BackgroundWsEvent }
   | {
       type: 'http-request'
       id: number
@@ -201,6 +291,7 @@ export type RuntimeToHostMessage =
         | 'restore'
         | 'rename'
         | 'transfer'
+        | 'import'
         | 'permanent-delete'
         | 'empty-trash'
       input?: unknown
@@ -213,6 +304,18 @@ export type RuntimeToHostMessage =
       path?: string
       dataBase64?: string
     }
+  | {
+      type: 'identity-request'
+      id: number
+      plugin: string
+      op: 'summary' | 'sign'
+      purpose?: string
+      dataBase64?: string
+    }
+  | { type: 'probe-request'; id: number; plugin: string; force: boolean }
+  | { type: 'ws-open-request'; id: number; plugin: string; url: string }
+  | { type: 'ws-send-request'; id: number; plugin: string; connectionId: number; data: string }
+  | { type: 'ws-close-request'; id: number; plugin: string; connectionId: number }
   | {
       type: 'http-response'
       id: number

@@ -151,6 +151,7 @@ const INDEXES = [
   'CREATE INDEX IF NOT EXISTS idx_media_files_album_type ON media_files(album_type)',
   'CREATE INDEX IF NOT EXISTS idx_media_files_album_key ON media_files(album_key)',
   'CREATE INDEX IF NOT EXISTS idx_media_files_media_source ON media_files(media_source)',
+  'CREATE INDEX IF NOT EXISTS idx_media_files_sha256 ON media_files(sha256)',
   'CREATE INDEX IF NOT EXISTS idx_media_files_is_duplicate ON media_files(is_duplicate)',
   'CREATE INDEX IF NOT EXISTS idx_media_files_is_corrupted ON media_files(is_corrupted)',
   'CREATE INDEX IF NOT EXISTS idx_media_files_default_view ON media_files(is_deleted, account_uid, album_type)',

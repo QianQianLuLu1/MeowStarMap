@@ -25,12 +25,12 @@
 
 | 插槽 | 用途 | 状态 |
 | --- | --- | --- |
-| `page` | 注册页面，`menu` 元数据由宿主解析菜单树 | 已支持 |
+| `page` | 注册页面，`menu` 元数据由宿主解析菜单树；`menu.icon` 可用内置图标名（`chart`/`map`/`store`/`shield` 等），声明了 `manifest.icon` 的插件也可用自己的图片 | 已支持 |
 | `sidebar.entry` | 旧侧边栏入口（兼容路径） | **@deprecated**：可用但弃用中，宿主输出警告 |
 | `gallery.view` | 图库布局切换（`{ id, label, component }`） | 已支持 |
 | `settings.section` | 设置分区，宿主聚合到设置页 | 已支持 |
 | `page.widget` | 嵌入指定宿主页面（`core:sync`、`core:settings.plugins`） | 已支持 |
-| `media.actions` | 照片详情/媒体上下文动作 | 已支持（单文件详情） |
+| `media.actions` | 照片详情/媒体上下文动作 | 已支持（单图详情浮层 + 图库多选栏；批量动作需声明 `minFiles`/`maxFiles`，图库视图会收到 `selection`） |
 | `main.handlers` | 后台注册 handler 供渲染层 RPC | 已支持 |
 
 ## 3. 渲染层插件 SDK（`ctx`）
@@ -41,12 +41,15 @@
 | `registerPage / registerGalleryView / registerSettingsSection / registerMediaAction / registerPageWidget / registerSidebarEntry / registerTheme` | 已支持 | 暂存后提交；id 不得使用 `core:` 前缀 |
 | `storage.get/set/remove` | 已支持 | JSON，单值/单插件总量 ≤ 512KB，卸载清理 |
 | `ui.openOverlay / closeOverlay` | 已支持 | 单层浮层，ESC/遮罩关闭 |
+| `ui.openMediaDetail(mediaId)` | 已支持 | 打开宿主图库的全屏媒体详情页（与双击图库照片一致，含插件媒体动作） |
 | `net.request` | 已支持 | 仅 https；域名/端点需授权；含 SSRF 防护与限额 |
+| `net.p2p` | 已支持 | 渲染层受管 DataChannel：授权、上传确认线与速率预算由宿主执行；仅声明 `net.p2p` 时注入 |
 | `install.requestPackage(packageBase64)` | 已支持 | 所有插件可用；请求宿主安装/更新插件包，宿主重解析、验签、确认后落盘；返回 `cancelled` / `installed` / `updated` |
 | `secrets.set/remove/has` | 已支持 | safeStorage 加密，只写不读 |
 | `handlers.call(name, payload?)` | 已支持 | 调用本插件后台 handler；入参/出参 ≤ 1MB，30s 超时 |
 | `handlers.callOther(plugin, name, payload?)` | 已支持 | 跨插件调用；调用方需 `handlers.call` 权限 |
 | `events.on(name, listener)` | 已支持 | 订阅本插件后台 `ctx.events.emit` 推送（≤ 256KB） |
+| `plugin://<插件>/__files__/<路径>` | 已支持 | 渲染层直接展示插件私有目录中的图片（仅 webp/png/jpg/jpeg，`no-store`）；安装目录资源仍走 `plugin://<插件>/<路径>` |
 
 ## 4. 后台插件 SDK（`ctx`）
 
@@ -59,6 +62,9 @@
 | `task.report({ label, percent, message, state })` | 已支持 | 宿主右下角进度浮层；`done/cancelled` 自动收起，`error` 保留 |
 | `task.onCancel(fn)` / `task.isCancelled()` | 已支持 | 用户取消信号 |
 | `tls.identity()` | 已支持 | 返回 `{ fingerprintSha256, certificatePem }`，私钥宿主保管 |
+| `identity.summary()` / `identity.sign(purpose, dataBase64)` | 已支持 | 每插件 Ed25519 身份，私钥不可导出；签名消息 `purpose\0 + data`，卸载清除 |
+| `net.ws.open(url)` / `send` / `close` / `onEvent` | 已支持 | 宿主代连 WSS，地址限 `network.hosts` 且需 `net.ws`；退避重连、每插件 ≤ 2 条、单条 ≤ 1MB |
+| `net.probe({ force? })` | 已支持 | 只读网络探测（NAT 类型/出口/IPv6/UDP/上行预算/用量），带缓存，失败返回降级结果 |
 | `net.serve({ id?, port?, browser?, bind?, origins?, strictPort?, onRequest, onWebSocket })` | 已支持 | 多 Listener HTTPS+WS 监听；`id` 区分同一插件监听器，`bind` 选 `lan`/`loopback`；`browser: true` 使用本地 CA；`origins` 由宿主处理 CORS/PNA，`strictPort` 禁止端口回退 |
 | 浏览器本地服务证书 | 已支持 | 独立本地 CA + 叶子证书（SAN `localhost` / `127.0.0.1` / `wxnn.local`），仅监听 `127.0.0.1`；根证书装入 CurrentUser 受信任根，不影响 NikkiSync 自签证书；卸载不自动删除该根证书 |
 | 插件 HTTP 缩略图响应 | 已支持 | `onRequest` 返回 `{ thumbnail: { mediaId, quality? } }`；宿主优先原生缩略图/内存映射/磁盘 hash 缓存，全部未命中才生成，插件不接触缩略图路径；`file`/`thumbnail` 均需 `library.read` |
@@ -67,6 +73,7 @@
 | `library.list/get/count` | 已支持 | 只读媒体库分页/单条/计数，需 `library.read` |
 | `library.trash(ids)` / `restore(ids)` | 已支持 | 宿主软删除/恢复媒体记录（1–500 个），需 `library.write`；文件仍由宿主管理 |
 | `library.rename(id, fileName)` / `transfer(ids, mode, targetDir)` | 已支持 | 宿主重命名/复制/移动文件并维护库内路径与撤销历史，需 `library.write` |
+| `library.import({ items, removeSource? })` | 已支持 | 把 plugin-files 暂存文件迁入图库：宿主重算 sha256 去重、重名加序号、解析图片宽高、可写标签/相册/来源，默认移走暂存文件；单次 ≤ 50 项，需 `library.import` |
 | `library.permanentDelete(ids)` / `emptyTrash()` | 已支持 | 宿主物理删除/清空回收站，需 `library.delete`；带失败熔断与记录保留 |
 | `files.list/stat/readBase64/writeBase64/appendBase64/remove` | 已支持 | 插件私有目录；读取 ≤ 16MB，单次写入/追加 ≤ 8MB，暂存文件 ≤ 2GB；需 `files.read` / `files.write` |
 
@@ -75,10 +82,14 @@
 | 权限 | 强制 | 说明 |
 | --- | --- | --- |
 | `net.request` | 是 | 必须同时声明 `network`；域名/端点授权后可用 |
+| `net.ws` | 是 | 受管 WSS；必须同时声明 `network.ws: true`，且只连 `network.hosts` 内的 `wss://` |
+| `net.probe` | 是 | 只读网络探测 |
+| `net.p2p` | 是 | 点对点传输；首次使用弹窗授权，上传按预算确认 |
 | `net.listen` | 是 | 首次监听弹窗授权，按插件版本持久化；`browser: true` 另需一次根证书安装授权 |
 | `library.read` | 是 | 只读媒体库 |
 | `library.write` | 是 | 软删除/恢复、重命名、复制/移动媒体文件 |
 | `library.delete` | 是 | 物理删除/清空回收站；比 `library.write` 更危险 |
+| `library.import` | 是 | 把插件暂存文件迁入图库（写库 + 移出插件目录） |
 | `files.read` / `files.write` | 是 | 插件私有文件目录 |
 | `handlers.call` | 是 | 跨插件 handler 调用 |
 | 其他声明 | 否 | 仅记录，不代表能力存在；权限不是安全沙箱 |
@@ -94,7 +105,8 @@
 | categories | 分类树增删改查与排序 | 已支持 |
 | profiles | 游戏档案列表/新增/删除 | 已支持 |
 | scanner | `scanner:status/start/stop/detect-roots/...` | 已支持 |
-| import | 导入根列表/添加/移除/启用 | 已支持 |
+| import | 导入根列表/添加/移除/启用；`import:pick-directory` | 已支持；后台触发时宿主先把主窗口带到前台，取消/完成/异常后恢复原隐藏、最小化、置顶与焦点状态 |
+| system | `system:fonts:list` / `system:fonts:install` / `system:fonts:read` | 已支持；字体族列表、当前用户字库安装（写 `%LOCALAPPDATA%\Microsoft\Windows\Fonts` + HKCU，无需管理员）、读取字体文件供 `FontFace` 预览 |
 | settings | 通用设置读写 | 已支持 |
 | history | 操作历史与撤销 | 已支持 |
 | diagnostics | 日志/崩溃目录与清理 | 已支持 |
@@ -125,6 +137,8 @@
 | 网络请求体/响应体 | 5MB / 20MB；超限直接失败，不自动重试或放大，插件应减少分页/批量 |
 | 入站 HTTP 请求体（`net.serve`） | 1MB；超限立即 413，插件应减少分页/批量 |
 | `ctx.files` 单文件读取/写入 | 16MB / 8MB |
+| `media:save-image` 单张图片 | 48MB（PNG/JPEG/WebP） |
+| `media:render-video` 叠加图 | 48MB（透明 PNG；输出 MP4 保留原声） |
 
 ## 9. 签名与来源
 

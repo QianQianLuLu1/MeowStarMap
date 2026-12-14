@@ -232,6 +232,13 @@ export class PluginNetworkService {
     return manifest
   }
 
+  /** 域名授权对 net.request 与 net.ws 共用，不要求插件声明 HTTP 权限 */
+  private declaredNetwork(name: string): PluginManifest {
+    const manifest = this.manifest(name)
+    if (!manifest.network) fail('插件未声明网络配置')
+    return manifest
+  }
+
   private approval(name: string): ReturnType<NetworkApprovalStore['get']> {
     return this.options.approvals.get(name)
   }
@@ -245,14 +252,14 @@ export class PluginNetworkService {
   }
 
   approveHosts(name: string, hosts: string[]): void {
-    const manifest = this.networkManifest(name)
+    const manifest = this.declaredNetwork(name)
     const declared = new Set(manifest.network?.hosts ?? [])
     const safe = hosts.filter((host) => declared.has(host))
     if (safe.length > 0) this.options.approvals.approveHosts(name, safe)
   }
 
   approvePending(name: string): NetworkState {
-    const manifest = this.networkManifest(name)
+    const manifest = this.declaredNetwork(name)
     this.approveHosts(name, this.pendingHosts(manifest))
     return this.state(name)
   }

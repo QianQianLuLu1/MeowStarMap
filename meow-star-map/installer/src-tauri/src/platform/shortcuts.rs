@@ -83,13 +83,13 @@ pub(crate) fn cleanup_legacy_installs(
             fs::remove_dir_all(dir)
         }) {
             Ok(()) => {
-                let message = format!("已清理旧版安装目录: {}", dir.display());
+                let message = format!("已清理旧安装目录: {}", dir.display());
                 log_line(message.clone());
                 steps.push(message);
             }
             Err(err) => {
                 let message = format!(
-                    "旧版安装目录清理失败（可手动删除）: {} ({err})",
+                    "旧安装目录清理失败（可手动删除）: {} ({err})",
                     dir.display()
                 );
                 log_line(message.clone());

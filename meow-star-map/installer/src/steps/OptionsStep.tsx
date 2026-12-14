@@ -13,6 +13,18 @@ export const isUsablePath = (value: string): boolean =>
   value.trim() !== '' &&
   ![...value].some((char) => '?*<>|"'.includes(char) || char.charCodeAt(0) <= 0x1f)
 
+const PRODUCT_DIR_NAME = 'MeowStarMap'
+
+/** 手选目录通常是父级（可能是非空目录），自动落到独立的 MeowStarMap 子目录 */
+export const withProductDir = (picked: string): string => {
+  const trimmed = picked.replace(/[\\/]+$/, '')
+  if (trimmed === '') return picked
+  const last = trimmed.split(/[\\/]/).pop() ?? ''
+  return last.toLowerCase() === PRODUCT_DIR_NAME.toLowerCase()
+    ? trimmed
+    : `${trimmed}\\${PRODUCT_DIR_NAME}`
+}
+
 const OptionsStep = ({
   state,
   options,
@@ -45,7 +57,7 @@ const OptionsStep = ({
       setPicking(true)
       try {
         const picked = await pickInstallDir(installDir)
-        if (picked) setInstallDir(picked)
+        if (picked) setInstallDir(withProductDir(picked))
       } finally {
         setPicking(false)
       }
