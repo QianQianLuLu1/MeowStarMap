@@ -33,6 +33,7 @@ export function GlassButton({
   return (
     <button
       {...rest}
+      data-msm-ui="control"
       type={rest.type ?? 'button'}
       ref={glass.glassRef}
       className={`${glass.glassClassName} ${className}`}

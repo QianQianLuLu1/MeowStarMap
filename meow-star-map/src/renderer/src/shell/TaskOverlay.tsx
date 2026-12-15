@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { PluginTaskEvent } from '@shared/contracts/events'
 import { invoke } from '@shared/plugin-sdk'
-import { IconAlert, IconClose } from '@shared/plugin-ui/icons'
+import { MotionPresence, MotionSurface } from '@plugins/core-ui/motion'
+import { IconAlert, IconCheck, IconClose } from '@shared/plugin-ui/icons'
 
 const AUTO_DISMISS_MS = 1800
 
@@ -20,7 +21,7 @@ export function TaskOverlay() {
         const timer = window.setTimeout(() => {
           timers.delete(timer)
           setTasks((prev) => {
-            if (prev[task.plugin]?.state !== task.state) return prev
+            if (prev[task.plugin] !== task) return prev
             const next = { ...prev }
             delete next[task.plugin]
             return next
@@ -36,68 +37,79 @@ export function TaskOverlay() {
   }, [])
 
   const entries = Object.values(tasks)
-  if (entries.length === 0) return null
 
   return (
     <div className="app-no-drag fixed bottom-11 right-4 z-50 flex w-[300px] flex-col gap-2">
-      {entries.map((task) => (
-        <div
-          key={task.plugin}
-          className="rounded-xl border border-line bg-surface p-3 text-xs shadow-xl"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="truncate font-medium text-ink">{task.label}</div>
-              <div className="mt-0.5 truncate text-ink-3">{task.plugin}</div>
+      <MotionPresence>
+        {entries.map((task) => (
+          <MotionSurface group="feedback" preset="toast"
+            key={task.plugin}
+            className="rounded-xl border border-line bg-surface p-3 text-xs shadow-xl"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="truncate font-medium text-ink">{task.label}</div>
+                <div className="mt-0.5 truncate text-ink-3">{task.plugin}</div>
+              </div>
+              {task.state === 'error' ? (
+                <button
+                  type="button"
+                  title="关闭"
+                  onClick={() =>
+                    setTasks((prev) => {
+                      const next = { ...prev }
+                      delete next[task.plugin]
+                      return next
+                    })
+                  }
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-hover hover:text-ink"
+                >
+                  <IconClose size={12} />
+                </button>
+              ) : task.state === 'running' ? (
+                <button
+                  type="button"
+                  onClick={() => void invoke('plugins:task-cancel', { name: task.plugin })}
+                  className="shrink-0 rounded-full px-2.5 py-1 text-[11px] text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+                >
+                  取消
+                </button>
+              ) : task.state === 'done' ? <IconCheck className="text-success" size={14} /> : null}
             </div>
-            {task.state === 'error' ? (
-              <button
-                type="button"
-                title="关闭"
-                onClick={() =>
-                  setTasks((prev) => {
-                    const next = { ...prev }
-                    delete next[task.plugin]
-                    return next
-                  })
-                }
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-hover hover:text-ink"
-              >
-                <IconClose size={12} />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void invoke('plugins:task-cancel', { name: task.plugin })}
-                className="shrink-0 rounded-full px-2.5 py-1 text-[11px] text-ink-2 transition-colors hover:bg-hover hover:text-ink"
-              >
-                取消
-              </button>
-            )}
-          </div>
-          <div className="mt-2 h-1 overflow-hidden rounded-full bg-hover-strong">
-            <div
-              className={`h-full rounded-full transition-[width] duration-200 ${
-                task.state === 'error' ? 'bg-danger' : 'bg-accent'
-              }`}
-              style={{ width: `${task.state === 'running' ? (task.percent ?? 0) : 100}%` }}
-            />
-          </div>
-          <div className="mt-1 flex items-center gap-1 text-[11px] text-ink-3">
-            {task.state === 'error' && <IconAlert size={11} />}
-            <span className="truncate">
-              {task.message ??
-                (task.state === 'running'
-                  ? task.percent == null
-                    ? '进行中…'
-                    : `${Math.round(task.percent)}%`
-                  : task.state === 'error'
-                    ? '任务失败'
-                    : '已完成')}
-            </span>
-          </div>
-        </div>
-      ))}
+            <div className="mt-2 h-1 overflow-hidden rounded-full bg-hover-strong"
+              role="progressbar" aria-label={task.label}
+              aria-valuenow={task.state === 'running' ? task.percent ?? undefined : undefined}>
+              <div
+                data-msm-motion="feedback"
+                data-indeterminate={task.state === 'running' && task.percent == null ? '' : undefined}
+                className={`msm-progress h-full rounded-full ${
+                  task.state === 'error' ? 'bg-danger' : 'bg-accent'
+                }`}
+                style={{
+                  transform: `scaleX(${task.state === 'running'
+                    ? Math.min(1, Math.max(0, (task.percent ?? 35) / 100))
+                    : 1})`
+                }}
+              />
+            </div>
+            <div key={task.state} data-msm-motion="feedback"
+              role={task.state === 'error' ? 'alert' : task.state === 'running' ? undefined : 'status'}
+              className="msm-feedback mt-1 flex items-center gap-1 text-[11px] text-ink-2">
+              {task.state === 'error' && <IconAlert size={11} />}
+              <span className="truncate">
+                {task.message ??
+                  (task.state === 'running'
+                    ? task.percent == null
+                      ? '进行中…'
+                      : `${Math.round(task.percent)}%`
+                    : task.state === 'error'
+                      ? '任务失败'
+                      : task.state === 'cancelled' ? '已取消' : '已完成')}
+              </span>
+            </div>
+          </MotionSurface>
+        ))}
+      </MotionPresence>
     </div>
   )
 }

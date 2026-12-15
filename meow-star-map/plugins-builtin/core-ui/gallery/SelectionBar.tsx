@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { ImmersiveGlass } from '@shared/plugin-ui/immersive-glass'
 import { IconCheck, IconClose, IconTrash } from '@shared/plugin-ui/icons'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
 import type { RegisteredMediaAction } from '@shared/plugin-sdk'
+import { MotionSurface } from '@plugins/core-ui/motion'
 
 interface SelectionBarProps {
   files: MediaFileDto[]
@@ -10,6 +12,7 @@ interface SelectionBarProps {
   onClear(): void
   onSelectAll(): void
   onTrash(): void
+  onError(message: string): void
 }
 
 function appliesTo(action: RegisteredMediaAction, files: MediaFileDto[]): boolean {
@@ -29,33 +32,43 @@ export function SelectionBar({
   actions,
   onClear,
   onSelectAll,
-  onTrash
+  onTrash,
+  onError
 }: SelectionBarProps) {
+  const [pending, setPending] = useState<string | null>(null)
   const availableActions = actions
     .filter((action) => appliesTo(action, files))
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
   const allSelected = loadedCount > 0 && files.length >= loadedCount
 
-  const run = (action: RegisteredMediaAction): void => {
-    void Promise.resolve(action.run(files))
-      .then(() => onClear())
-      .catch((err: unknown) => {
-        console.error(`[media-action] ${action.id} failed`, err)
-      })
+  const run = async (action: RegisteredMediaAction): Promise<void> => {
+    setPending(action.id)
+    try {
+      await action.run(files)
+      onClear()
+    } catch (err) {
+      console.error(`[media-action] ${action.id} failed`, err)
+      onError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setPending(null)
+    }
   }
 
   return (
-    <div
+    <MotionSurface
+      group="overlays"
+      preset="fade"
+      data-msm-inset=""
       className="pointer-events-none fixed z-50 flex justify-center px-4"
       style={{
         bottom: 44,
-        left: 'calc(50vw + var(--shell-inset-left, 0px) * 0.5)',
+        left: 'calc(50vw + var(--msm-local-inset, 0px) * 0.5)',
         transform: 'translateX(-50%)',
-        maxWidth: 'calc(100vw - var(--shell-inset-left, 0px) - 36px)'
+        maxWidth: 'calc(100vw - var(--msm-local-inset, 0px) - 36px)'
       }}
     >
       <ImmersiveGlass className="pointer-events-auto flex h-12 max-w-full items-center gap-1.5 overflow-x-auto rounded-full px-2">
-        <span className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--hover-bg)] px-3 text-xs text-ink-2">
+        <span role="status" className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--hover-bg)] px-3 text-xs tabular-nums text-ink-2">
           <IconCheck size={13} />
           已选 {files.length} 项
         </span>
@@ -71,10 +84,14 @@ export function SelectionBar({
             key={action.id}
             type="button"
             title={action.label}
-            onClick={() => run(action)}
+            aria-busy={pending === action.id}
+            disabled={pending !== null}
+            onClick={() => void run(action)}
             className="h-9 whitespace-nowrap rounded-full bg-[var(--hover-bg)] px-3 text-xs text-ink transition-colors hover:bg-[var(--hover-bg-strong)]"
           >
-            {action.label}
+            <span data-msm-motion="feedback" className={pending === action.id ? 'msm-loading' : ''}>
+              {action.label}
+            </span>
           </button>
         ))}
         <button
@@ -94,6 +111,6 @@ export function SelectionBar({
           <IconClose size={15} />
         </button>
       </ImmersiveGlass>
-    </div>
+    </MotionSurface>
   )
 }

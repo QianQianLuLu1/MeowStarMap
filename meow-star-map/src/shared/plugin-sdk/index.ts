@@ -184,6 +184,46 @@ export interface PluginP2PSession {
   close(): void
 }
 
+export const pluginMotionModes = ['auto', 'full', 'reduced', 'off'] as const
+export type PluginMotionMode = (typeof pluginMotionModes)[number]
+export type PluginMotionLevel = Exclude<PluginMotionMode, 'auto'>
+export const pluginMotionGroups = ['controls', 'navigation', 'overlays', 'feedback', 'gallery'] as const
+export type PluginMotionGroup = (typeof pluginMotionGroups)[number]
+
+/** 宿主动效偏好快照（只读）：自带 UI 与 Shell 共用同一份设置 */
+export interface PluginMotionState {
+  /** 用户选择的档位；auto 跟随系统减少动态 */
+  mode: PluginMotionMode
+  /** 当前生效档位（auto 已按系统偏好解析） */
+  effective: PluginMotionLevel
+  /** 各分组开关（用户偏好） */
+  groups: Record<PluginMotionGroup, boolean>
+  /** 当前档位的说明（如系统减少动态），无则为空串 */
+  reason: string
+  /** 某分组实际生效档位：分组关闭时为 off */
+  level(group: PluginMotionGroup): PluginMotionLevel
+}
+
+export interface PluginMotionDurations {
+  press: number
+  quick: number
+  release: number
+  switch: number
+  nav: number
+  panel: number
+  exit: number
+  load: number
+}
+
+export interface PluginMotionApi {
+  /** 读取当前快照（每次返回新对象，修改不影响宿主） */
+  get(): PluginMotionState
+  /** 偏好或系统减少动态变化时回调，返回取消订阅函数 */
+  subscribe(listener: () => void): () => void
+  /** 项目预设时长（毫秒），与根节点 CSS 变量 --msm-* 同源 */
+  durations: Readonly<PluginMotionDurations>
+}
+
 export interface RendererPluginContext {
   manifest: PluginManifest
   registerPage(page: PageContribution): void
@@ -213,6 +253,8 @@ export interface RendererPluginContext {
     closeOverlay(id?: string): void
     /** 打开宿主媒体详情预览（全屏详情浮层，含照片工坊等媒体动作） */
     openMediaDetail(mediaId: number): void
+    /** 宿主动效偏好：只读快照与变化订阅；自绘内容据此决定是否播放自身动效 */
+    motion: PluginMotionApi
   }
   /** 宿主代理网络：只允许 manifest 声明且用户批准的域名/端点 */
   net: {

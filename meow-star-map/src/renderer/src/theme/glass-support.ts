@@ -14,7 +14,12 @@ function supportsSvgFilter(): boolean {
   )
 }
 
-function hasHardwareAcceleration(): boolean {
+let accelerated: boolean | undefined
+export function hasHardwareAcceleration(): boolean {
+  return accelerated ??= probeHardwareAcceleration()
+}
+
+function probeHardwareAcceleration(): boolean {
   try {
     const canvas = document.createElement('canvas')
     const gl =
@@ -35,7 +40,7 @@ function hasHardwareAcceleration(): boolean {
 export function detectGlassMode(): GlassMode {
   const reduced = window.matchMedia?.('(prefers-reduced-transparency: reduce)').matches ?? false
   if (reduced || !supportsBlur()) return 'opaque'
-  if (!supportsSvgFilter() || !hasHardwareAcceleration()) return 'blur'
+  if (!supportsSvgFilter()) return 'blur'
   return 'full'
 }
 

@@ -31,14 +31,14 @@ export class PluginErrorBoundary extends Component<
   render(): ReactNode {
     if (this.state.message !== null) {
       return (
-        <div className="flex h-full flex-col items-center justify-center gap-4 text-neutral-300">
-          <h2 className="text-xl font-semibold text-neutral-100">界面插件发生异常</h2>
-          <p className="max-w-xl text-sm text-neutral-400">
+        <div role="alert" data-msm-motion="feedback" className="msm-feedback flex h-full flex-col items-center justify-center gap-4 text-ink">
+          <h2 className="text-xl font-semibold text-danger">界面插件发生异常</h2>
+          <p className="max-w-xl text-sm text-ink-2">
             插件「{this.props.plugin}」渲染失败：{this.state.message}
           </p>
           <button
             type="button"
-            className="rounded bg-neutral-700 px-4 py-2 text-sm hover:bg-neutral-600"
+            className="rounded bg-accent-soft px-4 py-2 text-sm text-accent-deep hover:bg-hover-strong"
             onClick={() => window.location.reload()}
           >
             重新加载

@@ -1,0 +1,197 @@
+:root {
+  --msm-ease: cubic-bezier(0.2, 0, 0, 1);
+  --msm-spring: cubic-bezier(0.22, 1.15, 0.36, 1);
+}
+
+/* 仅宿主和内置 UI 参与。扩展页面、卡片、图库视图以及插件浮层内容各自管理交互。 */
+@scope ([data-msm-scope]) to ([data-msm-extension]) {
+  :is(button, a[href], [role="button"], [data-msm-ui="control"], input, textarea, select) {
+    transition-property: scale, opacity, color, background-color, border-color, box-shadow;
+    transition-duration: var(--msm-release), var(--msm-quick), var(--msm-quick),
+      var(--msm-quick), var(--msm-quick), var(--msm-quick);
+    transition-timing-function: var(--msm-spring), var(--msm-ease), var(--msm-ease),
+      var(--msm-ease), var(--msm-ease), var(--msm-ease);
+  }
+
+  :is(button, a[href], [role="button"], [data-msm-ui="control"]):not(:disabled, [aria-disabled="true"]):active {
+    opacity: 0.78;
+    transition-duration: var(--msm-press);
+    transition-timing-function: ease-out;
+  }
+
+  :is(button, a[href], input, textarea, select, [tabindex]):not([role="dialog"]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  :is(input:not([type="range"]), textarea, select):focus {
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+  }
+
+  :is(input, textarea, select, [role="combobox"])[aria-invalid="true"] {
+    border-color: var(--danger);
+    outline-color: var(--danger);
+  }
+
+  [role="dialog"]:focus {
+    outline: none;
+  }
+
+  button[aria-busy="true"], [aria-busy="true"] button:disabled {
+    cursor: progress;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@scope (html[data-motion-controls="full"] [data-msm-scope]) to ([data-msm-extension]) {
+  button[aria-pressed] svg {
+    transition: color var(--msm-quick) var(--msm-ease), scale var(--msm-release) var(--msm-spring);
+  }
+  button[aria-pressed="true"]:active svg {
+    scale: 0.9;
+  }
+  :is(button, a[href], [role="button"], [data-msm-ui="control"]):not(:disabled, [aria-disabled="true"], [role="switch"], [data-nav-active], .msm-sidebar button):active {
+    scale: 0.97;
+  }
+}
+
+.msm-feedback {
+  animation: msm-result var(--msm-release) var(--msm-ease);
+}
+
+.msm-loading {
+  display: inline-block;
+  animation: msm-loading 1.4s ease-in-out infinite;
+}
+
+.msm-progress {
+  transform-origin: left;
+  transition: transform var(--msm-load) var(--msm-ease), background-color var(--msm-quick);
+}
+.msm-progress[data-indeterminate] {
+  animation: msm-progress 1.2s ease-in-out infinite;
+}
+
+@keyframes msm-progress {
+  from { transform: translateX(-35%) scaleX(0.35); }
+  to { transform: translateX(100%) scaleX(0.35); }
+}
+@keyframes msm-loading {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.62; }
+}
+@keyframes msm-result {
+  from { opacity: 0; translate: 0 3px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@keyframes msm-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.msm-nav-chevron {
+  transition: transform var(--msm-release) var(--msm-ease);
+}
+
+html:not([data-motion-navigation="full"]) .msm-nav-chevron,
+html[data-motion] [data-msm-motion][data-msm-surface] {
+  transition: none !important;
+}
+
+html[data-motion-navigation="full"] :is(.msm-titlebar, .msm-statusbar) {
+  animation: msm-fade var(--msm-release) var(--msm-ease);
+}
+
+html[data-motion-feedback="reduced"] .msm-feedback {
+  animation: msm-fade 100ms ease-out;
+}
+
+/* 预设失效时仍然保留最终的 transform 和可见性，特别是虚拟列表的坐标。 */
+html[data-motion-gallery="reduced"] [data-msm-motion="gallery"],
+html[data-motion-overlays="reduced"] [data-msm-motion="overlays"],
+html[data-motion-controls="reduced"] [data-msm-motion="controls"],
+html[data-motion-navigation="reduced"] :is([data-msm-motion="navigation"], .msm-sidebar-content, .msm-nav-indicator),
+html[data-motion-feedback="reduced"] [data-msm-motion="feedback"]:not(.msm-feedback) {
+  transition-property: opacity, background-color, border-color, color !important;
+  transition-duration: 100ms !important;
+  transition-delay: 0s !important;
+  animation: none !important;
+}
+
+html[data-motion-gallery="off"] [data-msm-motion="gallery"],
+html[data-motion-overlays="off"] [data-msm-motion="overlays"],
+html[data-motion-controls="off"] [data-msm-motion="controls"],
+html[data-motion-navigation="off"] :is([data-msm-motion="navigation"], .msm-sidebar-content, .msm-nav-indicator),
+html[data-motion-feedback="off"] [data-msm-motion="feedback"],
+html:not([data-motion-gallery="full"]) :is(.msm-kenburns, .msm-marquee) {
+  transition: none !important;
+  animation: none !important;
+}
+
+@scope (html[data-motion-feedback]:not([data-motion-feedback="full"]) [data-msm-scope]) to ([data-msm-extension]) {
+  :is(.animate-pulse, .msm-loading, .msm-progress[data-indeterminate]) {
+    animation: none !important;
+  }
+}
+
+@scope (html[data-motion-controls="off"] [data-msm-scope]) to ([data-msm-extension]) {
+  :is(button, a[href], [role="button"], [data-msm-ui="control"], input, textarea, select):not([data-msm-motion]),
+  :is(button, [role="button"]) :is(svg, span):not([data-msm-motion]) {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@scope (html[data-motion="reduced"] [data-msm-scope]) to ([data-msm-extension]) {
+  [class*="transition"]:not([data-msm-motion]) {
+    transition-property: opacity, color, background-color, border-color !important;
+    transition-duration: 100ms !important;
+    transition-delay: 0s !important;
+  }
+}
+
+@scope (html[data-motion="off"] [data-msm-scope]) to ([data-msm-extension]) {
+  :scope, *, *::before, *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 壳层只广播终点，各使用者独立插值。禁止逐帧向整棵媒体子树传播计算样式。 */
+@property --msm-local-inset {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+[data-msm-inset] {
+  --msm-local-inset: var(--shell-inset-left, 0px);
+}
+
+html[data-motion-navigation="full"] [data-msm-inset],
+html[data-motion-navigation="full"] [data-msm-inset][data-msm-surface] {
+  transition: --msm-local-inset var(--msm-nav) var(--msm-ease) !important;
+}
+
+html[data-motion-navigation="full"] .msm-sidebar[data-msm-inset] {
+  transition: --msm-local-inset var(--msm-nav) var(--msm-ease),
+    border-radius var(--msm-nav) var(--msm-ease) !important;
+}
+
+/* 卡片坐标由视口计算，终点内距止于内置列表，保持扩展的继承链。 */
+@scope ([data-msm-scope]) to ([data-msm-extension]) {
+  [data-gallery-columns] {
+    --shell-inset-left: 0px;
+    contain: layout style;
+  }
+}
+
+/* 加载缩放与卡片位移、悬停 scale 各自独立，缓存命中时不重复首载。 */
+html[data-motion-gallery="full"] img[data-msm-thumbnail]:not([data-ready]) {
+  transform: scale(1.02);
+}

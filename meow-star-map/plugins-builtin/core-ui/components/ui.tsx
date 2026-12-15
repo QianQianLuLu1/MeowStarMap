@@ -6,6 +6,7 @@ import {
   type TextareaHTMLAttributes
 } from 'react'
 import { Select, type SelectProps } from './Select'
+import { useMotionSettings } from '../motion'
 
 type ControlSize = 'xs' | 'sm' | 'md' | 'lg'
 
@@ -48,7 +49,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   {
     variant = 'tonal',
     size = 'md',
-    selected = false,
+    selected,
     square = false,
     dashed = false,
     className = '',
@@ -59,6 +60,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 ) {
   return (
     <button
+      aria-pressed={selected}
+      data-msm-motion="controls"
       {...rest}
       ref={ref}
       type={type}
@@ -81,7 +84,7 @@ export interface SwitchProps {
   'aria-label'?: string
 }
 
-/** 鸿蒙风格开关：胶囊轨道 + 弹簧滑动的圆点 */
+/** 胶囊开关的弹性滑动只在完整动效下启用。 */
 export function Switch({
   checked,
   onChange,
@@ -89,11 +92,13 @@ export function Switch({
   className = '',
   ...rest
 }: SwitchProps) {
+  const animate = useMotionSettings().level('controls') === 'full'
   return (
     <button
       {...rest}
       type="button"
       role="switch"
+      data-msm-motion="controls"
       aria-checked={checked}
       disabled={disabled}
       onClick={() => onChange?.(!checked)}
@@ -102,10 +107,11 @@ export function Switch({
       } ${className}`}
     >
       <span
-        className={`absolute left-0.5 h-5 w-5 rounded-full bg-white shadow-[var(--shadow-xs)] transition-transform duration-300 ${
+        data-msm-motion="controls"
+        className={`absolute left-0.5 h-5 w-5 rounded-full bg-white shadow-[var(--shadow-xs)] ${
           checked ? 'translate-x-4' : 'translate-x-0'
         }`}
-        style={{ transitionTimingFunction: 'cubic-bezier(.34,1.3,.5,1)' }}
+        style={{ transition: animate ? 'transform var(--msm-switch) var(--msm-spring)' : 'none' }}
       />
     </button>
   )
@@ -119,7 +125,6 @@ export interface CheckboxProps {
   'aria-label'?: string
 }
 
-/** 鸿蒙风格勾选：圆角方块 + 选中填充强调色 */
 export function Checkbox({
   checked,
   onChange,
@@ -127,11 +132,13 @@ export function Checkbox({
   className = '',
   ...rest
 }: CheckboxProps) {
+  const animate = useMotionSettings().level('controls') === 'full'
   return (
     <button
       {...rest}
       type="button"
       role="checkbox"
+      data-msm-motion="controls"
       aria-checked={checked}
       disabled={disabled}
       onClick={(event) => {
@@ -144,7 +151,18 @@ export function Checkbox({
           : 'border-[var(--border-strong)] bg-transparent text-transparent hover:border-accent'
       } ${disabled ? 'cursor-not-allowed opacity-40' : ''} ${className}`}
     >
-      <IconCheck size={11} />
+      <IconCheck
+        size={11}
+        aria-hidden
+        data-msm-motion="controls"
+        style={{
+          transform: checked ? 'scale(1)' : 'scale(.72)',
+          opacity: checked ? 1 : 0,
+          transition: animate
+            ? 'transform var(--msm-release) var(--msm-spring), opacity var(--msm-quick) var(--msm-ease)'
+            : 'none'
+        }}
+      />
     </button>
   )
 }
@@ -159,6 +177,7 @@ export const TextInput = forwardRef<HTMLInputElement, TextInputProps>(function T
 ) {
   return (
     <input
+      data-msm-motion="controls"
       {...rest}
       ref={ref}
       spellCheck={false}
@@ -179,6 +198,7 @@ export const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(function 
 ) {
   return (
     <textarea
+      data-msm-motion="controls"
       {...rest}
       ref={ref}
       className={`w-full resize-none rounded-xl border border-[var(--border-subtle)] bg-surface px-3 py-2 text-xs text-ink outline-none transition-colors placeholder:text-ink-3 focus:border-[var(--border-strong)] ${

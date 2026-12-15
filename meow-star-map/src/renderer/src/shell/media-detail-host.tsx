@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
 import { invoke } from '@shared/plugin-sdk'
+import { MotionPresence } from '@plugins/core-ui/motion'
 import { DetailOverlay } from '@plugins/core-ui/gallery/DetailOverlay'
 
 let currentId: number | null = null
@@ -32,10 +33,13 @@ export function MediaDetailHost() {
   const [file, setFile] = useState<MediaFileDto | null>(null)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (mediaId === null) return
-    let cancelled = false
+  useLayoutEffect(() => {
     setError(null)
+    if (mediaId === null) {
+      setFile(null)
+      return
+    }
+    let cancelled = false
     invoke('media:get', { id: mediaId })
       .then((result) => {
         if (!cancelled) setFile(result)
@@ -49,35 +53,27 @@ export function MediaDetailHost() {
   }, [mediaId])
 
   const patch = useCallback((changes: Partial<MediaFileDto>) => {
-    setFile((prev) => (prev ? { ...prev, ...changes } : prev))
-  }, [])
-
-  if (mediaId === null) return null
-  if (error) {
-    return (
-      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/80 text-sm text-white">
-        <p>无法打开这张照片：{error}</p>
-        <button
-          type="button"
-          onClick={closeMediaDetail}
-          className="rounded-full border border-white/30 px-4 py-1.5 text-xs text-white hover:bg-white/10"
-        >
-          关闭
-        </button>
-      </div>
-    )
-  }
-  if (!file || file.id !== mediaId) return null
+    setFile((prev) => (prev && prev.id === mediaId ? { ...prev, ...changes } : prev))
+  }, [mediaId])
 
   return (
-    <DetailOverlay
-      file={file}
-      hasPrev={false}
-      hasNext={false}
-      onPrev={() => {}}
-      onNext={() => {}}
-      onClose={closeMediaDetail}
-      onPatch={patch}
-    />
+    <MotionPresence>
+      {mediaId !== null && (
+        file && !error ? (
+          <DetailOverlay
+            file={file}
+            pending={file.id !== mediaId}
+            hasPrev={false}
+            hasNext={false}
+            onPrev={() => {}}
+            onNext={() => {}}
+            onClose={closeMediaDetail}
+            onPatch={patch}
+          />
+        ) : (
+          <DetailOverlay file={null} error={error} onClose={closeMediaDetail} />
+        )
+      )}
+    </MotionPresence>
   )
 }

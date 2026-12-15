@@ -1,3 +1,4 @@
+import { MotionSettings } from './components/MotionSettings'
 import { useTheme } from '@shared/theme/theme-controller'
 import { IconPalette } from '@shared/plugin-ui/icons'
 
@@ -32,12 +33,13 @@ export function AppearancePage() {
       <header className="mb-5">
         <h1 className="text-xl font-semibold text-ink">外观</h1>
         <p className="mt-1 text-sm text-ink-2">
-          主题基于设计令牌；插件注册的主题也会出现在这里，UI 插件需同时适配日间与夜间。
+          选择界面主题，或跟随系统在日间与夜间之间切换。
         </p>
       </header>
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-3">
         <button
           type="button"
+          aria-pressed={followingSystem}
           onClick={() => setSystemTheme()}
           className={`overflow-hidden rounded-lg border text-left transition-shadow ${
             followingSystem
@@ -84,6 +86,7 @@ export function AppearancePage() {
             <button
               key={theme.id}
               type="button"
+              aria-pressed={active}
               onClick={() => setTheme(theme.id)}
               className={`overflow-hidden rounded-lg border text-left transition-shadow ${
                 active
@@ -128,6 +131,7 @@ export function AppearancePage() {
           )
         })}
       </div>
+      <MotionSettings />
     </section>
   )
 }

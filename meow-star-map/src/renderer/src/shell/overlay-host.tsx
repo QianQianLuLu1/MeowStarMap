@@ -1,7 +1,9 @@
-import { useEffect, useSyncExternalStore, type ComponentType } from 'react'
+import { useSyncExternalStore, type ComponentType } from 'react'
 import { createPortal } from 'react-dom'
 import type { OverlayDescriptor } from '@shared/plugin-sdk'
 import { IconClose } from '@shared/plugin-ui/icons'
+import { DialogLayer } from '@plugins/core-ui/gallery/DialogPortal'
+import { MotionPresence, MotionSurface } from '@plugins/core-ui/motion'
 import { PluginErrorBoundary } from './PluginErrorBoundary'
 
 interface HostOverlay extends OverlayDescriptor {
@@ -39,28 +41,28 @@ export function closeOverlay(id?: string): void {
 export function OverlayHost() {
   const overlay = useSyncExternalStore(subscribe, () => current, () => null)
 
-  useEffect(() => {
-    if (!overlay) return
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') closeOverlay(overlay.id)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [overlay])
+  return createPortal(
+    <MotionPresence>
+      {overlay && <OverlayFrame overlay={overlay} />}
+    </MotionPresence>,
+    document.body
+  )
+}
 
-  if (!overlay) return null
+function OverlayFrame({ overlay }: { overlay: HostOverlay }) {
   const Component = overlay.component as ComponentType<Record<string, unknown>>
   const width =
     overlay.size === 'sm' ? 'max-w-md' : overlay.size === 'lg' ? 'max-w-4xl' : 'max-w-2xl'
 
-  return createPortal(
-    <div
+  return (
+    <DialogLayer
+      focusKey={overlay.key}
+      onDismiss={() => closeOverlay(overlay.id)}
+      aria-label={overlay.title}
       className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-6"
-      role="dialog"
-      aria-modal="true"
       onClick={() => closeOverlay(overlay.id)}
     >
-      <div
+      <MotionSurface group="overlays" preset="panel"
         className={`flex max-h-[85vh] w-full ${width} flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-xl`}
         onClick={(event) => event.stopPropagation()}
       >
@@ -68,6 +70,7 @@ export function OverlayHost() {
           <h2 className="text-sm font-semibold text-ink">{overlay.title}</h2>
           <button
             type="button"
+            data-dialog-initial=""
             title="关闭"
             onClick={() => closeOverlay(overlay.id)}
             className="flex h-8 w-8 items-center justify-center rounded text-ink-2 hover:bg-hover"
@@ -75,7 +78,7 @@ export function OverlayHost() {
             <IconClose size={16} />
           </button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto p-5">
+        <div data-msm-extension="" className="min-h-0 flex-1 overflow-y-auto p-5">
           <PluginErrorBoundary
             key={overlay.key}
             plugin={overlay.plugin}
@@ -86,8 +89,7 @@ export function OverlayHost() {
             <Component {...(overlay.props ?? {})} />
           </PluginErrorBoundary>
         </div>
-      </div>
-    </div>,
-    document.body
+      </MotionSurface>
+    </DialogLayer>
   )
 }

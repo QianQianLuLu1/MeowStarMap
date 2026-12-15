@@ -1,3 +1,4 @@
+import { Feedback } from './motion'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { UpdateCheckResult, UpdateSourceDto } from '@shared/contracts/domains/update'
 import { invoke } from '@shared/plugin-sdk'
@@ -149,9 +150,7 @@ export function AboutPage() {
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto">
         <div>
           {error && (
-            <div className="rounded-md border border-danger/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-danger">
-              {error}
-            </div>
+            <Feedback kind="error" className="rounded-md bg-[var(--danger-bg)] px-3 py-2">{error}</Feedback>
           )}
 
           <header className="flex items-start gap-4">
@@ -244,7 +243,7 @@ export function AboutPage() {
                   )}
                 </div>
               )}
-              {notice && <p className="mt-2 text-xs text-accent-deep">{notice}</p>}
+              {notice && <Feedback kind="success">{notice}</Feedback>}
               <p className="mt-2 text-[11px] text-ink-3">
                 当前源：{currentSource?.label ?? '…'}
                 {currentSource ? `（${currentSource.origin === 'builtin' ? '内置' : `插件 ${currentSource.plugin ?? ''}`}）` : ''}

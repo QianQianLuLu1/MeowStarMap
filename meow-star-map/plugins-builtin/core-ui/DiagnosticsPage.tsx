@@ -1,3 +1,4 @@
+import { useBriefNotice, Feedback } from './motion'
 import { useEffect, useState, type ReactNode } from 'react'
 import { invoke } from '@shared/plugin-sdk'
 import { Button } from './components/ui'
@@ -10,7 +11,7 @@ interface DiagnosticsPaths {
 
 export function DiagnosticsPage() {
   const [paths, setPaths] = useState<DiagnosticsPaths | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useBriefNotice()
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -59,12 +60,10 @@ export function DiagnosticsPage() {
       </header>
 
       {error && (
-        <div className="rounded-md border border-danger/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-danger">
-          {error}
-        </div>
+        <Feedback kind="error" className="rounded-md bg-[var(--danger-bg)] px-3 py-2">{error}</Feedback>
       )}
-      {notice && <p className="text-[11px] text-accent-deep">{notice}</p>}
 
+      {!paths && !error && <Feedback kind="info">正在读取诊断路径…</Feedback>}
       {paths && (
         <div className="rounded-xl border border-line bg-surface px-4">
           {row('主进程日志', paths.logsDir, 'logs')}
@@ -73,10 +72,11 @@ export function DiagnosticsPage() {
         </div>
       )}
 
-      <div>
+      <div className="flex items-center gap-3">
         <Button variant="outline" size="sm" onClick={() => void clearCrashes()} className="hover:text-danger">
           清空崩溃转储
         </Button>
+        {notice && !error && <Feedback kind="success">{notice}</Feedback>}
       </div>
     </section>
   )

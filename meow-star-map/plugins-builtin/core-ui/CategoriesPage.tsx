@@ -1,3 +1,4 @@
+import { useBriefNotice, Feedback, MotionPresence } from './motion'
 import { useState } from 'react'
 import type { CategoryDto } from '@shared/contracts/domains/categories'
 import { invoke } from '@shared/plugin-sdk'
@@ -57,13 +58,16 @@ export function CategoriesPage() {
   const [editingName, setEditingName] = useState('')
   const [pendingDelete, setPendingDelete] = useState<CategoryDto | null>(null)
   const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useBriefNotice()
   const [error, setError] = useState<string | null>(null)
 
   const run = async (action: () => Promise<unknown>): Promise<void> => {
+    setNotice()
     setBusy(true)
     setError(null)
     try {
       await action()
+      setNotice('已更新分类')
       reload()
     } catch (err: unknown) {
       setError(messageOf(err))
@@ -126,7 +130,10 @@ export function CategoriesPage() {
 
   return (
     <section className="flex h-full flex-col p-5">
-      <h1 className="text-lg font-semibold text-ink">分类管理</h1>
+      <div className="flex items-center gap-3">
+        <h1 className="text-lg font-semibold text-ink">分类管理</h1>
+        {notice && !error && <Feedback kind="success">{notice}</Feedback>}
+      </div>
       <p className="mt-1 text-xs text-ink-3">
         分类只用于组织和筛选，不改动磁盘文件；删除分类会清除媒体上的分类标记。
       </p>
@@ -135,11 +142,12 @@ export function CategoriesPage() {
         <TextInput
           type="text"
           value={name}
+          aria-label="新分类名称"
           placeholder="新分类名称"
           maxLength={64}
           onChange={(event) => setName(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') handleCreate()
+            if (event.key === 'Enter' && !busy && !event.nativeEvent.isComposing) handleCreate()
           }}
           className="flex-1"
         />
@@ -149,14 +157,12 @@ export function CategoriesPage() {
       </div>
 
       {(loadError ?? error) && (
-        <div className="mt-3 rounded-md border border-danger/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-danger">
-          {loadError ?? error}
-        </div>
+        <Feedback kind="error" className="mt-3 rounded-md bg-[var(--danger-bg)] px-3 py-2">{loadError ?? error}</Feedback>
       )}
 
       <div className="mt-4 min-h-0 flex-1 overflow-y-auto">
         {loading ? (
-          <p className="text-xs text-ink-3">加载中…</p>
+          <p role="status" data-msm-motion="feedback" className="msm-loading text-xs text-ink-3">加载中…</p>
         ) : categories.length === 0 ? (
           <p className="text-xs text-ink-3">还没有分类，先在上方新建一个。</p>
         ) : (
@@ -278,16 +284,18 @@ export function CategoriesPage() {
         )}
       </div>
 
-      {pendingDelete && (
-        <ConfirmDialog
-          title={`删除分类「${pendingDelete.name}」`}
-          confirmLabel="确认删除"
-          busy={busy}
-          description="删除后，属于该分类的媒体会变为未分类（文件和回收站记录不受影响）。该操作不可撤销。"
-          onConfirm={handleDelete}
-          onCancel={() => setPendingDelete(null)}
-        />
-      )}
+      <MotionPresence>
+        {pendingDelete && (
+          <ConfirmDialog
+            title={`删除分类「${pendingDelete.name}」`}
+            confirmLabel="确认删除"
+            busy={busy}
+            description="删除后，属于该分类的媒体会变为未分类（文件和回收站记录不受影响）。该操作不可撤销。"
+            onConfirm={handleDelete}
+            onCancel={() => setPendingDelete(null)}
+          />
+        )}
+      </MotionPresence>
     </section>
   )
 }

@@ -1,0 +1,73 @@
+import type { Tile } from './gallery-layout'
+
+export type GalleryKind = 'masonry' | 'grid' | 'list' | 'timeline'
+export type Box = Pick<Tile, 'left' | 'top' | 'width' | 'height'>
+export interface Presented extends Box {
+  moving: boolean
+  opacity: number
+}
+
+export function layoutTiming(kind: GalleryKind, position: number, continuing: boolean) {
+  return {
+    duration: kind === 'masonry' ? 480 : 300,
+    delay: kind === 'masonry' && !continuing ? Math.min(position, 8) * 10 : 0,
+    easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+  }
+}
+
+// 先让卡片补齐左侧空位，再移动右行卡片，避免反向的两组同时挤在中间。
+// 仅改变启动顺序，不改变媒体顺序和最终坐标。
+export function orderMoves(tiles: Tile[], from: Map<number, Presented>, left: number) {
+  const dx = (t: Tile) => (from.get(t.id)?.left ?? t.left + left) - t.left - left
+  return [...tiles].sort((a, b) => dx(b) - dx(a))
+}
+
+/** 文件元数据刷新（收藏、备注、分页追加）不能打断仍在途中的布局动效。 */
+export function geometryChanged(previous: Tile[], next: Tile[]) {
+  const lookup = new Map(previous.map(tile => [tile.id, tile]))
+  return next.some(tile => {
+    const prior = lookup.get(tile.id)
+    return prior && (tile.top !== prior.top || tile.left !== prior.left ||
+      tile.width !== prior.width || tile.height !== prior.height)
+  })
+}
+
+export function inViewport(box: Box, height: number) {
+  return box.top + box.height > 0 && box.top < height
+}
+
+export function viewportBox(tile: Tile, left: number, top: number): Box {
+  return { left: left + tile.left, top: top + tile.top, width: tile.width, height: tile.height }
+}
+
+/** 加在实时定位之后的相对变换，同列连续变化时无需中止并重建动画。 */
+export function displacement(from: Box, to: Box) {
+  const x = from.left - to.left
+  const y = from.top - to.top
+  const sx = from.width / to.width
+  const sy = from.height / to.height
+  return { x, y, sx, sy }
+}
+
+/** 切换视图时组件可能已经脱离文档，按其合成进度还原此时可见的矩形。 */
+export function presentedBox(to: Box, offset: ReturnType<typeof displacement>, progress: number): Box {
+  const remain = 1 - progress
+  return {
+    left: to.left + offset.x * remain, top: to.top + offset.y * remain,
+    width: to.width * (1 + (offset.sx - 1) * remain),
+    height: to.height * (1 + (offset.sy - 1) * remain)
+  }
+}
+
+/** 只将新出现的屏外卡片分批挂载，可见项和已存在项同步更新。 */
+export function firstBatch(
+  tiles: Tile[], previous: Tile[], start: number, height: number, pressure: number
+) {
+  const budget = pressure >= 2 ? 4 : pressure === 1 ? 8 : 16
+  if (tiles.length <= budget) return tiles
+  const mounted = new Set(previous.map(tile => tile.id))
+  let extra = 0
+  const batch = tiles.filter(tile =>
+    (tile.top < start + height && tile.top + tile.height > start) || mounted.has(tile.id) || extra++ < budget)
+  return batch.length === tiles.length ? tiles : batch
+}
