@@ -1,3 +1,4 @@
+import { Feedback, MotionPresence, useBriefNotice } from './motion'
 import { useEffect, useState } from 'react'
 import type {
   NetworkProbeResult,
@@ -70,6 +71,8 @@ export function PluginsPage() {
   const { pageWidgets } = useShellChrome()
   const widgets = pageWidgets.filter((widget) => widget.pageId === 'core:settings.plugins')
   const [plugins, setPlugins] = useState<PluginInfo[] | null>(null)
+  const [endpointError, setEndpointError] = useState<string | null>(null)
+  const [saved, setSaved] = useBriefNotice()
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [network, setNetwork] = useState<Record<string, NetworkState>>({})
@@ -158,9 +161,10 @@ export function PluginsPage() {
   }
 
   const testEndpoint = async (info: PluginInfo): Promise<void> => {
+    setSaved()
     const url = (endpointInput[info.name] ?? '').trim()
     if (!url) {
-      setError('请先填写端点地址')
+      setEndpointError(info.name)
       return
     }
     setBusy(info.name)
@@ -176,9 +180,10 @@ export function PluginsPage() {
   }
 
   const saveEndpoint = async (info: PluginInfo): Promise<void> => {
+    setSaved()
     const url = (endpointInput[info.name] ?? '').trim()
     if (!url) {
-      setError('请先填写端点地址')
+      setEndpointError(info.name)
       return
     }
     setBusy(info.name)
@@ -186,6 +191,7 @@ export function PluginsPage() {
     try {
       const state = await invoke('plugins:network-save-endpoint', { name: info.name, url })
       setNetwork((prev) => ({ ...prev, [info.name]: state }))
+      setSaved(info.name)
       setProbes((prev) => {
         const next = { ...prev }
         delete next[info.name]
@@ -236,20 +242,24 @@ export function PluginsPage() {
           {busy === INSTALL_BUSY ? '安装中…' : '安装插件'}
         </Button>
       </header>
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && <Feedback kind="error">{error}</Feedback>}
       {plugins === null ? (
-        <p className="text-sm text-ink-2">加载插件列表…</p>
+        <p role="status" data-msm-motion="feedback" className="msm-loading text-sm text-ink-2">加载插件列表…</p>
       ) : (
         <ul className="space-y-3">
           {plugins.map((info) => (
             <li
               key={info.name}
+              aria-busy={busy === info.name}
               className="flex items-center justify-between gap-3 msm-panel p-4"
             >
               <PluginIcon icon={info.icon} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 text-sm font-medium">
                   {info.name}
+                  {busy === info.name && (
+                    <span role="status" data-msm-motion="feedback" className="msm-loading text-xs text-ink-2">处理中…</span>
+                  )}
                   <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
                     {info.kind === 'core-ui' ? '默认 UI' : '扩展'}
                   </span>
@@ -330,14 +340,21 @@ export function PluginsPage() {
                           <span className="text-ink-3">{net.userEndpoint.label}</span>
                           <TextInput
                             size="sm"
+                            aria-label={net.userEndpoint.label}
+                            aria-invalid={endpointError === info.name || probe?.ok === false}
                             value={endpointInput[info.name] ?? ''}
                             disabled={busy !== null}
-                            onChange={(event) =>
-                              setEndpointInput((prev) => ({
-                                ...prev,
-                                [info.name]: event.target.value
-                              }))
-                            }
+                            onChange={(event) => {
+                              const value = event.currentTarget.value
+                              setEndpointError(null)
+                              setSaved()
+                              if (probe) setProbes(prev => {
+                                const next = { ...prev }
+                                delete next[info.name]
+                                return next
+                              })
+                              setEndpointInput(prev => ({ ...prev, [info.name]: value }))
+                            }}
                             placeholder="https://example.com"
                             className="min-w-[220px]"
                           />
@@ -357,10 +374,10 @@ export function PluginsPage() {
                           >
                             保存端点
                           </Button>
+                          {endpointError === info.name && <Feedback kind="error">请先填写端点地址</Feedback>}
+                          {saved === info.name && <Feedback kind="success">端点已保存</Feedback>}
                           {probe && (
-                            <span className={probe.ok ? 'text-success' : 'text-danger'}>
-                              {probe.message}
-                            </span>
+                            <Feedback kind={probe.ok ? 'success' : 'error'}>{probe.message}</Feedback>
                           )}
                         </div>
                       )}
@@ -413,23 +430,25 @@ export function PluginsPage() {
           {widgets.map((widget) => {
             const WidgetComponent = widget.component
             return (
-              <div key={widget.id} className="msm-panel p-4">
+              <div key={widget.id} data-msm-extension="" className="msm-panel p-4">
                 <WidgetComponent />
               </div>
             )
           })}
         </section>
       )}
-      {pendingUninstall && (
-        <ConfirmDialog
-          title="卸载插件"
-          description={`确定卸载 ${pendingUninstall.name}？插件文件、网络授权与密钥会一并删除。`}
-          confirmLabel="卸载"
-          busy={busy === pendingUninstall.name}
-          onConfirm={() => void uninstall(pendingUninstall)}
-          onCancel={() => setPendingUninstall(null)}
-        />
-      )}
+      <MotionPresence>
+        {pendingUninstall && (
+          <ConfirmDialog
+            title="卸载插件"
+            description={`确定卸载 ${pendingUninstall.name}？插件文件、网络授权与密钥会一并删除。`}
+            confirmLabel="卸载"
+            busy={busy === pendingUninstall.name}
+            onConfirm={() => void uninstall(pendingUninstall)}
+            onCancel={() => setPendingUninstall(null)}
+          />
+        )}
+      </MotionPresence>
     </section>
   )
 }

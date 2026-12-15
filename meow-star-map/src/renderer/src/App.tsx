@@ -67,6 +67,7 @@ import { BUILTIN_RENDERER_PLUGINS } from './builtin-registry'
 import { evaluatePluginBundle } from './plugin-loader'
 import { PluginErrorBoundary } from './shell/PluginErrorBoundary'
 import { onPluginEvent } from './shell/plugin-events'
+import { motionMs, sampleMotion, useMotionSettings } from '@plugins/core-ui/motion'
 import { ScrollIndicator } from './shell/ScrollIndicator'
 import { TaskOverlay } from './shell/TaskOverlay'
 import { useLiquidGlass } from '@shared/plugin-ui/liquid-glass'
@@ -74,6 +75,7 @@ import { buildMenu, firstPageId } from './shell/menu'
 import { closeOverlay, openOverlay, OverlayHost } from './shell/overlay-host'
 import { MediaDetailHost, openMediaDetail } from './shell/media-detail-host'
 import { createP2PApi } from './plugin-host/p2p'
+import { createMotionApi } from './plugin-host/motion'
 import { SlotRegistry, type RegisteredPage } from './shell/slot-registry'
 
 
@@ -180,7 +182,8 @@ async function activatePlugins(): Promise<ActivatedShell> {
         ui: {
           openOverlay: (descriptor) => openOverlay(plugin.manifest.name, descriptor),
           closeOverlay,
-          openMediaDetail
+          openMediaDetail,
+          motion: createMotionApi()
         },
         install: {
           requestPackage: (packageBase64) =>
@@ -272,10 +275,60 @@ async function activatePlugins(): Promise<ActivatedShell> {
   }
 }
 
-function BootScreen({ text }: { text: string }) {
+function PageContent({ page, children }: { page: RegisteredPage; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const previous = useRef<string | null>(null)
+  const animation = useRef<Animation | null>(null)
+  const level = useMotionSettings().level('navigation')
+  const builtin = page.plugin === 'meow-star-map.core-ui'
+  const id = page.id === 'core:home' ? 'core:gallery' : page.id
+  const move = builtin && !page.edgeToEdge && level === 'full'
+
+  useLayoutEffect(() => {
+    const node = ref.current
+    const changed = previous.current !== id
+    previous.current = id
+    if (!node || level === 'off' || !changed) {
+      animation.current?.cancel()
+      return
+    }
+    if (level === 'full') sampleMotion()
+    const running = animation.current?.playState === 'running'
+    const visual = running ? getComputedStyle(node) : null
+    const start = move ? 0.55 : 0.65
+    const opacity = visual ? Number(visual.opacity) : start
+    const translate = visual ? visual.translate : '0 6px'
+    animation.current?.cancel()
+    // 连续换页时从当前画面承接，仍给新页面独立的入场。固定定位的页面只淡入。
+    const entering = { opacity: start, ...(move ? { translate: '0 6px' } : {}) }
+    const end = { opacity: 1, ...(move ? { translate: '0 0' } : {}) }
+    const frames = running
+      ? [
+          { opacity, ...(move ? { translate: translate === 'none' ? '0 0' : translate } : {}), easing: 'ease-out' },
+          { ...entering, offset: 0.24, easing: 'cubic-bezier(0.2,0,0,1)' },
+          end
+        ]
+      : [entering, end]
+    animation.current = node.animate(frames, {
+      duration: level === 'full' ? motionMs.switch : 100,
+      easing: running ? 'linear' : 'cubic-bezier(0.2,0,0,1)'
+    })
+  }, [id, level, move])
+  useLayoutEffect(() => () => animation.current?.cancel(), [])
+
   return (
-    <div className="flex h-full items-center justify-center bg-canvas text-sm text-ink-2">
-      {text}
+    <div ref={ref} className="h-full min-h-0" data-msm-page={id}
+      data-msm-extension={builtin ? undefined : ''}>
+      {children}
+    </div>
+  )
+}
+
+function BootScreen({ text, error = false }: { text: string; error?: boolean }) {
+  return (
+    <div data-msm-scope="shell" className="flex h-full items-center justify-center bg-canvas text-sm text-ink-2">
+      <span role={error ? 'alert' : 'status'} data-msm-motion="feedback"
+        className={error ? 'msm-feedback text-danger' : 'msm-loading'}>{text}</span>
     </div>
   )
 }
@@ -308,6 +361,18 @@ function menuIcon(icon: string | undefined, pageId?: string): ReactNode {
   return pageId ? entryIcon(pageId) : <IconList size={20} />
 }
 
+function useShellGlass(id: string, radius: number, strength: number) {
+  const { glassRef, glassFilter } = useLiquidGlass(id, radius, strength)
+  const [fullGlass, setFullGlass] = useState(() => document.documentElement.dataset.glass === 'full')
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    const observer = new MutationObserver(() => setFullGlass(root.dataset.glass === 'full'))
+    observer.observe(root, { attributes: true, attributeFilter: ['data-glass'] })
+    return () => observer.disconnect()
+  }, [])
+  return fullGlass ? { glassRef, glassFilter } : { glassRef: undefined, glassFilter: null }
+}
+
 function TitleBar({
   maximized,
   settingsActive,
@@ -323,7 +388,7 @@ function TitleBar({
   onToggleMaximize(): void
   onClose(): void
 }) {
-  const { glassRef, glassFilter } = useLiquidGlass('msm-glass-titlebar', 14, 10)
+  const { glassRef, glassFilter } = useShellGlass('msm-glass-titlebar', 14, 10)
   const { themeId, themes, followingSystem, setTheme } = useTheme()
   const currentTheme = themes.find((theme) => theme.id === themeId)
   const targetTheme = themes.find(
@@ -405,9 +470,9 @@ function FloatingClose({ onClose }: { onClose(): void }) {
 
 function StatusBar({ left, right }: { left: string; right: string }) {
   return (
-    <footer className="msm-statusbar absolute inset-x-0 bottom-0 z-30 flex h-8 items-center justify-between pl-[calc(var(--shell-inset-left,0px)+1.5rem)] pr-6 text-[11px] text-ink-2 drop-shadow-[0_1px_2px_rgba(255,255,255,0.7)]">
+    <footer data-msm-inset="" data-msm-motion="navigation" className="msm-statusbar absolute inset-x-0 bottom-0 z-30 flex h-8 items-center justify-between pl-[calc(var(--msm-local-inset,0px)+1.5rem)] pr-6 text-[11px] text-ink-2 drop-shadow-[0_1px_2px_rgba(255,255,255,0.7)]">
       <span className="truncate">{left}</span>
-      <span className="truncate">{right}</span>
+      <span key={right} role="status" data-msm-motion="feedback" className="msm-feedback truncate">{right}</span>
     </footer>
   )
 }
@@ -443,50 +508,88 @@ function Sidebar({
     (iconOnly ? 'h-10 w-10 justify-center ' : 'gap-3 px-3 py-2.5 ') +
     (active ? 'text-ink' : 'text-ink-2 hover:bg-hover hover:text-ink')
 
-  // 选中指示器是菜单项之间滑动的一块共享底色（鸿蒙规范里的“共享元素”思路），
-  // 240ms + 强调减速曲线，避免原地淡入淡出的生硬感
   const navRef = useRef<HTMLElement | null>(null)
-  const [pill, setPill] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
-  const measurePill = useCallback((): void => {
-    const nav = navRef.current
-    const target = nav?.querySelector<HTMLElement>('[data-nav-active="true"]')
-    if (!nav || !target) {
-      setPill(null)
-      return
-    }
-    const navRect = nav.getBoundingClientRect()
-    const rect = target.getBoundingClientRect()
-    const next = {
-      x: rect.left - navRect.left + nav.scrollLeft,
-      y: rect.top - navRect.top + nav.scrollTop,
-      w: rect.width,
-      h: rect.height
-    }
-    setPill((prev) =>
-      prev &&
-      prev.x === next.x &&
-      prev.y === next.y &&
-      prev.w === next.w &&
-      prev.h === next.h
-        ? prev
-        : next
-    )
-  }, [])
+  const pillRef = useRef<HTMLSpanElement | null>(null)
+  const selected = useRef<string | null>(null)
+  const animateNavigation = useMotionSettings().level('navigation') === 'full'
 
   useLayoutEffect(() => {
-    measurePill()
     const nav = navRef.current
-    if (!nav) return
-    // aside 宽度有过渡、分组可展开：尺寸一变就重新量，否则选中块会停在旧位置
-    const observer = new ResizeObserver(measurePill)
+    const pill = pillRef.current
+    const target = nav?.querySelector<HTMLElement>('[data-nav-active="true"]')
+    const changed = selected.current !== activePageId
+    selected.current = activePageId
+    if (!nav || !pill) return
+    if (!target) {
+      pill.hidden = true
+      return
+    }
+
+    // 只有换选项才过渡。父容器缩放期间同步几何，避免指示器追赶上一帧。
+    const from = changed && animateNavigation && !pill.hidden && pill.style.width
+      ? pill.getBoundingClientRect() : null
+    const measure = () => {
+      const left = target.offsetLeft
+      const top = target.offsetTop
+      const width = target.offsetWidth
+      const height = target.offsetHeight
+      const transform = `translate(${left}px, ${top}px)`
+      if (pill.style.transform === transform && pill.style.width === width + 'px' &&
+          pill.style.height === height + 'px' && !pill.hidden) return
+      pill.getAnimations().forEach(animation => animation.cancel())
+      pill.hidden = false
+      pill.style.width = width + 'px'
+      pill.style.height = height + 'px'
+      pill.style.transform = transform
+    }
+    if (!animateNavigation) pill.getAnimations().forEach(animation => animation.cancel())
+    const to = from && target.getBoundingClientRect()
+    measure()
+    if (from && to && to.width && to.height) {
+      const end = pill.style.transform
+      const start = end + ` translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${from.width / to.width}, ${from.height / to.height})`
+      pill.animate([{ transform: start }, { transform: end }], {
+        duration: motionMs.nav, easing: 'cubic-bezier(.22,1.15,.36,1)'
+      })
+    }
+    const observer = new ResizeObserver(measure)
     observer.observe(nav)
+    observer.observe(target)
     return () => observer.disconnect()
-  }, [measurePill, activePageId, expanded, menu, collapsedGroups])
+  }, [activePageId, expanded, menu, collapsedGroups, animateNavigation])
+
+  // 切换悬浮球、图标和展开菜单时，先测新内容的自然高度，再从上帧的实际高度过渡。
+  // 宽度和左内距仍由同一 CSS 时间线驱动，避免测量图标时更改内容区宽度。
+  const previousHeight = useRef(0)
+  useLayoutEffect(() => {
+    const aside = asideRef.current
+    if (!aside) return
+    const start = previousHeight.current
+    const end = aside.offsetHeight
+    const size = (height: number) => ({ height: height + 'px', minHeight: height + 'px', maxHeight: height + 'px' })
+    const animation = animateNavigation && start && start !== end
+      ? aside.animate([size(start), size(end)], { duration: motionMs.nav, easing: 'cubic-bezier(0.2,0,0,1)' })
+      : null
+    previousHeight.current = start || end
+    const observer = new ResizeObserver(([entry]) => {
+      previousHeight.current = entry?.borderBoxSize[0]?.blockSize ?? aside.offsetHeight
+    })
+    observer.observe(aside, { box: 'border-box' })
+    return () => {
+      observer.disconnect()
+      animation?.cancel()
+    }
+  }, [showBall, iconOnly, animateNavigation])
 
   const activeAttr = (pageId: string): string | undefined =>
     pageId === activePageId ? 'true' : undefined
 
-  const { glassRef, glassFilter } = useLiquidGlass('msm-glass-sidebar', 22, 16)
+  const { glassRef, glassFilter } = useShellGlass('msm-glass-sidebar', 22, 16)
+
+  const connectAside = useCallback((node: HTMLElement | null) => {
+    asideRef.current = node
+    glassRef?.(node)
+  }, [glassRef])
 
   // 首页三级展开时，点击侧栏外部收起为悬浮球
   useEffect(() => {
@@ -502,14 +605,14 @@ function Sidebar({
 
   return (
     <aside
-      ref={(node) => {
-        asideRef.current = node
-        glassRef(node)
-      }}
-      className={`msm-sidebar absolute left-3 top-1/2 z-30 flex -translate-y-1/2 flex-col overflow-hidden transition-[width,height,border-radius] duration-normal ${
+      data-msm-motion="navigation"
+      data-msm-sample=""
+      data-msm-inset=""
+      ref={connectAside}
+      className={`msm-sidebar absolute left-3 top-1/2 z-30 flex -translate-y-1/2 flex-col overflow-hidden whitespace-nowrap ${
         showBall
-          ? 'h-[50px] w-[50px] rounded-full'
-          : `min-h-[60vh] max-h-[calc(100vh-7rem)] ${iconOnly ? 'w-[50px] rounded-[25px]' : 'w-[224px] rounded-[24px]'}`
+          ? 'h-[50px] rounded-[25px]'
+          : `min-h-[60vh] max-h-[calc(100vh-7rem)] ${iconOnly ? 'rounded-[25px]' : 'rounded-[24px]'}`
       }`}
     >
       {glassFilter}
@@ -525,19 +628,8 @@ function Sidebar({
       ) : (
         <>
       {iconOnly ? (
-        <nav ref={navRef} className="msm-sidebar-content relative flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto py-2">
-          {pill && (
-            <span
-              aria-hidden
-              className="msm-nav-indicator"
-              style={{
-                transform: `translate(${pill.x}px, ${pill.y}px)`,
-                width: pill.w,
-                height: pill.h,
-                borderRadius: 9999
-              }}
-            />
-          )}
+        <nav ref={navRef} className="msm-sidebar-content relative flex min-h-0 w-[48px] flex-1 flex-col items-center gap-1.5 overflow-y-auto py-2">
+          <span ref={pillRef} aria-hidden className="msm-nav-indicator" />
           {menu.flatMap((entry) => {
             if (entry.children) {
               return entry.children.flatMap((child) =>
@@ -547,6 +639,7 @@ function Sidebar({
                         key={child.id}
                         type="button"
                         title={child.label}
+                        aria-current={child.pageId === activePageId ? 'page' : undefined}
                         data-nav-active={activeAttr(child.pageId)}
                         onClick={() => onOpenPage(child.pageId!)}
                         className={leafClass(child.pageId === activePageId)}
@@ -563,6 +656,7 @@ function Sidebar({
                     key={entry.id}
                     type="button"
                     title={entry.label}
+                    aria-current={entry.pageId === activePageId ? 'page' : undefined}
                     data-nav-active={activeAttr(entry.pageId)}
                     onClick={() => onOpenPage(entry.pageId!)}
                     className={leafClass(entry.pageId === activePageId)}
@@ -577,20 +671,9 @@ function Sidebar({
         <>
           <nav
             ref={navRef}
-            className="msm-sidebar-content relative flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-[5px] pb-2 pt-2"
+            className="msm-sidebar-content relative flex min-h-0 min-w-[222px] flex-1 flex-col gap-1 overflow-y-auto px-[5px] pb-2 pt-2"
           >
-            {pill && (
-              <span
-                aria-hidden
-                className="msm-nav-indicator"
-                style={{
-                  transform: `translate(${pill.x}px, ${pill.y}px)`,
-                  width: pill.w,
-                  height: pill.h,
-                  borderRadius: 9999
-                }}
-              />
-            )}
+            <span ref={pillRef} aria-hidden className="msm-nav-indicator" />
             {menu.map((entry) => {
               if (entry.children) {
                 const key = entry.id
@@ -613,7 +696,7 @@ function Sidebar({
                       </span>
                       <IconChevronRight
                         size={14}
-                        className={isCollapsed ? '' : 'rotate-90 transition-transform'}
+                        className={isCollapsed ? 'msm-nav-chevron' : 'msm-nav-chevron rotate-90'}
                       />
                     </button>
                     {!isCollapsed &&
@@ -622,6 +705,7 @@ function Sidebar({
                           <button
                             key={child.id}
                             type="button"
+                            aria-current={child.pageId === activePageId ? 'page' : undefined}
                             data-nav-active={activeAttr(child.pageId)}
                             onClick={() => onOpenPage(child.pageId!)}
                             className={leafClass(child.pageId === activePageId)}
@@ -639,6 +723,7 @@ function Sidebar({
                 <button
                   key={entry.id}
                   type="button"
+                  aria-current={entry.pageId === activePageId ? 'page' : undefined}
                   data-nav-active={activeAttr(entry.pageId)}
                   onClick={() => onOpenPage(entry.pageId!)}
                   className={leafClass(entry.pageId === activePageId)}
@@ -703,6 +788,9 @@ export default function App() {
     }
   }, [])
 
+  const openPage = useCallback((pageId: string) => {
+    setState(prev => prev.activePageId === pageId ? prev : { ...prev, activePageId: pageId })
+  }, [])
   const revealChrome = useCallback(() => setChromeRevealed(true), [])
   useEffect(() => {
     if (booted.current) return
@@ -734,7 +822,7 @@ export default function App() {
 
   if (state.status === 'loading') return <BootScreen text="界面插件加载中…" />
   if (state.status === 'failed') {
-    return <BootScreen text={`界面启动失败：${state.error ?? '未知错误'}`} />
+    return <BootScreen error text={`界面启动失败：${state.error ?? '未知错误'}`} />
   }
 
   const ActiveComponent = state.activePageId
@@ -750,10 +838,6 @@ export default function App() {
     : undefined
 
   const toggleSidebarExpanded = (): void => setSidebarExpanded((prev) => !prev)
-
-  const openPage = (pageId: string): void => {
-    setState((prev) => ({ ...prev, activePageId: pageId }))
-  }
 
   const minimizeWindow = (): void => {
     void invoke('window:minimize', undefined)
@@ -780,11 +864,13 @@ export default function App() {
     >
       <ShellStatusProvider>
         <div
+          data-msm-scope="shell"
+          data-msm-motion="navigation"
           className="msm-canvas-texture relative h-full overflow-hidden bg-canvas text-ink"
           style={
             {
               '--shell-inset-left': chromeRevealed ? (sidebarExpanded ? '244px' : '74px') : '0px',
-              transition: '--shell-inset-left 250ms cubic-bezier(0.2, 0, 0, 1)'
+              transition: 'background-color var(--msm-release) var(--msm-ease), color var(--msm-release) var(--msm-ease)'
             } as CSSProperties
           }
         >
@@ -798,9 +884,9 @@ export default function App() {
                     onError={handlePluginError}
                   >
                     {activePage.edgeToEdge ? (
-                      <ActiveComponent />
+                      <PageContent page={activePage}><ActiveComponent /></PageContent>
                     ) : (
-                      <div className="flex h-full flex-col gap-2 pb-11 pl-[calc(var(--shell-inset-left,0px)+12px)] pr-3 pt-[60px]">
+                      <div data-msm-inset="" className="flex h-full flex-col gap-2 pb-11 pl-[calc(var(--msm-local-inset,0px)+12px)] pr-3 pt-[60px]">
                         {activeGroup && (
                           <nav className="app-no-drag flex h-8 shrink-0 items-center gap-1 overflow-x-auto">
                             {activeGroup.children
@@ -808,6 +894,7 @@ export default function App() {
                               .map((child) => (
                                 <button
                                   key={child.id}
+                                  aria-current={child.pageId === state.activePageId ? 'page' : undefined}
                                   type="button"
                                   onClick={() => openPage(child.pageId!)}
                                   className={`h-8 shrink-0 rounded-full px-3 text-xs transition-colors ${
@@ -822,7 +909,7 @@ export default function App() {
                           </nav>
                         )}
                         <div className="msm-surface-glass min-h-0 flex-1 overflow-hidden rounded-[22px]">
-                          <ActiveComponent />
+                          <PageContent page={activePage}><ActiveComponent /></PageContent>
                         </div>
                       </div>
                     )}

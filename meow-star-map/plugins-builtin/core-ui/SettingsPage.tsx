@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useBriefNotice, Feedback } from './motion'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { invoke } from '@shared/plugin-sdk'
 import { useShellChrome } from '@shared/plugin-ui/contexts'
 import { Button, SelectField, Switch, TextInput } from './components/ui'
@@ -45,12 +46,15 @@ export function SettingsPage() {
   const { settingsSections } = useShellChrome()
   const [settings, setSettings] = useState<Settings | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useBriefNotice()
   const [pattern, setPattern] = useState('')
+  const latestSave = useRef(0)
+  const confirmed = useRef<Settings | null>(null)
 
   useEffect(() => {
     invoke('settings:get', undefined)
       .then((value) => {
+        confirmed.current = value
         setSettings(value)
         setPattern(value.exportNamingPattern)
         document.documentElement.dataset.fontSize = value.fontSize
@@ -59,17 +63,35 @@ export function SettingsPage() {
   }, [])
 
   const update = (patch: Partial<Settings>): void => {
+    const request = ++latestSave.current
     setSettings((prev) => (prev ? { ...prev, ...patch } : prev))
     if (patch.fontSize) document.documentElement.dataset.fontSize = patch.fontSize
     setError(null)
-    setNotice(null)
+    setNotice()
     invoke('settings:update', patch)
       .then((value) => {
+        if (request !== latestSave.current) return
+        confirmed.current = value
         setSettings(value)
         document.documentElement.dataset.fontSize = value.fontSize
         setNotice('已保存')
       })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : String(err)))
+      .catch((err: unknown) => {
+        if (request !== latestSave.current) return
+        setError(err instanceof Error ? err.message : String(err))
+        const saved = confirmed.current
+        if (saved) {
+          setSettings(saved)
+          document.documentElement.dataset.fontSize = saved.fontSize
+        }
+        // 并行保存时重新读取最终生效值，保留用户的命名草稿以便重试。
+        void invoke('settings:get', undefined).then(value => {
+          if (request !== latestSave.current) return
+          confirmed.current = value
+          setSettings(value)
+          document.documentElement.dataset.fontSize = value.fontSize
+        }).catch(() => {})
+      })
   }
 
   const pickExportDir = async (): Promise<void> => {
@@ -84,7 +106,8 @@ export function SettingsPage() {
   if (!settings) {
     return (
       <section className="p-5 text-xs text-ink-3">
-        {error ?? '读取设置中…'}
+        {error ? <Feedback kind="error">{error}</Feedback>
+          : <span data-msm-motion="feedback" role="status" className="msm-loading">读取设置中…</span>}
       </section>
     )
   }
@@ -92,16 +115,16 @@ export function SettingsPage() {
   return (
     <section className="flex h-full flex-col gap-4 overflow-y-auto p-5">
       <header>
-        <h1 className="text-lg font-semibold text-ink">通用设置</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-lg font-semibold text-ink">通用设置</h1>
+          {notice && <Feedback kind="success">{notice}</Feedback>}
+        </div>
         <p className="mt-1 text-xs text-ink-2">扫描、启动、导出与界面字号；修改即时保存。</p>
       </header>
 
       {error && (
-        <div className="rounded-md border border-danger/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-danger">
-          {error}
-        </div>
+        <Feedback kind="error" className="rounded-md bg-[var(--danger-bg)] px-3 py-2">{error}</Feedback>
       )}
-      {notice && <p className="text-[11px] text-accent-deep">{notice}</p>}
 
       <div className="rounded-xl border border-line bg-surface px-4">
         <Row label="启动时自动扫描" description="打开应用后立即按默认增量扫描已启用的根目录。">
@@ -152,6 +175,7 @@ export function SettingsPage() {
           <div className="flex items-center gap-2">
             <TextInput
               size="sm"
+              aria-label="导出命名规则"
               value={pattern}
               onChange={(event) => setPattern(event.target.value)}
               onBlur={() => {
@@ -189,6 +213,7 @@ export function SettingsPage() {
             const SectionComponent = section.component
             return (
               <section
+                data-msm-extension=""
                 key={section.id}
                 className="rounded-xl border border-line bg-surface px-4 py-3"
               >

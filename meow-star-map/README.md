@@ -19,6 +19,7 @@ main（主进程）                  preload                  renderer（Shell +
 - **第三方插件（注册制）**：仅经客户端内安装、写入 `userData/plugins/registry.json` 的插件才会加载；不扫描插件目录，避免被随意投放文件注入。
 - **日志与埋点**：`src/main/logging` 提供统一日志器（`LogEntry { time, level, scope, event, message, data }`，控制台 + `userData/logs/main.log` JSON Lines，超限轮转）；`src/main/telemetry` 用观察者只订阅白名单日志事件（当前 `app.launch`）触发日活上报，上报走容量 8 的有界队列，端点由构建期 `MSM_TELEMETRY_URL` 注入。
 - **内置插件**：`plugins-builtin/core-ui`（默认 UI，内置不可禁用）与 `nikki.decoder`（源码在 `plugins/nikki-decoder-plugin/`，后台解码，内置不可禁用、不可卸载）；扩展示例见 `plugins/hello-plugin`。
+- **交互动效**在「设置 → 外观」管理，详见[动效配置与接入](../docs/UI-MOTION.md)。
 
 ## 插槽与插件规则
 

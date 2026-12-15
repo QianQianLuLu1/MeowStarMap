@@ -356,6 +356,7 @@ export function activate(ctx) {
 | `storage.get/set/remove(key)` | 插件命名空间 JSON 存储，宿主持久化、限额、卸载清理 |
 | `ui.openOverlay(descriptor)` / `ui.closeOverlay(id?)` | 宿主浮层；用于解码器这类没有菜单入口的工具 UI |
 | `ui.openMediaDetail(mediaId)` | 打开宿主图库的全屏媒体详情预览（与双击图库照片一致，含照片工坊等媒体动作） |
+| `ui.motion` | 宿主只读动效偏好：`get()` 返回 `{ mode, effective, groups, reason, level(group) }` 快照，`subscribe(fn)` 订阅变化并返回取消函数，`durations` 为预设时长（ms，与根节点 `--msm-*` 同源）。用于让插件自绘内容跟随「自动 / 完整 / 精简 / 关闭」与分组开关，见「动效适配约定」 |
 | `net.request(input)` | 宿主代理网络；只能访问已授权域名/端点，见「网络权限」 |
 | `net.p2p` | 渲染层点对点传输：`ctx.net.p2p.connect({ role: 'sender' | 'receiver', transferBytes? })` 返回受管会话（`send/onMessage/onStateChange/onOpen/onClose/createOffer/createAnswer/setRemoteDescription/addIceCandidate/dtlsFingerprints/close`）；仅声明 `net.p2p` 时注入，授权、上传预算与日志由宿主处理 |
 | `install.requestPackage(packageBase64)` | 请求宿主安装/更新插件包；宿主重新解析清单、校验签名并弹窗确认后才落盘，返回 `cancelled` / `installed` / `updated`。插件自身没有写插件目录的能力 |
@@ -365,6 +366,31 @@ export function activate(ctx) {
 | `events.on(name, listener)` | 订阅本插件后台 `ctx.events.emit(name, payload)` 推送的事件；返回取消订阅函数 |
 
 主题令牌约定：插件页面**只能用语义令牌**（`text-ink` / `bg-surface` / `border-line` 等）或 `var(--*)`，不要写死颜色；硬编码白色/黑色会让夜间主题失效。
+
+### 动效适配约定
+
+宿主的全局交互动效（设置 → 外观 → 交互动效）**不进入插件自绘内容**：插件页面、图库视图、设置分区、页面小组件与浮层的外框容器由宿主管理（页面入场、浮层开合退场、任务进度），容器内的自绘控件、过渡与计时器由插件自行负责；宿主在扩展外层标记 `data-msm-extension`，内置动效样式作用域到此终止。
+
+插件要让自绘内容跟随宿主偏好，使用 `ctx.ui.motion`（只读，无需权限）：
+
+```js
+const motion = ctx.ui.motion
+const state = motion.get()
+// state.mode：用户档位 auto | full | reduced | off
+// state.effective：生效档位 full | reduced | off（auto 已按系统减少动态解析）
+// state.groups：五组开关 controls / navigation / overlays / feedback / gallery
+// state.level('gallery')：该组实际生效档位；分组关闭或全局关闭时为 'off'
+console.log(state.effective, state.level('controls'), motion.durations.switch)
+
+const off = motion.subscribe(() => {
+  // 偏好变化时同步插件自己的计时器、轮播、滚动或动画开关
+})
+```
+
+- `full`：正常播放插件自己的过渡/回弹；`reduced`：只保留短淡入与颜色变化，去掉大幅位移、自动轮播和惯性滚动；`off`：直接显示最终状态，保留焦点、选中态、进度数值与操作结果。
+- JS 驱动的计时器、自动轮播、滚动惯性必须读 `level(group)`，不要只依赖 `prefers-reduced-motion`（用户在「完整」档会忽略系统偏好，在「关闭」档会忽略系统未开启）。CSS 过渡可读取根节点 `html[data-motion]`、`html[data-motion-<分组>]` 属性或 `var(--msm-press|quick|release|switch|nav|panel|exit|load)`。
+- 不要修改宿主偏好或伪造 `data-motion*` 属性；卸载时取消自己的 `subscribe` 与计时器。
+- 参考实现：[`MeowStar-Map-Plugin`](https://github.com/QianQianLuLu1/MeowStar-Map-Plugin) 的 `src/index.jsx` 展示读取 `ctx.ui.motion` 的最小用法。
 
 注册采用**暂存后提交**：激活期间贡献先进入暂存区，`activate` 成功返回后才整体落地。提交失败或激活抛错，本插件无任何贡献生效，并上报健康异常。
 

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { Feedback, MotionPresence } from './motion'
+import { useEffect, useState } from 'react'
 import { invoke } from '@shared/plugin-sdk'
 import { Button, TextInput } from './components/ui'
 import { IconFolder } from '@shared/plugin-ui/icons'
@@ -30,6 +31,16 @@ export function ImportPage() {
   const [pendingRemove, setPendingRemove] = useState<string | null>(null)
   const [hiddenDefault, setHiddenDefault] = useState<string | null>(() => readHiddenDefault())
 
+  useEffect(() => {
+    const result = scanner.lastResult
+    if (!result) return
+    if (result.success) setNotice(result.message || `扫描完成，已保存 ${result.saved} 项`)
+    else {
+      setNotice(null)
+      setError(result.message || '扫描失败')
+    }
+  }, [scanner.lastResult])
+
   const run = async (action: () => Promise<string | null>): Promise<void> => {
     setBusy(true)
     setError(null)
@@ -52,7 +63,7 @@ export function ImportPage() {
       const result = await invoke('import:add-root', { rootPath: value })
       setManualPath('')
       if (!scanner.running) scanner.start({ roots: [value] })
-      const parts = [result.added ? '已添加目录并开始扫描' : '该目录已登记']
+      const parts = [result.added ? '已添加目录' : '该目录已登记']
       if (result.restored > 0) parts.push(`恢复 ${result.restored} 项`)
       return parts.join('，')
     })
@@ -65,7 +76,7 @@ export function ImportPage() {
       setManualPath(picked.path)
       const result = await invoke('import:add-root', { rootPath: picked.path })
       if (!scanner.running) scanner.start({ roots: [picked.path] })
-      const parts = [result.added ? '已添加目录并开始扫描' : '该目录已登记']
+      const parts = [result.added ? '已添加目录' : '该目录已登记']
       if (result.restored > 0) parts.push(`恢复 ${result.restored} 项`)
       return parts.join('，')
     })
@@ -122,7 +133,7 @@ export function ImportPage() {
         <h1 className="text-xl font-semibold text-ink">导入</h1>
         <p className="mt-1 text-sm text-ink-2">
           登记本地目录并纳入扫描；文件留在原位置，不做复制。
-          {scanner.running && <span className="ml-2 text-xs text-accent-deep">扫描进行中…</span>}
+          {scanner.running && <span data-msm-motion="feedback" role="status" className="msm-loading ml-2 text-xs text-accent-deep">扫描进行中…</span>}
         </p>
         {!loading && !suggestedPath && (
           <p className="mt-1 text-xs text-warning-text">
@@ -134,11 +145,12 @@ export function ImportPage() {
       <div className="flex items-center gap-2">
         <TextInput
           type="text"
+          aria-label="导入目录"
           value={manualPath}
           placeholder="粘贴目录路径，或点右侧按钮选择"
           onChange={(event) => setManualPath(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Enter') addRoot(manualPath)
+            if (event.key === 'Enter' && !busy && !event.nativeEvent.isComposing) addRoot(manualPath)
           }}
           className="flex-1"
         />
@@ -156,15 +168,13 @@ export function ImportPage() {
       </div>
 
       {(loadError ?? error) && (
-        <div className="mt-3 rounded-md border border-danger/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-danger">
-          {loadError ?? error}
-        </div>
+        <Feedback kind="error" className="mt-3 rounded-md bg-[var(--danger-bg)] px-3 py-2">{loadError ?? error}</Feedback>
       )}
-      {notice && <div className="mt-3 rounded-md bg-hover px-3 py-2 text-xs text-ink-2">{notice}</div>}
+      {notice && <Feedback kind="info" className="mt-3">{notice}</Feedback>}
 
       <div className="mt-4 space-y-2">
         {loading ? (
-          <p className="text-sm text-ink-3">加载中…</p>
+          <p role="status" data-msm-motion="feedback" className="msm-loading text-sm text-ink-3">加载中…</p>
         ) : roots.length === 0 && !showDefault ? (
           <p className="text-sm text-ink-3">尚未登记任何目录。</p>
         ) : (
@@ -234,24 +244,26 @@ export function ImportPage() {
         清空回收站不会删除它们。重新添加同一目录会自动恢复。
       </p>
 
-      {pendingRemove && (
-        <ConfirmDialog
-          title="移除导入"
-          confirmLabel="移除并隐藏媒体"
-          busy={busy}
-          description={
-            <>
-              <p className="break-all">{pendingRemove}</p>
-              <p className="mt-1.5">
-                该目录下的媒体将整批进入回收站「因移除导入源而隐藏」分区；磁盘文件保持不变，
-                清空回收站不会删除它们，重新添加同一目录会自动恢复。
-              </p>
-            </>
-          }
-          onConfirm={removeRoot}
-          onCancel={() => setPendingRemove(null)}
-        />
-      )}
+      <MotionPresence>
+        {pendingRemove && (
+          <ConfirmDialog
+            title="移除导入"
+            confirmLabel="移除并隐藏媒体"
+            busy={busy}
+            description={
+              <>
+                <p className="break-all">{pendingRemove}</p>
+                <p className="mt-1.5">
+                  该目录下的媒体将整批进入回收站「因移除导入源而隐藏」分区；磁盘文件保持不变，
+                  清空回收站不会删除它们，重新添加同一目录会自动恢复。
+                </p>
+              </>
+            }
+            onConfirm={removeRoot}
+            onCancel={() => setPendingRemove(null)}
+          />
+        )}
+      </MotionPresence>
     </section>
   )
 }

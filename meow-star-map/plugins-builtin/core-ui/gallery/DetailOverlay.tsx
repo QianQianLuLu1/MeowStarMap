@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { useIsPresent } from 'motion/react'
 import type { MediaFileDto, MediaMetadata } from '@shared/contracts/domains/media'
 import type { CategoryDto } from '@shared/contracts/domains/categories'
 import { albumLabel } from '@shared/media/album-types'
 import { formatDateTime, formatFileSize } from '@shared/media/format'
-import { photoUrl } from '@shared/media/media-url'
-import { invoke } from '@shared/plugin-sdk'
+import { photoUrl, thumbnailUrl } from '@shared/media/media-url'
+import { invoke, type RegisteredMediaAction } from '@shared/plugin-sdk'
 import {
   IconChevronLeft,
   IconChevronRight,
@@ -22,9 +23,10 @@ import {
 } from '@shared/plugin-ui/icons'
 import { useShellChrome } from '@shared/plugin-ui/contexts'
 import { useTheme } from '@shared/theme/theme-controller'
-import { DialogPortal } from './DialogPortal'
+import { Feedback, MotionPresence, MotionSurface, useMotionSettings } from '../motion'
+import { DialogLayer, DialogPortal } from './DialogPortal'
 import { GlassButton, GlassTag } from './GlassControls'
-import { Slideshow } from './Slideshow'
+import { Slideshow, useDecodedPhoto, useMediaFade } from './Slideshow'
 import { Button, SelectField, TextArea, TextInput } from '../components/ui'
 
 const SOURCE_LABELS: Record<MediaFileDto['mediaSource'], string> = {
@@ -36,6 +38,7 @@ const SOURCE_LABELS: Record<MediaFileDto['mediaSource'], string> = {
 
 interface DetailOverlayProps {
   file: MediaFileDto
+  pending?: boolean
   hasPrev: boolean
   hasNext: boolean
   onPrev(): void
@@ -52,6 +55,7 @@ interface DetailOverlayProps {
 }
 
 function MarqueeTitle({ text, onClick }: { text: string; onClick(): void }) {
+  const animate = useMotionSettings().level('gallery') === 'full'
   const outerRef = useRef<HTMLDivElement | null>(null)
   const measureRef = useRef<HTMLSpanElement | null>(null)
   const [overflow, setOverflow] = useState(false)
@@ -59,7 +63,7 @@ function MarqueeTitle({ text, onClick }: { text: string; onClick(): void }) {
   useLayoutEffect(() => {
     const outer = outerRef.current
     const measure = measureRef.current
-    if (!outer || !measure) return
+    if (!animate || !outer || !measure) return
     const update = (): void => {
       setOverflow(measure.scrollWidth > outer.clientWidth + 1)
     }
@@ -67,7 +71,7 @@ function MarqueeTitle({ text, onClick }: { text: string; onClick(): void }) {
     const observer = new ResizeObserver(update)
     observer.observe(outer)
     return () => observer.disconnect()
-  }, [text])
+  }, [text, animate])
 
   return (
     <div
@@ -83,8 +87,8 @@ function MarqueeTitle({ text, onClick }: { text: string; onClick(): void }) {
       >
         {text}
       </span>
-      {overflow ? (
-        <div className="msm-marquee">
+      {overflow && animate ? (
+        <div className="msm-marquee" data-msm-motion="gallery">
           <span>{text}</span>
           <span aria-hidden>{text}</span>
         </div>
@@ -123,7 +127,54 @@ function formatDuration(seconds: number): string {
   return min > 0 ? `${min}:${String(sec).padStart(2, '0')}` : `0:${String(sec).padStart(2, '0')}`
 }
 
-export function DetailOverlay({
+type PendingDetail = { file: null; error: string | null; onClose(): void }
+type KeyHandler = (event: KeyboardEvent) => void
+
+function PendingPhoto({ error, onClose }: Omit<PendingDetail, 'file'>) {
+  const [delayed, setDelayed] = useState(false)
+  const present = useIsPresent()
+  useEffect(() => {
+    if (!present || error) return
+    const timer = window.setTimeout(() => setDelayed(true), 180)
+    return () => window.clearTimeout(timer)
+  }, [present, error])
+  if (!delayed && !error) return null
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black/50 text-sm text-white">
+      {error ? <p role="alert">无法打开这张照片：{error}</p> : (
+        <p role="status" className="msm-loading" data-msm-motion="feedback">正在打开照片…</p>
+      )}
+      <button type="button" onClick={onClose}
+        className="rounded-full border border-white/30 px-4 py-1.5 text-xs text-white hover:bg-white/10">
+        关闭
+      </button>
+    </div>
+  )
+}
+
+/** 加载、失败、就绪共用一个遮罩，只有真正关闭详情时才释放焦点。 */
+export function DetailOverlay(props: DetailOverlayProps | PendingDetail) {
+  const keys = useRef<KeyHandler | null>(null)
+  const pending = !props.file || props.pending
+  return (
+    <DialogPortal>
+      <DialogLayer
+        className="fixed inset-0 z-50 overflow-hidden bg-black"
+        aria-label={props.file?.fileName ?? '照片预览'}
+        aria-busy={!!pending}
+        onDismiss={pending ? props.onClose : undefined}
+        onDialogKey={pending ? undefined : (event) => keys.current?.(event)}
+      >
+        {props.file && <DetailContent {...props} keys={keys} />}
+        {pending && <PendingPhoto error={props.file ? null : props.error} onClose={props.onClose} />}
+      </DialogLayer>
+    </DialogPortal>
+  )
+}
+
+function DetailContent({
+  keys,
+  pending,
   file,
   hasPrev,
   hasNext,
@@ -135,7 +186,21 @@ export function DetailOverlay({
   categories,
   onSetCategory,
   onPatch
-}: DetailOverlayProps) {
+}: DetailOverlayProps & { keys: RefObject<KeyHandler | null> }) {
+  const present = useIsPresent()
+  const motion = useMotionSettings()
+  const panelMotion = motion.level('overlays')
+  const source = photoUrl(file.filePath)
+  const [slideshow, setSlideshow] = useState(false)
+  const isImage = file.fileType === 'image'
+  const poster = isImage ? undefined : thumbnailUrl(file.filePath, 'high')
+  const [loadedSource, setLoadedSource] = useState<string>()
+  const [loadingSource, setLoadingSource] = useState<string>()
+  const { frame, failed } = useDecodedPhoto(isImage ? source : poster, present && !pending)
+  const ready = isImage ? frame?.source === source || failed : source === loadedSource
+  const showPhoto = isImage || !ready
+  const image = useMediaFade(showPhoto && !slideshow ? frame?.source : undefined)
+  const videoRef = useMediaFade<HTMLVideoElement>(!isImage && ready && !slideshow ? source : undefined)
   const [metadata, setMetadata] = useState<MediaMetadata | null>(null)
   const [videoDuration, setVideoDuration] = useState<number | null>(null)
   const [notesDraft, setNotesDraft] = useState(file.notes)
@@ -159,9 +224,10 @@ export function DetailOverlay({
   const [renameDraft, setRenameDraft] = useState(file.fileName)
   const [fileBusy, setFileBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
-  const [slideshow, setSlideshow] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
-  const [rotation, setRotation] = useState(0)
+  const [transformGroup, setTransformGroup] = useState<'overlays' | 'gallery'>('gallery')
+  const [orientation, setOrientation] = useState<{ source: string; angle: number }>()
+  const rotation = orientation && orientation.source === frame?.source ? orientation.angle : 0
   const stageRef = useRef<HTMLDivElement | null>(null)
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 })
   const [videoPlaying, setVideoPlaying] = useState(false)
@@ -169,7 +235,24 @@ export function DetailOverlay({
   const [videoLoop, setVideoLoop] = useState(true)
   const [videoFit, setVideoFit] = useState<'width' | 'height'>('width')
   const [fullscreen, setFullscreen] = useState(false)
-  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const ownsFullscreen = useRef(false)
+
+  useLayoutEffect(() => {
+    setLoadedSource(undefined)
+  }, [source])
+
+  useEffect(() => {
+    setLoadingSource(undefined)
+    if (!present || ready) return
+    const timer = window.setTimeout(() => setLoadingSource(source), 180)
+    return () => window.clearTimeout(timer)
+  }, [present, ready, source])
+
+  useEffect(() => {
+    if (!present || !notice) return
+    const timer = window.setTimeout(() => setNotice(null), 2600)
+    return () => window.clearTimeout(timer)
+  }, [notice, present])
 
   useEffect(() => {
     setVideoPlaying(false)
@@ -178,13 +261,33 @@ export function DetailOverlay({
   }, [file.id])
 
   useEffect(() => {
+    if (!present) return
     const bridge = typeof window === 'undefined' ? undefined : window.msm
     return bridge?.on('window:fullscreen', (payload) => {
       setFullscreen((payload as { fullscreen?: boolean } | null)?.fullscreen === true)
     })
+  }, [present])
+
+  const releaseFullscreen = useCallback((): void => {
+    if (!ownsFullscreen.current) return
+    ownsFullscreen.current = false
+    void invoke('window:set-fullscreen', { fullscreen: false }).catch(() => {})
   }, [])
 
+  useLayoutEffect(() => {
+    if (!present || pending) {
+      videoRef.current?.pause()
+      setSlideshow(false)
+      return
+    }
+    setInfoOpen(false)
+    setVideoLoop(true)
+    setVideoFit('width')
+    return releaseFullscreen
+  }, [present, pending, releaseFullscreen])
+
   const toggleFullscreen = (): void => {
+    ownsFullscreen.current = !fullscreen
     void invoke('window:set-fullscreen', { fullscreen: !fullscreen }).catch(() => {})
   }
 
@@ -210,67 +313,76 @@ export function DetailOverlay({
 
   useLayoutEffect(() => {
     const stage = stageRef.current
-    if (!stage) return
+    if (!present || !stage) return
+    setStageSize({ width: stage.clientWidth, height: stage.clientHeight })
     const observer = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect
       if (rect) setStageSize({ width: rect.width, height: rect.height })
     })
     observer.observe(stage)
     return () => observer.disconnect()
-  }, [])
+  }, [present])
 
-  useEffect(() => {
-    setRotation(0)
-  }, [file.id])
+  useLayoutEffect(() => {
+    if (present) setOrientation(undefined)
+  }, [frame?.source, present])
 
   const exitSlideshow = (): void => {
     setSlideshow(false)
-    void invoke('window:set-fullscreen', { fullscreen: false }).catch(() => {})
+    releaseFullscreen()
   }
 
   const startSlideshow = (): void => {
+    ownsFullscreen.current = true
+    setTransformGroup('overlays')
     setInfoOpen(false)
     setSlideshow(true)
   }
 
-  // 幻灯片播放中被外部卸载（如文件被删/被过滤）时补退全屏；
-  // StrictMode 首轮挂载时 slideshow 尚为 false，不会误触发
-  const slideshowRef = useRef(false)
-  slideshowRef.current = slideshow
-  useEffect(() => () => {
-    if (slideshowRef.current) {
-      void invoke('window:set-fullscreen', { fullscreen: false }).catch(() => {})
+  const onDialogKey = (event: KeyboardEvent): void => {
+    if (slideshow) return
+    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      onClose()
+    } else if (event.key === 'ArrowLeft' && hasPrev) onPrev()
+    else if (event.key === 'ArrowRight' && hasNext) onNext()
+    else if (event.key === ' ' && !(event.target instanceof HTMLButtonElement)) {
+      event.preventDefault()
+      if (file.fileType === 'image') startSlideshow()
+      else toggleVideo()
     }
-  }, [])
+  }
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (slideshow) return
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
-      if (event.key === 'Escape') onClose()
-      else if (event.key === 'ArrowLeft' && hasPrev) onPrev()
-      else if (event.key === 'ArrowRight' && hasNext) onNext()
-      else if (event.key === ' ') {
-        event.preventDefault()
-        startSlideshow()
-      }
+  useLayoutEffect(() => {
+    keys.current = onDialogKey
+    return () => { keys.current = null }
+  }, [keys, onDialogKey])
+
+  const runAction = async (action: RegisteredMediaAction): Promise<void> => {
+    try {
+      await action.run([file])
+    } catch (err) {
+      console.error(`[media-action] ${action.plugin}:${action.id}`, err)
+      setError(err instanceof Error ? err.message : String(err))
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose, onPrev, onNext, hasPrev, hasNext, slideshow, startSlideshow])
+  }
 
   // 依赖用内容比较：后台自动 reload 会生成内容相同的新对象，
   // 引用比较会让正在编辑的备注/重命名草稿被静默重置
   const tagsKey = file.tags.join('\u0000')
   useEffect(() => {
+    if (!present) return
     setNotesDraft(file.notes)
     setTags(file.tags)
     setRenameDraft(file.fileName)
     setRenaming(false)
-    setNotice(null)
-  }, [file.id, file.fileName, file.notes, tagsKey])
+  }, [file.id, file.fileName, file.notes, tagsKey, present])
 
   useEffect(() => {
+    if (!present) return
+    setNotice(null)
     setNewTag('')
     setTagAdding(false)
     setVideoDuration(null)
@@ -287,7 +399,11 @@ export function DetailOverlay({
     return () => {
       cancelled = true
     }
-  }, [file.id])
+  }, [file.id, present])
+
+  useEffect(() => {
+    if (isImage && failed) setError('无法加载媒体，请检查文件是否可用。')
+  }, [failed, isImage])
 
   const handleStar = async (value: number): Promise<void> => {
     const next = file.rating === value ? 0 : value
@@ -351,6 +467,7 @@ export function DetailOverlay({
   }
 
   const rename = async (): Promise<void> => {
+    if (fileBusy || !present) return
     setFileBusy(true)
     setError(null)
     setNotice(null)
@@ -377,8 +494,8 @@ export function DetailOverlay({
     try {
       const result = await invoke('media:export', { ids: [file.id] })
       if (result.cancelled) return
-      setNotice(result.exported > 0 ? '已导出到选定目录' : '导出失败')
-      if (result.failed.length > 0) setError(result.failed[0]?.message ?? '导出失败')
+      if (result.failed.length > 0 || result.exported === 0) setError(result.failed[0]?.message ?? '导出失败')
+      else setNotice('已导出到选定目录')
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -393,30 +510,38 @@ export function DetailOverlay({
         ? `${file.width} × ${file.height}`
         : '未知分辨率'
   const duration = file.fileType === 'video' ? videoDuration ?? file.duration : null
-  const naturalWidth = file.width ?? metadata?.width ?? 0
-  const naturalHeight = file.height ?? metadata?.height ?? 0
+  // 以未旋转时的适配尺寸为基准，旋转、开合详情栏都只更新一个 transform。
+  const inset = infoOpen ? 374 : 0
+  const availableWidth = Math.max(0, stageSize.width - inset)
+  const naturalWidth = frame?.width || 1
+  const naturalHeight = frame?.height || 1
+  const base = Math.min(stageSize.width / naturalWidth, stageSize.height / naturalHeight)
   const rotated = rotation % 180 !== 0
-  const fitWidth = rotated ? stageSize.height : stageSize.width
-  const fitHeight = rotated ? stageSize.width : stageSize.height
-  let displayWidth = 0
-  let displayHeight = 0
-  if (naturalWidth > 0 && naturalHeight > 0 && fitWidth > 0 && fitHeight > 0) {
-    const scale = Math.min(fitWidth / naturalWidth, fitHeight / naturalHeight)
-    displayWidth = naturalWidth * scale
-    displayHeight = naturalHeight * scale
+  const fit = Math.min(
+    availableWidth / (rotated ? naturalHeight : naturalWidth),
+    stageSize.height / (rotated ? naturalWidth : naturalHeight)
+  )
+  const imageTransition = motion.level(transformGroup) === 'full'
+    ? `transform var(${transformGroup === 'gallery' ? '--msm-switch' : '--msm-panel'}) var(--msm-ease)`
+    : 'none'
+  const panelTransition = panelMotion === 'full' ? 'var(--msm-panel) var(--msm-ease)' : '0s'
+  const mediaStyle: CSSProperties = {
+    translate: `${-inset / 2}px 0`,
+    visibility: ready || !frame ? 'visible' : 'hidden',
+    transition: `translate ${panelTransition}`
   }
+  const onMediaError = (): void => {
+    setLoadedSource(source)
+    setError('无法加载媒体，请检查文件是否可用。')
+  }
+  const status = error || notice || (fileBusy ? '正在处理…' : !ready && loadingSource === source ? '正在加载媒体…' : '')
 
   return (
-    <DialogPortal>
-      <div
-        className="fixed inset-0 z-50 overflow-hidden bg-black"
-        role="dialog"
-        aria-modal="true"
-      >
-        {file.fileType === 'image' && (
+    <>
+      <div className="contents" inert={pending}>
+        {showPhoto && frame && (
           <img
-            key={`${file.id}-ambient`}
-            src={photoUrl(file.filePath)}
+            src={frame.source}
             alt=""
             aria-hidden
             draggable={false}
@@ -438,25 +563,31 @@ export function DetailOverlay({
         />
         <div
           ref={stageRef}
-          className="absolute inset-y-0 left-0 flex items-center justify-center"
-          style={{
-            right: infoOpen ? 374 : 0,
-            transition: 'right 260ms cubic-bezier(0.2, 0, 0, 1)'
-          }}
+          className="absolute inset-0 flex items-center justify-center"
+          aria-busy={!ready}
         >
-        {file.fileType === 'video' ? (
+        {!isImage && (
           <video
-            key={file.id}
+            key={source}
             ref={videoRef}
-            src={photoUrl(file.filePath)}
-            autoPlay
+            src={source}
+            poster={poster}
+            autoPlay={present && !pending && !slideshow}
+            onLoadedData={({ currentTarget }) => {
+              if (currentTarget === videoRef.current) setLoadedSource(source)
+            }}
+            onError={({ currentTarget }) => {
+              if (currentTarget === videoRef.current) onMediaError()
+            }}
             loop={videoLoop}
-            className="relative"
-            style={
-              videoFit === 'width'
-                ? { height: '100%', width: 'auto', maxWidth: 'none', maxHeight: 'none' }
-                : { width: '100%', height: 'auto', maxWidth: 'none', maxHeight: 'none' }
-            }
+            className="absolute"
+            style={{
+              ...mediaStyle,
+              maxWidth: 'none',
+              maxHeight: 'none',
+              height: videoFit === 'width' ? '100%' : 'auto',
+              width: videoFit === 'width' ? 'auto' : `calc(100% - ${inset}px)`
+            }}
             onLoadedMetadata={(event) => {
               const value = event.currentTarget.duration
               if (Number.isFinite(value)) setVideoDuration(value)
@@ -469,26 +600,25 @@ export function DetailOverlay({
               toggleVideo()
             }}
           />
-        ) : (
+        )}
+        {showPhoto && frame && (
           <img
-            key={file.id}
-            src={photoUrl(file.filePath)}
-            alt={file.fileName}
+            key={frame.source}
+            ref={image}
+            src={frame.source}
+            alt={ready ? file.fileName : ''}
+            onError={({ currentTarget }) => {
+              if (currentTarget === image.current && isImage && frame.source === source) onMediaError()
+            }}
             draggable={false}
-            className="object-contain transition-transform duration-200"
-            style={
-              displayWidth > 0
-                ? {
-                    width: displayWidth,
-                    height: displayHeight,
-                    transform: `rotate(${rotation}deg)`
-                  }
-                : {
-                    maxWidth: '100%',
-                    maxHeight: '100%',
-                    transform: `rotate(${rotation}deg)`
-                  }
-            }
+            className="shrink-0 object-contain"
+            style={{
+              width: naturalWidth * base,
+              height: naturalHeight * base,
+              maxWidth: 'none',
+              transform: `translateX(${-inset / 2}px) rotate(${rotation}deg) scale(${base ? fit / base : 1})`,
+              transition: imageTransition
+            }}
             onClick={(event) => event.stopPropagation()}
           />
         )}
@@ -509,6 +639,7 @@ export function DetailOverlay({
           radius={20}
           title="下一张"
           disabled={!hasNext}
+          style={{ translate: `${-inset}px 0`, transition: `translate ${panelTransition}` }}
           onClick={(event) => {
             event.stopPropagation()
             onNext()
@@ -521,7 +652,11 @@ export function DetailOverlay({
         {file.fileType === 'video' && (
           <div
             className="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-white/15 bg-black/45 px-4 py-1.5 text-white shadow-[0_12px_32px_rgba(0,0,0,.35)] backdrop-blur-md"
-            style={{ width: 'min(620px, calc(100% - 48px))' }}
+            style={{
+              width: `min(620px, calc(100% - ${inset + 48}px))`,
+              translate: `${-inset / 2}px 0`,
+              transition: `translate ${panelTransition}`
+            }}
             onClick={(event) => event.stopPropagation()}
           >
             <button
@@ -561,6 +696,7 @@ export function DetailOverlay({
               }`}
               title="循环播放"
               aria-label="循环播放"
+              aria-pressed={videoLoop}
               onClick={() => setVideoLoop((value) => !value)}
             >
               <IconLoop size={16} />
@@ -582,6 +718,7 @@ export function DetailOverlay({
               type="button"
               className="h-7 shrink-0 whitespace-nowrap rounded-full px-2.5 text-[11px] font-medium text-white/90 transition hover:bg-white/15"
               title="窗口全屏"
+              aria-pressed={fullscreen}
               onClick={toggleFullscreen}
             >
               {fullscreen ? '退出全屏' : '全屏'}
@@ -618,9 +755,7 @@ export function DetailOverlay({
                 title={action.label}
                 onClick={(event) => {
                   event.stopPropagation()
-                  void Promise.resolve(action.run([file])).catch((err: unknown) => {
-                    console.error(`[media-action] ${action.plugin}:${action.id}`, err)
-                  })
+                  void runAction(action)
                 }}
                 className="h-9 shrink-0 rounded-full px-3.5 text-xs text-ink"
               >
@@ -628,11 +763,12 @@ export function DetailOverlay({
               </GlassButton>
             ))}
             <GlassButton
-              title={file.fileType === 'video' ? '视频暂不支持旋转' : `旋转（当前 ${rotation}°）`}
-              disabled={file.fileType === 'video'}
+              title={file.fileType === 'video' ? '视频暂不支持旋转' : `旋转（当前 ${rotation % 360}°）`}
+              disabled={!isImage || !ready || failed}
               onClick={(event) => {
                 event.stopPropagation()
-                setRotation((value) => (value + 90) % 360)
+                setTransformGroup('gallery')
+                setOrientation({ source, angle: rotation + 90 })
               }}
               className="flex h-9 w-9 items-center justify-center rounded-full text-ink disabled:opacity-40"
             >
@@ -661,8 +797,10 @@ export function DetailOverlay({
             </GlassButton>
             <GlassButton
               title="详情"
+              aria-expanded={infoOpen}
               onClick={(event) => {
                 event.stopPropagation()
+                setTransformGroup('overlays')
                 setInfoOpen((value) => !value)
               }}
               className="flex h-9 w-9 items-center justify-center rounded-full text-ink"
@@ -681,8 +819,33 @@ export function DetailOverlay({
             </GlassButton>
         </div>
 
-        {infoOpen && (
-      <aside
+        <MotionPresence>
+          {status && (
+            <MotionSurface
+              group="feedback"
+              preset="toast"
+              className="pointer-events-none absolute inset-x-4 top-16 flex justify-center"
+              style={{ right: inset + 16 }}
+            >
+              <div className="flex max-w-md items-start gap-2 rounded-2xl border border-line bg-surface px-4 py-2 shadow-lg">
+                <Feedback kind={error ? 'error' : notice ? 'success' : 'info'}>{status}</Feedback>
+                {error && (
+                  <button type="button" className="pointer-events-auto mt-0.5 text-ink-2" aria-label="关闭提示" onClick={() => setError(null)}>
+                    <IconClose size={15} />
+                  </button>
+                )}
+              </div>
+            </MotionSurface>
+          )}
+        </MotionPresence>
+
+        <MotionPresence>
+        {present && infoOpen && (
+      <MotionSurface
+        group="overlays"
+        preset="panel"
+        role="complementary"
+        aria-label="媒体详情"
         className="absolute right-4 top-[60px] bottom-4 flex w-[350px] flex-col overflow-y-auto rounded-[22px] border border-[var(--border-subtle)] bg-surface p-4"
         onClick={(event) => event.stopPropagation()}
       >
@@ -694,7 +857,7 @@ export function DetailOverlay({
                 value={renameDraft}
                 onChange={(event) => setRenameDraft(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
+                  if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
                     if (renameDraft.trim() && renameDraft !== file.fileName) void rename()
                     else setRenaming(false)
                   } else if (event.key === 'Escape') setRenaming(false)
@@ -731,7 +894,10 @@ export function DetailOverlay({
             )}
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <Button variant="ghost" square title="关闭详情" onClick={() => setInfoOpen(false)}>
+            <Button variant="ghost" square title="关闭详情" onClick={() => {
+              setTransformGroup('overlays')
+              setInfoOpen(false)
+            }}>
               <IconClose size={16} />
             </Button>
           </div>
@@ -780,8 +946,6 @@ export function DetailOverlay({
             )}
           </div>
         )}
-
-        {notice && <p className="mt-2 text-[11px] text-accent-deep">{notice}</p>}
 
         {onSetCategory && (
           <label className="mt-3 flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] px-3 py-2.5 text-xs">
@@ -884,8 +1048,6 @@ export function DetailOverlay({
           </div>
         </section>
 
-        {error && <p className="mt-2 text-[11px] text-danger">{error}</p>}
-
         <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] p-3">
           <InfoCell label="相册" value={albumLabel(file.albumKey)} />
           <InfoCell label="来源" value={SOURCE_LABELS[file.mediaSource]} />
@@ -929,12 +1091,15 @@ export function DetailOverlay({
         )}
 
         <p className="mt-3 break-all rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] p-3 text-[10px] leading-relaxed text-ink-3">{file.filePath}</p>
-      </aside>
+      </MotionSurface>
         )}
+        </MotionPresence>
       </div>
-      {slideshow && (
-        <Slideshow file={file} hasNext={hasNext} onNext={onNext} onExit={exitSlideshow} />
-      )}
-    </DialogPortal>
+      <MotionPresence>
+        {present && !pending && slideshow && (
+          <Slideshow file={file} frame={frame} failed={failed} hasNext={hasNext} onNext={onNext} onExit={exitSlideshow} />
+        )}
+      </MotionPresence>
+    </>
   )
 }

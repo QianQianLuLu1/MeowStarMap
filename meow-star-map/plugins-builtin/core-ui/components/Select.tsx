@@ -11,7 +11,9 @@ import {
   type ReactNode
 } from 'react'
 import { createPortal } from 'react-dom'
+import { useIsPresent } from 'motion/react'
 import { IconCheck, IconChevronDown } from '@shared/plugin-ui/icons'
+import { MotionPresence, MotionSurface, useMotionSettings } from '../motion'
 
 interface OptionItem {
   value: string
@@ -42,7 +44,9 @@ function collectOptions(children: ReactNode): OptionItem[] {
   return options
 }
 
-/** 统一下拉：触发按钮沿用调用方尺寸/胶囊样式，菜单用 HarmonyOS 风格浮层 */
+const UNMEASURED: CSSProperties = { top: 0, left: 0, visibility: 'hidden' }
+
+/** 定位层不参与缩放，保证测量结果与菜单展开后的边界一致。 */
 export function Select({
   value,
   onChange,
@@ -59,56 +63,73 @@ export function Select({
   )
   const selected = options[selectedIndex]
 
-  const [open, setOpen] = useState(false)
+  const present = useIsPresent()
+  const animate = useMotionSettings().level('controls') === 'full'
+  const [requested, setOpen] = useState(false)
+  const open = requested && present && !disabled && options.length > 0
   const [active, setActive] = useState(selectedIndex)
-  const [menuStyle, setMenuStyle] = useState<CSSProperties>({
-    top: 0,
-    left: 0,
-    visibility: 'hidden'
-  })
+  const [menuStyle, setMenuStyle] = useState<CSSProperties>(UNMEASURED)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const revealActive = useRef(false)
   const listboxId = useId()
 
   const close = (): void => setOpen(false)
 
   const choose = (index: number): void => {
     const option = options[index]
-    if (!option || option.disabled) return
+    if (!open || !option || option.disabled) return
     onChange?.({ target: { value: option.value } })
     close()
-    triggerRef.current?.focus()
+    triggerRef.current?.focus({ preventScroll: true })
   }
 
   const openMenu = (): void => {
     if (disabled || options.length === 0) return
-    setActive(selectedIndex)
+    revealActive.current = true
+    setActive(selected?.disabled ? Math.max(0, options.findIndex((option) => !option.disabled)) : selectedIndex)
+    setMenuStyle(UNMEASURED)
     setOpen(true)
   }
 
   useLayoutEffect(() => {
-    if (!open) return
+    if (!open) {
+      if (requested) setOpen(false)
+      return
+    }
     const trigger = triggerRef.current
     const menu = menuRef.current
     if (!trigger || !menu) return
     const rect = trigger.getBoundingClientRect()
-    const menuRect = menu.getBoundingClientRect()
+    // 点击弹起时按钮可能仍处于缩放状态，使用未缩放尺寸和中心点作为锚点。
+    const anchorWidth = trigger.offsetWidth
+    const anchorHeight = trigger.offsetHeight
+    const left = rect.left + (rect.width - anchorWidth) / 2
+    const top = rect.top + (rect.height - anchorHeight) / 2
+    const bottom = top + anchorHeight
+    const menuHeight = menu.offsetHeight
     const margin = 8
     const gap = 6
-    const spaceBelow = window.innerHeight - rect.bottom - gap - margin
-    const spaceAbove = rect.top - gap - margin
-    const placeAbove = menuRect.height > spaceBelow && spaceAbove > spaceBelow
+    const spaceBelow = window.innerHeight - bottom - gap - margin
+    const spaceAbove = top - gap - margin
+    const placeAbove = menuHeight > spaceBelow && spaceAbove > spaceBelow
     const maxHeight = Math.max(120, Math.min(300, placeAbove ? spaceAbove : spaceBelow))
-    const height = Math.min(menuRect.height, maxHeight)
-    const width = Math.min(360, Math.max(rect.width, menuRect.width))
+    const height = Math.min(menuHeight, maxHeight)
+    const width = Math.min(360, window.innerWidth - 2 * margin, Math.max(anchorWidth, menu.offsetWidth))
     setMenuStyle({
-      top: placeAbove ? Math.max(margin, rect.top - gap - height) : rect.bottom + gap,
-      left: Math.min(Math.max(margin, rect.left), window.innerWidth - width - margin),
+      top: Math.round(placeAbove ? Math.max(margin, top - gap - height) : bottom + gap),
+      left: Math.round(Math.min(Math.max(margin, left), window.innerWidth - width - margin)),
       width,
       maxHeight,
       visibility: 'visible'
     })
-  }, [open, options.length])
+  }, [open, requested, options.length])
+
+  useLayoutEffect(() => {
+    if (!revealActive.current || !open || menuStyle.visibility !== 'visible') return
+    revealActive.current = false
+    menuRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [open, menuStyle, active])
 
   useEffect(() => {
     if (!open) return
@@ -162,18 +183,23 @@ export function Select({
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
     if (step !== 0) {
       consume()
+      revealActive.current = true
       let next = active
       for (let i = 0; i < options.length; i += 1) {
         next = (next + step + options.length) % options.length
         if (!options[next]?.disabled) break
       }
       setActive(next)
-    } else if (event.key === 'Home') {
+    } else if (event.key === 'Home' || event.key === 'End') {
       consume()
-      setActive(0)
-    } else if (event.key === 'End') {
-      consume()
-      setActive(options.length - 1)
+      revealActive.current = true
+      const step = event.key === 'Home' ? 1 : -1
+      for (let i = step === 1 ? 0 : options.length - 1; i >= 0 && i < options.length; i += step) {
+        if (!options[i]?.disabled) {
+          setActive(i)
+          break
+        }
+      }
     }
   }
 
@@ -183,6 +209,7 @@ export function Select({
         ref={triggerRef}
         type="button"
         role="combobox"
+        data-msm-motion="controls"
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -196,43 +223,61 @@ export function Select({
         <span className="min-w-0 flex-1 truncate">{selected?.label ?? ''}</span>
         <IconChevronDown
           size={12}
-          className={`shrink-0 text-ink-3 transition-transform duration-fast ${
-            open ? 'rotate-180' : ''
-          }`}
+          data-msm-motion="controls"
+          className={`shrink-0 text-ink-3 ${open ? 'rotate-180' : ''}`}
+          style={{ transition: animate ? 'transform var(--msm-release) var(--msm-ease)' : 'none' }}
         />
       </button>
 
-      {open &&
-        createPortal(
-          <div
-            ref={menuRef}
-            id={listboxId}
-            role="listbox"
-            aria-label={ariaLabel}
-            className="msm-select-menu fixed z-[80]"
-            style={menuStyle}
-          >
-            {options.map((option, index) => (
-              <button
-                key={`${option.value}-${index}`}
-                id={`${listboxId}-${index}`}
-                type="button"
-                role="option"
-                aria-selected={index === selectedIndex}
-                disabled={option.disabled}
-                data-active={index === active ? 'true' : undefined}
-                data-selected={index === selectedIndex ? 'true' : undefined}
-                onMouseEnter={() => !option.disabled && setActive(index)}
-                onClick={() => choose(index)}
-                className="msm-select-item w-full"
+      {typeof document !== 'undefined' && createPortal(
+        <MotionPresence>
+          {open && (
+            <div
+              ref={menuRef}
+              data-msm-scope="core"
+              className="pointer-events-none fixed z-[80]"
+              style={menuStyle}
+            >
+              <MotionSurface
+                id={listboxId}
+                role="listbox"
+                aria-label={ariaLabel}
+                group="overlays"
+                preset="menu"
+                className="msm-select-menu pointer-events-auto"
+                style={{ maxHeight: menuStyle.maxHeight }}
               >
-                <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                {index === selectedIndex && <IconCheck size={13} className="shrink-0" />}
-              </button>
-            ))}
-          </div>,
-          document.body
-        )}
+                {options.map((option, index) => (
+                  <button
+                    key={`${option.value}-${index}`}
+                    id={`${listboxId}-${index}`}
+                    type="button"
+                    role="option"
+                    tabIndex={-1}
+                    data-msm-motion="controls"
+                    aria-selected={index === selectedIndex}
+                    disabled={option.disabled}
+                    data-active={index === active ? 'true' : undefined}
+                    data-selected={index === selectedIndex ? 'true' : undefined}
+                    onMouseMove={() => {
+                      if (option.disabled || active === index) return
+                      revealActive.current = false
+                      setActive(index)
+                    }}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => choose(index)}
+                    className="msm-select-item w-full"
+                  >
+                    <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                    {index === selectedIndex && <IconCheck size={13} className="shrink-0" />}
+                  </button>
+                ))}
+              </MotionSurface>
+            </div>
+          )}
+        </MotionPresence>,
+        document.body
+      )}
     </>
   )
 }

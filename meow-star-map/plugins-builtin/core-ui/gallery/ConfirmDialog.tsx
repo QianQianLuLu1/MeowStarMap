@@ -1,7 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useState, type ReactNode } from 'react'
+import { useIsPresent } from 'motion/react'
 import { IconAlert } from '@shared/plugin-ui/icons'
 import { Checkbox } from '../components/ui'
-import { DialogPortal } from './DialogPortal'
+import { MotionSurface } from '../motion'
+import { DialogLayer, DialogPortal } from './DialogPortal'
 
 interface ConfirmDialogProps {
   title: string
@@ -24,25 +26,26 @@ export function ConfirmDialog({
   onConfirm,
   onCancel
 }: ConfirmDialogProps) {
+  const present = useIsPresent()
   const [skipSystemTrash, setSkipSystemTrash] = useState(false)
 
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') onCancel()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onCancel])
+  // 退场未结束就重新打开时，不能沿用上一次的永久删除选择。
+  useLayoutEffect(() => {
+    if (present) setSkipSystemTrash(false)
+  }, [present])
 
   return (
     <DialogPortal>
-      <div
+      <DialogLayer
         className="fixed inset-0 z-[60] flex items-center justify-center bg-black/45 p-6 backdrop-blur-[2px]"
-        role="dialog"
-        aria-modal="true"
+        aria-label={title}
+        aria-busy={busy}
+        onDismiss={onCancel}
         onClick={onCancel}
       >
-        <div
+        <MotionSurface
+          group="overlays"
+          preset="panel"
           className="w-full max-w-md rounded-[28px] border border-line bg-surface p-6 shadow-2xl"
           onClick={(event) => event.stopPropagation()}
         >
@@ -77,6 +80,7 @@ export function ConfirmDialog({
           <div className="mt-6 flex justify-end gap-2">
             <button
               type="button"
+              data-dialog-initial
               onClick={onCancel}
               className="h-9 rounded-full border border-[var(--border-strong)] px-4 text-xs text-ink-2 transition-colors hover:bg-hover"
             >
@@ -91,8 +95,8 @@ export function ConfirmDialog({
               {busy ? '处理中…' : confirmLabel}
             </button>
           </div>
-        </div>
-      </div>
+        </MotionSurface>
+      </DialogLayer>
     </DialogPortal>
   )
 }

@@ -42,6 +42,7 @@
 | `storage.get/set/remove` | 已支持 | JSON，单值/单插件总量 ≤ 512KB，卸载清理 |
 | `ui.openOverlay / closeOverlay` | 已支持 | 单层浮层，ESC/遮罩关闭 |
 | `ui.openMediaDetail(mediaId)` | 已支持 | 打开宿主图库的全屏媒体详情页（与双击图库照片一致，含插件媒体动作） |
+| `ui.motion` | 已支持 | 只读宿主动效偏好：`get()`（mode / effective / groups / reason / level(group)）、`subscribe(fn)` 变化订阅、`durations` 预设时长（与根节点 `--msm-*` 同源）；宿主负责页面/浮层/任务进度外框，插件自绘内容按偏好自行适配，见 PLUGIN-DEVELOPMENT「动效适配约定」 |
 | `net.request` | 已支持 | 仅 https；域名/端点需授权；含 SSRF 防护与限额 |
 | `net.p2p` | 已支持 | 渲染层受管 DataChannel：授权、上传确认线与速率预算由宿主执行；仅声明 `net.p2p` 时注入 |
 | `install.requestPackage(packageBase64)` | 已支持 | 所有插件可用；请求宿主安装/更新插件包，宿主重解析、验签、确认后落盘；返回 `cancelled` / `installed` / `updated` |

@@ -1,3 +1,4 @@
+import { cancelFrame, frame } from 'motion'
 import { useEffect, useRef } from 'react'
 
 const IDLE_MS = 2000
@@ -34,7 +35,6 @@ export function ScrollIndicator() {
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    let frame = 0
     const s = state.current
 
     const hide = (): void => {
@@ -54,9 +54,11 @@ export function ScrollIndicator() {
     }
 
     const sync = (): void => {
-      frame = 0
       const target = s.scroller
-      if (!target?.isConnected) return
+      if (!target?.isConnected) {
+        hide()
+        return
+      }
       const { scrollTop, scrollHeight, clientHeight } = target
       if (scrollHeight <= clientHeight + 1) {
         hide()
@@ -65,22 +67,28 @@ export function ScrollIndicator() {
       const rect = target.getBoundingClientRect()
       const track = clientHeight - INSET * 2
       const height = Math.max(MIN_LENGTH, Math.round((clientHeight / scrollHeight) * track))
-      const progress = scrollTop / (scrollHeight - clientHeight)
+      const progress = Math.min(1, Math.max(0, scrollTop / (scrollHeight - clientHeight)))
       s.trackHeight = track
       s.thumbHeight = height
-      el.style.transform = `translateY(${Math.round(rect.top + INSET + progress * (track - height))}px)`
-      el.style.height = `${height}px`
-      el.style.right = `${Math.max(2, Math.round(window.innerWidth - rect.right) + 2)}px`
-      show()
-      scheduleHide()
+      const y = rect.top + INSET + progress * (track - height)
+      const right = Math.max(2, Math.round(window.innerWidth - rect.right) + 2)
+      frame.render(() => {
+        if (!el.isConnected || target !== s.scroller) return
+        el.style.transform = `translateY(${y}px)`
+        el.style.height = `${height}px`
+        el.style.right = `${right}px`
+        show()
+        scheduleHide()
+      })
     }
 
     const onScroll = (event: Event): void => {
+      if (s.dragging && s.scroller !== event.target) return
       s.scroller =
         event.target instanceof HTMLElement
           ? event.target
           : (document.scrollingElement as HTMLElement | null)
-      if (!frame) frame = requestAnimationFrame(sync)
+      frame.read(sync)
     }
 
     const onPointerDown = (event: PointerEvent): void => {
@@ -121,13 +129,15 @@ export function ScrollIndicator() {
     el.addEventListener('pointermove', onPointerMove)
     el.addEventListener('pointerup', onPointerUp)
     el.addEventListener('pointercancel', onPointerUp)
+    el.addEventListener('lostpointercapture', onPointerUp)
     return () => {
       window.removeEventListener('scroll', onScroll, true)
       el.removeEventListener('pointerdown', onPointerDown)
       el.removeEventListener('pointermove', onPointerMove)
       el.removeEventListener('pointerup', onPointerUp)
       el.removeEventListener('pointercancel', onPointerUp)
-      if (frame) cancelAnimationFrame(frame)
+      el.removeEventListener('lostpointercapture', onPointerUp)
+      cancelFrame(sync)
       window.clearTimeout(s.idle)
     }
   }, [])
@@ -135,6 +145,7 @@ export function ScrollIndicator() {
   return (
     <div
       ref={ref}
+      data-msm-motion="navigation"
       aria-hidden
       className="fixed right-1 top-0 z-[45] rounded-full transition-opacity duration-150"
       style={{

@@ -79,6 +79,7 @@ cd src-tauri && cargo test && cargo fmt --check
 - 插件注册制：只有安装进 `userData/plugins/registry.json` 的插件会加载，不做目录扫描；manifest `.strict()`，第三方仅允许 `kind: extension`，`type` 可为 `renderer`、`hybrid` 或 `main-process`（后两者必须提供 `background` 入口）。内置插件（默认 UI 与解码器）由宿主静态装配，不可安装同名包、不可禁用/卸载。开发环境（未打包运行）启动时会把本仓库 `plugins/` 下已具备构建产物的扩展插件自动同步安装进 dev userData 并注册（跳过 `hello-plugin` 示例、`com.example.*` 与内置插件，详见 `docs/DEVELOPMENT.md`），示例插件按需手动安装。
 - 插件构建：产物 IIFE、全局名 `MSM_PLUGIN`、入口导出 `activate(ctx)`；React / jsx-runtime 由宿主 `MSM_HOST` 注入，不得打进包；页面/视图 id 不得使用 `core:` 前缀；`gallery.view` / `page.widget` 等贡献需在 manifest `slots` 声明；`activate` 只做轻量注册（20s 健康窗口）。
 - 样式只用语义令牌（`text-ink` / `bg-surface` / `border-line` 等），必须同时兼容日间与夜间主题；日间玻璃保持亮色，深色玻璃只属于夜间主题。硬编码颜色会直接破坏主题。
+- 内置 UI 与 Shell 的动效由 `plugins-builtin/core-ui/motion/` 和 `src/renderer/src/theme/motion.css` 管理。保留扩展自绘边界，详见[交互动效指南](docs/UI-MOTION.md)。
 - 日志：主进程统一 `LogEntry`（time/level/scope/event/message/data）写入 `{userData}/logs/main.log`（JSON Lines）。埋点只由观察者从白名单日志事件（当前 `app.launch`）抽取，经有界队列后台发送；失败只记日志，不阻塞启动。
 - 埋点边界：上报入口不鉴权；服务端有界队列（202 / 429 / 413、`INSERT IGNORE` 幂等、关停前排空队列）。端点必须构建期注入 `MSM_TELEMETRY_URL`（客户端 `electron.vite.config.ts`，安装器 `option_env!` + `build.rs`）。安装异常 payload 必带 `installDir`、错误摘要与日志末行，不做路径脱敏。
 - 项目定位：**喵星图 3.0** —— 全新架构、全新 UI 交互、能力更强；2.x 维护已结束，3.0 是正常的大版本升级而非续作。上游作者 QianLu，改 About/文档时不要突出核心贡献者 henji。

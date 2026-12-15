@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest'
+import { displacement, firstBatch, geometryChanged, layoutTiming, presentedBox, viewportBox } from './gallery-motion'
+import { gridLayout, masonryCache } from './gallery-layout'
+
+const photos = Array.from({ length: 1000 }, (_, i) => ({
+  id: i + 1, width: 100, height: 60 + i % 80, fileType: 'image'
+}))
+
+describe('图库跨布局动效', () => {
+  it('瀑布流错峰有上界，连续重定向不叠加延迟，网格保留 300ms', () => {
+    expect(layoutTiming('masonry', 2, false)).toMatchObject({ duration: 480, delay: 20 })
+    expect(layoutTiming('masonry', 300, false).delay).toBe(80)
+    expect(layoutTiming('masonry', 30, true).delay).toBe(0)
+    expect(layoutTiming('grid', 2, false)).toMatchObject({ duration: 300, delay: 0 })
+  })
+
+  it('宽度、列数、密度和视图改变都从当前画面接续，反向不跳到原起点', () => {
+    const waterfall = masonryCache()(photos, new Map(), 'md')
+    const id = 146
+    const source = viewportBox(waterfall(1350).locate(id)!, 80, -8600)
+    const crossed = viewportBox(waterfall(1100).locate(id)!, 250, -11900)
+    const move = displacement(source, crossed)
+    expect(presentedBox(crossed, move, 0)).toEqual(source)
+    expect(presentedBox(crossed, move, 1)).toEqual(crossed)
+    const displayed = presentedBox(crossed, move, 0.43)
+    for (const layout of [waterfall(1350), masonryCache()(photos, new Map(), 'sm')(1100), gridLayout(photos, 128, 8)(1100)]) {
+      const tile = layout.locate(id)!
+      const target = viewportBox(tile, 120, -tile.top + 15)
+      const next = presentedBox(target, displacement(displayed, target), 0)
+      expect(next.left).toBeCloseTo(displayed.left)
+      expect(next.top).toBeCloseTo(displayed.top)
+      expect(next.width).toBeCloseTo(displayed.width)
+      expect(next.height).toBeCloseTo(displayed.height)
+    }
+  })
+
+  it('收藏、重绘及同序追加不触发二次动效，补齐图片比例仍触发', () => {
+    const before = gridLayout(photos, 112, 8)(1440).range(0, 600)
+    const after = gridLayout(photos, 112, 8)(1440).range(0, 900)
+    expect(geometryChanged(before, after)).toBe(false)
+    expect(geometryChanged(before, before.map(item => ({ ...item })))).toBe(false)
+    expect(geometryChanged(before, [{ ...before[0]!, height: 120 }])).toBe(true)
+  })
+
+  it('压力调度只推迟未挂载的屏外项，不影响任何可见卡片', () => {
+    const range = gridLayout(photos, 112, 8)(1440).range(0, 2000)
+    const visible = range.filter(item => item.top < 1200 && item.top + item.height > 650)
+    for (const pressure of [0, 1, 2]) {
+      let batch = firstBatch(range, [], 650, 550, pressure)
+      expect(batch).toEqual(expect.arrayContaining(visible))
+      expect(batch.length).toBeLessThanOrEqual(visible.length + 16)
+      for (let i = 0; i < 100 && batch !== range; i++) {
+        const next = firstBatch(range, batch, 650, 550, pressure)
+        expect(next).toEqual(expect.arrayContaining(batch))
+        batch = next
+      }
+      expect(batch).toBe(range)
+    }
+  })
+})

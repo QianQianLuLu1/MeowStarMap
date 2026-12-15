@@ -1,3 +1,4 @@
+import { useBriefNotice, Feedback, MotionPresence } from './motion'
 import { useEffect, useMemo, useState } from 'react'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
 import { formatDateTime } from '@shared/media/format'
@@ -44,6 +45,7 @@ export function RecycleBinPage() {
     trashOrigin: section
   })
   const actions = useMediaActions()
+  const [restored, announceRestore] = useBriefNotice()
 
   useEffect(() => {
     setSelected(new Set())
@@ -67,11 +69,11 @@ export function RecycleBinPage() {
           : `已加载 ${media.files.length} 项`
       const right = actions.busy
         ? '处理中…'
-        : selectionIds.length > 0
+        : restored ?? (selectionIds.length > 0
           ? `已选 ${selectionIds.length} 项`
-          : (media.error ?? actions.error ?? '')
+          : (media.error ?? actions.error ?? ''))
       return { left, right }
-    }, [media.loading, media.total, media.files.length, media.error, section, actions.busy, actions.error, selectionIds.length])
+    }, [media.loading, media.total, media.files.length, media.error, section, actions.busy, actions.error, restored, selectionIds.length])
   )
 
   const toggleSelect = (file: MediaFileDto): void => {
@@ -84,7 +86,8 @@ export function RecycleBinPage() {
   }
 
   const handleRestore = async (): Promise<void> => {
-    await actions.restore(selectionIds)
+    const count = await actions.restore(selectionIds)
+    if (count > 0) announceRestore(`已恢复 ${count} 项`)
     setSelected(new Set())
   }
 
@@ -163,13 +166,11 @@ export function RecycleBinPage() {
       </div>
 
       {(media.error ?? actions.error) && (
-        <div className="mb-2 rounded-md border border-danger/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-danger">
-          {media.error ?? actions.error}
-        </div>
+        <Feedback kind="error" className="mb-2 rounded-md bg-[var(--danger-bg)] px-3 py-2">{media.error ?? actions.error}</Feedback>
       )}
       {notice && !actions.busy && (
         <div className="mb-2 flex items-start justify-between gap-3 rounded-md border border-line bg-hover px-3 py-2 text-xs text-ink-2">
-          <span>{notice}</span>
+          <Feedback kind="info">{notice}</Feedback>
           <button
             type="button"
             onClick={actions.clearResult}
@@ -182,7 +183,7 @@ export function RecycleBinPage() {
 
       <div className="min-h-0 flex-1">
         {media.loading ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3">
+          <div role="status" aria-label="正在读取回收站" className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3">
             {Array.from({ length: 8 }, (_, index) => (
               <div key={index} className="aspect-square animate-pulse rounded-md bg-hover-strong" />
             ))}
@@ -214,53 +215,57 @@ export function RecycleBinPage() {
             )}
           />
         )}
-        {media.loadingMore && <div className="py-2 text-center text-xs text-ink-3">加载更多…</div>}
+        {media.loadingMore && <div role="status" data-msm-motion="feedback" className="msm-loading py-2 text-center text-xs text-ink-3">加载更多…</div>}
       </div>
 
-      {pendingConfirm && (
-        <ConfirmDialog
-          title={pendingConfirm === 'empty' ? '清空回收站' : `彻底删除 ${selectionIds.length} 项`}
-          confirmLabel="确认彻底删除"
-          busy={actions.busy}
-          skipSystemTrashOption
-          description={
-            <>
-              <p>
-                文件将先移至
-                <strong className="text-ink">系统回收站</strong>
-                （可在 Windows 回收站还原），随后删除其数据库记录。同图的衍生副本（原生小图、
-                <code className="text-[11px]">X6Game\ScreenShot</code> 同名截图）会一并移入系统回收站；
-                已单独留在回收站的副本不会被连带删除。
-              </p>
-              {pendingConfirm === 'empty' && (
-                <p className="mt-1.5 text-ink-3">
-                  「因移除导入源而隐藏」的条目不在清空范围内，需要逐个确认才会删除文件。
+      <MotionPresence>
+        {pendingConfirm && (
+          <ConfirmDialog
+            title={pendingConfirm === 'empty' ? '清空回收站' : `彻底删除 ${selectionIds.length} 项`}
+            confirmLabel="确认彻底删除"
+            busy={actions.busy}
+            skipSystemTrashOption
+            description={
+              <>
+                <p>
+                  文件将先移至
+                  <strong className="text-ink">系统回收站</strong>
+                  （可在 Windows 回收站还原），随后删除其数据库记录。同图的衍生副本（原生小图、
+                  <code className="text-[11px]">X6Game\ScreenShot</code> 同名截图）会一并移入系统回收站；
+                  已单独留在回收站的副本不会被连带删除。
                 </p>
-              )}
-            </>
-          }
-          onConfirm={(skipSystemTrash) => void handleConfirm(skipSystemTrash)}
-          onCancel={() => setPendingConfirm(null)}
-        />
-      )}
+                {pendingConfirm === 'empty' && (
+                  <p className="mt-1.5 text-ink-3">
+                    「因移除导入源而隐藏」的条目不在清空范围内，需要逐个确认才会删除文件。
+                  </p>
+                )}
+              </>
+            }
+            onConfirm={(skipSystemTrash) => void handleConfirm(skipSystemTrash)}
+            onCancel={() => setPendingConfirm(null)}
+          />
+        )}
+      </MotionPresence>
 
-      {detailFile && (
-        <DetailOverlay
-          file={detailFile}
-          hasPrev={detailIndex > 0}
-          hasNext={detailIndex < media.files.length - 1}
-          onPrev={() => {
-            const prev = media.files[detailIndex - 1]
-            if (prev) setDetailId(prev.id)
-          }}
-          onNext={() => {
-            const next = media.files[detailIndex + 1]
-            if (next) setDetailId(next.id)
-          }}
-          onClose={() => setDetailId(null)}
-          onPatch={(patch) => media.patchFile(detailFile.id, patch)}
-        />
-      )}
+      <MotionPresence>
+        {detailFile && (
+          <DetailOverlay
+            file={detailFile}
+            hasPrev={detailIndex > 0}
+            hasNext={detailIndex < media.files.length - 1}
+            onPrev={() => {
+              const prev = media.files[detailIndex - 1]
+              if (prev) setDetailId(prev.id)
+            }}
+            onNext={() => {
+              const next = media.files[detailIndex + 1]
+              if (next) setDetailId(next.id)
+            }}
+            onClose={() => setDetailId(null)}
+            onPatch={(patch) => media.patchFile(detailFile.id, patch)}
+          />
+        )}
+      </MotionPresence>
     </section>
   )
 }

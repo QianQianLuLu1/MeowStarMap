@@ -1,3 +1,4 @@
+import { Feedback } from './motion'
 import { useEffect, useState } from 'react'
 import { invoke } from '@shared/plugin-sdk'
 import { Button } from './components/ui'
@@ -17,7 +18,7 @@ const KIND_LABEL: Record<HistoryEntry['kind'], string> = {
 }
 
 export function HistoryPage() {
-  const [items, setItems] = useState<HistoryEntry[]>([])
+  const [items, setItems] = useState<HistoryEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<number | null>(null)
 
@@ -55,18 +56,20 @@ export function HistoryPage() {
       </header>
 
       {error && (
-        <div className="rounded-md border border-danger/40 bg-[var(--danger-bg)] px-3 py-2 text-xs text-danger">
-          {error}
-        </div>
+        <Feedback kind="error" className="rounded-md bg-[var(--danger-bg)] px-3 py-2">{error}</Feedback>
       )}
 
       <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
-        {items.length === 0 && <p className="p-4 text-xs text-ink-3">暂无操作记录。</p>}
-        {items.map((entry) => (
+        {!items && !error && <Feedback kind="info" className="p-4">正在读取操作记录…</Feedback>}
+        {items?.length === 0 && <p className="p-4 text-xs text-ink-3">暂无操作记录。</p>}
+        {items?.map((entry) => (
           <div key={entry.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-xs">
             <span
+              key={String(entry.undone)}
+              role={entry.undone ? 'status' : undefined}
+              data-msm-motion="feedback"
               className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] ${
-                entry.undone ? 'bg-hover-strong text-ink-3' : 'bg-accent-soft text-accent-deep'
+                entry.undone ? 'msm-feedback bg-hover-strong text-ink-3' : 'bg-accent-soft text-accent-deep'
               }`}
             >
               {KIND_LABEL[entry.kind]}

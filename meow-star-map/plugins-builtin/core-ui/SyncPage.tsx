@@ -1,3 +1,4 @@
+import { useBriefNotice, Feedback, MotionPresence } from './motion'
 import { useEffect, useState } from 'react'
 import type { PluginBackgroundState, PluginInfo } from '@shared/contracts/domains/plugins'
 import { invoke } from '@shared/plugin-sdk'
@@ -16,6 +17,7 @@ export function SyncPage() {
   const widgets = pageWidgets.filter((widget) => widget.pageId === 'core:sync')
   const [plugins, setPlugins] = useState<PluginInfo[] | null>(null)
   const [states, setStates] = useState<Record<string, PluginBackgroundState>>({})
+  const [notice, setNotice] = useBriefNotice()
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [resetTarget, setResetTarget] = useState<PluginInfo | null>(null)
@@ -58,17 +60,15 @@ export function SyncPage() {
     }
   }, [plugins])
 
-  const refresh = async (name: string): Promise<void> => {
-    const state = await invoke('plugins:background-state', { name })
-    setStates((prev) => ({ ...prev, [name]: state }))
-  }
-
-  const resetListen = async (info: PluginInfo): Promise<void> => {
-    setBusy(info.name)
+  const refresh = async (name: string, reset = false): Promise<void> => {
+    setBusy(name)
     setError(null)
+    setNotice()
     try {
-      await invoke('plugins:listen-reset', { name: info.name })
-      await refresh(info.name)
+      if (reset) await invoke('plugins:listen-reset', { name })
+      const state = await invoke('plugins:background-state', { name })
+      setStates((prev) => ({ ...prev, [name]: state }))
+      setNotice(reset ? '已重置授权' : '已刷新状态')
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -92,16 +92,19 @@ export function SyncPage() {
   return (
     <section className="h-full space-y-4 overflow-y-auto p-5">
       <header>
-        <h1 className="text-2xl font-semibold text-ink">同步</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-semibold text-ink">同步</h1>
+          {notice && !error && <Feedback kind="success">{notice}</Feedback>}
+        </div>
         <p className="mt-1 text-sm text-ink-2">
           同步能力按协议支持，相同协议的对端可直接配对使用。
         </p>
       </header>
 
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && <Feedback kind="error">{error}</Feedback>}
 
       {plugins === null ? (
-        <p className="text-sm text-ink-2">加载插件状态…</p>
+        <p role="status" data-msm-motion="feedback" className="msm-loading text-sm text-ink-2">加载插件状态…</p>
       ) : empty ? (
         <div className="msm-panel p-5 text-sm text-ink-2">
           当前没有启用的同步提供方。可在「设置 → 插件管理」安装同步类插件。
@@ -175,11 +178,8 @@ export function SyncPage() {
                     variant="outline"
                     size="sm"
                     disabled={busy !== null}
-                    onClick={() => {
-                      void refresh(info.name).catch((err: unknown) =>
-                        setError(err instanceof Error ? err.message : String(err))
-                      )
-                    }}
+                    aria-busy={busy === info.name}
+                    onClick={() => void refresh(info.name)}
                   >
                     刷新状态
                   </Button>
@@ -197,7 +197,7 @@ export function SyncPage() {
                 </div>
 
                 {own.length > 0 && (
-                  <div className="space-y-3 border-t border-line pt-3">
+                  <div data-msm-extension="" className="space-y-3 border-t border-line pt-3">
                     {own.map((widget) => {
                       const Widget = widget.component
                       return <Widget key={widget.id} />
@@ -211,7 +211,7 @@ export function SyncPage() {
           {orphans.map((widget) => {
             const Widget = widget.component
             return (
-              <section key={widget.id} className="msm-panel space-y-3 p-4">
+              <section key={widget.id} data-msm-extension="" className="msm-panel space-y-3 p-4">
                 <div className="text-xs font-medium text-ink-3">{widget.plugin}</div>
                 <Widget />
               </section>
@@ -219,16 +219,18 @@ export function SyncPage() {
           })}
         </div>
       )}
-      {resetTarget && (
-        <ConfirmDialog
-          title="重置同步监听授权"
-          description={`重置插件 ${resetTarget.name} 的同步监听授权？插件会重启，并在需要监听时重新征求你的同意。`}
-          confirmLabel="重置"
-          busy={busy === resetTarget.name}
-          onConfirm={() => void resetListen(resetTarget)}
-          onCancel={() => setResetTarget(null)}
-        />
-      )}
+      <MotionPresence>
+        {resetTarget && (
+          <ConfirmDialog
+            title="重置同步监听授权"
+            description={`重置插件 ${resetTarget.name} 的同步监听授权？插件会重启，并在需要监听时重新征求你的同意。`}
+            confirmLabel="重置"
+            busy={busy === resetTarget.name}
+            onConfirm={() => void refresh(resetTarget.name, true)}
+            onCancel={() => setResetTarget(null)}
+          />
+        )}
+      </MotionPresence>
     </section>
   )
 }

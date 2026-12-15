@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { sampleMotion, useMotionSettings } from '@plugins/core-ui/motion'
+import { useDecodedPhoto } from './Slideshow'
+import { IconPause, IconPlay } from '@shared/plugin-ui/icons'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
 import { photoUrl, thumbnailUrl } from '@shared/media/media-url'
 import hero01 from '../assets/hero/hero-01.jpg'
@@ -22,10 +25,33 @@ const ARTWORK: Slide[] = [hero01, hero02, hero03, hero04, hero05, hero06].map(
 
 const MAX_SLIDES = 8
 const SLIDE_INTERVAL_MS = 8000
+const SLIDE_DURATION_MS = 3000
+
+interface SlideTrack {
+  slides: Slide[]
+  start: number
+  end: number
+}
+
+const stationary = (slide: Slide): SlideTrack => ({ slides: [slide], start: 0, end: 0 })
+
+// 轨道以一屏为单位。中途换向保留正在显示的两块画面，尚未进入视口的旧目标直接释放。
+export function retargetHero(track: SlideTrack, progress: number, next: Slide): SlideTrack {
+  const position = track.start + (track.end - track.start) * progress
+  const first = Math.floor(position)
+  const slides = track.slides.slice(first, Math.ceil(position) + 1)
+  let end = slides.findIndex(slide => slide.key === next.key)
+  if (end < 0) end = slides.length
+  slides[end] = next
+  const start = position - first
+  return end === start ? stationary(next) : { slides, start, end }
+}
+
 /** 平均亮度低于该阈值按深色背景处理，文字/控件翻成浅色 */
 const DARK_TONE = 0.55
 
-type ToneKey = 'top' | 'bar' | 'side' | 'dots'
+const TONE_KEYS = ['top', 'bar', 'side', 'dots'] as const
+type ToneKey = typeof TONE_KEYS[number]
 type ToneBox = { x0: number; y0: number; x1: number; y1: number }
 
 /** 需要保证对比度的区域：沉浸态关闭键、顶栏条、侧边栏列、轮播圆点 */
@@ -36,11 +62,9 @@ function toneBoxes(): Record<ToneKey, ToneBox> {
     top: { x0: vw - 104, y0: 6, x1: vw - 24, y1: 54 },
     bar: { x0: 0, y0: 0, x1: vw, y1: 48 },
     side: { x0: 12, y0: 52, x1: 240, y1: Math.min(vh - 120, 700) },
-    dots: { x0: vw - 176, y0: vh - 104, x1: vw - 20, y1: vh - 56 }
+    dots: { x0: vw - 244, y0: vh - 104, x1: vw - 20, y1: vh - 56 }
   }
 }
-
-const TONE_KEYS = Object.keys(toneBoxes()) as ToneKey[]
 
 /** object-cover 下把视口矩形映射回原图区域，采样平均亮度 */
 function regionLuminance(img: HTMLImageElement, box: ToneBox): number | null {
@@ -71,28 +95,20 @@ function regionLuminance(img: HTMLImageElement, box: ToneBox): number | null {
   return sum / (data.length / 4)
 }
 
-function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false)
-  useEffect(() => {
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const sync = (): void => setReduced(query.matches)
-    sync()
-    query.addEventListener('change', sync)
-    return () => query.removeEventListener('change', sync)
-  }, [])
-  return reduced
-}
-
 export function HeroCarousel({ files, scrollRef }: {
   files: MediaFileDto[]
   scrollRef: RefObject<HTMLDivElement | null>
 }) {
   const slides = useMemo<Slide[]>(() => {
-    const available = files.filter((file) => !file.isMissing)
-    const usable = available
-      .slice()
-      .sort((a, b) => Number(b.isFavorite) - Number(a.isFavorite))
-      .slice(0, MAX_SLIDES)
+    const favorites: MediaFileDto[] = []
+    const others: MediaFileDto[] = []
+    for (const file of files) {
+      if (file.isMissing) continue
+      if (file.isFavorite) favorites.push(file)
+      else if (others.length < MAX_SLIDES) others.push(file)
+      if (favorites.length === MAX_SLIDES) break
+    }
+    const usable = [...favorites, ...others].slice(0, MAX_SLIDES)
     if (usable.length === 0) return ARTWORK
     return usable.map((file) => ({
       key: `media-${file.id}`,
@@ -102,11 +118,21 @@ export function HeroCarousel({ files, scrollRef }: {
     }))
   }, [files])
 
-  const reduced = useReducedMotion()
-  const [{ current: index, prev: prevIndex }, setSlide] = useState({ current: 0, prev: 0 })
-  const goTo = useCallback((next: number): void => {
-    setSlide((prev) => (prev.current === next ? prev : { current: next, prev: prev.current }))
-  }, [])
+  const full = useMotionSettings().level('gallery') === 'full'
+  const [paused, setPaused] = useState(false)
+  const [visible, setVisible] = useState(!document.hidden)
+  const playing = full && !paused && visible
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const [requested, goTo] = useState(0)
+  const index = requested < slides.length ? requested : 0
+  const target = slides[index]!
+  const targetSource = target.kind === 'image' ? target.src : target.poster
+  const { frame, failed } = useDecodedPhoto(targetSource, visible)
+  const [track, setTrack] = useState(() => stationary(target))
+  const rail = useRef<HTMLDivElement>(null)
+  const runner = useRef<Animation | null>(null)
+  const activeSlide = track.slides[track.end]!
+  const canSlide = full && visible
   const tonesRef = useRef<Record<ToneKey, 'light' | 'dark'>>({
     top: 'light',
     bar: 'light',
@@ -116,7 +142,7 @@ export function HeroCarousel({ files, scrollRef }: {
   const heroProgressRef = useRef(0)
   const appliedRef = useRef<Record<string, string | boolean>>({})
 
-  /** 滚入画廊后壳层下不再是照片：tone 退回浅色，并联增大面积折射滤镜停用 */
+  /** 滚入画廊后壳层下不再是照片，文字对比度回到浅色背景方案，保留玻璃折射。 */
   const applyTones = useCallback((): void => {
     const muted = heroProgressRef.current > 0.55
     const applied = appliedRef.current
@@ -134,9 +160,10 @@ export function HeroCarousel({ files, scrollRef }: {
     })
   }, [])
 
-  // 首页卸载（切到画廊）时玻璃下不再是照片：tone 立刻复位为浅色
+  // 离开首页与画廊的共用滚动面时复位亮度标记。
   useEffect(() => {
     return () => {
+      appliedRef.current = {}
       const root = document.documentElement
       root.dataset.heroToneMuted = 'true'
       TONE_KEYS.forEach((key) => {
@@ -151,8 +178,14 @@ export function HeroCarousel({ files, scrollRef }: {
     const scroller = scrollRef.current
     if (!scroller) return
     let raf = 0
+    let inView: boolean | undefined
     const update = (): void => {
       raf = 0
+      const next = !document.hidden && scroller.scrollTop < scroller.clientHeight
+      if (inView !== next) {
+        inView = next
+        setVisible(next)
+      }
       const range = Math.max(1, scroller.clientHeight * 0.62)
       heroProgressRef.current = Math.min(1, Math.max(0, scroller.scrollTop / range))
       applyTones()
@@ -161,44 +194,84 @@ export function HeroCarousel({ files, scrollRef }: {
       if (raf) return
       raf = window.requestAnimationFrame(update)
     }
+    const onVisibilityChange = (): void => {
+      if (raf) window.cancelAnimationFrame(raf)
+      update()
+    }
     update()
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('resize', onScroll)
     scroller.addEventListener('scroll', onScroll, { passive: true })
     return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('resize', onScroll)
       scroller.removeEventListener('scroll', onScroll)
       if (raf) window.cancelAnimationFrame(raf)
     }
   }, [scrollRef, applyTones])
 
   useEffect(() => {
-    setSlide({ current: 0, prev: 0 })
+    goTo(0)
   }, [slides.length])
 
-  useEffect(() => {
-    if (reduced || slides.length < 2) return
-    const timer = window.setInterval(() => {
-      // 离开项与当前项同一帧更新，离开图至少保留到完全推出窗外
-      setSlide((prev) => ({
-        current: (prev.current + 1) % slides.length,
-        prev: prev.current
-      }))
-    }, SLIDE_INTERVAL_MS)
-    return () => window.clearInterval(timer)
-  }, [reduced, slides.length])
+  useLayoutEffect(() => {
+    if (frame?.source !== targetSource && !failed) return
+    const next = failed && target.kind === 'image' ? ARTWORK[0]! : target
+    if (activeSlide.key === next.key && activeSlide.src === next.src) return
+    const progress = runner.current?.effect?.getComputedTiming().progress ?? 1
+    setTrack(canSlide ? retargetHero(track, progress, next) : stationary(next))
+  }, [target, targetSource, frame, failed, canSlide, track, activeSlide])
 
-  // 提前解码下一张原图，切换时才能立即进入淡入而不是先卡在空帧
+  useLayoutEffect(() => {
+    const node = rail.current
+    if (!node || track.slides.length === 1) return
+    if (!canSlide) {
+      setTrack(stationary(activeSlide))
+      return
+    }
+    sampleMotion()
+    const animation = node.animate(
+      [track.start, track.end].map(x => ({ transform: `translate3d(${-x * 100}%, 0, 0)` })),
+      { duration: SLIDE_DURATION_MS, easing: 'cubic-bezier(0.2,0,0,1)', fill: 'both' }
+    )
+    runner.current = animation
+    animation.onfinish = () => {
+      setTrack(current => current === track ? stationary(activeSlide) : current)
+    }
+    return () => {
+      animation.onfinish = null
+      animation.cancel()
+      runner.current = null
+    }
+  }, [track, canSlide, activeSlide])
+
+  useLayoutEffect(() => {
+    const video = videoRef.current
+    if (!playing || !video) return
+    void video.play().catch(() => {})
+    return () => video.pause()
+  }, [playing, activeSlide.key, activeSlide.src])
+
   useEffect(() => {
-    if (slides.length < 2) return
-    const next = slides[(index + 1) % slides.length]
-    if (next?.kind !== 'image') return
+    if (!playing || slides.length < 2) return
+    const timer = window.setTimeout(() => goTo((index + 1) % slides.length), SLIDE_INTERVAL_MS)
+    return () => window.clearTimeout(timer)
+  }, [playing, index, slides.length, goTo])
+
+  const next = slides[(index + 1) % slides.length]
+  const preload = playing && slides.length > 1 && next?.kind === 'image' ? next.src : null
+  useEffect(() => {
+    if (!preload) return
     const image = new Image()
     image.decoding = 'async'
-    image.src = next.src
-  }, [index, slides])
+    image.src = preload
+    return () => { if (!image.complete) image.removeAttribute('src') }
+  }, [preload])
 
   // 对比度自适应：逐区域采样底图亮度，写 html[data-hero-tone-*]
+  const toneSource = activeSlide.kind === 'image' ? activeSlide.src : activeSlide.poster
   useEffect(() => {
-    const slide = slides[index]
-    if (!slide) return
+    if (!visible || !toneSource) return
     const image = new Image()
     image.crossOrigin = 'anonymous'
     image.onload = (): void => {
@@ -216,37 +289,35 @@ export function HeroCarousel({ files, scrollRef }: {
       })
       applyTones()
     }
-    image.src = slide.kind === 'image' ? slide.src : slide.poster
-  }, [index, slides, applyTones])
+    image.src = toneSource
+    return () => {
+      image.onload = null
+      if (!image.complete) image.removeAttribute('src')
+    }
+  }, [visible, toneSource, applyTones])
 
   return (
     <section className="relative h-full w-full overflow-hidden">
       {/* 全屏底图：原图铺满，由蒙层过渡到画布，不做模糊 */}
-      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-        {slides.map((slide, position) => {
-          if (position !== index && position !== prevIndex) return null
-          const active = position === index
-          // 向左推进：新图从右侧推入，旧图左移退出；首帧/数据集切换直接落位
-          const entering =
-            active && prevIndex !== index && slides[prevIndex] !== undefined
-          const leaving =
-            !active && prevIndex !== index && slides[prevIndex] !== undefined
+      <div ref={rail} className="pointer-events-none absolute inset-0" aria-hidden="true">
+        {track.slides.map((slide, slot) => {
+          const active = slide === activeSlide
           return (
             <div
               key={slide.key}
-              className={`absolute inset-0 ${active ? 'z-[1]' : 'z-0'} ${
-                entering ? 'msm-hero-left-in' : ''
-              } ${leaving ? 'msm-hero-left-out' : ''}`}
+              data-msm-motion="gallery"
+              className="absolute inset-0 overflow-hidden"
+              style={{ left: `${slot * 100}%`, width: '100%' }}
             >
-              {slide.kind === 'video' && !reduced ? (
+              {slide.kind === 'video' && full ? (
                 <video
                   src={slide.src}
                   poster={slide.poster}
-                  autoPlay
+                  ref={active ? videoRef : undefined}
                   muted
                   loop
                   playsInline
-                  preload="auto"
+                  preload="metadata"
                   className="msm-hero-slide h-full w-full object-cover"
                 />
               ) : (
@@ -254,8 +325,9 @@ export function HeroCarousel({ files, scrollRef }: {
                   src={slide.kind === 'video' ? slide.poster : slide.src}
                   alt=""
                   decoding="async"
+                  style={{ animationPlayState: playing ? 'running' : 'paused' }}
                   className={`msm-hero-slide h-full w-full object-cover ${
-                    slide.kind === 'image' ? 'msm-kenburns' : ''
+                    full && slide.kind === 'image' ? 'msm-kenburns' : ''
                   }`}
                 />
               )}
@@ -266,21 +338,33 @@ export function HeroCarousel({ files, scrollRef }: {
       {/* 渐变固定在窗体底部，不参与图片的位移/推进 */}
       <div className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-b from-transparent via-transparent to-canvas" />
 
-      <div className="relative z-[2] flex h-full flex-col justify-end pb-10 pl-[calc(var(--shell-inset-left,0px)+3rem)] pr-12 lg:pl-[calc(var(--shell-inset-left,0px)+4rem)] lg:pr-16">
+      <div data-msm-inset="" className="relative z-[2] flex h-full flex-col justify-end pb-10 pl-[calc(var(--msm-local-inset,0px)+3rem)] pr-12 lg:pl-[calc(var(--msm-local-inset,0px)+4rem)] lg:pr-16">
         <div className="flex items-end justify-end">
-          <div className="flex shrink-0 items-center gap-1 pb-2">
+          <div className="flex shrink-0 items-center pb-2">
+            <button
+              type="button"
+              title={paused ? '恢复轮播' : '暂停轮播'}
+              disabled={!full}
+              className="mr-1 flex h-6 w-6 items-center justify-center rounded-full text-white disabled:invisible"
+              style={{ background: 'var(--overlay-control-bg)' }}
+              onClick={() => setPaused((value) => !value)}
+            >
+              {paused ? <IconPlay size={12} /> : <IconPause size={12} />}
+            </button>
             {slides.map((slide, position) => (
               <button
                 key={slide.key}
                 type="button"
                 title={`第 ${position + 1} 张`}
                 onClick={() => goTo(position)}
-                className="flex h-6 items-center px-1"
+                aria-current={position === index ? 'true' : undefined}
+                className="flex h-6 w-5 items-center justify-center"
               >
                 <span
                   data-on={position === index}
-                  className={`msm-hero-dot h-1.5 rounded-full transition-all duration-500 ${
-                    position === index ? 'w-6' : 'w-1.5'
+                  data-msm-motion="gallery"
+                  className={`msm-hero-dot h-1.5 w-4 rounded-full transition-[transform,background-color] duration-[var(--msm-switch)] ease-[var(--msm-ease)] ${
+                    position === index ? 'scale-x-100' : 'scale-x-[.375]'
                   }`}
                 />
               </button>
