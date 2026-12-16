@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
+import { createPortal } from 'react-dom'
 
 interface MediaFile {
   id: number
@@ -872,40 +873,42 @@ function ReportPage({ ctx }: { ctx: PluginContext }) {
         )}
       </div>
 
-      {poster && (
-        <div
-          className="nkr-overlay"
-          role="dialog"
-          aria-label="年度封面预览"
-          onClick={() => {
-            if (!saving) setPoster(null)
-          }}
-        >
-          <div className="nkr-poster-card" onClick={(event) => event.stopPropagation()}>
-            <img className="nkr-poster-img" src={poster.url} alt="奇迹周刊年度封面" />
-            <div className="nkr-poster-actions">
-              {saveMsg && <span className="nkr-save-msg">{saveMsg}</span>}
-              <button type="button" title="关闭" aria-label="关闭" onClick={() => setPoster(null)}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-                  <path d="M18 6 6 18M6 6l12 12" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                className="primary"
-                title="保存图片"
-                aria-label="保存图片"
-                disabled={saving}
-                onClick={() => void savePoster()}
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M12 3v13m0 0 4.5-4.5M12 16l-4.5-4.5M4 20h16" />
-                </svg>
-              </button>
+      {poster &&
+        createPortal(
+          <div
+            className="nkr-overlay"
+            role="dialog"
+            aria-label="年度封面预览"
+            onClick={() => {
+              if (!saving) setPoster(null)
+            }}
+          >
+            <div className="nkr-poster-card" onClick={(event) => event.stopPropagation()}>
+              <img className="nkr-poster-img" src={poster.url} alt="奇迹周刊年度封面" />
+              <div className="nkr-poster-actions">
+                {saveMsg && <span className="nkr-save-msg">{saveMsg}</span>}
+                <button type="button" title="关闭" aria-label="关闭" onClick={() => setPoster(null)}>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  className="primary"
+                  title="保存图片"
+                  aria-label="保存图片"
+                  disabled={saving}
+                  onClick={() => void savePoster()}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 3v13m0 0 4.5-4.5M12 16l-4.5-4.5M4 20h16" />
+                  </svg>
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </section>
   )
 }

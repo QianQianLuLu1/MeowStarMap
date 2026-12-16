@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { sampleMotion, useMotionSettings } from '@plugins/core-ui/motion'
 import { useDecodedPhoto } from './Slideshow'
-import { IconPause, IconPlay } from '@shared/plugin-ui/icons'
+import { isHeroAtTop } from './gallery-scroll'
+import { IconChevronDown, IconPause, IconPlay } from '@shared/plugin-ui/icons'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
 import { photoUrl, thumbnailUrl } from '@shared/media/media-url'
 import hero01 from '../assets/hero/hero-01.jpg'
@@ -121,6 +122,7 @@ export function HeroCarousel({ files, scrollRef }: {
   const full = useMotionSettings().level('gallery') === 'full'
   const [paused, setPaused] = useState(false)
   const [visible, setVisible] = useState(!document.hidden)
+  const [atTop, setAtTop] = useState(() => isHeroAtTop(scrollRef.current?.scrollTop ?? 0))
   const playing = full && !paused && visible
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const [requested, goTo] = useState(0)
@@ -186,6 +188,8 @@ export function HeroCarousel({ files, scrollRef }: {
         inView = next
         setVisible(next)
       }
+      const nextAtTop = isHeroAtTop(scroller.scrollTop)
+      setAtTop((prev) => (prev === nextAtTop ? prev : nextAtTop))
       const range = Math.max(1, scroller.clientHeight * 0.62)
       heroProgressRef.current = Math.min(1, Math.max(0, scroller.scrollTop / range))
       applyTones()
@@ -337,6 +341,30 @@ export function HeroCarousel({ files, scrollRef }: {
       </div>
       {/* 渐变固定在窗体底部，不参与图片的位移/推进 */}
       <div className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-b from-transparent via-transparent to-canvas" />
+
+      {/* 首屏无壳层、无滚动条：底部常驻提示告诉用户可下滑进入画廊 */}
+      <div
+        data-msm-motion="gallery"
+        aria-hidden={!atTop}
+        className={`pointer-events-none absolute inset-x-0 bottom-10 z-[2] flex justify-center transition-opacity duration-[var(--msm-switch)] ease-[var(--msm-ease)] ${
+          atTop ? 'opacity-100' : 'opacity-0'
+        }`}
+      >
+        <span
+          role="note"
+          className="inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs text-white"
+          style={{ background: 'var(--overlay-control-bg)' }}
+        >
+          下滑进入画廊
+          <span
+            data-msm-motion="gallery"
+            className="msm-hero-hint-arrow inline-flex"
+            style={{ animationPlayState: atTop ? undefined : 'paused' }}
+          >
+            <IconChevronDown size={14} />
+          </span>
+        </span>
+      </div>
 
       <div data-msm-inset="" className="relative z-[2] flex h-full flex-col justify-end pb-10 pl-[calc(var(--msm-local-inset,0px)+3rem)] pr-12 lg:pl-[calc(var(--msm-local-inset,0px)+4rem)] lg:pr-16">
         <div className="flex items-end justify-end">

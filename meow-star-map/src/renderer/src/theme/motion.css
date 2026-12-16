@@ -93,6 +93,14 @@
   to { opacity: 1; }
 }
 
+html[data-motion-gallery="full"] .msm-hero-hint-arrow {
+  animation: msm-hint-bob 1.6s ease-in-out infinite;
+}
+@keyframes msm-hint-bob {
+  0%, 100% { transform: translateY(-1px); }
+  50% { transform: translateY(3px); }
+}
+
 .msm-nav-chevron {
   transition: transform var(--msm-release) var(--msm-ease);
 }

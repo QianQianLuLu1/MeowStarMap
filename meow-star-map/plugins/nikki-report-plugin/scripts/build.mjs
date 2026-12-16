@@ -8,10 +8,11 @@ const hostRuntimePlugin = {
   setup(build) {
     const shims = {
       react: 'module.exports = MSM_HOST.React',
-      'react/jsx-runtime': 'module.exports = MSM_HOST.jsxRuntime'
+      'react/jsx-runtime': 'module.exports = MSM_HOST.jsxRuntime',
+      'react-dom': 'module.exports = MSM_HOST.ReactDOM'
     }
 
-    build.onResolve({ filter: /^react(\/jsx-runtime)?$/ }, (args) => ({
+    build.onResolve({ filter: /^react(\/jsx-runtime)?$|^react-dom$/ }, (args) => ({
       path: args.path,
       namespace: 'msm-host'
     }))

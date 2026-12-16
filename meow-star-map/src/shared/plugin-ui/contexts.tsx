@@ -93,8 +93,8 @@ interface ShellChromeValue {
   /** 菜单/顶栏/状态栏是否已展开（启动后由页面首次触发，本会话常驻） */
   revealed: boolean
   revealChrome(): void
-  /** 切换活动页面（侧边栏高亮随之更新） */
-  openPage(pageId: string): void
+  /** 切换活动页面（侧边栏高亮随之更新）；fromScroll 表示由滚动跨界触发，不重置首页沉浸态 */
+  openPage(pageId: string, options?: { fromScroll?: boolean }): void
   /** 当前活动页面 id：首页/画廊共用同一滚动面时，据此同步滚动位置 */
   activePageId: string | null
   /** 宿主解析后的菜单树；UI 插件只渲染，不再自行拼树 */
@@ -122,7 +122,7 @@ export function ShellChromeProvider({
 }: {
   revealed: boolean
   onReveal(): void
-  onOpenPage(pageId: string): void
+  onOpenPage(pageId: string, options?: { fromScroll?: boolean }): void
   activePageId: string | null
   menu: MenuNode[]
   settingsSections: RegisteredSettingsSection[]

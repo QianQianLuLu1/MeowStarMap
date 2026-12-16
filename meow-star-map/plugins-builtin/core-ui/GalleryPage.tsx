@@ -10,6 +10,7 @@ import { DetailOverlay } from './gallery/DetailOverlay'
 import { SelectionBar } from './gallery/SelectionBar'
 import { FloatingDock } from './gallery/FloatingDock'
 import { GalleryToolbar, GalleryViewCapsule } from './gallery/GalleryToolbar'
+import { isHeroAtTop, reanchorGalleryScroll, resolveScrollPage } from './gallery/gallery-scroll'
 import { HeroCarousel } from './gallery/HeroCarousel'
 import { useCategories } from './gallery/use-categories'
 import {
@@ -135,16 +136,23 @@ export const GalleryPage = memo(function GalleryPage() {
   useEffect(() => {
     const scroller = scrollRef.current
     if (!scroller) return
+    let lastHeight = scroller.clientHeight
     const update = () => {
+      const height = scroller.clientHeight
+      const page = activePageId === 'core:gallery' ? 'core:gallery' : 'core:home'
+      // 窗口高度变化时画廊段跟着段首重新锚定；否则停在段首会被新边界误判回首页
+      if (height !== lastHeight) {
+        const next = reanchorGalleryScroll(scroller.scrollTop, lastHeight, height, page)
+        lastHeight = height
+        if (next !== scroller.scrollTop) scroller.scrollTop = next
+      }
       const top = scroller.scrollTop
-      if (top > 8) revealChrome()
       if (scroll.current?.navigating) return
-      const boundary = scroller.clientHeight
-      const gallery = top >= boundary - (activePageId === 'core:gallery' ? 5 : 1)
-      const next = gallery ? 'core:gallery' : 'core:home'
+      if (!isHeroAtTop(top)) revealChrome()
+      const next = resolveScrollPage(top, height, page)
       if (activePageId !== next) {
         scrollDrivenRef.current = true
-        openPage(next)
+        openPage(next, { fromScroll: true })
       }
     }
     const request = () => frame.read(update)
