@@ -190,7 +190,7 @@ npm run build:payload # 只生成安装器载荷
 - 日归属统一按 **UTC+8** 切日；唯一键 `(day, event, device_id, dedupe_key)` 保证幂等——日活留空（同设备同日一次），安装 / 卸载 / 异常每次带唯一键（每次动作独立计数，卸载不抵消安装）。
 - 客户端 `src/main/telemetry/`：端点由 `electron.vite.config.ts` 在**构建期注入** `MSM_TELEMETRY_URL`（发布包不依赖用户机器环境变量），运行时 env 仅作 dev 覆盖。主进程日志走统一框架（`{userData}/logs/main.log`，JSON Lines：`time/level/scope/event/message/data`）；观察者只把白名单日志事件（当前为 `app.launch`）交给 `TelemetryReporter` 的有界队列（容量 8）串行发送；本地自然日去重（`app_settings.telemetry.last_dau_day`），成功才记日期、失败下次启动重试；设备标识是随机 UUID，不含硬件指纹、路径或账号。
   - dev / 冒烟默认不上报：`MSM_TELEMETRY_FORCE=1` 才强制开启；`MSM_TELEMETRY_DISABLED=1` 关闭；默认端点 `http://127.0.0.1:8787/api/v1/telemetry/events`。
-- 安装器 `installer/src-tauri/src/telemetry.rs`：安装成功 / 卸载成功 / 安装异常各上报一次；端点同样**编译期注入**（`option_env!("MSM_TELEMETRY_URL")`，`build.rs` 已声明 env 变化触发重编）；设备标识由注册表 `MachineGuid` 哈希得到；经系统 `curl.exe` 发送，最坏 5s 超时，任何失败只记日志、绝不影响安装结果。安装异常 payload 带 `stage/message/installDir/lastLog`（文本按字符截断 200），用于定位失败目录与阶段。`MSM_SMOKE=1` / `MSM_TELEMETRY_DISABLED=1` 整体禁用。
+- 安装器 `installer/src-tauri/src/telemetry.rs`：安装成功 / 卸载成功 / 安装异常各上报一次；端点同样**编译期注入**（`option_env!("MSM_TELEMETRY_URL")`，`build.rs` 已声明 env 变化触发重编）；设备标识由注册表 `MachineGuid` 哈希得到；经系统 `curl.exe` 发送，最坏 5s 超时，任何失败只记日志、绝不影响安装结果。安装异常 payload 带 `stage/message/installDir/lastLog`（文本按字符截断 200），用于定位失败目录与阶段；`installDir` 是用户选择或默认的安装目录（默认 `%LOCALAPPDATA%\Programs\MeowStarMap`），可能包含 Windows 用户名，按设计不做路径脱敏，因此对外说明不要把它统称为“匿名”。`MSM_SMOKE=1` / `MSM_TELEMETRY_DISABLED=1` 整体禁用（需在启动安装器 / 客户端前设置环境变量，静默安装与更新拉起的安装器沿用该环境）。
 - 看板：`GET /api/admin/metrics/overview`（RBAC `Metrics:read`，内置 operator 默认只读）返回「DAU 趋势 + 今日实时块 + 区间汇总 + 最新版更新率/卸载率/安装失败率」。区间参数化（`?days=` 默认 7、上限 180，或 `?from&to` 自定义），聚合查询按区间复用（管理后台仓库 `server/src/metrics/aggregate.ts`），以后加维度只传区间。管理前端**首页**即该看板（菜单为「首页」+「系统管理」二级分组），今日数字每 10 秒轮询、页面不可见时暂停。
 
 ## 客户端打包
@@ -201,7 +201,7 @@ cd meow-star-map
 MSM_TELEMETRY_URL=https://api.qianqianlulu.cn/api/v1/telemetry/events npm run dist:win
 ```
 
-视频模板导出依赖的 FFmpeg **不打进安装包**：首次使用时由主进程下载到 `{userData}/tools/ffmpeg`。构建期用 `MSM_FFMPEG_SOURCES` 配置候选源（JSON 数组或逗号分隔的 `url#sha256`，可同时放自有镜像与 gyan.dev essentials；未配置时默认 gyan.dev），运行前逐个测速，选最快的下载，校验 `sha256`，失败自动切换下一个源。运行时同名环境变量可覆盖，旧的 `MSM_FFMPEG_URL` / `MSM_FFMPEG_SHA256` 仍按单一源兼容。
+视频模板导出依赖的 FFmpeg **不打进安装包**：首次使用时由主进程下载到 `{userData}/tools/ffmpeg`。构建期用 `MSM_FFMPEG_SOURCES` 配置候选源（JSON 数组或逗号分隔的 `url#sha256`，可同时放自有镜像与 gyan.dev essentials；未配置时默认 gyan.dev），运行前逐个测速，选最快的下载，失败自动切换下一个源。**摘要校验以候选源配置了 `sha256` 为前提**：仅当选中条目带有 `sha256` 时才比对压缩包 SHA-256，未配置（例如默认 gyan.dev 条目）只依赖 HTTPS；正式发布构建应为每个候选源固定版本并填写来自可信发布渠道的 `sha256`。运行时同名环境变量可覆盖，旧的 `MSM_FFMPEG_URL` / `MSM_FFMPEG_SHA256` 仍按单一源兼容。
 
 `dist:win` 的产物全部在 `release/`：
 
