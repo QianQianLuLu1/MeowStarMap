@@ -1,3 +1,4 @@
+// @core-change: 突出当前聚焦的动效分组，减少相邻开关的误操作。
 import { useState } from 'react'
 import { IconPulse, IconRefresh } from '@shared/plugin-ui/icons'
 import {
@@ -53,7 +54,7 @@ export function MotionSettings() {
       </p>
       <div className="my-3 grid grid-cols-1 gap-x-10 border-y border-line py-1 md:grid-cols-2">
         {groups.map(key => (
-          <div key={key} className="flex items-center justify-between gap-3 py-2.5 text-xs">
+          <div key={key} className="msm-setting-row flex items-center justify-between gap-3 py-2.5 text-xs">
             <div>
               <p className="font-medium">{groupLabels[key]}</p>
               <p className="mt-1 text-[11px] text-ink-2">{details[key]}</p>

@@ -1,3 +1,4 @@
+// @core-change: 网格为空时淡入图库状态，保留扫描入口的位置。
 import { IconScan } from '@shared/plugin-ui/icons'
 import type { GalleryViewProps } from '@shared/plugin-sdk'
 import { useGalleryViews } from '@shared/plugin-ui/contexts'
@@ -17,7 +18,7 @@ export function GridGalleryView({
   const selected = selectedIds(selection)
   if (files.length === 0) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 text-ink-3">
+      <div role="status" className="msm-empty flex h-full flex-col items-center justify-center gap-3 text-ink-3">
         <IconScan size={40} />
         <p className="text-sm">图库为空</p>
         <p className="text-xs">点击上方「扫描」从游戏目录导入照片与视频</p>

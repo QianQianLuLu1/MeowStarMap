@@ -1,3 +1,4 @@
+// @core-change: 记录清空时淡入状态提示，避免空白页被误认为仍在加载。
 import { Feedback } from './motion'
 import { useEffect, useState } from 'react'
 import { invoke } from '@shared/plugin-sdk'
@@ -61,7 +62,7 @@ export function HistoryPage() {
 
       <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
         {!items && !error && <Feedback kind="info" className="p-4">正在读取操作记录…</Feedback>}
-        {items?.length === 0 && <p className="p-4 text-xs text-ink-3">暂无操作记录。</p>}
+        {items?.length === 0 && <p role="status" className="msm-empty p-4 text-xs text-ink-3">暂无操作记录。</p>}
         {items?.map((entry) => (
           <div key={entry.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-xs">
             <span

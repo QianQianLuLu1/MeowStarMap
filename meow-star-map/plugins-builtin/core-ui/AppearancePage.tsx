@@ -1,4 +1,6 @@
+// @core-change: 在外观页预览材质，让用户能在同一张图上比较三档透色。
 import { MotionSettings } from './components/MotionSettings'
+import { MaterialSettings } from './components/MaterialSettings'
 import { useTheme } from '@shared/theme/theme-controller'
 import { IconPalette } from '@shared/plugin-ui/icons'
 
@@ -36,7 +38,7 @@ export function AppearancePage() {
           选择界面主题，或跟随系统在日间与夜间之间切换。
         </p>
       </header>
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-3">
+      <div className="msm-theme-options grid grid-cols-2 gap-4 xl:grid-cols-3">
         <button
           type="button"
           aria-pressed={followingSystem}
@@ -131,6 +133,7 @@ export function AppearancePage() {
           )
         })}
       </div>
+      <MaterialSettings />
       <MotionSettings />
     </section>
   )

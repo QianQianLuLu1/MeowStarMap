@@ -1,3 +1,4 @@
+// @core-change: 系统要求减少透明效果时同步关闭确认层的背景模糊。
 import { useLayoutEffect, useState, type ReactNode } from 'react'
 import { useIsPresent } from 'motion/react'
 import { IconAlert } from '@shared/plugin-ui/icons'
@@ -37,7 +38,7 @@ export function ConfirmDialog({
   return (
     <DialogPortal>
       <DialogLayer
-        className="fixed inset-0 z-[60] flex items-center justify-center bg-black/45 p-6 backdrop-blur-[2px]"
+        className="msm-confirm-layer fixed inset-0 z-[60] flex items-center justify-center bg-black/45 p-6 backdrop-blur-[2px]"
         aria-label={title}
         aria-busy={busy}
         onDismiss={onCancel}

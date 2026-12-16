@@ -1,3 +1,4 @@
+// @core-change: 瀑布流为空时在原有区域淡入提示，避免空状态改变布局。
 import { useCallback, useMemo, useRef, useState, useLayoutEffect } from 'react'
 import { cancelFrame, frame } from 'motion'
 import type { GalleryViewProps } from '@shared/plugin-sdk'
@@ -45,7 +46,7 @@ export function MasonryGalleryView({
   const selected = selectedIds(selection)
   if (!files.length) {
     return (
-      <div className="flex h-full min-h-60 flex-col items-center justify-center gap-3 text-ink-3">
+      <div role="status" className="msm-empty flex h-full min-h-60 flex-col items-center justify-center gap-3 text-ink-3">
         <IconScan size={40} />
         <p className="text-sm">图库为空</p>
         <p className="text-xs">点击上方「扫描」从游戏目录导入照片与视频</p>

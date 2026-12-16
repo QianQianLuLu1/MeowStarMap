@@ -1,0 +1,83 @@
+/* @core-change: 在内置控件范围内统一按压和聚焦反馈，保留扩展自绘边界。 */
+/* 长行沿用底色反馈，缩放只作用于操作点，不移动整行或窗口边缘。 */
+@scope ([data-msm-scope]) to ([data-msm-extension]) {
+  /* 侧栏展开时保留原来 50px 图标列的中心，连续按同一位置即可收回。 */
+  .msm-sidebar > nav + button {
+    inline-size: 44px;
+    margin-inline: 2px auto;
+  }
+  /* 强调色在夜间较亮。选中文字和勾选标记随主题反转。 */
+  .msm-accent-fill {
+    background-color: color-mix(in srgb, var(--accent) 90%, var(--text-primary));
+    color: var(--bg-opaque);
+  }
+  button.msm-accent-fill[data-variant='primary']:enabled:hover {
+    background-color: color-mix(in srgb, var(--accent) 82%, var(--text-primary));
+  }
+  :is(.msm-titlebar button, .msm-sidebar button, [data-msm-inset] > nav button,
+    .msm-media-open, [data-gallery-row] [role='button']):focus-visible {
+    outline-offset: -3px;
+  }
+  :scope :is(.msm-titlebar button, .msm-select-item, .msm-media-open,
+    [data-gallery-row] [role='button'], .msm-theme-options button, [role='switch']):not(:disabled):active {
+    scale: none;
+    opacity: 1;
+  }
+  [data-gallery-row] [role='button']:active { background-color: var(--hover-bg-strong); }
+  .msm-media-open:active > :is(img, video)[data-ready] { opacity: 0.87; }
+  .msm-setting-row:focus-within > div:first-child > p:first-child { color: var(--accent-deep); }
+  .msm-swatches button[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--accent-soft); }
+  button[data-variant='danger']:enabled:is(:hover, :focus-visible) {
+    color: var(--danger);
+    background-color: var(--danger-bg);
+  }
+  :is(.msm-sidebar, .msm-titlebar, [data-msm-inset] > nav) button:active {
+    background-color: var(--hover-bg-strong);
+  }
+  [data-msm-inset] > nav button[aria-current='page'] {
+    color: var(--accent-deep);
+    box-shadow: inset 0 0 0 1px var(--accent-soft), var(--shadow-xs);
+  }
+}
+
+@scope (html[data-motion-controls='full'] [data-msm-scope]) to ([data-msm-extension]) {
+  .msm-setting-row > div:first-child > p:first-child { transition: color var(--msm-quick) var(--msm-ease); }
+  [role='switch']:enabled:active > span { scale: 1.12 0.92; }
+  [role='switch'][aria-checked='true'] > span { transform-origin: right; }
+  [role='switch'][aria-checked='false'] > span { transform-origin: left; }
+  button[data-variant='primary']:enabled:is(:hover, :focus-visible) {
+    box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 26%, transparent);
+  }
+  .msm-swatches button:enabled:hover { scale: 1.12; }
+  .msm-theme-options button > div:first-child {
+    transition: scale var(--msm-panel) var(--msm-ease);
+    transform-origin: bottom;
+  }
+  .msm-theme-options button:is(:hover, :focus-visible) > div:first-child { scale: 1.02; }
+  .msm-theme-options button:active > div:first-child { scale: 1; transition-duration: var(--msm-press); }
+  :is(.msm-titlebar, .msm-sidebar) button > svg:not(.msm-nav-chevron),
+  .msm-media-open .msm-selection svg, button[data-msm-star] svg {
+    transition: scale var(--msm-switch) var(--msm-spring), rotate var(--msm-switch) var(--msm-spring),
+      color var(--msm-quick) var(--msm-ease), fill var(--msm-quick) var(--msm-ease);
+  }
+  :is(.msm-titlebar, .msm-sidebar) button:enabled:active > svg:not(.msm-nav-chevron) {
+    scale: 0.88;
+    transition-duration: var(--msm-press);
+  }
+  .msm-media-open[aria-pressed='false'] .msm-selection svg { scale: .68; rotate: -14deg; }
+  .msm-media-open[aria-pressed='true'] .msm-selection svg { scale: 1; rotate: 0deg; }
+  button[data-msm-star][aria-pressed='false'] svg { fill: transparent; }
+  button[data-msm-star][aria-pressed='true'] svg { scale: 1.09; }
+  button[data-msm-star]:enabled:is(:hover, :focus-visible) svg { scale: 1.15; rotate: -8deg; }
+  button[data-msm-star]:enabled:active svg { scale: .84; rotate: 0deg; transition-duration: var(--msm-press); }
+}
+
+@scope (html[data-motion-feedback='full'] [data-msm-scope]) to ([data-msm-extension]) {
+  .msm-feedback[data-result='success'] > span:first-child,
+  .msm-count { animation: msm-ack var(--msm-switch) var(--msm-spring); }
+  .msm-empty { animation: msm-fade var(--msm-load) var(--msm-ease); }
+}
+@keyframes msm-ack {
+  from { opacity: 0; scale: .78; }
+  to { opacity: 1; scale: 1; }
+}

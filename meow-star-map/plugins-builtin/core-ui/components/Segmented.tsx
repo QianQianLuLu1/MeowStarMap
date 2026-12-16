@@ -1,3 +1,4 @@
+// @core-change: 让滑块和选中文字随主题反色，保证夜间选中项的对比度。
 import {
   useLayoutEffect,
   useRef,
@@ -86,7 +87,7 @@ export function Segmented<T extends string>({
         hidden
         aria-hidden="true"
         data-msm-motion="controls"
-        className="pointer-events-none absolute bottom-0.5 left-0 top-0.5 rounded-full bg-accent shadow-[var(--shadow-xs)]"
+        className="msm-accent-fill pointer-events-none absolute bottom-0.5 left-0 top-0.5 rounded-full shadow-[var(--shadow-xs)]"
         style={{ transformOrigin: 'left center' }}
       />
       {items.map((item, index) => (
@@ -114,7 +115,7 @@ export function Segmented<T extends string>({
             if (target.value !== value) onChange(target.value)
           }}
           className={`relative z-10 h-7 whitespace-nowrap rounded-full px-3 text-xs transition-colors ${
-            value === item.value ? 'text-white' : 'text-ink-3 hover:text-ink'
+            value === item.value ? 'text-[color:var(--bg-opaque)]' : 'text-ink-2 hover:text-ink'
           }`}
         >
           {item.label}

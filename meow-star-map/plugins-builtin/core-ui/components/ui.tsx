@@ -1,3 +1,4 @@
+// @core-change: 区分危险按钮反馈，让开关滑块在按下和回弹时保持命中区域稳定。
 import { IconCheck } from '@shared/plugin-ui/icons'
 import {
   forwardRef,
@@ -36,7 +37,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANT: Record<NonNullable<ButtonProps['variant']>, string> = {
-  primary: 'bg-accent text-white hover:opacity-90',
+  primary: 'msm-accent-fill',
   tonal:
     'bg-[var(--bg-tertiary)] text-ink-2 hover:bg-[var(--hover-bg-strong)] hover:text-ink',
   ghost: 'text-ink-2 hover:bg-hover hover:text-ink',
@@ -61,6 +62,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   return (
     <button
       aria-pressed={selected}
+      data-variant={variant}
       data-msm-motion="controls"
       {...rest}
       ref={ref}
@@ -111,7 +113,9 @@ export function Switch({
         className={`absolute left-0.5 h-5 w-5 rounded-full bg-white shadow-[var(--shadow-xs)] ${
           checked ? 'translate-x-4' : 'translate-x-0'
         }`}
-        style={{ transition: animate ? 'transform var(--msm-switch) var(--msm-spring)' : 'none' }}
+        style={{ transition: animate
+          ? 'transform var(--msm-switch) var(--msm-spring), scale var(--msm-quick) var(--msm-ease)'
+          : 'none' }}
       />
     </button>
   )
@@ -147,7 +151,7 @@ export function Checkbox({
       }}
       className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[6px] border transition-colors duration-200 ${
         checked
-          ? 'border-transparent bg-accent text-white'
+          ? 'msm-accent-fill border-transparent'
           : 'border-[var(--border-strong)] bg-transparent text-transparent hover:border-accent'
       } ${disabled ? 'cursor-not-allowed opacity-40' : ''} ${className}`}
     >

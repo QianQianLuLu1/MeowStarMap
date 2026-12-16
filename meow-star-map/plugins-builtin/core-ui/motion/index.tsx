@@ -1,3 +1,4 @@
+// @core-change: 公共弹层按展开方向过渡，材质监听随动效容器一起卸载。
 import { useEffect, useLayoutEffect, useState, type ReactNode, type Ref } from 'react'
 import {
   AnimatePresence, LazyMotion, domAnimation, useMotionValue, useTransform, usePresence, animate,
@@ -7,11 +8,15 @@ import * as m from 'motion/react-m'
 import { IconAlert, IconCheck, IconInfo } from '@shared/plugin-ui/icons'
 import { motionMs, type MotionGroup } from './policy'
 import { sampleMotion, useMotionSettings } from './settings'
+import { initMaterial } from './material-settings'
+import './material.css'
+import './interactions.css'
 
 export * from './policy'
 export * from './settings'
 
 export function MotionProvider({ children }: { children: ReactNode }) {
+  useLayoutEffect(initMaterial, [])
   return <LazyMotion features={domAnimation}>{children}</LazyMotion>
 }
 
@@ -20,7 +25,8 @@ export function MotionPresence({ children }: { children: ReactNode }) {
 }
 
 const presets = {
-  panel: { y: 8, scale: 0.96, duration: motionMs.panel },
+  panel: { y: 7, scale: 0.97, duration: motionMs.panel },
+  inspector: { y: 0, scale: 1, duration: motionMs.panel },
   fade: { y: 0, scale: 1, duration: motionMs.load },
   menu: { y: -4, scale: 0.98, duration: motionMs.release },
   toast: { y: 6, scale: 1, duration: motionMs.release }
@@ -30,17 +36,19 @@ type Preset = keyof typeof presets
 type SurfaceProps = HTMLMotionProps<'div'> & {
   group: MotionGroup
   preset: Preset
+  menuSide?: 'above' | 'below'
   ref?: Ref<HTMLDivElement>
 }
 
-export function MotionSurface({ group, preset, style, ...props }: SurfaceProps) {
+export function MotionSurface({ group, preset, menuSide, style, ...props }: SurfaceProps) {
   const [present, remove] = usePresence()
   const level = useMotionSettings().level(group)
   const { duration, scale, y } = presets[preset]
   const progress = useMotionValue(level === 'off' ? 1 : 0)
   // 位移与缩放保留弹簧超调，透明度严格约束在 0–1。
   const opacity = useTransform(progress, [0, 1], [0, 1])
-  const offset = useTransform(progress, [0, 1], [y, 0], { clamp: false })
+  const offset = useTransform(progress, [0, 1], [menuSide === 'above' ? -y : y, 0], { clamp: false })
+  const side = useTransform(progress, [0, 1], [16, 0], { clamp: false })
   const zoom = useTransform(progress, [0, 1], [scale, 1], { clamp: false })
   const move = level === 'full' && preset !== 'fade'
 
@@ -62,7 +70,7 @@ export function MotionSurface({ group, preset, style, ...props }: SurfaceProps) 
       const seconds = (ms / 1000) * Math.max(0.32, Math.sqrt(distance)) / (1 + Math.min(speed, 8) * 0.025)
       const animation = move && present
         ? animate(progress, target, {
-            type: 'spring', bounce: 0.29, duration: seconds,
+            type: 'spring', bounce: preset === 'inspector' ? 0 : 0.22, duration: seconds,
             velocity: progress.getVelocity(), onComplete: complete
           })
         : animate(progress, target, {
@@ -81,11 +89,14 @@ export function MotionSurface({ group, preset, style, ...props }: SurfaceProps) 
       {...props}
       data-msm-surface=""
       data-msm-motion={group}
+      data-msm-preset={preset}
+      data-msm-glass-panel={preset === 'panel' || preset === 'inspector' ? '' : undefined}
       inert={!present || props.inert}
       style={{
         ...style,
         opacity,
-        ...(move ? { y: offset, scale: zoom } : {}),
+        ...(menuSide ? { transformOrigin: menuSide === 'above' ? 'center bottom' : 'center top' } : {}),
+        ...(move ? preset === 'inspector' ? { x: side } : { y: offset, scale: zoom } : {}),
         ...(!present ? { pointerEvents: 'none' } : {})
       }}
     />
@@ -123,7 +134,7 @@ export function Feedback({ kind, children, className = '' }: {
       className={`flex items-start gap-1.5 text-xs leading-5 ${color} ${className}`}
     >
       <span key={typeof children === 'string' ? kind + children : kind}
-        data-msm-motion="feedback" className="msm-feedback inline-flex items-start gap-1.5">
+        data-msm-motion="feedback" data-result={kind} className="msm-feedback inline-flex items-start gap-1.5">
         <span aria-hidden className="mt-0.5 shrink-0"><Icon size={15} /></span>
         <span className="min-w-0 break-words">{children}</span>
       </span>

@@ -1,3 +1,4 @@
+// @core-change: 区分加载中与未启用同步插件的状态，让空面板也有明确反馈。
 import { useBriefNotice, Feedback, MotionPresence } from './motion'
 import { useEffect, useState } from 'react'
 import type { PluginBackgroundState, PluginInfo } from '@shared/contracts/domains/plugins'
@@ -106,7 +107,7 @@ export function SyncPage() {
       {plugins === null ? (
         <p role="status" data-msm-motion="feedback" className="msm-loading text-sm text-ink-2">加载插件状态…</p>
       ) : empty ? (
-        <div className="msm-panel p-5 text-sm text-ink-2">
+        <div role="status" className="msm-empty msm-panel p-5 text-sm text-ink-2">
           当前没有启用的同步提供方。可在「设置 → 插件管理」安装同步类插件。
         </div>
       ) : (

@@ -1,3 +1,4 @@
+// @core-change: 仅在静态照片就绪时衔接缩略图动效，避免干扰旋转和幻灯播放。
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { useIsPresent } from 'motion/react'
 import type { MediaFileDto, MediaMetadata } from '@shared/contracts/domains/media'
@@ -27,6 +28,7 @@ import { Feedback, MotionPresence, MotionSurface, useMotionSettings } from '../m
 import { DialogLayer, DialogPortal } from './DialogPortal'
 import { GlassButton, GlassTag } from './GlassControls'
 import { Slideshow, useDecodedPhoto, useMediaFade } from './Slideshow'
+import { usePhotoOrigin } from './use-photo-origin'
 import { Button, SelectField, TextArea, TextInput } from '../components/ui'
 
 const SOURCE_LABELS: Record<MediaFileDto['mediaSource'], string> = {
@@ -38,6 +40,7 @@ const SOURCE_LABELS: Record<MediaFileDto['mediaSource'], string> = {
 
 interface DetailOverlayProps {
   file: MediaFileDto
+  gallery?: RefObject<HTMLElement | null>
   pending?: boolean
   hasPrev: boolean
   hasNext: boolean
@@ -174,6 +177,7 @@ export function DetailOverlay(props: DetailOverlayProps | PendingDetail) {
 
 function DetailContent({
   keys,
+  gallery,
   pending,
   file,
   hasPrev,
@@ -512,6 +516,12 @@ function DetailContent({
   const duration = file.fileType === 'video' ? videoDuration ?? file.duration : null
   // 以未旋转时的适配尺寸为基准，旋转、开合详情栏都只更新一个 transform。
   const inset = infoOpen ? 374 : 0
+  usePhotoOrigin({
+    gallery, image, id: file.id, present, inset,
+    enabled: motion.level('gallery') === 'full' && panelMotion === 'full' && isImage &&
+      !pending && !slideshow && !rotation,
+    ready: !!frame && frame.source === source && ready, width: stageSize.width, height: stageSize.height
+  })
   const availableWidth = Math.max(0, stageSize.width - inset)
   const naturalWidth = frame?.width || 1
   const naturalHeight = frame?.height || 1
@@ -651,7 +661,7 @@ function DetailContent({
         </>
         {file.fileType === 'video' && (
           <div
-            className="absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-white/15 bg-black/45 px-4 py-1.5 text-white shadow-[0_12px_32px_rgba(0,0,0,.35)] backdrop-blur-md"
+            className="msm-video-controls absolute bottom-6 left-1/2 flex -translate-x-1/2 items-center gap-2.5 rounded-full border border-white/15 bg-black/45 px-4 py-1.5 text-white shadow-[0_12px_32px_rgba(0,0,0,.35)] backdrop-blur-md"
             style={{
               width: `min(620px, calc(100% - ${inset + 48}px))`,
               translate: `${-inset / 2}px 0`,
@@ -827,7 +837,7 @@ function DetailContent({
               className="pointer-events-none absolute inset-x-4 top-16 flex justify-center"
               style={{ right: inset + 16 }}
             >
-              <div className="flex max-w-md items-start gap-2 rounded-2xl border border-line bg-surface px-4 py-2 shadow-lg">
+              <div className="msm-toast-glass flex max-w-md items-start gap-2 rounded-2xl border border-line bg-surface px-4 py-2 shadow-lg">
                 <Feedback kind={error ? 'error' : notice ? 'success' : 'info'}>{status}</Feedback>
                 {error && (
                   <button type="button" className="pointer-events-auto mt-0.5 text-ink-2" aria-label="关闭提示" onClick={() => setError(null)}>
@@ -843,7 +853,7 @@ function DetailContent({
         {present && infoOpen && (
       <MotionSurface
         group="overlays"
-        preset="panel"
+        preset="inspector"
         role="complementary"
         aria-label="媒体详情"
         className="absolute right-4 top-[60px] bottom-4 flex w-[350px] flex-col overflow-y-auto rounded-[22px] border border-[var(--border-subtle)] bg-surface p-4"
@@ -913,6 +923,7 @@ function DetailContent({
                 type="button"
                 title={filled && value === file.rating ? '清除评分' : `评分 ${value}`}
                 aria-pressed={filled}
+                data-msm-star=""
                 onClick={() => void handleStar(value)}
                 className={`flex h-7 w-7 items-center justify-center rounded transition-colors hover:bg-hover ${
                   filled ? 'text-favorite' : 'text-ink-3'
@@ -931,6 +942,7 @@ function DetailContent({
               <Button
                 variant="tonal"
                 selected={file.isFavorite}
+                data-msm-star=""
                 onClick={onToggleFavorite}
                 className="flex-1"
               >

@@ -1,5 +1,6 @@
+// @core-change: 回收站使用独立的网格定位详情动画，避免匹配到画廊中的同名项目。
 import { useBriefNotice, Feedback, MotionPresence } from './motion'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
 import { formatDateTime } from '@shared/media/format'
 import { useShellStatus } from '@shared/plugin-ui/contexts'
@@ -27,6 +28,7 @@ function selectedIdsOf(files: MediaFileDto[], selected: Set<number>): number[] {
 }
 
 export function RecycleBinPage() {
+  const gridRef = useRef<HTMLDivElement>(null)
   const [section, setSection] = useState<TrashSection>('user')
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [detailId, setDetailId] = useState<number | null>(null)
@@ -181,7 +183,7 @@ export function RecycleBinPage() {
         </div>
       )}
 
-      <div className="min-h-0 flex-1">
+      <div ref={gridRef} className="min-h-0 flex-1">
         {media.loading ? (
           <div role="status" aria-label="正在读取回收站" className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3">
             {Array.from({ length: 8 }, (_, index) => (
@@ -189,7 +191,7 @@ export function RecycleBinPage() {
             ))}
           </div>
         ) : media.files.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 text-ink-3">
+          <div role="status" className="msm-empty flex h-full flex-col items-center justify-center gap-2 text-ink-3">
             <IconTrash size={36} />
             <p className="text-sm">
               {section === 'user' ? '回收站是空的' : '没有因移除导入源而隐藏的媒体'}
@@ -251,6 +253,7 @@ export function RecycleBinPage() {
         {detailFile && (
           <DetailOverlay
             file={detailFile}
+            gallery={gridRef}
             hasPrev={detailIndex > 0}
             hasNext={detailIndex < media.files.length - 1}
             onPrev={() => {

@@ -1,3 +1,4 @@
+// @core-change: 时间线筛选后没有匹配项时同步显示并播报空状态。
 import { useMemo } from 'react'
 import type { GalleryViewProps } from '@shared/plugin-sdk'
 import { useGalleryViews } from '@shared/plugin-ui/contexts'
@@ -21,7 +22,7 @@ export function TimelineGalleryView({
   if (!active) return null
   const selected = selectedIds(selection)
   if (!files.length) {
-    return <p className="p-6 text-center text-xs text-ink-3">没有匹配的媒体。</p>
+    return <p role="status" className="msm-empty p-6 text-center text-xs text-ink-3">没有匹配的媒体。</p>
   }
   return (
     <div className="px-4 pb-4">

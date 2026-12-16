@@ -1,0 +1,181 @@
+/* @core-change: 三档材质复用现有折射与不透明回退，确保面板文字可读。 */
+/* 档位描述外观。data-glass 仍由渲染器决定折射、普通模糊或实底。 */
+html[data-msm-material='real'] {
+  --msm-mat-blur: 5px;
+  --msm-mat-color: 175%;
+  --msm-mat-wash: 4%;
+  --msm-mat-veil: 72%;
+}
+html[data-msm-material='natural'] {
+  --msm-mat-blur: 12px;
+  --msm-mat-color: 160%;
+  --msm-mat-wash: 12%;
+  --msm-mat-veil: 78%;
+}
+html[data-msm-material='soft'] {
+  --msm-mat-blur: 22px;
+  --msm-mat-color: 140%;
+  --msm-mat-wash: 25%;
+  --msm-mat-veil: 84%;
+}
+
+@scope (html[data-msm-material]:not([data-glass='opaque'])) to ([data-msm-extension]) {
+  :scope [data-msm-scope] :is(.msm-sidebar, .msm-surface-glass),
+  :scope [data-msm-scope] .msm-titlebar::before,
+  :scope [data-msm-scope] .msm-statusbar::before {
+    backdrop-filter: blur(var(--msm-mat-blur)) saturate(var(--msm-mat-color));
+  }
+  :scope[data-glass='full'] [data-msm-scope] .msm-sidebar {
+    backdrop-filter: blur(var(--msm-mat-blur)) url(#msm-glass-sidebar) saturate(var(--msm-mat-color));
+  }
+  :scope[data-glass='full'] [data-msm-scope] .msm-titlebar::before {
+    backdrop-filter: blur(var(--msm-mat-blur)) url(#msm-glass-titlebar) saturate(var(--msm-mat-color));
+  }
+  :scope[data-msm-material] [data-msm-scope] :is(.msm-sidebar, .msm-surface-glass),
+  :scope[data-msm-material] [data-msm-scope] .msm-titlebar::before {
+    background-color: color-mix(in srgb, var(--bg-opaque) var(--msm-mat-wash), transparent);
+  }
+  :scope [data-msm-scope] .msm-immersive-glass {
+    --msm-control-blur: var(--msm-mat-blur);
+    backdrop-filter: blur(var(--msm-control-blur)) saturate(var(--msm-mat-color)) brightness(var(--msm-glass-brightness));
+    background:
+      linear-gradient(155deg, color-mix(in srgb, var(--text-on-overlay) 20%, transparent), transparent 43%),
+      color-mix(in srgb, var(--overlay-control-bg) calc(58% + var(--msm-mat-wash)), transparent);
+    border-color: color-mix(in srgb, var(--text-on-overlay) 22%, transparent);
+    text-shadow: 0 1px 3px var(--overlay-bg-strong);
+  }
+  :scope[data-glass='full'] [data-msm-scope] .msm-immersive-glass {
+    backdrop-filter: blur(var(--msm-control-blur)) var(--msm-glass-filter)
+      saturate(var(--msm-mat-color)) brightness(var(--msm-glass-brightness));
+  }
+  :scope [data-msm-scope] :is([data-msm-glass-panel], .msm-select-menu, .msm-toast-glass, [data-msm-preset='toast']:not(.pointer-events-none)) {
+    background:
+      linear-gradient(145deg, color-mix(in srgb, var(--bg-tertiary) 32%, transparent), transparent 55%),
+      color-mix(in srgb, var(--bg-opaque) var(--msm-mat-veil), transparent);
+    backdrop-filter: blur(var(--msm-mat-blur)) saturate(var(--msm-mat-color));
+    border-color: color-mix(in srgb, var(--bg-tertiary) 55%, var(--border-subtle));
+    box-shadow: inset 0 1px 0 var(--border-subtle), var(--shadow-lg);
+  }
+  :scope [data-msm-scope] .msm-video-controls {
+    backdrop-filter: blur(var(--msm-mat-blur)) saturate(var(--msm-mat-color));
+  }
+  /* 文字所在的区域需要遮住亮暗反差大的照片。保留主题墨色，避免影响扩展自绘区。 */
+  :scope[data-msm-material] [data-msm-scope] .msm-statusbar::before {
+    background: linear-gradient(to bottom, transparent 12%,
+      color-mix(in srgb, var(--bg-opaque) 14%, transparent) 40%,
+      color-mix(in srgb, var(--bg-opaque) var(--msm-mat-veil), transparent) 70%,
+      color-mix(in srgb, var(--bg-opaque) 92%, transparent));
+  }
+  :scope [data-msm-scope] .msm-statusbar,
+  :scope [data-msm-scope] [data-msm-glass-panel] .text-ink-2:not(button:hover) {
+    color: color-mix(in srgb, var(--text-primary) 76%, var(--text-secondary));
+  }
+  :scope [data-msm-scope] [data-msm-glass-panel] .text-ink-3:not(button:hover) {
+    color: color-mix(in srgb, var(--text-primary) 64%, var(--text-secondary));
+  }
+  :scope [data-msm-scope] .msm-select-item[data-selected='true'] {
+    color: color-mix(in srgb, var(--text-primary) 68%, var(--accent));
+    background: var(--hover-bg);
+  }
+}
+@scope (html[data-glass='opaque']) to ([data-msm-extension]) {
+  :scope [data-msm-scope] :is(.msm-titlebar, .msm-statusbar)::before { backdrop-filter: none; }
+  :scope [data-msm-scope] :is([data-msm-glass-panel], .msm-toast-glass, [data-msm-preset='toast']:not(.pointer-events-none)) {
+    background: var(--bg-opaque);
+    backdrop-filter: none;
+  }
+  :scope [data-msm-scope] .msm-video-controls {
+    background: color-mix(in srgb, var(--overlay-control-bg) 75%, black);
+    backdrop-filter: none;
+  }
+  :scope [data-msm-scope].msm-confirm-layer { backdrop-filter: none; }
+}
+
+@property --msm-control-blur {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 12px;
+}
+
+@scope ([data-msm-scope]) to ([data-msm-extension]) {
+  .msm-material-settings { grid-template-columns: minmax(0, 1fr) minmax(17rem, 38%); }
+  @media (max-width: 960px) {
+    .msm-material-settings { grid-template-columns: minmax(0, 1fr); }
+  }
+  .msm-material-sample .msm-immersive-glass { border: 1px solid var(--border-strong); }
+  :scope .msm-hero-controls .msm-hero-dot[data-on] {
+    background: var(--text-primary);
+    opacity: .52;
+  }
+  :scope .msm-hero-controls :is(button:hover .msm-hero-dot, .msm-hero-dot[data-on='true']) {
+    opacity: 1;
+  }
+}
+
+/* 只插值预览控件的局部半径，不对媒体树逐帧广播属性。 */
+@scope (html[data-motion-controls='full']:not([data-glass='opaque'])) to ([data-msm-extension]) {
+  :scope [data-msm-scope] .msm-material-sample button.msm-immersive-glass {
+    transition: --msm-control-blur var(--msm-panel) var(--msm-ease),
+      scale var(--msm-release) var(--msm-spring), opacity var(--msm-quick) var(--msm-ease);
+  }
+}
+
+@media (forced-colors: active) {
+  @scope ([data-msm-scope]) to ([data-msm-extension]) {
+    :is(.msm-titlebar, .msm-statusbar)::before { display: none; }
+    :is(.msm-sidebar, .msm-surface-glass, .msm-immersive-glass, .msm-titlebar, .msm-statusbar,
+      .msm-select-menu, .msm-video-controls, [data-msm-glass-panel], .msm-toast-glass,
+      [data-msm-preset='toast']:not(.pointer-events-none)) {
+      backdrop-filter: none !important;
+      background: Canvas !important;
+      border-color: CanvasText;
+    }
+    :is([aria-current='page'], [aria-pressed='true'], [aria-selected='true'], [aria-checked='true']) {
+      outline: 1px solid Highlight;
+      outline-offset: -1px;
+    }
+    button[role='switch'], button[role='checkbox'], .msm-selection {
+      forced-color-adjust: none;
+      color: CanvasText;
+      background: Canvas;
+      border: 1px solid CanvasText;
+    }
+    button[role='switch'] > span { background: CanvasText; }
+    button[role='switch'][aria-checked='true'], button[role='checkbox'][aria-checked='true'],
+    [aria-pressed='true'] .msm-selection {
+      color: HighlightText;
+      background: Highlight;
+      border-color: Highlight;
+    }
+    button[role='switch'][aria-checked='true'] > span { background: HighlightText; }
+    [aria-pressed='false'] .msm-selection svg { visibility: hidden; }
+    .msm-progress, :scope .msm-hero-controls .msm-hero-dot[data-on] {
+      forced-color-adjust: none;
+      background: Highlight;
+    }
+    :is(button, input, select, textarea, [tabindex]):focus-visible {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
+  }
+}
+
+@property --msm-glow {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 36px;
+}
+@scope ([data-msm-scope]) to ([data-msm-extension]) {
+  [data-msm-glint='relative'] { position: relative; }
+  [data-msm-glint]::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    border-radius: inherit;
+    inset: 0;
+    opacity: 0;
+    background: radial-gradient(circle var(--msm-glow) at var(--msm-contact),
+      color-mix(in srgb, var(--text-on-overlay) 65%, transparent),
+      color-mix(in srgb, var(--accent-light) 34%, transparent) 38%, transparent 100%);
+  }
+}

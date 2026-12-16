@@ -1,3 +1,4 @@
+// @core-change: 选中数量变化时只让数字响应，保持批量操作按钮稳定。
 import { useState } from 'react'
 import { ImmersiveGlass } from '@shared/plugin-ui/immersive-glass'
 import { IconCheck, IconClose, IconTrash } from '@shared/plugin-ui/icons'
@@ -70,7 +71,7 @@ export function SelectionBar({
       <ImmersiveGlass className="pointer-events-auto flex h-12 max-w-full items-center gap-1.5 overflow-x-auto rounded-full px-2">
         <span role="status" className="flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--hover-bg)] px-3 text-xs tabular-nums text-ink-2">
           <IconCheck size={13} />
-          已选 {files.length} 项
+          已选 <span key={files.length} className="msm-count">{files.length}</span> 项
         </span>
         <button
           type="button"

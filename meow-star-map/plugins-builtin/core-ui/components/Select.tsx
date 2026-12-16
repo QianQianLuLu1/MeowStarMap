@@ -1,3 +1,4 @@
+// @core-change: 向上展开的菜单从下边缘出现，保持与触发按钮相连。
 import {
   Children,
   isValidElement,
@@ -69,6 +70,7 @@ export function Select({
   const open = requested && present && !disabled && options.length > 0
   const [active, setActive] = useState(selectedIndex)
   const [menuStyle, setMenuStyle] = useState<CSSProperties>(UNMEASURED)
+  const [menuSide, setMenuSide] = useState<'above' | 'below'>('below')
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const revealActive = useRef(false)
@@ -113,6 +115,7 @@ export function Select({
     const spaceBelow = window.innerHeight - bottom - gap - margin
     const spaceAbove = top - gap - margin
     const placeAbove = menuHeight > spaceBelow && spaceAbove > spaceBelow
+    setMenuSide(placeAbove ? 'above' : 'below')
     const maxHeight = Math.max(120, Math.min(300, placeAbove ? spaceAbove : spaceBelow))
     const height = Math.min(menuHeight, maxHeight)
     const width = Math.min(360, window.innerWidth - 2 * margin, Math.max(anchorWidth, menu.offsetWidth))
@@ -244,6 +247,7 @@ export function Select({
                 aria-label={ariaLabel}
                 group="overlays"
                 preset="menu"
+                menuSide={menuSide}
                 className="msm-select-menu pointer-events-auto"
                 style={{ maxHeight: menuStyle.maxHeight }}
               >

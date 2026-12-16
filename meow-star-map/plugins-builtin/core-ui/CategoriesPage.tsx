@@ -1,3 +1,4 @@
+// @core-change: 让色块的按下状态与分类配色一致，清空分类时提供状态反馈。
 import { useBriefNotice, Feedback, MotionPresence } from './motion'
 import { useState } from 'react'
 import type { CategoryDto } from '@shared/contracts/domains/categories'
@@ -164,7 +165,7 @@ export function CategoriesPage() {
         {loading ? (
           <p role="status" data-msm-motion="feedback" className="msm-loading text-xs text-ink-3">加载中…</p>
         ) : categories.length === 0 ? (
-          <p className="text-xs text-ink-3">还没有分类，先在上方新建一个。</p>
+          <p role="status" className="msm-empty text-xs text-ink-3">还没有分类，先在上方新建一个。</p>
         ) : (
           <ul className="max-w-2xl space-y-1.5">
             {flat.map(({ category, depth }, index) => (
@@ -173,15 +174,16 @@ export function CategoriesPage() {
                 style={{ marginLeft: depth * 20 }}
                 className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface px-3 py-2"
               >
-                <span className="flex shrink-0 gap-1">
+                <span className="msm-swatches flex shrink-0 gap-1">
                   {COLOR_PRESETS.map((color) => (
                     <button
                       key={color}
                       type="button"
                       title={color}
+                      aria-pressed={category.color === color}
                       disabled={busy}
                       onClick={() => handleColor(category, color)}
-                      className={`h-4 w-4 rounded-full border transition-transform hover:scale-110 ${
+                      className={`h-4 w-4 rounded-full border ${
                         category.color === color ? 'border-ink' : 'border-transparent'
                       }`}
                       style={{ background: color }}
@@ -190,6 +192,7 @@ export function CategoriesPage() {
                   <button
                     type="button"
                     title="无颜色"
+                    aria-pressed={category.color === null}
                     disabled={busy}
                     onClick={() => handleColor(category, null)}
                     className={`h-4 w-4 rounded-full border bg-transparent text-[9px] leading-none text-ink-3 ${

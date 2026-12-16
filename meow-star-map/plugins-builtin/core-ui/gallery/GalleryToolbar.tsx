@@ -1,3 +1,4 @@
+// @core-change: 让收藏筛选按钮和照片的星标使用一致的选中反馈。
 import { useState, useTransition } from 'react'
 import { ALBUM_KEYS, albumLabel } from '@shared/media/album-types'
 import type { CategoryDto } from '@shared/contracts/domains/categories'
@@ -127,6 +128,7 @@ export function GalleryToolbar({
       <button
         type="button"
         aria-pressed={query.favoriteOnly}
+        data-msm-star=""
         title={query.favoriteOnly ? '显示全部' : '只看收藏'}
         onClick={() => onChange({ favoriteOnly: !query.favoriteOnly })}
         className={

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { retargetHero } from './HeroCarousel'
+import { heroDuration, retargetHero } from './HeroCarousel'
 
 const slide = (key: string) => ({ key, kind: 'image' as const, src: key, poster: key })
 const a = slide('A')
@@ -9,6 +9,13 @@ const d = slide('D')
 const initial = { slides: [a], start: 0, end: 0 }
 
 describe('首页轮播连续切换', () => {
+  it('手动切图立即响应，反向只走剩余距离，自动播放保留原有节奏', () => {
+    expect(heroDuration(false, 1)).toBe(3000)
+    expect(heroDuration(true, 1)).toBe(420)
+    expect(heroDuration(true, -0.25)).toBe(210)
+    expect(heroDuration(true, 1.9)).toBeLessThanOrEqual(480)
+  })
+
   it('中途返回时从已呈现位置逆向滑回', () => {
     const next = retargetHero(initial, 1, b)
     const back = retargetHero(next, 0.4, a)

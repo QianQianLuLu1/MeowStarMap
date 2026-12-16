@@ -1,3 +1,4 @@
+// @core-change: 分开处理照片、选择标记和收藏按钮的反馈，避免按下时整张卡片偏移。
 import { useState } from 'react'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
 import { IconCheck, IconImagePlaceholder, IconStar, IconZoom } from '@shared/plugin-ui/icons'
@@ -123,7 +124,7 @@ export function MediaCard({
     >
       <button
         type="button"
-        className="relative block h-full w-full overflow-hidden rounded-[inherit] text-left"
+        className="msm-media-open relative block h-full w-full overflow-hidden rounded-[inherit] text-left"
         aria-pressed={selectable ? selected : undefined}
         aria-label={file.fileName}
         onClick={selectable ? onToggleSelect : onOpen}
@@ -139,9 +140,9 @@ export function MediaCard({
           <span
             aria-hidden="true"
             data-msm-motion="gallery"
-            className={`absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border transition-colors ${
+            className={`msm-selection absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border transition-colors ${
               selected
-                ? 'border-accent bg-accent text-white'
+                ? 'msm-accent-fill border-accent'
                 : 'border-white/80 bg-black/40 text-transparent group-hover:text-white/60'
             }`}
           >
@@ -173,6 +174,7 @@ export function MediaCard({
           <button
             type="button"
             aria-pressed={file.isFavorite}
+            data-msm-star=""
             title={file.isFavorite ? '取消收藏' : '收藏'}
             onClick={onToggleFavorite}
             className={`absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full ${

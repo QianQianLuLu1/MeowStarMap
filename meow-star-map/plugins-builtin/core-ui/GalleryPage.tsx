@@ -1,3 +1,4 @@
+// @core-change: 仅向内置视图传递缩略图容器，避免详情动画读取扩展自绘内容。
 import { cancelFrame, frame } from 'motion'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useGalleryViews, useShellChrome, useShellStatus } from '@shared/plugin-ui/contexts'
@@ -458,6 +459,7 @@ export const GalleryPage = memo(function GalleryPage() {
         {detailFile && (
           <DetailOverlay
             file={detailFile}
+            gallery={views.find(view => view.id === activeViewId)?.plugin === 'meow-star-map.core-ui' ? scrollRef : undefined}
             hasPrev={detailIndex > 0}
             hasNext={detailIndex < media.files.length - 1}
             onPrev={() => {

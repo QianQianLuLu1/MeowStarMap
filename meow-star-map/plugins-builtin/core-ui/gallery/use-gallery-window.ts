@@ -1,10 +1,11 @@
+// @core-change: 连续重排时依据剩余位移接续动画，让列表文字随卡片一起就位。
 import { cancelFrame, frame } from 'motion'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { getWorkPressure, motionMs, sampleMotion, useMotionSettings } from '@plugins/core-ui/motion'
 import { firstVisible, preloadMargins, type GalleryLayout, type LayoutFactory, type Tile } from './gallery-layout'
 import {
-  displacement, firstBatch, geometryChanged, inViewport, layoutTiming, orderMoves, presentedBox, viewportBox,
+  displacement, firstBatch, geometryChanged, inViewport, layoutTiming, listInfoDelay, orderMoves, presentedBox, viewportBox,
   type Box, type GalleryKind, type Presented
 } from './gallery-motion'
 
@@ -122,7 +123,8 @@ function play(
           { translate: `${d.x}px ${d.y}px`, transform: `scale(${d.sx}, ${d.sy})` },
           { translate: '0px 0px', transform: 'scale(1, 1)' }
         ], {
-          ...layoutTiming(kind, position++, prior.moving), composite: 'add', fill: 'backwards'
+          ...layoutTiming(kind, position++, prior.moving, Math.max(Math.abs(d.x), Math.abs(d.y))),
+          composite: 'add', fill: 'backwards'
         })
       }
     }
@@ -135,7 +137,7 @@ function play(
       const info = child.nextElementSibling
       if (info?.hasAttribute('data-gallery-info')) {
         track.info = info.animate([{ opacity: 0 }, { opacity: 1 }], {
-          duration: motionMs.load, delay: 185, easing: 'ease-out', fill: 'backwards'
+          duration: motionMs.load, delay: listInfoDelay, easing: 'ease-out', fill: 'backwards'
         })
       }
     }

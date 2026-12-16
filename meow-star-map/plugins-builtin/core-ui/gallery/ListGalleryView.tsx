@@ -1,3 +1,4 @@
+// @core-change: 让列表收藏反馈与卡片一致，并在筛选无结果时提示用户。
 import { memo, useMemo } from 'react'
 import { useGalleryViews } from '@shared/plugin-ui/contexts'
 import { gridLayout } from './gallery-layout'
@@ -57,6 +58,7 @@ const ListRow = memo(function ListRow({
           type="button"
           title={file.isFavorite ? '取消收藏' : '收藏'}
           aria-pressed={file.isFavorite}
+          data-msm-star=""
           onClick={(event) => {
             event.stopPropagation()
             onToggleFavorite(file)
@@ -89,7 +91,7 @@ export function ListGalleryView({
   if (!active) return null
   const selected = selectedIds(selection)
   if (files.length === 0) {
-    return <p className="p-6 text-center text-xs text-ink-3">没有匹配的媒体。</p>
+    return <p role="status" className="msm-empty p-6 text-center text-xs text-ink-3">没有匹配的媒体。</p>
   }
 
   return (

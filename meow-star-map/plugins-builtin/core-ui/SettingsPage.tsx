@@ -1,3 +1,4 @@
+// @core-change: 控件聚焦时同时突出设置项名称，方便键盘用户辨认当前操作。
 import { useBriefNotice, Feedback } from './motion'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { invoke } from '@shared/plugin-sdk'
@@ -32,7 +33,7 @@ function Row({
   children: ReactNode
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-line py-3 last:border-b-0">
+    <div className="msm-setting-row flex items-start justify-between gap-4 border-b border-line py-3 last:border-b-0">
       <div className="min-w-0">
         <p className="text-xs text-ink">{label}</p>
         {description && <p className="mt-0.5 text-[11px] leading-relaxed text-ink-3">{description}</p>}

@@ -1,4 +1,6 @@
+// @core-change: 按换列距离调整起步速度，并在缩略图展开时保留原图比例。
 import type { Tile } from './gallery-layout'
+import { motionMs } from '../motion/policy'
 
 export type GalleryKind = 'masonry' | 'grid' | 'list' | 'timeline'
 export type Box = Pick<Tile, 'left' | 'top' | 'width' | 'height'>
@@ -7,11 +9,16 @@ export interface Presented extends Box {
   opacity: number
 }
 
-export function layoutTiming(kind: GalleryKind, position: number, continuing: boolean) {
+const compactDuration = 300
+export const listInfoDelay = Math.max(0, compactDuration - motionMs.load)
+
+export function layoutTiming(kind: GalleryKind, position: number, continuing: boolean, travel = 0) {
   return {
-    duration: kind === 'masonry' ? 480 : 300,
+    duration: kind === 'masonry' ? 480 : compactDuration,
     delay: kind === 'masonry' && !continuing ? Math.min(position, 8) * 10 : 0,
-    easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+    // 跨过整张大卡片时，限制第一帧的位移。已有动量的重排保留较快的起步。
+    easing: travel < 320 ? 'cubic-bezier(.22,1,.36,1)' : continuing
+      ? 'cubic-bezier(.24,.56,.24,1)' : 'cubic-bezier(.28,.36,.22,1)'
   }
 }
 
@@ -38,6 +45,21 @@ export function inViewport(box: Box, height: number) {
 
 export function viewportBox(tile: Tile, left: number, top: number): Box {
   return { left: left + tile.left, top: top + tile.top, width: tile.width, height: tile.height }
+}
+
+/** 用同一缩放系数还原缩略图的 object-fit: cover，展开时只放开裁切。 */
+export function photoOrigin(tile: Box, stage: Box, width: number, height: number) {
+  if (Math.min(width, height, tile.width, tile.height, stage.width, stage.height) <= 0 ||
+    tile.left + tile.width <= stage.left || tile.top + tile.height <= stage.top ||
+    tile.left >= stage.left + stage.width || tile.top >= stage.top + stage.height) return null
+  const scale = Math.max(tile.width / width, tile.height / height)
+  return {
+    x: tile.left - stage.left + (tile.width - stage.width) / 2,
+    y: tile.top - stage.top + (tile.height - stage.height) / 2,
+    scale,
+    cropX: Math.max(0, 50 * (1 - tile.width / (scale * width))),
+    cropY: Math.max(0, 50 * (1 - tile.height / (scale * height)))
+  }
 }
 
 /** 加在实时定位之后的相对变换，同列连续变化时无需中止并重建动画。 */

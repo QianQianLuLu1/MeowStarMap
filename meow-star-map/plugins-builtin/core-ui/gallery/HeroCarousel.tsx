@@ -1,6 +1,8 @@
+// @core-change: 手动切图按剩余距离计时，避免连点时等待完整的自动轮播过渡。
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { sampleMotion, useMotionSettings } from '@plugins/core-ui/motion'
 import { useDecodedPhoto } from './Slideshow'
+import { GlassTag } from './GlassControls'
 import { isHeroAtTop } from './gallery-scroll'
 import { IconChevronDown, IconPause, IconPlay } from '@shared/plugin-ui/icons'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
@@ -26,12 +28,15 @@ const ARTWORK: Slide[] = [hero01, hero02, hero03, hero04, hero05, hero06].map(
 
 const MAX_SLIDES = 8
 const SLIDE_INTERVAL_MS = 8000
-const SLIDE_DURATION_MS = 3000
+export function heroDuration(manual: boolean, distance: number) {
+  return manual ? Math.min(480, Math.max(160, 420 * Math.sqrt(Math.abs(distance)))) : 3000
+}
 
 interface SlideTrack {
   slides: Slide[]
   start: number
   end: number
+  manual?: boolean
 }
 
 const stationary = (slide: Slide): SlideTrack => ({ slides: [slide], start: 0, end: 0 })
@@ -125,8 +130,8 @@ export function HeroCarousel({ files, scrollRef }: {
   const [atTop, setAtTop] = useState(() => isHeroAtTop(scrollRef.current?.scrollTop ?? 0))
   const playing = full && !paused && visible
   const videoRef = useRef<HTMLVideoElement | null>(null)
-  const [requested, goTo] = useState(0)
-  const index = requested < slides.length ? requested : 0
+  const [request, goTo] = useState({ index: 0, manual: false })
+  const index = request.index < slides.length ? request.index : 0
   const target = slides[index]!
   const targetSource = target.kind === 'image' ? target.src : target.poster
   const { frame, failed } = useDecodedPhoto(targetSource, visible)
@@ -215,7 +220,7 @@ export function HeroCarousel({ files, scrollRef }: {
   }, [scrollRef, applyTones])
 
   useEffect(() => {
-    goTo(0)
+    goTo({ index: 0, manual: false })
   }, [slides.length])
 
   useLayoutEffect(() => {
@@ -223,8 +228,8 @@ export function HeroCarousel({ files, scrollRef }: {
     const next = failed && target.kind === 'image' ? ARTWORK[0]! : target
     if (activeSlide.key === next.key && activeSlide.src === next.src) return
     const progress = runner.current?.effect?.getComputedTiming().progress ?? 1
-    setTrack(canSlide ? retargetHero(track, progress, next) : stationary(next))
-  }, [target, targetSource, frame, failed, canSlide, track, activeSlide])
+    setTrack(canSlide ? { ...retargetHero(track, progress, next), manual: request.manual } : stationary(next))
+  }, [target, targetSource, frame, failed, canSlide, track, activeSlide, request.manual])
 
   useLayoutEffect(() => {
     const node = rail.current
@@ -236,7 +241,7 @@ export function HeroCarousel({ files, scrollRef }: {
     sampleMotion()
     const animation = node.animate(
       [track.start, track.end].map(x => ({ transform: `translate3d(${-x * 100}%, 0, 0)` })),
-      { duration: SLIDE_DURATION_MS, easing: 'cubic-bezier(0.2,0,0,1)', fill: 'both' }
+      { duration: heroDuration(!!track.manual, track.end - track.start), easing: 'cubic-bezier(0.2,0,0,1)', fill: 'both' }
     )
     runner.current = animation
     animation.onfinish = () => {
@@ -258,7 +263,7 @@ export function HeroCarousel({ files, scrollRef }: {
 
   useEffect(() => {
     if (!playing || slides.length < 2) return
-    const timer = window.setTimeout(() => goTo((index + 1) % slides.length), SLIDE_INTERVAL_MS)
+    const timer = window.setTimeout(() => goTo({ index: (index + 1) % slides.length, manual: false }), SLIDE_INTERVAL_MS)
     return () => window.clearTimeout(timer)
   }, [playing, index, slides.length, goTo])
 
@@ -350,10 +355,10 @@ export function HeroCarousel({ files, scrollRef }: {
           atTop ? 'opacity-100' : 'opacity-0'
         }`}
       >
-        <span
+        <GlassTag
+          radius={15}
           role="note"
-          className="inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs text-white"
-          style={{ background: 'var(--overlay-control-bg)' }}
+          className="inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs text-ink"
         >
           下滑进入画廊
           <span
@@ -363,18 +368,17 @@ export function HeroCarousel({ files, scrollRef }: {
           >
             <IconChevronDown size={14} />
           </span>
-        </span>
+        </GlassTag>
       </div>
 
       <div data-msm-inset="" className="relative z-[2] flex h-full flex-col justify-end pb-10 pl-[calc(var(--msm-local-inset,0px)+3rem)] pr-12 lg:pl-[calc(var(--msm-local-inset,0px)+4rem)] lg:pr-16">
         <div className="flex items-end justify-end">
-          <div className="flex shrink-0 items-center pb-2">
+          <GlassTag radius={16} className="msm-hero-controls flex shrink-0 items-center rounded-full px-2 py-1">
             <button
               type="button"
               title={paused ? '恢复轮播' : '暂停轮播'}
               disabled={!full}
-              className="mr-1 flex h-6 w-6 items-center justify-center rounded-full text-white disabled:invisible"
-              style={{ background: 'var(--overlay-control-bg)' }}
+              className="mr-1 flex h-6 w-6 items-center justify-center rounded-full text-ink hover:bg-hover disabled:hidden"
               onClick={() => setPaused((value) => !value)}
             >
               {paused ? <IconPlay size={12} /> : <IconPause size={12} />}
@@ -384,20 +388,20 @@ export function HeroCarousel({ files, scrollRef }: {
                 key={slide.key}
                 type="button"
                 title={`第 ${position + 1} 张`}
-                onClick={() => goTo(position)}
+                onClick={() => goTo({ index: position, manual: true })}
                 aria-current={position === index ? 'true' : undefined}
-                className="flex h-6 w-5 items-center justify-center"
+                className="flex h-6 w-5 items-center justify-center rounded-full"
               >
                 <span
                   data-on={position === index}
                   data-msm-motion="gallery"
-                  className={`msm-hero-dot h-1.5 w-4 rounded-full transition-[transform,background-color] duration-[var(--msm-switch)] ease-[var(--msm-ease)] ${
+                  className={`msm-hero-dot h-1.5 w-4 rounded-full transition-[transform,opacity] duration-[var(--msm-switch)] ease-[var(--msm-ease)] ${
                     position === index ? 'scale-x-100' : 'scale-x-[.375]'
                   }`}
                 />
               </button>
             ))}
-          </div>
+          </GlassTag>
         </div>
       </div>
     </section>

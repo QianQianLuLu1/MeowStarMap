@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { displacement, firstBatch, geometryChanged, layoutTiming, presentedBox, viewportBox } from './gallery-motion'
+import { displacement, firstBatch, geometryChanged, layoutTiming, listInfoDelay, photoOrigin, presentedBox, viewportBox } from './gallery-motion'
+import { motionMs } from '../motion/policy'
 import { gridLayout, masonryCache } from './gallery-layout'
 
 const photos = Array.from({ length: 1000 }, (_, i) => ({
@@ -7,11 +8,30 @@ const photos = Array.from({ length: 1000 }, (_, i) => ({
 }))
 
 describe('图库跨布局动效', () => {
+  it('缩略图到原图保持比例，用居中裁切对齐方形封面，离屏时退回淡入淡出', () => {
+    const tile = { left: 100, top: 50, width: 200, height: 200 }
+    const stage = { left: 0, top: 0, width: 1000, height: 800 }
+    expect(photoOrigin(tile, stage, 1000, 500)).toEqual({ x: -300, y: -250, scale: 0.4, cropX: 25, cropY: 0 })
+    expect(photoOrigin(tile, stage, 400, 800)).toMatchObject({ scale: 0.5, cropX: 0, cropY: 25 })
+    expect(photoOrigin({ ...tile, top: -201 }, stage, 400, 800)).toBeNull()
+    expect(photoOrigin(tile, stage, 0, 0)).toBeNull()
+  })
+
   it('瀑布流错峰有上界，连续重定向不叠加延迟，网格保留 300ms', () => {
     expect(layoutTiming('masonry', 2, false)).toMatchObject({ duration: 480, delay: 20 })
     expect(layoutTiming('masonry', 300, false).delay).toBe(80)
     expect(layoutTiming('masonry', 30, true).delay).toBe(0)
     expect(layoutTiming('grid', 2, false)).toMatchObject({ duration: 300, delay: 0 })
+  })
+
+  it('长距离换列放缓起步，连按接续时不再从静止启动，列表文字与位置一起就位', () => {
+    const short = layoutTiming('grid', 0, false, 32)
+    const long = layoutTiming('grid', 0, false, 900)
+    const resume = layoutTiming('grid', 0, true, 650)
+    expect(long.easing).not.toBe(short.easing)
+    expect(resume.easing).not.toBe(long.easing)
+    const list = layoutTiming('list', 0, false)
+    expect(listInfoDelay + motionMs.load).toBeLessThanOrEqual(list.duration)
   })
 
   it('宽度、列数、密度和视图改变都从当前画面接续，反向不跳到原起点', () => {
