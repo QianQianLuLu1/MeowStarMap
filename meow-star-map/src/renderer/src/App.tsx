@@ -271,7 +271,10 @@ async function activatePlugins(): Promise<ActivatedShell> {
     settingsSections: registry.getSettingsSections(),
     mediaActions: registry.getMediaActions(),
     pageWidgets: registry.getPageWidgets(),
-    activePageId: firstPageId(menu) ?? pages[0]?.id ?? null
+    // 启动直接落在画廊；沉浸首页由用户从侧栏手动切回
+    activePageId: pages.some((page) => page.id === 'core:gallery')
+      ? 'core:gallery'
+      : firstPageId(menu) ?? pages[0]?.id ?? null
   }
 }
 
@@ -798,6 +801,8 @@ export default function App() {
     activatePlugins()
       .then((result) => {
         setState({ status: 'ready', error: null, ...result })
+        // 落在画廊时直接显示壳层；首页的沉浸隐藏只在用户切回首页后由滚动触发
+        if (result.activePageId && result.activePageId !== 'core:home') setChromeRevealed(true)
         // 插件注册完主题后：用户没显式选过主题时默认继承插件主题
         adoptPluginTheme()
       })
