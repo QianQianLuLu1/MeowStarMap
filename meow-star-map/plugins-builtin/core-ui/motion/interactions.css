@@ -38,9 +38,103 @@
     color: var(--accent-deep);
     box-shadow: inset 0 0 0 1px var(--accent-soft), var(--shadow-xs);
   }
+  .msm-select-menu {
+    position: relative;
+    isolation: isolate;
+    overscroll-behavior: contain;
+  }
+  .msm-dock-section { min-width: 48px; }
+  [data-msm-dock-scroll] {
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    scroll-padding-inline: 8px;
+  }
+  [role='combobox'][aria-expanded='true'] {
+    color: var(--accent-deep);
+    border-color: var(--accent);
+    box-shadow: var(--focus-ring);
+  }
+  :is(input:not([type='range']), textarea, [role='combobox']):enabled:hover:not(:focus, [aria-invalid='true'], [aria-expanded='true']) {
+    border-color: var(--border-strong);
+  }
+  /* 提示外层已控制进出，保留内层图标反馈，不再叠加整行位移。 */
+  [data-msm-preset='toast'] .msm-feedback { animation: none; }
+}
+
+@scope (html[data-motion-gallery='full'] [data-msm-scope]) to ([data-msm-extension]) {
+  .msm-dock-section {
+    interpolate-size: allow-keywords;
+    transition: width 320ms var(--msm-ease);
+  }
+}
+
+@media (forced-colors: none) {
+  /* 导航按钮负责语义与焦点，底板使用活动页签的实际尺寸，长短标签连续切换不需要脚本测量。 */
+  @supports (anchor-scope: --msm-tab) and (width: anchor-size(width)) {
+    @scope (html[data-motion-navigation='full'] [data-msm-scope]) to ([data-msm-extension]) {
+      [data-msm-inset] > nav:has(+ .msm-surface-glass > [data-msm-page^='core:']) {
+        position: relative;
+        isolation: isolate;
+        anchor-scope: --msm-tab;
+
+        & > button[aria-current='page'] {
+          anchor-name: --msm-tab;
+          background: transparent;
+          box-shadow: none;
+        }
+        &:has(> button[aria-current='page'])::before {
+          content: '';
+          position: absolute;
+          position-anchor: --msm-tab;
+          z-index: -1;
+          pointer-events: none;
+          left: anchor(left);
+          width: anchor-size(width);
+          height: 100%;
+          border-radius: 999px;
+          background: var(--bg-tertiary);
+          box-shadow: inset 0 0 0 1px var(--accent-soft), var(--shadow-xs);
+          transition: left var(--msm-switch) var(--msm-ease), width var(--msm-switch) var(--msm-ease);
+        }
+      }
+    }
+  }
+  @scope (html[data-motion-controls='full'] [data-msm-scope]) to ([data-msm-extension]) {
+    .msm-menu-indicator {
+      position: absolute;
+      inset: 0 6px auto;
+      z-index: -1;
+      border-radius: 10px;
+      background: var(--hover-bg-strong);
+      pointer-events: none;
+      transition: transform var(--msm-quick) var(--msm-ease);
+    }
+    .msm-menu-indicator:not([hidden]) ~ .msm-select-item[data-active='true'] { background: transparent; }
+  }
+}
+@media (forced-colors: active) {
+  @scope ([data-msm-scope]) to ([data-msm-extension]) {
+    .msm-menu-indicator { display: none; }
+    .msm-select-item[data-active='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
+  }
 }
 
 @scope (html[data-motion-controls='full'] [data-msm-scope]) to ([data-msm-extension]) {
+  button[data-variant]:enabled:not([aria-busy='true'], [data-msm-star]) > svg,
+  [role='tab'] > svg, a[href] > svg {
+    transition: scale var(--msm-release) var(--msm-spring), color var(--msm-quick) var(--msm-ease);
+  }
+  button[data-variant]:enabled:not([aria-busy='true'], [data-msm-star]):active > svg,
+  [role='tab']:active > svg, a[href]:active > svg {
+    scale: .9;
+    transition-duration: var(--msm-press);
+  }
+  [role='tablist'] [role='tab']:enabled:active { scale: none; }
+  :is(input:not([type='range']), textarea):enabled::placeholder {
+    transition: opacity var(--msm-quick) var(--msm-ease);
+  }
+  :is(input:not([type='range']), textarea):enabled:focus::placeholder { opacity: .76; }
+  [role='combobox'][aria-expanded='true'] > svg { color: var(--accent-deep); }
   .msm-setting-row > div:first-child > p:first-child { transition: color var(--msm-quick) var(--msm-ease); }
   [role='switch']:enabled:active > span { scale: 1.12 0.92; }
   [role='switch'][aria-checked='true'] > span { transform-origin: right; }
@@ -73,6 +167,10 @@
 }
 
 @scope (html[data-motion-feedback='full'] [data-msm-scope]) to ([data-msm-extension]) {
+  .msm-skeleton { animation: msm-loading 1.4s ease-in-out infinite; }
+  .msm-feedback:is([data-result='error'], [data-result='warning']) > span:first-child {
+    animation: msm-ack var(--msm-quick) var(--msm-ease);
+  }
   .msm-feedback[data-result='success'] > span:first-child,
   .msm-count { animation: msm-ack var(--msm-switch) var(--msm-spring); }
   .msm-empty { animation: msm-fade var(--msm-load) var(--msm-ease); }
@@ -80,4 +178,28 @@
 @keyframes msm-ack {
   from { opacity: 0; scale: .78; }
   to { opacity: 1; scale: 1; }
+}
+
+/* 轮播倒计时只在当前圆点内绘制，暂停和离屏时与轮播计时器一起释放。 */
+@media (forced-colors: none) {
+  @scope (html[data-motion-gallery='full'] [data-msm-scope]) to ([data-msm-extension]) {
+    .msm-hero-controls[data-playing] .msm-hero-dot[data-on='true'] {
+      overflow: hidden;
+      background: color-mix(in srgb, var(--text-primary) 38%, transparent);
+    }
+    .msm-hero-controls[data-playing] .msm-hero-dot[data-on='true']::before {
+      content: '';
+      display: block;
+      height: 100%;
+      border-radius: inherit;
+      background: var(--text-primary);
+      transform-origin: left;
+      animation: msm-hero-time linear both;
+      animation-duration: inherit;
+    }
+  }
+}
+@keyframes msm-hero-time {
+  from { transform: scaleX(.22); }
+  to { transform: scaleX(1); }
 }

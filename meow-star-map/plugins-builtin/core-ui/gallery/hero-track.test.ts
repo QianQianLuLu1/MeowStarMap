@@ -23,6 +23,14 @@ describe('首页轮播连续切换', () => {
     expect(retargetHero(back, 0.5, b)).toEqual({ slides: [a, b], start: 0.2, end: 1 })
   })
 
+  it('手动选择前一张向右滑，未停稳再向前仍保留当前两块画面', () => {
+    const back = retargetHero({ slides: [c], start: 0, end: 0 }, 1, b, -1)
+    expect(back).toEqual({ slides: [b, c], start: 1, end: 0 })
+    const earlier = retargetHero(back, 0.25, a, -1)
+    expect(earlier).toEqual({ slides: [a, b, c], start: 1.75, end: 0 })
+    expect(retargetHero(earlier, 0, c)).toEqual({ slides: [b, c], start: .75, end: 1 })
+  })
+
   it('仅保留当前屏幕上可见的两块和最新目标', () => {
     const next = retargetHero(initial, 1, b)
     const third = retargetHero(next, 0.5, c)

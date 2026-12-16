@@ -41,13 +41,32 @@ interface Track {
 }
 type Tracks = Map<number, Track>
 
+function tileTransform(tile: Tile) {
+  const scale = tile.backingWidth ? tile.width / tile.backingWidth : 1
+  return `translate3d(${tile.left}px, ${tile.top}px, 0) scale(${scale})`
+}
+
 export function tileStyle(tile: Tile) {
   const width = tile.backingWidth ?? tile.width
   const scale = tile.width / width
   return {
     width, height: tile.height / scale, transformOrigin: 'top left',
-    transform: `translate3d(${tile.left}px, ${tile.top}px, 0) scale(${scale})`
+    transform: tileTransform(tile)
   }
+}
+
+// @core-change: 同列缩放时底图尺寸不变，只有坐标、比例与占位高度需要逐帧更新。
+function rescale(node: HTMLElement, cells: HTMLElement[], tiles: Tile[], height: number) {
+  node.style.height = height + 'px'
+  cells.forEach((cell, i) => { cell.style.transform = tileTransform(tiles[i]!) })
+}
+
+function alignScroll(scroller: HTMLElement, state: Snapshot, target: number) {
+  const delta = target + state.origin - state.scroll
+  if (Math.abs(delta) < 0.5) return
+  scroller.dispatchEvent(new CustomEvent('msm:anchor', { detail: delta }))
+  scroller.scrollTop = state.scroll + delta
+  state.scroll = scroller.scrollTop
 }
 
 function stop(track: Track) {
@@ -173,6 +192,8 @@ export function useGalleryWindow(
   const probeRef = useRef<HTMLSpanElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
   const last = useRef<Snapshot | null>(null)
+  const rescaled = useRef(false)
+  const cells = useRef<HTMLElement[]>([])
   const animations = useRef<Tracks>(new Map())
   const level = useMotionSettings().level('gallery')
   const full = level === 'full'
@@ -193,6 +214,8 @@ export function useGalleryWindow(
       }
       clear(tracks)
       last.current = null
+      cells.current = []
+      rescaled.current = false
     }
   }, [active])
 
@@ -205,7 +228,7 @@ export function useGalleryWindow(
     }
     const tracks = animations.current
     if (!full) clear(tracks)
-    let backingWidth: number | undefined
+    let backingWidth = last.current?.tiles[0]?.backingWidth
     let settle = 0
     let queued: Tile[] | undefined
     const normalize = () => {
@@ -247,11 +270,13 @@ export function useGalleryWindow(
       const tile = held && layout.locate(held.id)
       const desired = held && tile ? tile.top - held.offset : top
       const anchored = held && tile && desired >= 0
-      const maxScroll = anchored ? Math.max(0, scroller.scrollHeight - height + layout.height - rect.height) : 0
+      const oldMax = anchored ? scroller.scrollHeight - height : 0
+      const maxScroll = anchored ? Math.max(0, oldMax + layout.height - rect.height) : 0
       const start = anchored ? Math.min(desired, maxScroll - origin) : top
       const time = performance.now()
       const delta = prev && !resized ? scroll - prev.scroll : 0
-      const { before, after } = preloadMargins(height, delta, time - (prev?.time ?? time), full)
+      const pressure = getWorkPressure()
+      const { before, after } = preloadMargins(height, delta, time - (prev?.time ?? time), full, pressure)
       const range = layout.range(start - before, start + height + after)
       // 同列连续缩放期间保持图片本身的排版尺寸，只合成位移和缩放。停稳后一次恢复原生尺寸。
       if (rebuild && (kind === 'masonry' || kind === 'grid')) {
@@ -264,7 +289,7 @@ export function useGalleryWindow(
       const first = start >= 0 ? firstVisible(range, start, height) : undefined
       const anchor = anchored && Math.abs(desired - start) < 1 ? held :
         first && { id: first.id, offset: first.top - start }
-      const tiles = firstBatch(range, prev?.tiles ?? [], start, height, getWorkPressure())
+      const tiles = firstBatch(range, prev?.tiles ?? [], start, height, pressure)
       queued = range === tiles ? undefined : range
       if (queued) frame.postRender(preload)
       last.current = {
@@ -295,6 +320,14 @@ export function useGalleryWindow(
           tracks.delete(id)
         }
       }
+      if (sync && backingWidth && !from && !queued && (!anchored || start + origin <= oldMax) &&
+        cells.current.length === tiles.length && tiles.every((tile, i) => cells.current[i]?.dataset.galleryId === String(tile.id))) {
+        rescaled.current = true
+        // 先按已有布局调整滚动，避免写入新高度后立即读取 scrollTop 强制二次排版。
+        if (anchored) alignScroll(scroller, last.current, start)
+        rescale(node, cells.current, tiles, layout.height)
+        return
+      }
       const commit = () => setView({
         tiles, height: layout.height, columns: layout.columns, target: anchored ? start : undefined,
         from, entering: !!priorView
@@ -305,6 +338,8 @@ export function useGalleryWindow(
     const refresh = () => measure(true)
     const scroll = () => frame.read(refresh)
     measure()
+    // 偏好变化会撤销上一轮收尾计时器。接管残留的绘制尺寸并在本帧恢复原生像素。
+    if (backingWidth && !settle) normalize()
     const observer = new ResizeObserver(() => measure(true, true))
     if (probeRef.current) observer.observe(probeRef.current)
     const toolbar = scroller.querySelector('[data-gallery-toolbar]')
@@ -341,15 +376,15 @@ export function useGalleryWindow(
     const scroller = node?.closest<HTMLElement>('[data-gallery-scroll]')
     const prev = last.current
     if (!node || !scroller || !prev || !view.columns) return
-    if (view.target !== undefined) {
-      const top = scroller.getBoundingClientRect().top - node.getBoundingClientRect().top
-      const delta = view.target - top
-      if (Math.abs(delta) >= 0.5) {
-        scroller.dispatchEvent(new CustomEvent('msm:anchor', { detail: delta }))
-        scroller.scrollTop += delta
-      }
-      prev.scroll = scroller.scrollTop
+    // 即使快速往返恰好回到上次提交的尺寸，也要覆盖掉最后一帧的临时变换。
+    if (kind === 'masonry' || kind === 'grid') {
+      cells.current = Array.from(node.querySelectorAll<HTMLElement>(':scope > [data-gallery-id]'))
     }
+    if (rescaled.current) {
+      if (cells.current.length === view.tiles.length) rescale(node, cells.current, view.tiles, view.height)
+      rescaled.current = false
+    }
+    if (view.target !== undefined) alignScroll(scroller, prev, view.target)
     if (view.from) play(node, prev, view.from, animations.current, kind, full, !!view.entering)
   }, [view])
 

@@ -1,4 +1,6 @@
+// @core-change: 刷新时保留已有目录和提示位置，增删目录只移动受影响的行。
 import { Feedback, MotionPresence } from './motion'
+import { useListMotion } from './motion/use-list-motion'
 import { useEffect, useState } from 'react'
 import { invoke } from '@shared/plugin-sdk'
 import { Button, TextInput } from './components/ui'
@@ -124,6 +126,7 @@ export function ImportPage() {
     suggestedPath !== null && roots.some((root) => root.rootPath === suggestedPath)
   const showDefault =
     suggestedPath !== null && !defaultRegistered && hiddenDefault !== suggestedPath
+  const list = useListMotion<HTMLUListElement>(roots, showDefault)
   const canRestoreDefault =
     suggestedPath !== null && !defaultRegistered && hiddenDefault === suggestedPath
 
@@ -135,7 +138,7 @@ export function ImportPage() {
           登记本地目录并纳入扫描；文件留在原位置，不做复制。
           {scanner.running && <span data-msm-motion="feedback" role="status" className="msm-loading ml-2 text-xs text-accent-deep">扫描进行中…</span>}
         </p>
-        {!loading && !suggestedPath && (
+        {(!loading || roots.length > 0) && !suggestedPath && (
           <p className="mt-1 text-xs text-warning-text">
             未探测到游戏图片目录，可手动选择目录。
           </p>
@@ -173,12 +176,12 @@ export function ImportPage() {
       {notice && <Feedback kind="info" className="mt-3">{notice}</Feedback>}
 
       <div className="mt-4 space-y-2">
-        {loading ? (
+        {loading && !roots.length && !showDefault ? (
           <p role="status" data-msm-motion="feedback" className="msm-loading text-sm text-ink-3">加载中…</p>
         ) : roots.length === 0 && !showDefault ? (
           <p className="text-sm text-ink-3">尚未登记任何目录。</p>
         ) : (
-          <ul className="space-y-2">
+          <ul ref={list} inert={loading} aria-busy={loading || busy} className="relative space-y-2">
             {showDefault && suggestedPath && (
               <li className="flex items-center gap-2 rounded-md border border-accent/30 bg-accent-soft/40 px-3 py-2.5">
                 <div className="min-w-0 flex-1">

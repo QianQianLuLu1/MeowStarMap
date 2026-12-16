@@ -1,4 +1,6 @@
+// @core-change: 仅管理页自带的清单参与补位，扩展卡片位于清单外。
 import { Feedback, MotionPresence, useBriefNotice } from './motion'
+import { useListMotion } from './motion/use-list-motion'
 import { useEffect, useState } from 'react'
 import type {
   NetworkProbeResult,
@@ -71,6 +73,7 @@ export function PluginsPage() {
   const { pageWidgets } = useShellChrome()
   const widgets = pageWidgets.filter((widget) => widget.pageId === 'core:settings.plugins')
   const [plugins, setPlugins] = useState<PluginInfo[] | null>(null)
+  const list = useListMotion<HTMLUListElement>(plugins)
   const [endpointError, setEndpointError] = useState<string | null>(null)
   const [saved, setSaved] = useBriefNotice()
   const [error, setError] = useState<string | null>(null)
@@ -246,7 +249,7 @@ export function PluginsPage() {
       {plugins === null ? (
         <p role="status" data-msm-motion="feedback" className="msm-loading text-sm text-ink-2">加载插件列表…</p>
       ) : (
-        <ul className="space-y-3">
+        <ul ref={list} className="relative space-y-3">
           {plugins.map((info) => (
             <li
               key={info.name}

@@ -22,8 +22,10 @@ export interface GalleryLayout {
 export type LayoutFactory = (width: number, lastColumns?: number) => GalleryLayout
 
 /** 前向多准备约 100ms 的滚动量，跳到远处时也不把整段间隔加入 DOM。 */
-export function preloadMargins(height: number, delta: number, elapsed: number, full: boolean) {
-  const base = full ? Math.max(480, height * 0.75) : Math.max(150, height * 0.3)
+export function preloadMargins(height: number, delta: number, elapsed: number, full: boolean, pressure = 0) {
+  // @core-change: 压力升高时只缩短两侧静态预载距离，继续为滚动前方预留约 100ms。
+  const base = !full || pressure >= 2 ? Math.max(150, height * 0.3)
+    : pressure === 1 ? Math.max(240, height * 0.5) : Math.max(480, height * 0.75)
   const speed = Math.abs(delta) / Math.max(8, Math.min(50, elapsed))
   const limit = Math.max(base, height * (full ? 2 : 1))
   const ahead = Math.min(limit, base + Math.floor(speed * 100 / 128) * 128)

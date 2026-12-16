@@ -301,21 +301,22 @@ function PageContent({ page, children }: { page: RegisteredPage; children: React
     const opacity = visual ? Number(visual.opacity) : start
     const translate = visual ? visual.translate : '0 6px'
     animation.current?.cancel()
-    // 连续换页时从当前画面承接，仍给新页面独立的入场。固定定位的页面只淡入。
-    const entering = { opacity: start, ...(move ? { translate: '0 6px' } : {}) }
+    // @core-change: 内置页面快速切换时直接接续可见帧，避免每次重新变暗和下沉。
+    const entering = { opacity: builtin ? opacity : start, ...(move ? { translate: translate === 'none' ? '0 0' : translate } : {}) }
     const end = { opacity: 1, ...(move ? { translate: '0 0' } : {}) }
-    const frames = running
+    const replay = running && !builtin
+    const frames = replay
       ? [
-          { opacity, ...(move ? { translate: translate === 'none' ? '0 0' : translate } : {}), easing: 'ease-out' },
+          { opacity, easing: 'ease-out' },
           { ...entering, offset: 0.24, easing: 'cubic-bezier(0.2,0,0,1)' },
           end
         ]
       : [entering, end]
     animation.current = node.animate(frames, {
       duration: level === 'full' ? motionMs.switch : 100,
-      easing: running ? 'linear' : 'cubic-bezier(0.2,0,0,1)'
+      easing: replay ? 'linear' : 'cubic-bezier(0.2,0,0,1)'
     })
-  }, [id, level, move])
+  }, [id, level, move, builtin])
   useLayoutEffect(() => () => animation.current?.cancel(), [])
 
   return (

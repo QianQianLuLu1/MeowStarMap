@@ -73,6 +73,7 @@ export function Select({
   const [menuSide, setMenuSide] = useState<'above' | 'below'>('below')
   const triggerRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
+  const indicator = useRef<HTMLSpanElement>(null)
   const revealActive = useRef(false)
   const listboxId = useId()
 
@@ -119,20 +120,47 @@ export function Select({
     const maxHeight = Math.max(120, Math.min(300, placeAbove ? spaceAbove : spaceBelow))
     const height = Math.min(menuHeight, maxHeight)
     const width = Math.min(360, window.innerWidth - 2 * margin, Math.max(anchorWidth, menu.offsetWidth))
+    const clampLeft = (x: number) => Math.round(Math.min(Math.max(margin, x), window.innerWidth - width - margin))
     setMenuStyle({
       top: Math.round(placeAbove ? Math.max(margin, top - gap - height) : bottom + gap),
-      left: Math.round(Math.min(Math.max(margin, left), window.innerWidth - width - margin)),
+      left: clampLeft(left),
       width,
       maxHeight,
       visibility: 'visible'
     })
+    // 胶囊仍在展开时也允许打开菜单，跟随两侧宽度变化保持对齐。
+    const dock = trigger.closest('[data-msm-dock]')
+    if (!dock) return
+    const observer = new ResizeObserver(() => {
+      const bounds = trigger.getBoundingClientRect()
+      const x = clampLeft(bounds.left + (bounds.width - anchorWidth) / 2)
+      setMenuStyle(prev => prev.left === x ? prev : { ...prev, left: x })
+    })
+    dock.querySelectorAll('.msm-dock-section').forEach(section => observer.observe(section))
+    return () => observer.disconnect()
   }, [open, requested, options.length])
 
   useLayoutEffect(() => {
-    if (!revealActive.current || !open || menuStyle.visibility !== 'visible') return
-    revealActive.current = false
-    menuRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' })
-  }, [open, menuStyle, active])
+    if (!open || menuStyle.visibility !== 'visible') return
+    const row = menuRef.current?.querySelector<HTMLElement>('[data-active="true"]')
+    if (!row) return
+    const viewport = row.parentElement!
+    const previousScroll = viewport.scrollTop
+    if (revealActive.current) {
+      revealActive.current = false
+      row.scrollIntoView({ block: 'nearest' })
+    }
+    // @core-change: 高亮与选项共用滚动容器，连续改向由同一条 transform 过渡接续。
+    const marker = indicator.current
+    if (!marker) return
+    const top = row.offsetTop
+    const height = row.offsetHeight
+    // 跨屏跳转直接对齐新行，避免高亮从屏外追赶键盘焦点。
+    marker.style.transition = Math.abs(viewport.scrollTop - previousScroll) > height ? 'none' : ''
+    marker.style.height = height + 'px'
+    marker.style.transform = `translateY(${top}px)`
+    marker.hidden = false
+  }, [open, menuStyle, active, animate])
 
   useEffect(() => {
     if (!open) return
@@ -251,6 +279,7 @@ export function Select({
                 className="msm-select-menu pointer-events-auto"
                 style={{ maxHeight: menuStyle.maxHeight }}
               >
+                {animate && <span ref={indicator} hidden aria-hidden="true" className="msm-menu-indicator" />}
                 {options.map((option, index) => (
                   <button
                     key={`${option.value}-${index}`}

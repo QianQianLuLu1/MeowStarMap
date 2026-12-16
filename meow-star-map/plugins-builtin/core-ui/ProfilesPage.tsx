@@ -1,4 +1,6 @@
+// @core-change: 档案增删复用行补位，保留其余档案的编辑状态。
 import { useBriefNotice, Feedback } from './motion'
+import { useListMotion } from './motion/use-list-motion'
 import { useState } from 'react'
 import { invoke } from '@shared/plugin-sdk'
 import { Button, TextInput } from './components/ui'
@@ -6,6 +8,7 @@ import { useProfiles } from './use-profiles'
 
 export function ProfilesPage() {
   const { profiles, reload, loading, error: loadError } = useProfiles()
+  const list = useListMotion<HTMLDivElement>(profiles)
   const [saving, setSaving] = useState(false)
   const [uid, setUid] = useState('')
   const [nickname, setNickname] = useState('')
@@ -99,7 +102,7 @@ export function ProfilesPage() {
 
       {loading && <Feedback kind="info">正在读取档案…</Feedback>}
       {!loading && !loadError && !profiles.length && <Feedback kind="info">还没有游戏档案。</Feedback>}
-      <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+      <div ref={list} className="relative divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
         {profiles.map((profile) => (
           <div key={profile.uid} className="flex flex-wrap items-center gap-3 px-3 py-2 text-xs">
             <div className="min-w-0 flex-1">

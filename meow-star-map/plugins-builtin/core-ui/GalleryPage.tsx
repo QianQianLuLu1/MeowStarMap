@@ -3,13 +3,12 @@ import { cancelFrame, frame } from 'motion'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useGalleryViews, useShellChrome, useShellStatus } from '@shared/plugin-ui/contexts'
 import type { GalleryDensity } from '@shared/plugin-sdk'
-import { ImmersiveGlass } from '@shared/plugin-ui/immersive-glass'
 import { IconClose, IconList, IconScan } from '@shared/plugin-ui/icons'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
-import { Feedback, MotionPresence, MotionSurface, useMotionSettings } from '@plugins/core-ui/motion'
+import { Feedback, MotionPresence, MotionSurface } from '@plugins/core-ui/motion'
 import { DetailOverlay } from './gallery/DetailOverlay'
 import { SelectionBar } from './gallery/SelectionBar'
-import { FloatingDock } from './gallery/FloatingDock'
+import { DockSection, FloatingDock } from './gallery/FloatingDock'
 import { GalleryToolbar, GalleryViewCapsule } from './gallery/GalleryToolbar'
 import { isHeroAtTop, reanchorGalleryScroll, resolveScrollPage } from './gallery/gallery-scroll'
 import { HeroCarousel } from './gallery/HeroCarousel'
@@ -41,13 +40,13 @@ function GridSkeleton() {
     <div
       role="status"
       aria-label="正在加载图库"
-      className="grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3"
+      data-msm-motion="feedback"
+      className="msm-skeleton grid grid-cols-[repeat(auto-fill,minmax(168px,1fr))] gap-3"
     >
       {Array.from({ length: 12 }, (_, index) => (
         <div
           key={index}
-          data-msm-motion="feedback"
-          className="aspect-square rounded-2xl bg-hover-strong [html[data-motion-feedback=full]_&]:animate-pulse"
+          className="aspect-square rounded-2xl bg-hover-strong"
         />
       ))}
     </div>
@@ -69,15 +68,11 @@ export const GalleryPage = memo(function GalleryPage() {
   const facets = useGalleryFacets()
   const { views, activeViewId } = useGalleryViews()
   const { revealChrome, openPage, activePageId, mediaActions } = useShellChrome()
-  const galleryMotion = useMotionSettings().level('gallery')
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const scroll = useWheelScroll(scrollRef)
   const toolbarRef = useRef<HTMLDivElement | null>(null)
   const [toolbarFloating, setToolbarFloating] = useState(false)
   const [dockMode, setDockMode] = useState<'filters' | 'views'>('filters')
-  const filtersContentRef = useRef<HTMLDivElement | null>(null)
-  const viewsContentRef = useRef<HTMLDivElement | null>(null)
-  const [dockWidths, setDockWidths] = useState({ filters: 0, views: 0 })
   /** 页面切换由滚动触发时置位：此时不能再补一次程序化滚动，否则会和用户滚动打架 */
   const scrollDrivenRef = useRef(false)
 
@@ -102,21 +97,6 @@ export const GalleryPage = memo(function GalleryPage() {
   useLayoutEffect(() => {
     if (!toolbarFloating) setDockMode('filters')
   }, [toolbarFloating])
-
-  useLayoutEffect(() => {
-    const filters = filtersContentRef.current
-    const views = viewsContentRef.current
-    if (!toolbarFloating || selecting || !filters || !views) return
-    const measure = () => {
-      const next = { filters: filters.scrollWidth, views: views.scrollWidth }
-      setDockWidths(prev => prev.filters === next.filters && prev.views === next.views ? prev : next)
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(filters)
-    observer.observe(views)
-    return () => observer.disconnect()
-  }, [toolbarFloating, selecting])
 
   const mounted = useRef(false)
   useLayoutEffect(() => {
@@ -315,9 +295,6 @@ export const GalleryPage = memo(function GalleryPage() {
     onToggleSelecting: toggleSelecting
   }
 
-  const dockTransition =
-    galleryMotion === 'full' ? 'max-width 320ms var(--msm-ease)' : 'none'
-
   return (
     <section className="relative h-full">
       <div ref={scrollRef} data-gallery-scroll className="h-full overflow-y-auto [overflow-anchor:none]">
@@ -371,88 +348,45 @@ export const GalleryPage = memo(function GalleryPage() {
         </div>
       </div>
       <MotionPresence>
-        {toolbarFloating && !selecting && (
-          <FloatingDock toolbar={toolbarRef}>
-            <ImmersiveGlass
-              className="relative h-12 shrink-0 overflow-hidden rounded-full"
-              style={{
-                maxWidth: dockMode === 'filters' ? dockWidths.filters || 800 : 48,
-                transition: dockTransition
-              }}
-            >
-              <div
-                ref={filtersContentRef}
-                data-msm-motion="gallery"
-                inert={dockMode !== 'filters'}
-                className={`flex h-12 w-max items-center px-1.5 transition-opacity duration-[var(--msm-quick)] ${
-                  dockMode === 'filters' ? 'opacity-100' : 'opacity-0'
-                }`}
-              >
-                <GalleryToolbar {...toolbarProps} showLayout={false} variant="floating" />
-              </div>
-              <button
-                type="button"
-                title="筛选"
-                data-msm-motion="gallery"
-                inert={dockMode === 'filters'}
-                onClick={() => setDockMode('filters')}
-                className={`absolute inset-0 flex items-center justify-center rounded-full text-ink-2 transition-opacity duration-[var(--msm-quick)] hover:text-ink ${
-                  dockMode === 'filters' ? 'pointer-events-none opacity-0' : 'opacity-100'
-                }`}
-              >
-                <IconList size={17} />
-              </button>
-            </ImmersiveGlass>
-            <ImmersiveGlass
-              className="relative h-12 shrink-0 overflow-hidden rounded-full"
-              style={{
-                maxWidth: dockMode === 'views' ? dockWidths.views || 520 : 48,
-                transition: dockTransition
-              }}
-            >
-              <div
-                ref={viewsContentRef}
-                data-msm-motion="gallery"
-                inert={dockMode !== 'views'}
-                className={`flex h-12 w-max items-center px-2 transition-opacity duration-[var(--msm-quick)] ${
-                  dockMode === 'views' ? 'opacity-100' : 'opacity-0'
-                }`}
-              >
-                <GalleryViewCapsule
-                  scanner={scanner}
-                  refreshing={media.loading}
-                  onRefresh={media.reload}
-                  density={density}
-                  onDensityChange={changeDensity}
-                />
-              </div>
-              <button
-                type="button"
-                title="扫描与视图"
-                data-msm-motion="gallery"
-                inert={dockMode === 'views'}
-                onClick={() => setDockMode('views')}
-                className={`absolute inset-0 flex items-center justify-center rounded-full text-ink-2 transition-opacity duration-[var(--msm-quick)] hover:text-ink ${
-                  dockMode === 'views' ? 'pointer-events-none opacity-0' : 'opacity-100'
-                }`}
-              >
-                <IconScan size={17} />
-              </button>
-            </ImmersiveGlass>
+        {(toolbarFloating || selecting) && (
+          <FloatingDock toolbar={toolbarRef} selecting={selecting}>
+            {selecting ? (
+              <SelectionBar
+                files={selectedFiles}
+                loadedCount={media.files.length}
+                actions={mediaActions}
+                onClear={exitSelection}
+                onSelectAll={toggleSelectAll}
+                onTrash={trashSelected}
+                onError={(message) => setNotice({ kind: 'error', message })}
+              />
+            ) : (
+              <>
+                <DockSection
+                  active={dockMode === 'filters'}
+                  label="筛选"
+                  icon={<IconList size={17} />}
+                  onOpen={() => setDockMode('filters')}
+                >
+                  <GalleryToolbar {...toolbarProps} showLayout={false} variant="floating" />
+                </DockSection>
+                <DockSection
+                  active={dockMode === 'views'}
+                  label="扫描与视图"
+                  icon={<IconScan size={17} />}
+                  onOpen={() => setDockMode('views')}
+                >
+                  <GalleryViewCapsule
+                    scanner={scanner}
+                    refreshing={media.loading}
+                    onRefresh={media.reload}
+                    density={density}
+                    onDensityChange={changeDensity}
+                  />
+                </DockSection>
+              </>
+            )}
           </FloatingDock>
-        )}
-      </MotionPresence>
-      <MotionPresence>
-        {selecting && (
-          <SelectionBar
-            files={selectedFiles}
-            loadedCount={media.files.length}
-            actions={mediaActions}
-            onClear={exitSelection}
-            onSelectAll={toggleSelectAll}
-            onTrash={trashSelected}
-            onError={(message) => setNotice({ kind: 'error', message })}
-          />
         )}
       </MotionPresence>
       <MotionPresence>

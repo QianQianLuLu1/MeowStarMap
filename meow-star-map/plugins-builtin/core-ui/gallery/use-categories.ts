@@ -40,7 +40,11 @@ export function useCategories(): CategoriesState {
     }
   }, [reloadToken])
 
-  const reload = useCallback(() => setReloadToken((token) => token + 1), [])
+  // @core-change: 和保存结束同一帧锁定旧列表，避免刷新前短暂开放上一次的排序。
+  const reload = useCallback(() => {
+    setLoading(true)
+    setReloadToken((token) => token + 1)
+  }, [])
 
   return { categories, loading, error, reload }
 }

@@ -25,9 +25,10 @@ import {
 import { useShellChrome } from '@shared/plugin-ui/contexts'
 import { useTheme } from '@shared/theme/theme-controller'
 import { Feedback, MotionPresence, MotionSurface, useMotionSettings } from '../motion'
+import { useListMotion } from '../motion/use-list-motion'
 import { DialogLayer, DialogPortal } from './DialogPortal'
 import { GlassButton, GlassTag } from './GlassControls'
-import { Slideshow, useDecodedPhoto, useMediaFade } from './Slideshow'
+import { Slideshow, TransitionPhoto, useDecodedPhoto, useVideoFade } from './Slideshow'
 import { usePhotoOrigin } from './use-photo-origin'
 import { Button, SelectField, TextArea, TextInput } from '../components/ui'
 
@@ -203,8 +204,9 @@ function DetailContent({
   const { frame, failed } = useDecodedPhoto(isImage ? source : poster, present && !pending)
   const ready = isImage ? frame?.source === source || failed : source === loadedSource
   const showPhoto = isImage || !ready
-  const image = useMediaFade(showPhoto && !slideshow ? frame?.source : undefined)
-  const videoRef = useMediaFade<HTMLVideoElement>(!isImage && ready && !slideshow ? source : undefined)
+  const image = useRef<HTMLImageElement>(null)
+  const videoRef = useVideoFade(!isImage && ready && !slideshow ? source : undefined)
+  const detailsButton = useRef<HTMLButtonElement | null>(null)
   const [metadata, setMetadata] = useState<MediaMetadata | null>(null)
   const [videoDuration, setVideoDuration] = useState<number | null>(null)
   const [notesDraft, setNotesDraft] = useState(file.notes)
@@ -229,6 +231,7 @@ function DetailContent({
   const [fileBusy, setFileBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [infoOpen, setInfoOpen] = useState(false)
+  const tagList = useListMotion<HTMLDivElement>(tags, infoOpen)
   const [transformGroup, setTransformGroup] = useState<'overlays' | 'gallery'>('gallery')
   const [orientation, setOrientation] = useState<{ source: string; angle: number }>()
   const rotation = orientation && orientation.source === frame?.source ? orientation.angle : 0
@@ -612,8 +615,8 @@ function DetailContent({
           />
         )}
         {showPhoto && frame && (
-          <img
-            key={frame.source}
+          <TransitionPhoto
+            active={isImage && !pending && !slideshow}
             ref={image}
             src={frame.source}
             alt={ready ? file.fileName : ''}
@@ -810,6 +813,7 @@ function DetailContent({
               aria-expanded={infoOpen}
               onClick={(event) => {
                 event.stopPropagation()
+                detailsButton.current = event.currentTarget
                 setTransformGroup('overlays')
                 setInfoOpen((value) => !value)
               }}
@@ -905,6 +909,7 @@ function DetailContent({
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <Button variant="ghost" square title="关闭详情" onClick={() => {
+              detailsButton.current?.focus({ preventScroll: true })
               setTransformGroup('overlays')
               setInfoOpen(false)
             }}>
@@ -982,7 +987,7 @@ function DetailContent({
 
         <section className="mt-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] p-3">
           <h3 className="text-[11px] font-medium text-ink-3">标签</h3>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <div ref={tagList} className="relative mt-2 flex flex-wrap items-center gap-1.5">
             {tags.map((tag) => (
               <span
                 key={tag}

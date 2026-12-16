@@ -136,7 +136,9 @@ export function SyncPage() {
                       协议 {state.protocol}
                     </span>
                   )}
-                  <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
+                  {/* @core-change: 状态变化只更新内置徽标，保留扩展卡片与其焦点。 */}
+                  <span key={String(state?.running)} role="status" data-msm-motion="feedback"
+                    className="msm-feedback rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
                     {state?.running ? '运行中' : '未运行'}
                   </span>
                   {state?.listenDeclared && (

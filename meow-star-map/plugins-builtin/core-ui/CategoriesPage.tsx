@@ -1,6 +1,7 @@
 // @core-change: 让色块的按下状态与分类配色一致，清空分类时提供状态反馈。
 import { useBriefNotice, Feedback, MotionPresence } from './motion'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { useListMotion } from './motion/use-list-motion'
 import type { CategoryDto } from '@shared/contracts/domains/categories'
 import { invoke } from '@shared/plugin-sdk'
 import { ConfirmDialog } from './gallery/ConfirmDialog'
@@ -53,6 +54,8 @@ function messageOf(error: unknown): string {
 
 export function CategoriesPage() {
   const { categories, loading, error: loadError, reload } = useCategories()
+  const list = useListMotion<HTMLUListElement>(categories)
+  const moveTrigger = useRef<HTMLButtonElement | null>(null)
   const flat = buildFlat(categories)
   const [name, setName] = useState('')
   const [editingId, setEditingId] = useState<number | null>(null)
@@ -61,6 +64,16 @@ export function CategoriesPage() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useBriefNotice()
   const [error, setError] = useState<string | null>(null)
+
+  // @core-change: 重排期间禁用旧数据，返回时只在用户没有移走焦点的情况下续接键盘操作。
+  useLayoutEffect(() => {
+    const trigger = moveTrigger.current
+    if (!trigger || loading || busy) return
+    moveTrigger.current = null
+    if (document.activeElement !== document.body || !trigger.isConnected) return
+    const next = trigger.disabled ? trigger.parentElement?.querySelector<HTMLButtonElement>('[data-move]:enabled') : trigger
+    next?.focus({ preventScroll: true })
+  }, [busy, loading, categories])
 
   const run = async (action: () => Promise<unknown>): Promise<void> => {
     setNotice()
@@ -97,12 +110,13 @@ export function CategoriesPage() {
     void run(() => invoke('categories:update', { id: category.id, color }))
   }
 
-  const handleMove = (index: number, delta: -1 | 1): void => {
+  const handleMove = (index: number, delta: -1 | 1, trigger: HTMLButtonElement): void => {
     const target = index + delta
     if (target < 0 || target >= flat.length) return
     const ordered = flat.map((item) => item.category)
     const [item] = ordered.splice(index, 1)
     if (!item) return
+    moveTrigger.current = trigger
     ordered.splice(target, 0, item)
     void run(() =>
       invoke('categories:reorder', {
@@ -162,12 +176,12 @@ export function CategoriesPage() {
       )}
 
       <div className="mt-4 min-h-0 flex-1 overflow-y-auto">
-        {loading ? (
+        {loading && !categories.length ? (
           <p role="status" data-msm-motion="feedback" className="msm-loading text-xs text-ink-3">加载中…</p>
         ) : categories.length === 0 ? (
           <p role="status" className="msm-empty text-xs text-ink-3">还没有分类，先在上方新建一个。</p>
         ) : (
-          <ul className="max-w-2xl space-y-1.5">
+          <ul ref={list} aria-busy={loading || busy} inert={loading} className="relative max-w-2xl space-y-1.5">
             {flat.map(({ category, depth }, index) => (
               <li
                 key={category.id}
@@ -226,7 +240,8 @@ export function CategoriesPage() {
                   variant="ghost"
                   size="sm"
                   disabled={busy || index === 0}
-                  onClick={() => handleMove(index, -1)}
+                  data-move=""
+                  onClick={event => handleMove(index, -1, event.currentTarget)}
                 >
                   上移
                 </Button>
@@ -234,7 +249,8 @@ export function CategoriesPage() {
                   variant="ghost"
                   size="sm"
                   disabled={busy || index === flat.length - 1}
-                  onClick={() => handleMove(index, 1)}
+                  data-move=""
+                  onClick={event => handleMove(index, 1, event.currentTarget)}
                 >
                   下移
                 </Button>

@@ -34,6 +34,19 @@ describe('图库跨布局动效', () => {
     expect(listInfoDelay + motionMs.load).toBeLessThanOrEqual(list.duration)
   })
 
+  it('小幅补位提前停稳，跨屏移动留出减速距离，快速反向不重复等待', () => {
+    const nearby = layoutTiming('masonry', 8, false, 36)
+    const far = layoutTiming('masonry', 8, false, 1100)
+    const back = layoutTiming('masonry', 8, true, 36)
+    expect(nearby.duration + nearby.delay).toBeLessThanOrEqual(280)
+    expect(far.duration).toBeGreaterThan(nearby.duration)
+    expect(far.duration + far.delay).toBeLessThanOrEqual(560)
+    expect(back.delay).toBe(0)
+    expect(back.duration).toBeLessThanOrEqual(nearby.duration)
+    expect(layoutTiming('timeline', 0, false, 1200).duration).toBeGreaterThan(300)
+    expect(layoutTiming('list', 0, true, 20).duration).toBeGreaterThanOrEqual(listInfoDelay + motionMs.load)
+  })
+
   it('宽度、列数、密度和视图改变都从当前画面接续，反向不跳到原起点', () => {
     const waterfall = masonryCache()(photos, new Map(), 'md')
     const id = 146

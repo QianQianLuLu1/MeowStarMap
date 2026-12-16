@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+// @core-change: 切图时保留上一张已解码画面，停止播放或更改偏好时立即清理。
+import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentPropsWithRef } from 'react'
 import { useIsPresent } from 'motion/react'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
 import { invoke } from '@shared/plugin-sdk'
@@ -44,26 +45,91 @@ export function useDecodedPhoto(source: string | undefined, active: boolean) {
   return { frame, failed: !!source && failed === source }
 }
 
-/** 同一画面只有一个前景。快速切换从正在呈现的透明度续播，避免每次输入都闪回黑底。 */
-export function useMediaFade<T extends HTMLImageElement | HTMLVideoElement = HTMLImageElement>(source?: string) {
-  const ref = useRef<T>(null)
+type PhotoProps = ComponentPropsWithRef<'img'> & { src: string; active?: boolean }
+type Still = Pick<PhotoProps, 'src' | 'className' | 'style'>
+
+/** 画面最多保留两层。反向时只交换交互目标，沿原时间轴倒放，避免被取消的图片突然全亮。 */
+export function TransitionPhoto({ active = true, ref, ...image }: PhotoProps) {
   const level = useMotionSettings().level('gallery')
-  const running = useRef<Animation | null>(null)
-  const opacity = useRef(0)
+  const present = useIsPresent()
+  const enabled = active && present && level !== 'off'
+  const last = useRef<Still | null>(null)
+  const back = useRef<HTMLImageElement>(null)
+  const front = useRef<HTMLImageElement>(null)
+  const animations = useRef<Animation[]>([])
+  const [pair, setPair] = useState<{ from: Still; to: Still; level: typeof level } | null>(null)
+  const { src, className, style } = image
+  const blend = enabled && pair?.level === level && (pair.from.src === src || pair.to.src === src)
+  const reversed = blend && pair.from.src === src
+  useImperativeHandle(ref, () => (reversed ? back : front).current!, [reversed, src, blend])
+
   useLayoutEffect(() => {
-    const progress = running.current?.effect?.getComputedTiming().progress
-    opacity.current = progress != null && progress < 1
-      ? opacity.current + (1 - opacity.current) * progress : 0
-    running.current?.cancel()
-    running.current = null
-    if (!source || !ref.current || level === 'off') return
+    const prior = last.current
+    const current = { src, className, style }
+    last.current = enabled ? current : null
+    if (!enabled || (pair && pair.level !== level)) {
+      setPair(null)
+      return
+    }
+    if (!prior || prior.src === src) return
+    if (blend) {
+      for (const animation of animations.current) animation.updatePlaybackRate(reversed ? -1 : 1)
+      return
+    }
     if (level === 'full') sampleMotion()
-    running.current = ref.current.animate(
-      [{ opacity: opacity.current }, { opacity: 1 }],
+    // 连续向前换图时，保留屏幕上占比更高的那一张，不堆积中间帧。
+    const progress = animations.current[1]?.effect?.getComputedTiming().progress ?? 1
+    const dominant = pair && (progress < .31 ? pair.from : pair.to)
+    const base = dominant && dominant.src !== prior.src ? dominant : prior
+    setPair({ from: base, to: current, level })
+  }, [src, className, style, enabled, level, pair, blend, reversed])
+
+  useLayoutEffect(() => {
+    if (!pair || !back.current || !front.current) return
+    const options = { duration: pair.level === 'full' ? motionMs.load : 100, fill: 'both' as const }
+    const outgoing = back.current.animate([
+      { opacity: 1 }, { opacity: 1, offset: .45 }, { opacity: 0 }
+    ], options)
+    const incoming = front.current.animate([
+      { opacity: 0 }, { opacity: 1, offset: .62 }, { opacity: 1 }
+    ], options)
+    animations.current = [outgoing, incoming]
+    incoming.onfinish = () => setPair(null)
+    return () => {
+      incoming.onfinish = null
+      outgoing.cancel()
+      incoming.cancel()
+      animations.current = []
+    }
+  }, [pair])
+
+  const still = (photo: Still) => ({
+    ...photo, alt: '', 'aria-hidden': true, draggable: false,
+    style: { ...photo.style, position: 'absolute', pointerEvents: 'none', transition: 'none' } as const
+  })
+  return (
+    <>
+      {blend && <img key={pair.from.src} ref={back} {...(reversed ? image : still(pair.from))} />}
+      <img key={reversed ? pair.to.src : src} ref={front} {...(reversed ? still(pair.to) : image)} />
+    </>
+  )
+}
+
+export function useVideoFade(source?: string) {
+  const ref = useRef<HTMLVideoElement>(null)
+  const level = useMotionSettings().level('gallery')
+  const previous = useRef<string | undefined>(undefined)
+  useLayoutEffect(() => {
+    const changed = previous.current !== source
+    previous.current = source
+    if (!changed || !source || !ref.current || level === 'off') return
+    if (level === 'full') sampleMotion()
+    const animation = ref.current.animate(
+      [{ opacity: 0 }, { opacity: 1 }],
       { duration: level === 'full' ? motionMs.load : 100, easing: 'ease-out' }
     )
+    return () => animation.cancel()
   }, [level, source])
-  useLayoutEffect(() => () => running.current?.cancel(), [])
   return ref
 }
 
@@ -79,7 +145,6 @@ interface SlideshowProps {
 /** 全屏幻灯片：无 UI、无鼠标指针，自动切换；ESC/空格退出 */
 export function Slideshow({ file, frame, failed, hasNext, onNext, onExit }: SlideshowProps) {
   const present = useIsPresent()
-  const image = useMediaFade(frame?.source)
   const fullscreenRequested = useRef(false)
   // 父组件每渲染都会新建回调引用；经 ref 中转避免 effect 反复重跑——
   // 全屏状态机的 entered 标志随 effect 重跑被重置后，切图 800ms 内的 ESC 退出广播会被忽略
@@ -143,9 +208,7 @@ export function Slideshow({ file, frame, failed, hasNext, onNext, onExit }: Slid
         }}
       >
         {frame && (
-          <img
-            key={frame.source}
-            ref={image}
+          <TransitionPhoto
             src={frame.source}
             alt={file.fileName}
             draggable={false}

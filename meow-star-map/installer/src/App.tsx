@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useStepMotion } from './useStepMotion'
 import { useContactLight } from './useContactLight'
 import { closeInstaller, detectState, startInstall, startUninstall } from './api'
 import type {
@@ -42,22 +43,10 @@ const App = (): React.JSX.Element => {
   const silentStarted = useRef(false)
 
   const uninstallMode = state?.uninstall ?? false
-  const panel = useRef<HTMLElement>(null)
-  const previous = useRef(step)
   const failed = error !== null && (!state || step === (uninstallMode ? 1 : 2))
   const view = failed ? 'error' : state === null ? 'loading' : `${state.mode}-${step}`
+  const panel = useStepMotion(view, step)
   useContactLight(panel, view)
-  useLayoutEffect(() => {
-    const node = panel.current
-    if (!node) return
-    node.dataset.direction = step < previous.current ? 'back' : 'forward'
-    previous.current = step
-    const heading = node.querySelector('h1')
-    if (heading) {
-      heading.tabIndex = -1
-      heading.focus({ preventScroll: true })
-    }
-  }, [view, step])
 
   const runInstall = async (opts: InstallOptions): Promise<void> => {
     setOptions(opts)
@@ -141,6 +130,7 @@ const App = (): React.JSX.Element => {
         {state !== null && <div className="mode-pill">{modeLabel}</div>}
         {state !== null && (
           <ol className="steps" aria-label={uninstallMode ? '卸载步骤' : '安装步骤'}
+            style={{ '--step': step, '--count': stepTitles.length } as CSSProperties}
             data-interrupted={failed || undefined}>
             {stepTitles.map((title, index) => (
               <li key={title} aria-current={index === step ? 'step' : undefined}
@@ -160,65 +150,67 @@ const App = (): React.JSX.Element => {
         )}
       </aside>
 
-      <main key={view} ref={panel} className="panel">
-        {state === null && error === null && <p role="status" className="lead">正在读取安装信息…</p>}
-        {state === null && error !== null && (
-          <div>
-            <h1>无法读取安装信息</h1>
-            <div role="alert" className="failure-error">{error}</div>
-            <div className="actions">
-              <button type="button" className="ghost" onClick={() => void closeInstaller()}>
-                关闭
-              </button>
+      <main ref={panel} className="panel">
+        <div className="step-body">
+          {state === null && error === null && <p role="status" className="lead">正在读取安装信息…</p>}
+          {state === null && error !== null && (
+            <div>
+              <h1>无法读取安装信息</h1>
+              <div role="alert" className="failure-error">{error}</div>
+              <div className="actions">
+                <button type="button" className="ghost" onClick={() => void closeInstaller()}>
+                  关闭
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {state !== null && !uninstallMode && (
-          <>
-            {step === 0 && <WelcomeStep state={state} onNext={() => setStep(1)} />}
-            {step === 1 && (
-              <OptionsStep
-                state={state}
-                options={options}
-                onBack={() => setStep(0)}
-                onInstall={(opts) => void runInstall(opts)}
-              />
-            )}
-            {step === 2 && error === null && <ProgressStep />}
-            {step === 2 && error !== null && <FailureStep error={error} onBack={() => setStep(1)} />}
-            {step === 3 && summary !== null && (
-              <FinishStep
-                summary={summary}
-                silent={state.silent}
-                onClose={() => void closeInstaller()}
-              />
-            )}
-          </>
-        )}
+          {state !== null && !uninstallMode && (
+            <>
+              {step === 0 && <WelcomeStep state={state} onNext={() => setStep(1)} />}
+              {step === 1 && (
+                <OptionsStep
+                  state={state}
+                  options={options}
+                  onBack={() => setStep(0)}
+                  onInstall={(opts) => void runInstall(opts)}
+                />
+              )}
+              {step === 2 && error === null && <ProgressStep />}
+              {step === 2 && error !== null && <FailureStep error={error} onBack={() => setStep(1)} />}
+              {step === 3 && summary !== null && (
+                <FinishStep
+                  summary={summary}
+                  silent={state.silent}
+                  onClose={() => void closeInstaller()}
+                />
+              )}
+            </>
+          )}
 
-        {state !== null && uninstallMode && (
-          <>
-            {step === 0 && (
-              <UninstallStep
-                state={state}
-                options={uninstallOptions}
-                onCancel={() => void closeInstaller()}
-                onUninstall={(opts) => void runUninstall(opts)}
-              />
-            )}
-            {step === 1 && error === null && <ProgressStep mode="uninstall" />}
-            {step === 1 && error !== null && (
-              <FailureStep error={error} mode="uninstall" onBack={handleBack} />
-            )}
-            {step === 2 && uninstallSummary !== null && (
-              <UninstallFinishStep
-                summary={uninstallSummary}
-                onClose={() => void closeInstaller()}
-              />
-            )}
-          </>
-        )}
+          {state !== null && uninstallMode && (
+            <>
+              {step === 0 && (
+                <UninstallStep
+                  state={state}
+                  options={uninstallOptions}
+                  onCancel={() => void closeInstaller()}
+                  onUninstall={(opts) => void runUninstall(opts)}
+                />
+              )}
+              {step === 1 && error === null && <ProgressStep mode="uninstall" />}
+              {step === 1 && error !== null && (
+                <FailureStep error={error} mode="uninstall" onBack={handleBack} />
+              )}
+              {step === 2 && uninstallSummary !== null && (
+                <UninstallFinishStep
+                  summary={uninstallSummary}
+                  onClose={() => void closeInstaller()}
+                />
+              )}
+            </>
+          )}
+        </div>
       </main>
     </div>
   )

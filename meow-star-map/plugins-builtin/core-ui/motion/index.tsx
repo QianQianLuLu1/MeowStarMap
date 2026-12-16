@@ -25,11 +25,11 @@ export function MotionPresence({ children }: { children: ReactNode }) {
 }
 
 const presets = {
-  panel: { y: 7, scale: 0.97, duration: motionMs.panel },
-  inspector: { y: 0, scale: 1, duration: motionMs.panel },
-  fade: { y: 0, scale: 1, duration: motionMs.load },
-  menu: { y: -4, scale: 0.98, duration: motionMs.release },
-  toast: { y: 6, scale: 1, duration: motionMs.release }
+  panel: { y: 8, scale: 0.96, duration: motionMs.panel, bounce: 0.16 },
+  inspector: { y: 0, scale: 1, duration: motionMs.panel, bounce: 0 },
+  fade: { y: 0, scale: 1, duration: motionMs.load, bounce: 0 },
+  menu: { y: -5, scale: 0.985, duration: motionMs.release, bounce: 0.08 },
+  toast: { y: -6, scale: 1, duration: motionMs.release, bounce: 0.12 }
 }
 type Preset = keyof typeof presets
 
@@ -43,7 +43,7 @@ type SurfaceProps = HTMLMotionProps<'div'> & {
 export function MotionSurface({ group, preset, menuSide, style, ...props }: SurfaceProps) {
   const [present, remove] = usePresence()
   const level = useMotionSettings().level(group)
-  const { duration, scale, y } = presets[preset]
+  const { duration, scale, y, bounce } = presets[preset]
   const progress = useMotionValue(level === 'off' ? 1 : 0)
   // 位移与缩放保留弹簧超调，透明度严格约束在 0–1。
   const opacity = useTransform(progress, [0, 1], [0, 1])
@@ -70,8 +70,9 @@ export function MotionSurface({ group, preset, menuSide, style, ...props }: Surf
       const seconds = (ms / 1000) * Math.max(0.32, Math.sqrt(distance)) / (1 + Math.min(speed, 8) * 0.025)
       const animation = move && present
         ? animate(progress, target, {
-            type: 'spring', bounce: preset === 'inspector' ? 0 : 0.22, duration: seconds,
-            velocity: progress.getVelocity(), onComplete: complete
+            type: 'spring', bounce, duration: seconds,
+            // @core-change: 反向重新打开时不继承远离目标的速度，避免首帧继续下沉。
+            velocity: Math.min(speed, distance / seconds), onComplete: complete
           })
         : animate(progress, target, {
             duration: seconds, ease: [0.2, 0, 0, 1], onComplete: complete
@@ -82,7 +83,7 @@ export function MotionSurface({ group, preset, menuSide, style, ...props }: Surf
       }
     }
     return () => { cancelled = true }
-  }, [duration, level, move, present, progress, remove])
+  }, [bounce, duration, level, move, present, progress, remove])
 
   return (
     <m.div

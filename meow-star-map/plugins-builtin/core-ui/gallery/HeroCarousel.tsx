@@ -42,11 +42,14 @@ interface SlideTrack {
 const stationary = (slide: Slide): SlideTrack => ({ slides: [slide], start: 0, end: 0 })
 
 // 轨道以一屏为单位。中途换向保留正在显示的两块画面，尚未进入视口的旧目标直接释放。
-export function retargetHero(track: SlideTrack, progress: number, next: Slide): SlideTrack {
+export function retargetHero(track: SlideTrack, progress: number, next: Slide, direction: 1 | -1 = 1): SlideTrack {
   const position = track.start + (track.end - track.start) * progress
   const first = Math.floor(position)
   const slides = track.slides.slice(first, Math.ceil(position) + 1)
   let end = slides.findIndex(slide => slide.key === next.key)
+  if (end < 0 && direction === -1) {
+    return { slides: [next, ...slides], start: position - first + 1, end: 0 }
+  }
   if (end < 0) end = slides.length
   slides[end] = next
   const start = position - first
@@ -228,8 +231,11 @@ export function HeroCarousel({ files, scrollRef }: {
     const next = failed && target.kind === 'image' ? ARTWORK[0]! : target
     if (activeSlide.key === next.key && activeSlide.src === next.src) return
     const progress = runner.current?.effect?.getComputedTiming().progress ?? 1
-    setTrack(canSlide ? { ...retargetHero(track, progress, next), manual: request.manual } : stationary(next))
-  }, [target, targetSource, frame, failed, canSlide, track, activeSlide, request.manual])
+    const backwards = request.manual && index < slides.findIndex(slide => slide.key === activeSlide.key)
+    setTrack(canSlide ? {
+      ...retargetHero(track, progress, next, backwards ? -1 : 1), manual: request.manual
+    } : stationary(next))
+  }, [target, targetSource, frame, failed, canSlide, track, activeSlide, request.manual, index, slides])
 
   useLayoutEffect(() => {
     const node = rail.current
@@ -241,7 +247,11 @@ export function HeroCarousel({ files, scrollRef }: {
     sampleMotion()
     const animation = node.animate(
       [track.start, track.end].map(x => ({ transform: `translate3d(${-x * 100}%, 0, 0)` })),
-      { duration: heroDuration(!!track.manual, track.end - track.start), easing: 'cubic-bezier(0.2,0,0,1)', fill: 'both' }
+      {
+        duration: heroDuration(!!track.manual, track.end - track.start),
+        easing: track.manual ? 'cubic-bezier(.22,.64,.25,1)' : 'cubic-bezier(.42,0,.18,1)',
+        fill: 'both'
+      }
     )
     runner.current = animation
     animation.onfinish = () => {
@@ -373,7 +383,8 @@ export function HeroCarousel({ files, scrollRef }: {
 
       <div data-msm-inset="" className="relative z-[2] flex h-full flex-col justify-end pb-10 pl-[calc(var(--msm-local-inset,0px)+3rem)] pr-12 lg:pl-[calc(var(--msm-local-inset,0px)+4rem)] lg:pr-16">
         <div className="flex items-end justify-end">
-          <GlassTag radius={16} className="msm-hero-controls flex shrink-0 items-center rounded-full px-2 py-1">
+          <GlassTag radius={16} className="msm-hero-controls flex shrink-0 items-center rounded-full px-2 py-1"
+            data-playing={playing && slides.length > 1 ? '' : undefined}>
             <button
               type="button"
               title={paused ? '恢复轮播' : '暂停轮播'}
@@ -395,6 +406,7 @@ export function HeroCarousel({ files, scrollRef }: {
                 <span
                   data-on={position === index}
                   data-msm-motion="gallery"
+                  style={{ animationDuration: SLIDE_INTERVAL_MS + 'ms' }}
                   className={`msm-hero-dot h-1.5 w-4 rounded-full transition-[transform,opacity] duration-[var(--msm-switch)] ease-[var(--msm-ease)] ${
                     position === index ? 'scale-x-100' : 'scale-x-[.375]'
                   }`}

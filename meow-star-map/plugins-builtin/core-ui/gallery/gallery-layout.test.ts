@@ -10,6 +10,17 @@ const files = Array.from({ length: 10_000 }, (_, index) => ({
 }))
 
 describe('图库实时排版', () => {
+  it('高负载时收紧静止预载区，保留快速滚动方向的预读距离', () => {
+    const normal = preloadMargins(900, 0, 16, true, 0)
+    const busy = preloadMargins(900, 0, 16, true, 1)
+    const slow = preloadMargins(900, 0, 16, true, 2)
+    expect(busy.before).toBeLessThan(normal.before)
+    expect(slow.before).toBeLessThan(busy.before)
+    expect(slow.before).toBeGreaterThanOrEqual(270)
+    expect(preloadMargins(900, 170, 16, true, 2).after).toBeGreaterThan(1100)
+    expect(preloadMargins(900, -30000, 16, true, 2)).toEqual({ before: 1800, after: slow.after })
+  })
+
   it('前向预加载跟随滚速，反向、降级和大跨度跳转有界', () => {
     expect(preloadMargins(800, 0, 16, false)).toEqual({ before: 240, after: 240 })
     expect(preloadMargins(800, 0, 16, true)).toEqual({ before: 600, after: 600 })

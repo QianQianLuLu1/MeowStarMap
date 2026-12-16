@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { listen } from '@tauri-apps/api/event'
 import { cancelInstall, getInstallLog, getInstallProgress } from '../api'
 
@@ -12,6 +12,14 @@ interface ProgressStepProps {
   mode?: 'install' | 'uninstall'
 }
 
+// 事件和轮询可能乱序返回。百分比、阶段文案和可取消状态必须来自同一进度。
+function mergeProgress(prev: ProgressPayload, next: ProgressPayload): ProgressPayload {
+  if (next.percent < prev.percent) return prev
+  const cancellable = prev.cancellable !== false && next.cancellable !== false
+  if (next.percent === prev.percent && next.message === prev.message && cancellable === prev.cancellable) return prev
+  return { ...next, cancellable }
+}
+
 const ProgressStep = ({ mode = 'install' }: ProgressStepProps): React.JSX.Element => {
   const uninstallMode = mode === 'uninstall'
   const [progress, setProgress] = useState<ProgressPayload>({
@@ -19,8 +27,15 @@ const ProgressStep = ({ mode = 'install' }: ProgressStepProps): React.JSX.Elemen
     message: uninstallMode ? '准备卸载' : '准备安装',
     cancellable: true
   })
-  const [logs, setLogs] = useState<string[]>([])
+  const [logs, setLogs] = useState('')
+  const logView = useRef<HTMLDivElement>(null)
+  const followLog = useRef(true)
   const [canceling, setCanceling] = useState(false)
+
+  useLayoutEffect(() => {
+    const node = logView.current
+    if (node && followLog.current) node.scrollTop = node.scrollHeight
+  }, [logs])
 
   useEffect(() => {
     let alive = true
@@ -28,12 +43,8 @@ const ProgressStep = ({ mode = 'install' }: ProgressStepProps): React.JSX.Elemen
       void Promise.all([getInstallProgress(), getInstallLog()])
         .then(([next, nextLogs]) => {
           if (!alive) return
-          setProgress((prev) => ({
-            ...next,
-            percent: Math.max(prev.percent, next.percent),
-            cancellable: next.cancellable ?? prev.cancellable
-          }))
-          setLogs(nextLogs)
+          setProgress(prev => mergeProgress(prev, next))
+          setLogs(nextLogs.join('\n'))
         })
         .catch(() => {
           // 安装尚未开始/已完成时允许失败，下一轮重试
@@ -42,11 +53,7 @@ const ProgressStep = ({ mode = 'install' }: ProgressStepProps): React.JSX.Elemen
 
     let unlisten: (() => void) | undefined
     const pending = listen<ProgressPayload>('installer-progress', (event) => {
-      setProgress((prev) => ({
-        ...event.payload,
-        percent: Math.max(prev.percent, event.payload.percent),
-        cancellable: event.payload.cancellable ?? prev.cancellable
-      }))
+      if (alive) setProgress(prev => mergeProgress(prev, event.payload))
     })
     void pending
       .then((fn) => {
@@ -89,8 +96,16 @@ const ProgressStep = ({ mode = 'install' }: ProgressStepProps): React.JSX.Elemen
       </div>
       <p className="progress-value">{percent}%</p>
 
-      <div className="install-log" tabIndex={0} aria-label={label + '日志'}>
-        {logs.length > 0 ? logs.join('\n') : `等待${label}日志…`}
+      <div
+        ref={logView}
+        className="install-log"
+        tabIndex={0}
+        aria-label={label + '日志'}
+        onScroll={({ currentTarget: node }) => {
+          followLog.current = node.scrollHeight - node.scrollTop - node.clientHeight < 2
+        }}
+      >
+        {logs || `等待${label}日志…`}
       </div>
 
       <div className="progress-footer">

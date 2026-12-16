@@ -210,6 +210,7 @@ export function GalleryToolbar({
         <button
           type="button"
           aria-pressed={selecting}
+          data-msm-select-trigger=""
           title={selecting ? '退出多选' : '多选照片'}
           onClick={onToggleSelecting}
           className={

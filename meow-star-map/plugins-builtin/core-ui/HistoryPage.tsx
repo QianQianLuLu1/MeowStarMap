@@ -1,5 +1,6 @@
 // @core-change: 记录清空时淡入状态提示，避免空白页被误认为仍在加载。
 import { Feedback } from './motion'
+import { useListMotion } from './motion/use-list-motion'
 import { useEffect, useState } from 'react'
 import { invoke } from '@shared/plugin-sdk'
 import { Button } from './components/ui'
@@ -20,6 +21,7 @@ const KIND_LABEL: Record<HistoryEntry['kind'], string> = {
 
 export function HistoryPage() {
   const [items, setItems] = useState<HistoryEntry[] | null>(null)
+  const list = useListMotion<HTMLDivElement>(items)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<number | null>(null)
 
@@ -60,7 +62,7 @@ export function HistoryPage() {
         <Feedback kind="error" className="rounded-md bg-[var(--danger-bg)] px-3 py-2">{error}</Feedback>
       )}
 
-      <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+      <div ref={list} className="relative divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
         {!items && !error && <Feedback kind="info" className="p-4">正在读取操作记录…</Feedback>}
         {items?.length === 0 && <p role="status" className="msm-empty p-4 text-xs text-ink-3">暂无操作记录。</p>}
         {items?.map((entry) => (

@@ -12,13 +12,19 @@ export interface Presented extends Box {
 const compactDuration = 300
 export const listInfoDelay = Math.max(0, compactDuration - motionMs.load)
 
-export function layoutTiming(kind: GalleryKind, position: number, continuing: boolean, travel = 0) {
+export function layoutTiming(kind: GalleryKind, position: number, continuing: boolean, travel?: number) {
+  const masonry = kind === 'masonry'
+  const distance = travel ?? 0
+  // 同列补位必须尽快落定。大跨度切换要留出减速距离，不能把单帧位移全压在开头。
+  const min = kind === 'list' ? compactDuration : motionMs.release
+  const duration = travel === undefined ? (masonry ? 480 : compactDuration)
+    : Math.round(Math.min(masonry ? 480 : 420, Math.max(min, 155 + 13 * Math.sqrt(distance))))
+  const stagger = travel === undefined ? 10 : Math.min(10, distance / 50)
   return {
-    duration: kind === 'masonry' ? 480 : compactDuration,
-    delay: kind === 'masonry' && !continuing ? Math.min(position, 8) * 10 : 0,
-    // 跨过整张大卡片时，限制第一帧的位移。已有动量的重排保留较快的起步。
-    easing: travel < 320 ? 'cubic-bezier(.22,1,.36,1)' : continuing
-      ? 'cubic-bezier(.24,.56,.24,1)' : 'cubic-bezier(.28,.36,.22,1)'
+    duration,
+    delay: masonry && !continuing ? Math.round(Math.min(position, 8) * stagger) : 0,
+    easing: distance < 240 ? 'cubic-bezier(.2,.75,.28,1)' : continuing
+      ? 'cubic-bezier(.25,.48,.3,1)' : 'cubic-bezier(.3,.27,.32,1)'
   }
 }
 

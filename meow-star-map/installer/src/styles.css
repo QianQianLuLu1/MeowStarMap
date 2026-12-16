@@ -89,12 +89,29 @@ body {
 }
 
 .steps {
+  --step-gap: 6px;
+  position: relative;
   list-style: none;
   margin: 16px 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  flex: none;
+  grid-auto-rows: 1fr;
+  gap: var(--step-gap);
+}
+
+/* 各步等高，指示底板与网格共用间距，缩放和多行标签无需逐帧重新测量。 */
+.steps::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc((100% + var(--step-gap)) / var(--count) - var(--step-gap));
+  border-radius: 14px;
+  background-color: var(--panel);
+  box-shadow: inset 0 1px 0 #fffd, 0 3px 12px #4b194709;
+  transform: translateY(calc((100% + var(--step-gap)) * var(--step)));
+  transition: transform 240ms var(--ease);
+  pointer-events: none;
 }
 
 .steps li {
@@ -106,7 +123,7 @@ body {
   border-radius: 14px;
   font-size: 13px;
   color: var(--muted);
-  transition: color 150ms var(--ease), background-color 200ms var(--ease), box-shadow 200ms var(--ease);
+  transition: color 150ms var(--ease);
 }
 
 .steps li .dot {
@@ -119,14 +136,12 @@ body {
   font-size: 11px;
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.7);
-  transition: transform 240ms var(--release), color 120ms, border-color 120ms, box-shadow 180ms;
+  transition: transform 240ms var(--release), color 120ms, background-color 150ms, border-color 120ms, box-shadow 180ms;
 }
 
 .steps li.active {
   color: var(--text);
   font-weight: 600;
-  background-color: var(--panel);
-  box-shadow: inset 0 1px 0 #fffd, 0 3px 12px #4b194709;
 }
 
 .steps li.active .dot {
@@ -134,7 +149,7 @@ body {
   box-shadow: 0 3px 10px #b52e6c33;
   color: #fff;
   border-color: transparent;
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-strong) 100%);
+  background: var(--accent-strong);
 }
 
 .steps li.done .dot {
@@ -163,18 +178,13 @@ body {
   box-shadow: var(--shadow);
   overflow: auto;
   overflow-wrap: anywhere;
-  --entry: 14px;
 }
 
-.panel[data-direction='back'] { --entry: -14px; }
-.panel > div { animation: step-in 240ms var(--ease); }
-.panel > div:has(> .actions) {
+.step-body, .step-body > div:has(> .actions) {
   display: flex;
   flex-direction: column;
   flex: 1 0 auto;
-}
-@keyframes step-in {
-  from { opacity: .2; transform: translateX(var(--entry)); }
+  min-width: 0;
 }
 
 h1 {
@@ -301,7 +311,7 @@ h2 {
   border-top: 1px solid var(--line);
 }
 
-.panel > div:has(> .actions) > :nth-last-child(2) { margin-bottom: 24px; }
+.step-body > div:has(> .actions) > :nth-last-child(2) { margin-bottom: 24px; }
 
 button {
   border: none;
@@ -397,6 +407,18 @@ button[aria-busy=true] { cursor: progress; }
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   margin: 0;
+}
+
+.progress-footer .lead, .option-hint {
+  transition: color 150ms var(--ease);
+}
+
+.step-body :is(.error, .failure-error, .warnings) {
+  animation: result-in 180ms var(--ease);
+}
+
+@keyframes result-in {
+  from { opacity: .65; translate: 0 3px; }
 }
 
 .log-list {
@@ -520,6 +542,8 @@ button[aria-busy=true] { cursor: progress; }
 
 .install-log {
   flex: 1;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
   min-height: 180px;
   max-height: 320px;
   overflow: auto;
@@ -625,6 +649,7 @@ button, .path-row, .check { position: relative; }
 }
 
 @media (forced-colors: active) {
+  .steps::before { outline: 2px solid Highlight; outline-offset: -2px; }
   button, .progress-track, .steps li.active .dot { border: 1px solid ButtonText; }
   .progress-fill { background: Highlight; forced-color-adjust: none; }
   .field input[type='text']:focus { outline: 2px solid Highlight; }
