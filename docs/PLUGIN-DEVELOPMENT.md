@@ -390,7 +390,7 @@ const off = motion.subscribe(() => {
 - `full`：正常播放插件自己的过渡/回弹；`reduced`：只保留短淡入与颜色变化，去掉大幅位移、自动轮播和惯性滚动；`off`：直接显示最终状态，保留焦点、选中态、进度数值与操作结果。
 - JS 驱动的计时器、自动轮播、滚动惯性必须读 `level(group)`，不要只依赖 `prefers-reduced-motion`（用户在「完整」档会忽略系统偏好，在「关闭」档会忽略系统未开启）。CSS 过渡可读取根节点 `html[data-motion]`、`html[data-motion-<分组>]` 属性或 `var(--msm-press|quick|release|switch|nav|panel|exit|load)`。
 - 不要修改宿主偏好或伪造 `data-motion*` 属性；卸载时取消自己的 `subscribe` 与计时器。
-- 参考实现：[`MeowStar-Map-Plugin`](https://github.com/QianQianLuLu1/MeowStar-Map-Plugin) 的 `src/index.jsx` 展示读取 `ctx.ui.motion` 的最小用法。
+- [MeowStar-Map-Plugin 的入口文件](https://github.com/QianQianLuLu1/MeowStar-Map-Plugin/blob/main/src/index.jsx) 展示了读取 `ctx.ui.motion` 的最小用法。
 
 注册采用**暂存后提交**：激活期间贡献先进入暂存区，`activate` 成功返回后才整体落地。提交失败或激活抛错，本插件无任何贡献生效，并上报健康异常。
 
