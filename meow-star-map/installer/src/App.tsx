@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useContactLight } from './useContactLight'
 import { closeInstaller, detectState, startInstall, startUninstall } from './api'
 import type {
   InstallOptions,
@@ -41,6 +42,22 @@ const App = (): React.JSX.Element => {
   const silentStarted = useRef(false)
 
   const uninstallMode = state?.uninstall ?? false
+  const panel = useRef<HTMLElement>(null)
+  const previous = useRef(step)
+  const failed = error !== null && (!state || step === (uninstallMode ? 1 : 2))
+  const view = failed ? 'error' : state === null ? 'loading' : `${state.mode}-${step}`
+  useContactLight(panel, view)
+  useLayoutEffect(() => {
+    const node = panel.current
+    if (!node) return
+    node.dataset.direction = step < previous.current ? 'back' : 'forward'
+    previous.current = step
+    const heading = node.querySelector('h1')
+    if (heading) {
+      heading.tabIndex = -1
+      heading.focus({ preventScroll: true })
+    }
+  }, [view, step])
 
   const runInstall = async (opts: InstallOptions): Promise<void> => {
     setOptions(opts)
@@ -123,11 +140,15 @@ const App = (): React.JSX.Element => {
         </div>
         {state !== null && <div className="mode-pill">{modeLabel}</div>}
         {state !== null && (
-          <ol className="steps">
+          <ol className="steps" aria-label={uninstallMode ? '卸载步骤' : '安装步骤'}
+            data-interrupted={failed || undefined}>
             {stepTitles.map((title, index) => (
-              <li key={title} className={index === step ? 'active' : index < step ? 'done' : ''}>
-                <span className="dot">{index < step ? '✓' : index + 1}</span>
-                <span>{title}</span>
+              <li key={title} aria-current={index === step ? 'step' : undefined}
+                className={index === step ? 'active' : index < step ? 'done' : ''}>
+                <span className="dot" aria-hidden="true">
+                  {index < step ? '✓' : failed && index === step ? '!' : index + 1}
+                </span>
+                <span>{failed && index === step ? '未完成' : title}</span>
               </li>
             ))}
           </ol>
@@ -139,12 +160,12 @@ const App = (): React.JSX.Element => {
         )}
       </aside>
 
-      <main className="panel">
-        {state === null && error === null && <p className="lead">正在读取安装信息…</p>}
+      <main key={view} ref={panel} className="panel">
+        {state === null && error === null && <p role="status" className="lead">正在读取安装信息…</p>}
         {state === null && error !== null && (
           <div>
             <h1>无法读取安装信息</h1>
-            <div className="failure-error">{error}</div>
+            <div role="alert" className="failure-error">{error}</div>
             <div className="actions">
               <button type="button" className="ghost" onClick={() => void closeInstaller()}>
                 关闭
@@ -155,7 +176,7 @@ const App = (): React.JSX.Element => {
 
         {state !== null && !uninstallMode && (
           <>
-            {step === 0 && <WelcomeStep state={state} error={error} onNext={() => setStep(1)} />}
+            {step === 0 && <WelcomeStep state={state} onNext={() => setStep(1)} />}
             {step === 1 && (
               <OptionsStep
                 state={state}

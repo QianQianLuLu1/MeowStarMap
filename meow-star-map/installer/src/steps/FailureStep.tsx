@@ -33,10 +33,10 @@ const FailureStep = ({ error, onBack, mode = 'install' }: FailureStepProps): Rea
             : '请查看安装日志后重试；旧版本是否保留以日志中的回滚结果为准。'}
       </p>
 
-      <div className="failure-error">{error}</div>
+      <div role="alert" className="failure-error">{error}</div>
 
-      <div className="install-log failure-log" aria-label={uninstallMode ? '卸载日志' : '安装日志'}>
-        {logs.length > 0 ? logs.join('\n') : '未获取到安装日志'}
+      <div className="install-log failure-log" tabIndex={0} aria-label={uninstallMode ? '卸载日志' : '安装日志'}>
+        {logs.length > 0 ? logs.join('\n') : uninstallMode ? '未获取到卸载日志' : '未获取到安装日志'}
       </div>
 
       <div className="failure-actions">

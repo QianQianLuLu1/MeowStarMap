@@ -98,7 +98,7 @@ const OptionsStep = ({
             onChange={(event) => setInstallDir(event.target.value)}
             placeholder="例如：C:\\Users\\你\\AppData\\Local\\Programs\\MeowStarMap"
           />
-          <button type="button" className="ghost" onClick={handlePick} disabled={picking}>
+          <button type="button" className="ghost" onClick={handlePick} disabled={picking} aria-busy={picking}>
             {picking ? '选择中…' : '浏览…'}
           </button>
         </div>

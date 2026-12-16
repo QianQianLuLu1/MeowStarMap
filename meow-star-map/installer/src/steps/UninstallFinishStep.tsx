@@ -28,7 +28,7 @@ const UninstallFinishStep = ({
       {summary.warnings.length > 0 && (
         <>
           <h2>警告</h2>
-          <ol className="log-list">
+          <ol className="log-list warnings">
             {summary.warnings.map((warning) => (
               <li key={warning}>{warning}</li>
             ))}

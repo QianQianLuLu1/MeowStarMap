@@ -3,11 +3,10 @@ import type { InstallerState } from '../types'
 
 interface WelcomeStepProps {
   state: InstallerState | null
-  error: string | null
   onNext: () => void
 }
 
-const WelcomeStep = ({ state, error, onNext }: WelcomeStepProps): React.JSX.Element => {
+const WelcomeStep = ({ state, onNext }: WelcomeStepProps): React.JSX.Element => {
   return (
     <div className="welcome">
       <div className="hero">
@@ -36,7 +35,6 @@ const WelcomeStep = ({ state, error, onNext }: WelcomeStepProps): React.JSX.Elem
       </div>
 
       <div className="welcome-foot">
-        {error !== null && <div className="error">读取安装状态失败：{error}</div>}
         <button type="button" className="primary hero-button" onClick={onNext}>
           开始安装
         </button>

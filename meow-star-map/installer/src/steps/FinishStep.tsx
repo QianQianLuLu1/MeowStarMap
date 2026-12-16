@@ -57,7 +57,7 @@ const FinishStep = ({ summary, silent, onClose }: FinishStepProps): React.JSX.El
       {summary.warnings.length > 0 && (
         <>
           <h2>警告</h2>
-          <ol className="log-list">
+          <ol className="log-list warnings">
             {summary.warnings.map((warning) => (
               <li key={warning}>{warning}</li>
             ))}
@@ -65,7 +65,7 @@ const FinishStep = ({ summary, silent, onClose }: FinishStepProps): React.JSX.El
         </>
       )}
 
-      {launchError !== null && <div className="error">启动应用失败：{launchError}</div>}
+      {launchError !== null && <div role="alert" className="error">启动应用失败：{launchError}</div>}
 
       <div className="actions">
         <button type="button" className="primary" onClick={() => void handleLaunch()}>

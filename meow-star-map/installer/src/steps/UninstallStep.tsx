@@ -41,12 +41,13 @@ const UninstallStep = ({
         <input
           type="checkbox"
           checked={removeCertificate}
+          aria-describedby="certificate-hint"
           disabled={!state.certificateInstalled}
           onChange={(event) => setRemoveCertificate(event.target.checked)}
         />
         移除喵星图根证书
       </label>
-      <p className="option-hint">
+      <p id="certificate-hint" className="option-hint">
         {state.certificateInstalled
           ? '安装时为自动更新导入的本地信任证书，移除后系统不再信任喵星图的自签名更新包。'
           : '未在证书存储中检测到已导入的根证书，无需移除。'}
@@ -56,12 +57,14 @@ const UninstallStep = ({
         <input
           type="checkbox"
           checked={removeUserData}
+          id="remove-user-data"
+          aria-describedby="user-data-hint"
           disabled={!state.appDataExists}
           onChange={(event) => setRemoveUserData(event.target.checked)}
         />
         同时删除用户配置与图库数据库
       </label>
-      <p className={`option-hint${removeUserData ? ' danger-text' : ''}`}>
+      <p id="user-data-hint" aria-live="polite" className={`option-hint${removeUserData ? ' danger-text' : ''}`}>
         {state.appDataExists
           ? `目录：${state.appDataDir ?? ''}。${
               removeUserData

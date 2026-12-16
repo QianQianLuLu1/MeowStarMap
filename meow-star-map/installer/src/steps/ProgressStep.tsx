@@ -76,18 +76,21 @@ const ProgressStep = ({ mode = 'install' }: ProgressStepProps): React.JSX.Elemen
     }
   }
 
+  const percent = Math.min(100, Math.max(0, progress.percent))
+  const label = uninstallMode ? '卸载' : '安装'
   return (
     <div className="progress-page">
       <h1>{uninstallMode ? '正在卸载' : '正在安装'}</h1>
-      <p className="lead">{progress.message}</p>
+      <p className="lead" role="status">{progress.message}</p>
 
-      <div className="progress-track">
-        <div className="progress-fill" style={{ width: `${Math.max(progress.percent, 4)}%` }} />
+      <div className="progress-track" role="progressbar" aria-label={label + '进度'}
+        aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+        <div className="progress-fill" style={{ transform: `scaleX(${percent / 100})` }} />
       </div>
-      <p className="lead">{progress.percent}%</p>
+      <p className="progress-value">{percent}%</p>
 
-      <div className="install-log" aria-label={uninstallMode ? '卸载日志' : '安装日志'}>
-        {logs.length > 0 ? logs.join('\n') : '等待安装日志…'}
+      <div className="install-log" tabIndex={0} aria-label={label + '日志'}>
+        {logs.length > 0 ? logs.join('\n') : `等待${label}日志…`}
       </div>
 
       <div className="progress-footer">
@@ -102,6 +105,7 @@ const ProgressStep = ({ mode = 'install' }: ProgressStepProps): React.JSX.Elemen
           <button
             type="button"
             className="ghost"
+            aria-busy={canceling}
             disabled={canceling || progress.cancellable === false}
             onClick={() => void handleCancel()}
           >
