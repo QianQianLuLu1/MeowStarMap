@@ -71,7 +71,8 @@ import { motionMs, sampleMotion, useMotionSettings } from '@plugins/core-ui/moti
 import { ScrollIndicator } from './shell/ScrollIndicator'
 import { TaskOverlay } from './shell/TaskOverlay'
 import { useLiquidGlass } from '@shared/plugin-ui/liquid-glass'
-import { buildMenu, firstPageId } from './shell/menu'
+import { buildMenu } from './shell/menu'
+import { resolveStartupPageId, shouldRevealChrome } from './shell/start-page'
 import { closeOverlay, openOverlay, OverlayHost } from './shell/overlay-host'
 import { MediaDetailHost, openMediaDetail } from './shell/media-detail-host'
 import { createP2PApi } from './plugin-host/p2p'
@@ -272,9 +273,7 @@ async function activatePlugins(): Promise<ActivatedShell> {
     mediaActions: registry.getMediaActions(),
     pageWidgets: registry.getPageWidgets(),
     // 启动直接落在画廊；沉浸首页由用户从侧栏手动切回
-    activePageId: pages.some((page) => page.id === 'core:gallery')
-      ? 'core:gallery'
-      : firstPageId(menu) ?? pages[0]?.id ?? null
+    activePageId: resolveStartupPageId(pages, menu)
   }
 }
 
@@ -761,6 +760,11 @@ export default function App() {
     if (state.activePageId === 'core:home') setSidebarExpanded(false)
   }, [state.activePageId])
   const [chromeRevealed, setChromeRevealed] = useState(false)
+  // 非首页直接展开壳层；首页的沉浸隐藏由 openPage 复位，下滑后由 GalleryPage 展开
+  useEffect(() => {
+    if (!state.activePageId) return
+    if (shouldRevealChrome(state.activePageId)) setChromeRevealed(true)
+  }, [state.activePageId])
   const [maximized, setMaximized] = useState(false)
   const booted = useRef(false)
 
@@ -791,7 +795,8 @@ export default function App() {
     }
   }, [])
 
-  const openPage = useCallback((pageId: string) => {
+  const openPage = useCallback((pageId: string, options?: { fromScroll?: boolean }) => {
+    if (pageId === 'core:home' && !options?.fromScroll) setChromeRevealed(false)
     setState(prev => prev.activePageId === pageId ? prev : { ...prev, activePageId: pageId })
   }, [])
   const revealChrome = useCallback(() => setChromeRevealed(true), [])
@@ -801,8 +806,6 @@ export default function App() {
     activatePlugins()
       .then((result) => {
         setState({ status: 'ready', error: null, ...result })
-        // 落在画廊时直接显示壳层；首页的沉浸隐藏只在用户切回首页后由滚动触发
-        if (result.activePageId && result.activePageId !== 'core:home') setChromeRevealed(true)
         // 插件注册完主题后：用户没显式选过主题时默认继承插件主题
         adoptPluginTheme()
       })

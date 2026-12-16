@@ -93,9 +93,6 @@
   to { opacity: 1; }
 }
 
-.msm-hero-hint-arrow {
-  display: inline-flex;
-}
 html[data-motion-gallery="full"] .msm-hero-hint-arrow {
   animation: msm-hint-bob 1.6s ease-in-out infinite;
 }

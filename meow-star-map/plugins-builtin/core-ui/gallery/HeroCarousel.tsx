@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { sampleMotion, useMotionSettings } from '@plugins/core-ui/motion'
 import { useDecodedPhoto } from './Slideshow'
+import { isHeroAtTop } from './gallery-scroll'
 import { IconChevronDown, IconPause, IconPlay } from '@shared/plugin-ui/icons'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
 import { photoUrl, thumbnailUrl } from '@shared/media/media-url'
@@ -121,7 +122,7 @@ export function HeroCarousel({ files, scrollRef }: {
   const full = useMotionSettings().level('gallery') === 'full'
   const [paused, setPaused] = useState(false)
   const [visible, setVisible] = useState(!document.hidden)
-  const [atTop, setAtTop] = useState(true)
+  const [atTop, setAtTop] = useState(() => isHeroAtTop(scrollRef.current?.scrollTop ?? 0))
   const playing = full && !paused && visible
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const [requested, goTo] = useState(0)
@@ -187,7 +188,7 @@ export function HeroCarousel({ files, scrollRef }: {
         inView = next
         setVisible(next)
       }
-      const nextAtTop = scroller.scrollTop < 32
+      const nextAtTop = isHeroAtTop(scroller.scrollTop)
       setAtTop((prev) => (prev === nextAtTop ? prev : nextAtTop))
       const range = Math.max(1, scroller.clientHeight * 0.62)
       heroProgressRef.current = Math.min(1, Math.max(0, scroller.scrollTop / range))
@@ -350,11 +351,16 @@ export function HeroCarousel({ files, scrollRef }: {
         }`}
       >
         <span
+          role="note"
           className="inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs text-white"
           style={{ background: 'var(--overlay-control-bg)' }}
         >
           下滑进入画廊
-          <span data-msm-motion="gallery" className="msm-hero-hint-arrow inline-flex">
+          <span
+            data-msm-motion="gallery"
+            className="msm-hero-hint-arrow inline-flex"
+            style={{ animationPlayState: atTop ? undefined : 'paused' }}
+          >
             <IconChevronDown size={14} />
           </span>
         </span>
