@@ -13,7 +13,8 @@
 - 快捷方式（桌面/开始菜单）、HKCU 卸载项、版本登记；
 - 兼容旧客户端更新契约：`--updated` / `--force-run` / `/S`（静默）/ `/D=<dir>`；载荷可由单文件内嵌、同级 `payload.zip` 或 `MEOW_INSTALLER_PAYLOAD` 提供；
 - 更新元数据 `latest.yml` 由主仓库 `scripts/generate-update-feed.ts` 生成（随安装包上传）；
-- 卸载向导：进度条 + 日志，可选移除安装时导入的根证书、是否一并删除用户配置与图库数据库（默认保留）。
+- 卸载向导：进度条 + 日志，可选移除安装时导入的根证书、是否一并删除用户配置与图库数据库（默认保留）；
+- 安装失败诊断上报（编译期配置端点，默认关闭于 dev / 冒烟）：失败时上报 `stage/message/installDir/lastLog`，`installDir` 可能包含 Windows 用户名、不做脱敏；启动安装器前设置 `MSM_TELEMETRY_DISABLED=1` 可关闭全部上报（`MSM_SMOKE=1` 同理）。
 
 ## 2. 目录结构
 
@@ -93,7 +94,7 @@ npm run build        # tauri build --no-bundle（产出独立 exe，不内嵌 pa
 - [x] 工具链（Rust 1.96.1 / Windows SDK 10.0.26100）；MSVC C++ 构建工具为本机待补齐项
 - [x] 向导 UI 本机启动截图验证（欢迎页/侧边栏步骤）
 - [x] `detect_state` 读取旧安装（注册表/install-manifest）
-- [x] 载荷 sha256/size 校验（`payload.zip.json` 清单；运行期允许缺清单并告警，正式发布由 `verify:release` 强制清单完整）
+- [x] 载荷 sha256/size 校验（`payload.zip.json` 清单；正式发布由 `verify:release` 强制清单完整；兼容模式下运行期允许缺清单或缺 `size`，此时跳过对应校验，安装日志仍写“载荷 sha256/大小校验通过”仅表示流程结束，不能据此判断两项都执行过）
 - [x] 子进程统一 CREATE_NO_WINDOW，安装过程不闪 cmd/控制台窗口
 - [x] 安装目录内生成 `Uninstall.exe`（截取安装器 PE 本体，约 10MB），UninstallString 指向它；卸载时先复制到临时目录避免自删失败
 - [x] 关闭按钮走 `close_installer`/app.exit(0)；启动应用成功后约 800ms 自动关闭安装器
