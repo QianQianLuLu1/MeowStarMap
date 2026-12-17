@@ -176,6 +176,8 @@ function createWindow(): BrowserWindow {
     }
   })
   if (windowIcon) applyWindowIcon(win, windowIcon, '主窗口')
+  // 托盘驻留时渲染层仍承载插件 P2P 与协议定时器；仅在存在 service 后台插件时关闭隐藏节流。
+  if (backgroundServiceActive()) win.webContents.setBackgroundThrottling(false)
 
   win.on('ready-to-show', () => win.show())
   const notifyResized = (): void => {
@@ -714,7 +716,11 @@ if (primaryInstance) app.whenReady().then(async () => {
     mainWindow.focus()
   }
   const refreshServiceTray = (): void => {
-    if (!hasServiceBackground()) {
+    const serviceActive = hasServiceBackground()
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.setBackgroundThrottling(!serviceActive)
+    }
+    if (!serviceActive) {
       serviceTray?.destroy()
       serviceTray = null
       if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) mainWindow.show()
