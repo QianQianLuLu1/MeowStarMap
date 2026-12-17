@@ -301,30 +301,95 @@ pub(crate) fn swap_in(
         }
     }
 
-    match fs::rename(staging, install_dir) {
+    // 刚解压的 exe/dll 常被杀软实时扫描短暂占用，目录改名会报 error 5；与备份改名同样有限重试
+    let rename_result = retry_io(30, Duration::from_millis(400), || {
+        fs::rename(staging, install_dir)
+    });
+    finish_swap(
+        install_dir,
+        staging,
+        &backup,
+        had_existing,
+        rename_result,
+        steps,
+        warnings,
+    )
+}
+
+pub(crate) fn finish_swap(
+    install_dir: &Path,
+    staging: &Path,
+    backup: &Path,
+    had_existing: bool,
+    rename_result: std::io::Result<()>,
+    steps: &mut Vec<String>,
+    warnings: &mut Vec<String>,
+) -> Result<(), String> {
+    match rename_result {
         Ok(()) => {
             mark_commit_point();
-            if had_existing {
-                if let Err(err) = fs::remove_dir_all(&backup) {
-                    warnings.push(format!("旧版本备份清理失败，已保留: {}", backup.display()));
-                    log_line(format!("备份清理失败: {err}"));
-                }
-            }
+            cleanup_backup(backup, had_existing, warnings);
             steps.push(format!("安装文件已就位: {}", install_dir.display()));
             Ok(())
         }
         Err(err) => {
-            if had_existing {
-                fs::rename(&backup, install_dir).map_err(|rollback| {
-                    format!(
-                        "替换安装目录失败: {err}；回滚失败: {rollback}；旧版本保留在 {}",
-                        backup.display()
-                    )
-                })?;
-                clear_commit_point();
-                warnings.push("文件替换失败，已回滚到安装前状态".to_string());
+            log_line(format!("替换安装目录改名失败（{err}），尝试复制安装"));
+            match copy_into_place(staging, install_dir) {
+                Ok(()) => {
+                    mark_commit_point();
+                    cleanup_backup(backup, had_existing, warnings);
+                    warnings.push("安装目录被其它程序占用，已改为复制安装".to_string());
+                    steps.push(format!("安装文件已复制就位: {}", install_dir.display()));
+                    log_line("复制安装完成");
+                    let _ = fs::remove_dir_all(staging);
+                    Ok(())
+                }
+                Err(fallback) => {
+                    if had_existing {
+                        retry_io(30, Duration::from_millis(400), || {
+                            fs::rename(backup, install_dir)
+                        })
+                        .map_err(|rollback| {
+                            format!(
+                                "替换安装目录失败: {err}；回滚失败: {rollback}；旧版本保留在 {}",
+                                backup.display()
+                            )
+                        })?;
+                        clear_commit_point();
+                        warnings.push("文件替换失败，已回滚到安装前状态".to_string());
+                    }
+                    let blockers = rename_blockers(staging, 5);
+                    let hint = if blockers.is_empty() {
+                        String::new()
+                    } else {
+                        format!("；被占用文件: {}", blockers.join("、"))
+                    };
+                    Err(format!(
+                        "替换安装目录失败: {err}{hint}；复制安装失败: {fallback}"
+                    ))
+                }
             }
-            Err(format!("替换安装目录失败: {err}"))
+        }
+    }
+}
+
+fn cleanup_backup(backup: &Path, had_existing: bool, warnings: &mut Vec<String>) {
+    if !had_existing {
+        return;
+    }
+    if let Err(err) = fs::remove_dir_all(backup) {
+        warnings.push(format!("旧版本备份清理失败，已保留: {}", backup.display()));
+        log_line(format!("备份清理失败: {err}"));
+    }
+}
+
+/// 目录改名持续失败时的兜底：直接复制到目标；中途失败要清掉半成品，否则回滚无法还原目录名。
+fn copy_into_place(staging: &Path, install_dir: &Path) -> Result<(), String> {
+    match overwrite_tree(staging, install_dir) {
+        Ok(()) => Ok(()),
+        Err(err) => {
+            let _ = fs::remove_dir_all(install_dir);
+            Err(err)
         }
     }
 }

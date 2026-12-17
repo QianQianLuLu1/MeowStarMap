@@ -673,6 +673,67 @@ fn swap_in_preserves_unrelated_preexisting_backup() {
     fs::remove_dir_all(root).unwrap();
 }
 
+#[test]
+fn finish_swap_copies_when_final_rename_is_denied() {
+    let _guard = TEST_STATE_LOCK.lock().unwrap();
+    let root = temp_dir("swap-copy-fallback");
+    let target = root.join("app");
+    let staging = root.join("staging");
+    let backup = root.join(".app.backup");
+    fs::create_dir_all(&staging).unwrap();
+    fs::write(staging.join("new.txt"), "new").unwrap();
+    let mut steps = Vec::new();
+    let mut warnings = Vec::new();
+
+    let outcome = finish_swap(
+        &target,
+        &staging,
+        &backup,
+        false,
+        Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied)),
+        &mut steps,
+        &mut warnings,
+    );
+
+    assert!(outcome.is_ok(), "复制兜底应成功: {outcome:?}");
+    assert_eq!(fs::read_to_string(target.join("new.txt")).unwrap(), "new");
+    assert!(!staging.exists());
+    assert!(warnings.iter().any(|item| item.contains("复制安装")));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn finish_swap_rolls_back_old_version_when_copy_fallback_also_fails() {
+    let _guard = TEST_STATE_LOCK.lock().unwrap();
+    let root = temp_dir("swap-copy-fail");
+    let target = root.join("app");
+    let staging = root.join("missing-staging");
+    let backup = root.join(".app.backup");
+    fs::create_dir_all(&backup).unwrap();
+    fs::write(backup.join("old.txt"), "old").unwrap();
+    let mut steps = Vec::new();
+    let mut warnings = Vec::new();
+
+    let outcome = finish_swap(
+        &target,
+        &staging,
+        &backup,
+        true,
+        Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied)),
+        &mut steps,
+        &mut warnings,
+    );
+
+    let message = outcome.unwrap_err();
+    assert!(
+        message.contains("复制安装失败"),
+        "应带上兜底失败原因: {message}"
+    );
+    assert_eq!(fs::read_to_string(target.join("old.txt")).unwrap(), "old");
+    assert!(!backup.exists());
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[cfg(windows)]
 #[test]
 fn shortcut_creation_writes_icon_index_and_app_user_model_id() {
