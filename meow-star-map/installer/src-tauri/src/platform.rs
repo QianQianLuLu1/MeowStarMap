@@ -41,7 +41,7 @@ pub(crate) use detect::{
 #[cfg(test)]
 pub(crate) use fsutil::{overwrite_tree, rename_blockers, retry_io};
 #[cfg(test)]
-pub(crate) use install::{install_relocation_cleanup_dir, swap_in};
+pub(crate) use install::{finish_swap, install_relocation_cleanup_dir, swap_in};
 #[cfg(test)]
 pub(crate) use lock::{lock_path, InstallLock};
 #[cfg(test)]
