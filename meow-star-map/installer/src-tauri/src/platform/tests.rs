@@ -683,7 +683,9 @@ fn shortcut_creation_writes_icon_index_and_app_user_model_id() {
     fs::write(&exe, "MZ").unwrap();
     let target = root.join("owner's 快捷方式.lnk");
 
-    assert!(create_shortcut(&target, &exe, &workdir).is_ok());
+    if let Err(err) = create_shortcut(&target, &exe, &workdir) {
+        panic!("create_shortcut 失败: {err}");
+    }
     assert!(target.exists());
 
     let output = hidden_command("powershell")
