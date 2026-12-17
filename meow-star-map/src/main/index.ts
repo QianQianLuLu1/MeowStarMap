@@ -1136,7 +1136,11 @@ if (primaryInstance) app.whenReady().then(async () => {
         return { ...p2pBudget.state(), iceServers: [], approved: false, needsConfirm: false, softLimit: false }
       }
       const decision = p2pBudget.authorize(bytes)
-      if (!decision.needsConfirm || SMOKE) {
+      if (!decision.needsConfirm) {
+        return { ...decision, iceServers }
+      }
+      if (SMOKE) {
+        p2pBudget.confirm(bytes)
         return { ...decision, iceServers }
       }
       const options = {
@@ -1152,14 +1156,16 @@ if (primaryInstance) app.whenReady().then(async () => {
         mainWindow && !mainWindow.isDestroyed()
           ? await dialog.showMessageBox(mainWindow, options)
           : await dialog.showMessageBox(options)
-      return {
-        ...decision,
-        iceServers,
-        approved: response === 0
-      }
+      if (response !== 0) return { ...decision, iceServers, approved: false }
+      p2pBudget.confirm(bytes)
+      return { ...decision, iceServers, approved: true }
     },
     p2pReport: (name, bytes) => {
-      if (!resolveManifest(name)) throw new Error(`插件未注册：${name}`)
+      const manifest = resolveManifest(name)
+      if (!manifest) throw new Error(`插件未注册：${name}`)
+      if (!manifest.permissions.includes('net.p2p')) {
+        throw new Error('插件未声明 net.p2p 权限')
+      }
       const result = p2pBudget.report(bytes)
       if (result.paused) logger.warn('plugins', '点对点上行越过确认线，传输暂停', { name, bytes })
       return result

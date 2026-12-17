@@ -5,6 +5,7 @@ import type { MediaFileDto } from '@shared/contracts/domains/media'
 import { invoke } from '@shared/plugin-sdk'
 import { motionMs, sampleMotion, useMotionSettings } from '../motion'
 import { DialogLayer, DialogPortal } from './DialogPortal'
+import { dominantPhoto, photoFadeInEnd, photoFadeOutStart } from './gallery-motion'
 
 interface PhotoFrame {
   source: string
@@ -77,9 +78,9 @@ export function TransitionPhoto({ active = true, ref, ...image }: PhotoProps) {
       return
     }
     if (level === 'full') sampleMotion()
-    // 连续向前换图时，保留屏幕上占比更高的那一张，不堆积中间帧。
+    // 连续换图时，按两层当前实际不透明度保留仍在主导画面的那一张，不堆积中间帧。
     const progress = animations.current[1]?.effect?.getComputedTiming().progress ?? 1
-    const dominant = pair && (progress < .31 ? pair.from : pair.to)
+    const dominant = pair && dominantPhoto(progress, pair.from, pair.to)
     const base = dominant && dominant.src !== prior.src ? dominant : prior
     setPair({ from: base, to: current, level })
   }, [src, className, style, enabled, level, pair, blend, reversed])
@@ -88,10 +89,10 @@ export function TransitionPhoto({ active = true, ref, ...image }: PhotoProps) {
     if (!pair || !back.current || !front.current) return
     const options = { duration: pair.level === 'full' ? motionMs.load : 100, fill: 'both' as const }
     const outgoing = back.current.animate([
-      { opacity: 1 }, { opacity: 1, offset: .45 }, { opacity: 0 }
+      { opacity: 1 }, { opacity: 1, offset: photoFadeOutStart }, { opacity: 0 }
     ], options)
     const incoming = front.current.animate([
-      { opacity: 0 }, { opacity: 1, offset: .62 }, { opacity: 1 }
+      { opacity: 0 }, { opacity: 1, offset: photoFadeInEnd }, { opacity: 1 }
     ], options)
     animations.current = [outgoing, incoming]
     incoming.onfinish = () => setPair(null)

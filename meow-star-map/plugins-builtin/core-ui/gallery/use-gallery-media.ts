@@ -59,6 +59,27 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+/** 每次查询变化开启新一代请求，旧首屏/翻页响应不得再写回状态。 */
+export class RequestEpoch {
+  private value = 0
+
+  begin(): number {
+    return ++this.value
+  }
+
+  current(): number {
+    return this.value
+  }
+
+  isCurrent(token: number): boolean {
+    return token === this.value
+  }
+
+  invalidate(token: number): void {
+    if (token === this.value) this.value += 1
+  }
+}
+
 export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
   const [files, setFiles] = useState<MediaFileDto[]>([])
   const [total, setTotal] = useState<number | null>(null)
@@ -72,6 +93,8 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
   const cursorRef = useRef<MediaCursor | null>(null)
   const hasMoreRef = useRef(false)
   const loadingRef = useRef(false)
+  const epochRef = useRef<RequestEpoch | null>(null)
+  const epoch = (epochRef.current ??= new RequestEpoch())
 
   const { mediaSource, albumKey, keyword, accountUid, sceneCategory, outfit, minRating, sortBy, sortOrder } = query
   const scope = query.scope ?? 'all'
@@ -82,7 +105,10 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
 
   useEffect(() => {
     let cancelled = false
+    const token = epoch.begin()
+    const stale = (): boolean => cancelled || !epoch.isCurrent(token)
     setLoading(true)
+    setLoadingMore(false)
     setError(null)
     loadingRef.current = true
     invoke('media:list', {
@@ -103,7 +129,7 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
       categoryId
     })
       .then((result) => {
-        if (cancelled) return
+        if (stale()) return
         setFiles(result.files)
         cursorRef.current = result.nextCursor
         hasMoreRef.current = result.hasMore
@@ -112,16 +138,17 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
         setTypeCounts(result.typeCounts ?? null)
       })
       .catch((err: unknown) => {
-        if (cancelled) return
+        if (stale()) return
         setError(messageOf(err))
       })
       .finally(() => {
-        if (cancelled) return
+        if (stale()) return
         loadingRef.current = false
         setLoading(false)
       })
     return () => {
       cancelled = true
+      epoch.invalidate(token)
     }
   }, [queryKey, mediaSource, albumKey, sortBy, sortOrder, scope, trashOrigin, favoriteOnly, categoryId, reloadToken])
 
@@ -145,6 +172,8 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
   const loadMore = useCallback(() => {
     const cursor = cursorRef.current
     if (loadingRef.current || !hasMoreRef.current || !cursor) return
+    const token = epoch.current()
+    const stale = (): boolean => !epoch.isCurrent(token)
     loadingRef.current = true
     setLoadingMore(true)
     invoke('media:list', {
@@ -165,6 +194,7 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
       cursor
     })
       .then((result) => {
+        if (stale()) return
         setFiles((prev) => {
           const seen = new Set(prev.map((file) => file.id))
           return [...prev, ...result.files.filter((file) => !seen.has(file.id))]
@@ -173,8 +203,12 @@ export function useGalleryMedia(query: GalleryQuery): GalleryMediaState {
         hasMoreRef.current = result.hasMore
         setHasMore(result.hasMore)
       })
-      .catch((err: unknown) => setError(messageOf(err)))
+      .catch((err: unknown) => {
+        if (stale()) return
+        setError(messageOf(err))
+      })
       .finally(() => {
+        if (stale()) return
         loadingRef.current = false
         setLoadingMore(false)
       })

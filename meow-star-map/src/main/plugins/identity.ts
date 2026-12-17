@@ -50,8 +50,8 @@ export class PluginIdentityService {
     this.cache.delete(plugin)
     try {
       fs.rmSync(this.fileFor(plugin), { force: true })
-    } catch {
-      // 文件已不存在
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     }
   }
 
@@ -59,12 +59,7 @@ export class PluginIdentityService {
     const cached = this.cache.get(plugin)
     if (cached) return cached
     const file = this.fileFor(plugin)
-    let stored: StoredIdentity
-    try {
-      stored = JSON.parse(fs.readFileSync(file, 'utf8')) as StoredIdentity
-    } catch {
-      stored = this.create(plugin, file)
-    }
+    const stored = this.read(file) ?? this.create(plugin, file)
     const privateKey = createPrivateKey({
       key: Buffer.from(stored.privatePkcs8, 'base64'),
       format: 'der',
@@ -72,6 +67,9 @@ export class PluginIdentityService {
     })
     const publicRaw = Buffer.from(stored.publicRaw, 'base64url')
     if (publicRaw.byteLength !== 32) throw new Error('插件身份公钥损坏')
+    if (!exportRawPublic(createPublicKey(privateKey)).equals(publicRaw)) {
+      throw new Error('插件身份密钥对不匹配')
+    }
     const loaded: Loaded = {
       privateKey,
       publicRaw,
@@ -80,6 +78,26 @@ export class PluginIdentityService {
     }
     this.cache.set(plugin, loaded)
     return loaded
+  }
+
+  private read(file: string): StoredIdentity | null {
+    let raw: string
+    try {
+      raw = fs.readFileSync(file, 'utf8')
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+      throw error
+    }
+    try {
+      const parsed = JSON.parse(raw) as Partial<StoredIdentity>
+      if (typeof parsed.publicRaw === 'string' && typeof parsed.privatePkcs8 === 'string') {
+        return { publicRaw: parsed.publicRaw, privatePkcs8: parsed.privatePkcs8 }
+      }
+    } catch {
+      // JSON 已损坏，按无效身份处理
+    }
+    fs.rmSync(file, { force: true })
+    return null
   }
 
   private create(plugin: string, file: string): StoredIdentity {

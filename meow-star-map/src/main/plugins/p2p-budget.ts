@@ -20,6 +20,9 @@ interface Stored {
   month: string
   dayBytes: number
   monthBytes: number
+  /** 用户已确认的额外额度，只对当前自然日/自然月有效 */
+  dayGrantBytes: number
+  monthGrantBytes: number
 }
 
 interface Options {
@@ -72,13 +75,14 @@ export class P2pBudgetService {
   authorize(bytes: number): P2pBudgetDecision {
     assertBytes(bytes)
     const stored = this.read()
-    const projectedDay = stored.dayBytes + bytes
-    const projectedMonth = stored.monthBytes + bytes
+    const projectedDay = safeProjected(stored.dayBytes, bytes)
+    const projectedMonth = safeProjected(stored.monthBytes, bytes)
     const softLimit =
       projectedDay >= this.options.daySoftBytes || projectedMonth >= this.options.monthSoftBytes
     const needsConfirm =
-      (projectedDay >= this.options.dayConfirmBytes && stored.dayBytes < this.options.dayConfirmBytes) ||
-      (projectedMonth >= this.options.monthConfirmBytes && stored.monthBytes < this.options.monthConfirmBytes)
+      bytes > 0 &&
+      (projectedDay > this.options.dayConfirmBytes + stored.dayGrantBytes ||
+        projectedMonth > this.options.monthConfirmBytes + stored.monthGrantBytes)
     return {
       ...this.toState(stored),
       approved: true,
@@ -92,16 +96,34 @@ export class P2pBudgetService {
     }
   }
 
-  /** 记录实际发送字节；越过确认线返回 paused，调用方应暂停并再次征求确认。 */
+  /** 用户确认本次传输后放宽当前自然日/自然月的额度，覆盖本次预计字节数。 */
+  confirm(bytes: number): void {
+    assertBytes(bytes)
+    if (bytes === 0) return
+    const current = this.current()
+    const projectedDay = safeProjected(current.dayBytes, bytes)
+    const projectedMonth = safeProjected(current.monthBytes, bytes)
+    current.dayGrantBytes = Math.max(
+      current.dayGrantBytes,
+      Math.max(0, projectedDay - this.options.dayConfirmBytes)
+    )
+    current.monthGrantBytes = Math.max(
+      current.monthGrantBytes,
+      Math.max(0, projectedMonth - this.options.monthConfirmBytes)
+    )
+    this.write(current)
+  }
+
+  /** 记录实际发送字节；超出用户已确认的额度时返回 paused。 */
   report(bytes: number): P2pBudgetState & { paused: boolean; message?: string } {
     assertBytes(bytes)
     const current = this.current()
-    current.dayBytes += bytes
-    current.monthBytes += bytes
+    current.dayBytes = safeProjected(current.dayBytes, bytes)
+    current.monthBytes = safeProjected(current.monthBytes, bytes)
     this.write(current)
     const paused =
-      current.dayBytes >= this.options.dayConfirmBytes ||
-      current.monthBytes >= this.options.monthConfirmBytes
+      current.dayBytes > this.options.dayConfirmBytes + current.dayGrantBytes ||
+      current.monthBytes > this.options.monthConfirmBytes + current.monthGrantBytes
     return {
       ...this.toState(current),
       paused,
@@ -129,7 +151,9 @@ export class P2pBudgetService {
       day,
       month,
       dayBytes: stored?.day === day ? stored.dayBytes : 0,
-      monthBytes: stored?.month === month ? stored.monthBytes : 0
+      monthBytes: stored?.month === month ? stored.monthBytes : 0,
+      dayGrantBytes: stored?.day === day ? stored.dayGrantBytes : 0,
+      monthGrantBytes: stored?.month === month ? stored.monthGrantBytes : 0
     }
   }
 
@@ -150,7 +174,9 @@ export class P2pBudgetService {
           day: parsed.day,
           month: parsed.month,
           dayBytes: Math.max(0, Number(parsed.dayBytes)),
-          monthBytes: Math.max(0, Number(parsed.monthBytes))
+          monthBytes: Math.max(0, Number(parsed.monthBytes)),
+          dayGrantBytes: nonNegative(parsed.dayGrantBytes),
+          monthGrantBytes: nonNegative(parsed.monthGrantBytes)
         }
       }
     } catch {
@@ -169,6 +195,16 @@ export class P2pBudgetService {
 
 function assertBytes(bytes: number): void {
   if (!Number.isSafeInteger(bytes) || bytes < 0) throw new Error('上传字节数不合法')
+}
+
+function safeProjected(total: number, bytes: number): number {
+  const projected = total + bytes
+  if (!Number.isSafeInteger(projected)) throw new Error('上传字节数不合法')
+  return projected
+}
+
+function nonNegative(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
 }
 
 function localDate(date: Date): string {

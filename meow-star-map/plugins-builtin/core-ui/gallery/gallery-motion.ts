@@ -11,6 +11,16 @@ export interface Presented extends Box {
 
 const compactDuration = 300
 export const listInfoDelay = Math.max(0, compactDuration - motionMs.load)
+export const photoFadeOutStart = .45
+export const photoFadeInEnd = .62
+
+/** 连续切图时按关键帧的实际不透明度选出仍主导画面的一层。 */
+export function dominantPhoto<T>(progress: number, from: T, to: T) {
+  const at = Math.min(1, Math.max(0, progress))
+  const fromOpacity = at <= photoFadeOutStart ? 1 : 1 - (at - photoFadeOutStart) / (1 - photoFadeOutStart)
+  const toOpacity = Math.min(1, at / photoFadeInEnd)
+  return fromOpacity >= toOpacity ? from : to
+}
 
 export function layoutTiming(kind: GalleryKind, position: number, continuing: boolean, travel?: number) {
   const masonry = kind === 'masonry'

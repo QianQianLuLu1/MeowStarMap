@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { displacement, firstBatch, geometryChanged, layoutTiming, listInfoDelay, photoOrigin, presentedBox, viewportBox } from './gallery-motion'
+import { displacement, dominantPhoto, firstBatch, geometryChanged, layoutTiming, listInfoDelay, photoOrigin, presentedBox, viewportBox } from './gallery-motion'
 import { motionMs } from '../motion/policy'
 import { gridLayout, masonryCache } from './gallery-layout'
 
@@ -15,6 +15,18 @@ describe('图库跨布局动效', () => {
     expect(photoOrigin(tile, stage, 400, 800)).toMatchObject({ scale: 0.5, cropX: 0, cropY: 25 })
     expect(photoOrigin({ ...tile, top: -201 }, stage, 400, 800)).toBeNull()
     expect(photoOrigin(tile, stage, 0, 0)).toBeNull()
+  })
+
+  it('连续切图按关键帧实际透明度保留更明显的一层，进度越界仍落在有效层', () => {
+    expect(dominantPhoto(0, 'from', 'to')).toBe('from')
+    expect(dominantPhoto(.31, 'from', 'to')).toBe('from')
+    expect(dominantPhoto(.45, 'from', 'to')).toBe('from')
+    expect(dominantPhoto(.5, 'from', 'to')).toBe('from')
+    expect(dominantPhoto(.54, 'from', 'to')).toBe('to')
+    expect(dominantPhoto(.62, 'from', 'to')).toBe('to')
+    expect(dominantPhoto(1, 'from', 'to')).toBe('to')
+    expect(dominantPhoto(-1, 'from', 'to')).toBe('from')
+    expect(dominantPhoto(2, 'from', 'to')).toBe('to')
   })
 
   it('瀑布流错峰有上界，连续重定向不叠加延迟，网格保留 300ms', () => {

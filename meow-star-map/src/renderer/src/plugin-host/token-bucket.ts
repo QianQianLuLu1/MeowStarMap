@@ -12,7 +12,11 @@ export class TokenBucket {
   private readonly rate: number
   private capacity: number
   private readonly now: () => number
-  private queue: Array<() => void> = []
+  private readonly waiters = new Map<
+    number,
+    { timer: ReturnType<typeof setTimeout> | null; reject: (error: Error) => void }
+  >()
+  private nextId = 0
 
   constructor(options: TokenBucketOptions) {
     this.rate = Math.max(1, options.rateBytesPerSecond)
@@ -26,28 +30,36 @@ export class TokenBucket {
   take(bytes: number): Promise<void> {
     if (bytes <= 0) return Promise.resolve()
     if (bytes > this.capacity) this.capacity = bytes
-    return new Promise((resolve) => {
-      let settled = false
+    const id = ++this.nextId
+    return new Promise((resolve, reject) => {
+      const waiter = { timer: null as ReturnType<typeof setTimeout> | null, reject }
+      this.waiters.set(id, waiter)
       const attempt = (): void => {
-        if (settled) return
+        if (!this.waiters.has(id)) return
         const current = this.now()
         const elapsed = Math.max(0, current - this.last)
         this.last = current
         this.tokens = Math.min(this.capacity, this.tokens + (elapsed / 1000) * this.rate)
         if (this.tokens >= bytes) {
           this.tokens -= bytes
-          settled = true
-          const index = this.queue.indexOf(attempt)
-          if (index >= 0) this.queue.splice(index, 1)
+          this.waiters.delete(id)
           resolve()
           return
         }
-        if (!this.queue.includes(attempt)) this.queue.push(attempt)
         const missing = bytes - this.tokens
-        setTimeout(attempt, Math.max(5, Math.ceil((missing / this.rate) * 1000)))
+        waiter.timer = setTimeout(attempt, Math.max(5, Math.ceil((missing / this.rate) * 1000)))
       }
       attempt()
     })
+  }
+
+  /** 关闭或销毁连接时拒绝所有等待者并清掉计时器，避免悬挂 Promise 保活。 */
+  cancel(reason = new Error('令牌桶已关闭')): void {
+    for (const [id, waiter] of this.waiters) {
+      if (waiter.timer) clearTimeout(waiter.timer)
+      this.waiters.delete(id)
+      waiter.reject(reason)
+    }
   }
 }
 

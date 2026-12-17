@@ -24,6 +24,26 @@ pub(crate) fn unique_path(directory: &Path, stem: &str) -> PathBuf {
     }
 }
 
+/// 解析已存在的最长祖先，让尚不存在的目标路径也能与现役目录按同一口径比较。
+pub(crate) fn normalize_for_compare(path: &Path) -> PathBuf {
+    if let Ok(canonical) = path.canonicalize() {
+        return canonical;
+    }
+    if let (Some(parent), Some(name)) = (path.parent(), path.file_name()) {
+        if !parent.as_os_str().is_empty() {
+            return normalize_for_compare(parent).join(name);
+        }
+    }
+    path.to_path_buf()
+}
+
+/// 路径等于 ancestor 或位于其内部（按规范化后的路径组件判断）。
+pub(crate) fn path_within(path: &Path, ancestor: &Path) -> bool {
+    let path = normalize_for_compare(path);
+    let ancestor = normalize_for_compare(ancestor);
+    path == ancestor || path.starts_with(ancestor)
+}
+
 /// 有限次重试：杀软/索引器短暂持有句柄时，删除目录类动作不该一次失败就放弃。
 pub(crate) fn retry_io<F>(attempts: u32, delay: Duration, mut op: F) -> std::io::Result<()>
 where

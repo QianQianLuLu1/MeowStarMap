@@ -72,7 +72,7 @@ export function MotionSurface({ group, preset, menuSide, style, ...props }: Surf
         ? animate(progress, target, {
             type: 'spring', bounce, duration: seconds,
             // @core-change: 反向重新打开时不继承远离目标的速度，避免首帧继续下沉。
-            velocity: Math.min(speed, distance / seconds), onComplete: complete
+            velocity: (present ? 1 : -1) * Math.min(speed, distance / seconds), onComplete: complete
           })
         : animate(progress, target, {
             duration: seconds, ease: [0.2, 0, 0, 1], onComplete: complete

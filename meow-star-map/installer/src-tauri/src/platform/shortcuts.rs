@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use crate::legacy_identity as legacy_id;
 
 use super::detect::{dir_has_expected_exe, find_app_exe};
-use super::fsutil::retry_io;
+use super::fsutil::{normalize_for_compare, path_within, retry_io};
 use super::state::log_line;
 use super::win::{hidden_command, write_powershell_script};
 
@@ -71,12 +71,9 @@ pub(crate) fn cleanup_legacy_installs(
     steps: &mut Vec<String>,
     warnings: &mut Vec<String>,
 ) {
-    let current = install_dir
-        .canonicalize()
-        .unwrap_or_else(|_| install_dir.to_path_buf());
+    let current = normalize_for_compare(install_dir);
     for dir in legacy_dirs {
-        let normalized = dir.canonicalize().unwrap_or_else(|_| dir.clone());
-        if normalized == current || !dir_has_expected_exe(dir) {
+        if path_within(&current, dir) || !dir_has_expected_exe(dir) {
             continue;
         }
         match retry_io(3, std::time::Duration::from_millis(200), || {

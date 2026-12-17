@@ -1,4 +1,4 @@
-import { verify } from 'node:crypto'
+import { createHash, verify } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -55,6 +55,17 @@ describe('PluginIdentityService', () => {
     const svc = service()
     expect(() => svc.sign('p', 'bad purpose', Buffer.from('x'))).toThrow('签名用途')
     expect(() => svc.sign('p', 'ok', Buffer.alloc(64 * 1024 + 1))).toThrow('64KB')
+  })
+
+  it('身份文件损坏时重建可用身份', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'msm-identity-corrupt-'))
+    dirs.push(dir)
+    const old = new PluginIdentityService(dir).summary('share.plugin')
+    const file = path.join(dir, `${createHash('sha256').update('share.plugin').digest('hex')}.json`)
+    fs.writeFileSync(file, '{broken')
+    const rebuilt = new PluginIdentityService(dir).summary('share.plugin')
+    expect(rebuilt.publicKey).not.toBe(old.publicKey)
+    expect(fs.readFileSync(file, 'utf8')).toContain('privatePkcs8')
   })
 
   it('remove 后重新生成新身份', () => {

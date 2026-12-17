@@ -886,6 +886,19 @@ fn relocation_cleanup_targets_previous_install_when_moving() {
 }
 
 #[test]
+fn relocation_cleanup_skips_previous_dir_that_contains_target() {
+    let root = temp_dir("relocate-nested");
+    let previous = root.join("old");
+    let target = previous.join("new");
+    fs::create_dir_all(&previous).unwrap();
+    fs::write(previous.join("喵星图.exe"), b"stub").unwrap();
+    assert_eq!(
+        install_relocation_cleanup_dir(Some(previous), &target, &[]),
+        None
+    );
+}
+
+#[test]
 fn relocation_cleanup_skips_same_target_dir() {
     let root = temp_dir("relocate-same");
     let target = root.join("app");

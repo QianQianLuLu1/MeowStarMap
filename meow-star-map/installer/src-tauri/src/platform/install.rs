@@ -16,7 +16,8 @@ use super::detect::{
     InstallTargetState,
 };
 use super::fsutil::{
-    copy_dir_all, dir_size, overwrite_tree, rename_blockers, retry_io, unique_path,
+    copy_dir_all, dir_size, normalize_for_compare, overwrite_tree, path_within, rename_blockers,
+    retry_io, unique_path,
 };
 use super::lock::InstallLock;
 use super::manifest::{payload_manifest_version, read_manifest_version};
@@ -159,16 +160,13 @@ pub(crate) fn install_relocation_cleanup_dir(
     legacy_dirs: &[PathBuf],
 ) -> Option<PathBuf> {
     let previous = previous?;
-    let same_target = previous
-        .canonicalize()
-        .map(|path| {
-            path == install_dir
-                .canonicalize()
-                .unwrap_or_else(|_| install_dir.to_path_buf())
-        })
-        .unwrap_or(false);
-    (!same_target && dir_has_expected_exe(&previous) && !legacy_dirs.contains(&previous))
-        .then_some(previous)
+    let same_target = normalize_for_compare(&previous) == normalize_for_compare(install_dir);
+    let contains_target = path_within(install_dir, &previous);
+    (!same_target
+        && !contains_target
+        && dir_has_expected_exe(&previous)
+        && !legacy_dirs.contains(&previous))
+    .then_some(previous)
 }
 
 fn staging_dir(install_dir: &Path) -> Result<PathBuf, String> {

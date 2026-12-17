@@ -114,6 +114,8 @@ class HostP2PSession implements P2PSession {
     }
     const bytes = typeof data === 'string' ? new TextEncoder().encode(data).byteLength : data.byteLength
     await this.bucket.take(bytes)
+    if (this.closed) throw new P2PError('closed', 'P2P 连接已关闭')
+    if (this.paused) throw new P2PError('budget_exceeded', '本地上传额度已达确认线，传输已暂停')
     channel.bufferedAmountLowThreshold = LOW_WATER
     while (channel.bufferedAmount > HIGH_WATER && !this.closed) {
       await new Promise<void>((resolve) => {
@@ -214,6 +216,7 @@ class HostP2PSession implements P2PSession {
     if (this.closed) return
     this.closed = true
     void this.flushUsage().catch(() => {})
+    this.bucket.cancel(new P2PError('closed', 'P2P 连接已关闭'))
     this.channel?.close()
     this.pc.close()
     this.emitClose()
@@ -247,7 +250,16 @@ class HostP2PSession implements P2PSession {
     if (bytes === 0) return
     this.pendingBytes = 0
     this.lastReportAt = Date.now()
-    const result = await invoke('net:p2p-report', { plugin: this.plugin, bytes })
+    let result: { paused: boolean; message?: string }
+    try {
+      result = (await invoke('net:p2p-report', { plugin: this.plugin, bytes })) as {
+        paused: boolean
+        message?: string
+      }
+    } catch (error) {
+      this.pendingBytes += bytes
+      throw error
+    }
     if (result.paused) {
       this.paused = true
       throw new P2PError('budget_exceeded', result.message ?? '本地上传额度已达确认线')

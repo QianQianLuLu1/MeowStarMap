@@ -57,8 +57,8 @@ const INSERT_MEDIA_SQL = `
  * 文件移出插件目录，避免卸载或缓存清理删除已入库原图；去重与重名都在这里处理。
  */
 export class PluginLibraryImportService {
-  /** 同一插件的导入串行执行：去重查询与重名探测不能并发穿透 */
-  private readonly queues = new Map<string, Promise<unknown>>()
+  /** 导入必须全局串行：去重查询、重名探测与入库跨插件共享同一图库。 */
+  private queue: Promise<unknown> = Promise.resolve()
 
   constructor(private readonly deps: PluginLibraryImportDeps) {}
 
@@ -71,15 +71,15 @@ export class PluginLibraryImportService {
       throw new Error('removeSource 必须是布尔值')
     }
     const removeSource = input?.removeSource !== false
-    const previous = this.queues.get(plugin) ?? Promise.resolve()
+    const previous = this.queue
     const run = previous
       .catch(() => {})
       .then(() => this.importItems(plugin, items, removeSource))
-    this.queues.set(plugin, run)
+    this.queue = run
     try {
       return await run
     } finally {
-      if (this.queues.get(plugin) === run) this.queues.delete(plugin)
+      if (this.queue === run) this.queue = Promise.resolve()
     }
   }
 
@@ -117,6 +117,8 @@ export class PluginLibraryImportService {
       return { path: item.path, status: 'failed', message: errorMessage(error) }
     }
 
+    let target: string | null = null
+    let inserted = false
     try {
       const stats = await fsp.stat(sourcePath)
       if (!stats.isFile()) {
@@ -152,14 +154,15 @@ export class PluginLibraryImportService {
       const fileName = resolveTargetName(item.fileName, sourcePath, sourceExt, fileType)
       const pluginDir = path.join(this.deps.importDir, safeSegment(plugin))
       await fsp.mkdir(pluginDir, { recursive: true })
-      const target = await uniqueTarget(pluginDir, fileName)
-      await moveFile(sourcePath, target, removeSource)
+      const targetPath = await uniqueTarget(pluginDir, fileName)
+      target = targetPath
+      await moveFile(sourcePath, targetPath, removeSource)
 
       let width: number | null = null
       let height: number | null = null
       if (fileType === 'image') {
         try {
-          const metadata = await sharp(target).metadata()
+          const metadata = await sharp(targetPath).metadata()
           width = metadata.width ?? null
           height = metadata.height ?? null
         } catch {
@@ -171,10 +174,10 @@ export class PluginLibraryImportService {
       const tags = JSON.stringify(item.tags ?? [])
       const now = new Date().toISOString()
       const written = await this.deps.writer.execute(INSERT_MEDIA_SQL, [
-        target,
-        path.basename(target),
+        targetPath,
+        path.basename(targetPath),
         fileType,
-        path.extname(target).toLowerCase(),
+        path.extname(targetPath).toLowerCase(),
         stats.size,
         width,
         height,
@@ -189,6 +192,7 @@ export class PluginLibraryImportService {
         sha256,
         now
       ])
+      inserted = true
       const mediaId = Number(written.lastInsertRowid)
       return {
         path: item.path,
@@ -197,6 +201,15 @@ export class PluginLibraryImportService {
         item: this.deps.library.get(mediaId) ?? undefined
       }
     } catch (error) {
+      if (target && !inserted) {
+        try {
+          await rollbackTarget(sourcePath, target, removeSource)
+        } catch (rollbackError) {
+          this.deps.log?.(
+            `[plugins] 入库失败且回滚文件失败 ${item.path}: ${errorMessage(rollbackError)}`
+          )
+        }
+      }
       this.deps.log?.(`[plugins] 入库失败 ${item.path}: ${errorMessage(error)}`)
       return { path: item.path, status: 'failed', message: errorMessage(error) }
     }
@@ -302,6 +315,20 @@ async function uniqueTarget(dir: string, fileName: string): Promise<string> {
     }
     candidate = path.join(dir, `${stem} (${index})${ext}`)
   }
+}
+
+async function rollbackTarget(source: string, target: string, removeSource: boolean): Promise<void> {
+  const exists = async (file: string): Promise<boolean> =>
+    fsp.access(file).then(
+      () => true,
+      () => false
+    )
+  if (!(await exists(target))) return
+  if (removeSource && !(await exists(source))) {
+    await moveFile(target, source, true)
+    return
+  }
+  await fsp.rm(target, { force: true })
 }
 
 async function moveFile(source: string, target: string, removeSource: boolean): Promise<void> {

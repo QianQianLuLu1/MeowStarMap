@@ -79,7 +79,10 @@ export function FloatingDock({ toolbar, selecting, children }: {
     if ((swap || (selecting && !present)) &&
         (document.activeElement === document.body || dock.contains(document.activeElement))) {
       const target = present ? dock : toolbar.current
-      const trigger = target?.querySelector<HTMLElement>('[data-msm-select-trigger]')
+      const trigger = target
+        ? [...target.querySelectorAll<HTMLElement>('[data-msm-select-trigger]')]
+            .find(node => !node.closest('[inert]'))
+        : undefined
       trigger?.focus({ preventScroll: true })
       if (present) trigger?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     }

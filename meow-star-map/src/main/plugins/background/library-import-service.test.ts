@@ -156,6 +156,48 @@ describe('PluginLibraryImportService', () => {
     expect(rows()).toHaveLength(1)
   })
 
+  it('不同插件并导入相同内容时仍然只入库一次', async () => {
+    const source = await makeImage('cache/same.jpg')
+    const other = path.join(pluginRoot, 'other', 'same.jpg')
+    fs.mkdirSync(path.dirname(other), { recursive: true })
+    fs.copyFileSync(source, other)
+
+    const [first, second] = await Promise.all([
+      service.import('share', { items: [{ path: 'cache/same.jpg' }] }),
+      service.import('other', { items: [{ path: 'same.jpg' }] })
+    ])
+
+    expect(first.imported + second.imported).toBe(1)
+    expect(first.duplicates + second.duplicates).toBe(1)
+    expect(rows()).toHaveLength(1)
+  })
+
+  it.each([
+    ['移入', true, 'cache/rollback-move.jpg'],
+    ['复制', false, 'cache/rollback-copy.jpg']
+  ] as const)('数据库写入失败时回滚%s入库，不留下孤儿文件', async (_label, removeSource, rel) => {
+    const source = await makeImage(rel)
+    const broken = new PluginLibraryImportService({
+      db,
+      writer: { execute: async () => Promise.reject(new Error('写入失败')) },
+      files,
+      library,
+      importDir,
+      onChanged: () => {}
+    })
+
+    const result = await broken.import('share', {
+      items: [{ path: rel }],
+      removeSource
+    })
+
+    expect(result.failed).toBe(1)
+    expect(fs.existsSync(source)).toBe(true)
+    expect(rows()).toHaveLength(0)
+    const targetDir = path.join(importDir, 'share')
+    expect(fs.existsSync(targetDir) ? fs.readdirSync(targetDir) : []).toEqual([])
+  })
+
   it('空批次与超限批次直接报错', async () => {
     await expect(service.import('share', { items: [] })).rejects.toThrow('items')
     await expect(

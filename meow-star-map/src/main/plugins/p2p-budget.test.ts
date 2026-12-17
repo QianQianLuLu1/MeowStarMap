@@ -32,6 +32,26 @@ describe('P2pBudgetService', () => {
     expect(second.uploadedTodayBytes).toBe(11 * GB)
   })
 
+  it('确认后的本次额度可越过确认线完成传输，额度用尽后再次要求确认', () => {
+    const svc = service(() => new Date(2026, 11, 13, 12, 0, 0))
+    expect(svc.authorize(11 * GB).needsConfirm).toBe(true)
+    svc.confirm(11 * GB)
+    expect(svc.report(11 * GB).paused).toBe(false)
+    expect(svc.authorize(1).needsConfirm).toBe(true)
+    svc.confirm(1)
+    expect(svc.report(1).paused).toBe(false)
+  })
+
+  it('确认额度在自然日滚动后失效', () => {
+    let now = new Date(2026, 11, 13, 23, 59)
+    const svc = service(() => now)
+    svc.confirm(11 * GB)
+    expect(svc.report(11 * GB).paused).toBe(false)
+    now = new Date(2026, 11, 14, 0, 1)
+    expect(svc.authorize(1).needsConfirm).toBe(false)
+    expect(svc.report(1).paused).toBe(false)
+  })
+
   it('自然日与自然月滚动归零', () => {
     let now = new Date(2026, 11, 13, 23, 59)
     const svc = service(() => now)

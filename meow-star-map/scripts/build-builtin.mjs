@@ -35,8 +35,18 @@ function copy(from, to = from) {
   const src = path.join(project, from)
   if (!fs.existsSync(src)) fail(`缺少文件：${from}`)
   const dest = path.join(out, to)
-  fs.mkdirSync(path.dirname(dest), { recursive: true })
-  fs.cpSync(src, dest, { recursive: true })
+  const copyEntry = (source, target) => {
+    const stat = fs.statSync(source)
+    if (stat.isDirectory()) {
+      fs.mkdirSync(target, { recursive: true })
+      for (const name of fs.readdirSync(source)) {
+        copyEntry(path.join(source, name), path.join(target, name))
+      }
+      return
+    }
+    fs.copyFileSync(source, target)
+  }
+  copyEntry(src, dest)
 }
 
 fs.rmSync(out, { recursive: true, force: true })
