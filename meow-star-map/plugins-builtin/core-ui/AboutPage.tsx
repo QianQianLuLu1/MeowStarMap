@@ -1,4 +1,5 @@
 import { Feedback } from './motion'
+import brandIcon from '@brand/app-128.png'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { UpdateCheckResult, UpdateSourceDto } from '@shared/contracts/domains/update'
 import { invoke } from '@shared/plugin-sdk'
@@ -154,9 +155,11 @@ export function AboutPage() {
           )}
 
           <header className="flex items-start gap-4">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-xl font-semibold text-accent-deep">
-              喵
-            </span>
+            <img
+              src={brandIcon}
+              alt=""
+              className="h-14 w-14 shrink-0 rounded-2xl object-contain"
+            />
             <div className="min-w-0">
               <h1 className="text-lg font-semibold text-ink">喵星图 MeowStarMap</h1>
               <p className="mt-1 text-xs text-ink-2">无限暖暖本地图库 · 开源 · 素材只留在本机</p>

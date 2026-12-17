@@ -66,6 +66,8 @@ npm run dev                       # 开发：主进程/预加载改动自动重�
 npm run build                     # 生产构建：out/main、out/preload、out/renderer（不生成安装包）
 npm run build:builtin             # 组装内置插件运行时目录 build/builtin-plugins（解码器 esbuild + 平铺依赖）
 npm run preview                   # 用 build 产物启动 Electron 预览（验证资源路径，无热更新）
+npm run icons:build               # 从 resources/icons/icon-master.png 生成全部 PNG/ICO/Tauri 镜像与清单
+npm run icons:check               # 校验图标真源哈希、生成物哈希与 ICO 帧表（dev/build/安装器构建前自动执行）
 npm run rebuild:electron          # better-sqlite3 / sharp 按 Electron ABI 重建
 npm run dev-cert -- [--no-install|--reset] # 开发机 localhost TLS 证书（Dev CA + 叶子，默认装 CurrentUser 根信任）
 npm run dist:win                  # 原生模块 → build → build:builtin → electron-builder --dir → Tauri 安装器与更新元数据
@@ -77,6 +79,8 @@ npm run lint                      # eslint
 ```
 
 发布打包记得先设端点：`MSM_TELEMETRY_URL=https://… npm run dist:win`。
+
+应用图标唯一真源是 `resources/icons/icon-master.png`，禁止手工修改 `app-*.png`、`icon.ico`、`installer/src-tauri/icons/*` 与 `installer/public/favicon.ico`；修改真源后执行 `npm run icons:build`。客户端与安装器界面统一通过 `@brand/*` 引用生成物，Electron 主进程从打包后的 `resources/icons` 读取并校验 ICO/PNG。
 
 **安装器 `meow-star-map/installer/`（Tauri + Vite）**
 

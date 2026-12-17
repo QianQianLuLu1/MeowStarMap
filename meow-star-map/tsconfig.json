@@ -15,7 +15,8 @@
     "types": ["node", "vite/client"],
     "paths": {
       "@shared/*": ["./src/shared/*"],
-      "@plugins/*": ["./plugins-builtin/*"]
+      "@plugins/*": ["./plugins-builtin/*"],
+      "@brand/*": ["./resources/icons/*"]
     }
   },
   "include": ["src", "plugins-builtin", "electron.vite.config.ts", "vitest.config.ts"]

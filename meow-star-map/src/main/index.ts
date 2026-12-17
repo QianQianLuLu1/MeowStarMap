@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { app, BrowserWindow, crashReporter, dialog, Menu, safeStorage, shell, Tray } from 'electron'
+import { app, BrowserWindow, crashReporter, dialog, Menu, nativeImage, safeStorage, shell, Tray, type NativeImage } from 'electron'
 import { CONTRACT_EVENT } from '../shared/contracts/events'
 import type { PluginManifest } from '../shared/plugin-kernel/manifest'
 import { MAX_INSTALL_PACKAGE_BYTES } from '../shared/contracts/domains/plugins'
@@ -62,6 +62,7 @@ import { listLanAddresses } from './sync/lan-addresses'
 import { BrowserTlsIdentityService } from './sync/browser-tls-identity'
 import { TlsIdentityService } from './sync/tls-identity'
 import { Updater } from './update/updater'
+import { loadAppIcon, resolveAppIconCandidates } from './app-icon'
 
 const SMOKE = process.env.MSM_SMOKE === '1'
 const UI_READY_TIMEOUT_MS = 20_000
@@ -120,14 +121,35 @@ function log(message: string): void {
   }
 }
 
-function resolveWindowIcon(): string | null {
-  const candidates = app.isPackaged
-    ? [path.join(process.resourcesPath, 'icons', 'icon.ico')]
-    : [
-        path.resolve(__dirname, '../../resources/icons/icon.ico'),
-        path.join(app.getAppPath(), 'resources/icons/icon.ico')
-      ]
-  return candidates.find((candidate) => fs.existsSync(candidate)) ?? null
+let cachedWindowIcon: { image: NativeImage } | null | undefined
+
+function resolveWindowIcon(): NativeImage | null {
+  if (cachedWindowIcon !== undefined) return cachedWindowIcon?.image ?? null
+  const runtime = {
+    isPackaged: app.isPackaged,
+    resourcesPath: process.resourcesPath,
+    appPath: app.getAppPath(),
+    mainDir: __dirname
+  }
+  const loaded = loadAppIcon(runtime, (candidate) => nativeImage.createFromPath(candidate))
+  if (!loaded) {
+    cachedWindowIcon = null
+    logger.warn('app', '未找到可用的窗口图标，将使用默认图标', {
+      candidates: resolveAppIconCandidates(runtime)
+    })
+    return null
+  }
+  cachedWindowIcon = { image: loaded.image }
+  return loaded.image
+}
+
+function applyWindowIcon(win: BrowserWindow, icon: NativeImage, label: string): void {
+  if (process.platform === 'darwin') return
+  try {
+    win.setIcon(icon)
+  } catch (error) {
+    logger.warn('app', `${label}设置窗口图标失败`, { error: String(error) })
+  }
 }
 
 /** 主窗口通过 window.open 打开的插件独立窗口；用于再次点击入口时置顶 */
@@ -135,7 +157,6 @@ const mainWindowPopups = new Set<BrowserWindow>()
 
 function createWindow(): BrowserWindow {
   const windowIcon = resolveWindowIcon()
-  if (!windowIcon) logger.warn('app', '未找到窗口图标，任务栏将使用默认图标')
   const win = new BrowserWindow({
     ...(windowIcon ? { icon: windowIcon } : {}),
     width: 1200,
@@ -154,6 +175,7 @@ function createWindow(): BrowserWindow {
       sandbox: true
     }
   })
+  if (windowIcon) applyWindowIcon(win, windowIcon, '主窗口')
 
   win.on('ready-to-show', () => win.show())
   const notifyResized = (): void => {
@@ -220,6 +242,7 @@ function createWindow(): BrowserWindow {
     return { action: 'deny' }
   })
   win.webContents.on('did-create-window', (child) => {
+    if (windowIcon) applyWindowIcon(child, windowIcon, '插件窗口')
     mainWindowPopups.add(child)
     child.on('closed', () => mainWindowPopups.delete(child))
   })
@@ -700,7 +723,7 @@ if (primaryInstance) app.whenReady().then(async () => {
     if (serviceTray) return
     const icon = resolveWindowIcon()
     if (!icon) {
-      logger.warn('app', '后台服务运行中，但未找到托盘图标')
+      logger.warn('app', '后台服务运行中，但未找到可用的托盘图标')
       return
     }
     try {

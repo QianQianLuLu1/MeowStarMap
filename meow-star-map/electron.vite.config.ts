@@ -9,7 +9,8 @@ import { MARKETPLACE_PUBKEYS } from './config/marketplace-pubkeys'
 
 const alias = {
   '@shared': resolve(__dirname, 'src/shared'),
-  '@plugins': resolve(__dirname, 'plugins-builtin')
+  '@plugins': resolve(__dirname, 'plugins-builtin'),
+  '@brand': resolve(__dirname, 'resources/icons')
 }
 
 // 发布包端点必须构建期固化（终端用户不会设置环境变量）；dev 仍可用运行时 env 覆盖

@@ -59,13 +59,12 @@ body {
 .brand-mark {
   width: 42px;
   height: 42px;
-  border-radius: 14px;
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-  color: #fff;
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-strong) 100%);
-  box-shadow: 0 8px 20px rgba(210, 99, 143, 0.35);
+  flex: 0 0 42px;
+  display: block;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 20px rgba(210, 99, 143, 0.25);
 }
 
 .brand-title {

@@ -675,17 +675,58 @@ fn swap_in_preserves_unrelated_preexisting_backup() {
 
 #[cfg(windows)]
 #[test]
-fn shortcut_creation_accepts_paths_with_apostrophes() {
+fn shortcut_creation_writes_icon_index_and_app_user_model_id() {
     let root = temp_dir("shortcut");
-    let workdir = root.join("owner's app");
+    let workdir = root.join("owner's 喵星图, app");
     fs::create_dir_all(&workdir).unwrap();
-    let exe = workdir.join("MeowStarMap.exe");
+    let exe = workdir.join("喵星图.exe");
     fs::write(&exe, "MZ").unwrap();
-    let target = root.join("owner's shortcut.lnk");
+    let target = root.join("owner's 快捷方式.lnk");
 
     assert!(create_shortcut(&target, &exe, &workdir).is_ok());
     assert!(target.exists());
+
+    let output = hidden_command("powershell")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "$OutputEncoding=[Console]::OutputEncoding=[Text.Encoding]::UTF8; $w=New-Object -ComObject WScript.Shell; $s=$w.CreateShortcut($env:MSM_TEST_LNK); $sh=New-Object -ComObject Shell.Application; $dir=[IO.Path]::GetDirectoryName($env:MSM_TEST_LNK); $leaf=[IO.Path]::GetFileName($env:MSM_TEST_LNK); $item=$sh.NameSpace($dir).ParseName($leaf); Write-Output ($s.IconLocation + '|' + $s.TargetPath + '|' + $s.WorkingDirectory + '|' + $item.ExtendedProperty('System.AppUserModel.ID'))",
+        ])
+        .env("MSM_TEST_LNK", &target)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let info = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let fields: Vec<&str> = info.split('|').collect();
+    assert_eq!(fields.len(), 4, "快捷方式属性格式异常: {info}");
+    let normalize = |value: &str| {
+        fs::canonicalize(value)
+            .unwrap()
+            .to_string_lossy()
+            .trim_start_matches(r"\\?\")
+            .to_ascii_lowercase()
+    };
+    let icon_path = fields[0].strip_suffix(",0").unwrap_or(fields[0]);
+    assert_eq!(normalize(icon_path), normalize(&exe.to_string_lossy()));
+    assert_eq!(normalize(fields[1]), normalize(&exe.to_string_lossy()));
+    assert_eq!(normalize(fields[2]), normalize(&workdir.to_string_lossy()));
+    assert_eq!(fields[3], legacy_id::CURRENT_APP_ID);
     fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn shortcut_rejects_empty_parameters() {
+    assert!(create_shortcut(Path::new(""), Path::new(""), Path::new("")).is_err());
+    assert_eq!(display_icon_value(Path::new("")), "");
+    assert_eq!(
+        display_icon_value(Path::new(r"C:\用户\喵星图, Pro\喵星图.exe")),
+        r#""C:\用户\喵星图, Pro\喵星图.exe",0"#
+    );
 }
 
 #[test]
@@ -696,8 +737,14 @@ fn powershell_scripts_parameterize_paths_instead_of_interpolating_them() {
     assert!(!extract.contains("'{}'"));
 
     let shortcut = create_shortcut_script();
-    assert!(shortcut.contains("param([string]$Target, [string]$Exe, [string]$WorkDir)"));
+    assert!(shortcut.contains("[string]$Target"));
+    assert!(shortcut.contains("[string]$Exe"));
+    assert!(shortcut.contains("[string]$WorkDir"));
+    assert!(shortcut.contains("[string]$AppId"));
     assert!(shortcut.contains("$W.CreateShortcut($Target)"));
+    assert!(shortcut.contains("$s.IconLocation = $Exe + ',0'"));
+    assert!(shortcut.contains("SetAppUserModelId($Target, $AppId)"));
+    assert!(shortcut.contains("NotifyShell()"));
     assert!(!shortcut.contains("'{}'"));
 }
 

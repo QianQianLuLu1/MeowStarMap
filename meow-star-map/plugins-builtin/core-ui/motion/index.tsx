@@ -9,11 +9,13 @@ import { IconAlert, IconCheck, IconInfo } from '@shared/plugin-ui/icons'
 import { motionMs, type MotionGroup } from './policy'
 import { sampleMotion, useMotionSettings } from './settings'
 import { initMaterial } from './material-settings'
+import './jelly-switch.css'
 import './material.css'
 import './interactions.css'
 
 export * from './policy'
 export * from './settings'
+export * from './nav-indicator'
 
 export function MotionProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(initMaterial, [])

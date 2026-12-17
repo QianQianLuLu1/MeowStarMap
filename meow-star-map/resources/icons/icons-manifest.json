@@ -1,0 +1,79 @@
+{
+  "source": "resources/icons/icon-master.png",
+  "sourceSha256": "ecb3ee13680df78d6c2b7347b898a52cdf427ed09043c7b6413c6094bc8d1ced",
+  "sourceSize": [
+    1024,
+    1024
+  ],
+  "icoFrames": [
+    16,
+    24,
+    32,
+    48,
+    64,
+    128,
+    256
+  ],
+  "files": {
+    "installer/public/favicon.ico": {
+      "sha256": "742bd18e75403c410a4a331eb3505a293860d5610e41079144f8943cdcd40857",
+      "bytes": 372526
+    },
+    "installer/src-tauri/icons/128x128.png": {
+      "sha256": "a43730f4859d5689131cbe923f66df1d1061fbcee0f269afadbb8d48197f75d5",
+      "bytes": 15309
+    },
+    "installer/src-tauri/icons/128x128@2x.png": {
+      "sha256": "b6f631c6a649ec691d2e22403b6e7d34d08bcf5b58ab4ae14cc7f238d3e216d8",
+      "bytes": 51226
+    },
+    "installer/src-tauri/icons/32x32.png": {
+      "sha256": "be2cf81fad50c6bf1928ee7e09314aff15e1084078b8857b278764d7f521b4a0",
+      "bytes": 1767
+    },
+    "installer/src-tauri/icons/icon.ico": {
+      "sha256": "742bd18e75403c410a4a331eb3505a293860d5610e41079144f8943cdcd40857",
+      "bytes": 372526
+    },
+    "installer/src-tauri/icons/icon.png": {
+      "sha256": "1856bbb1fb0a2e31bde5b8ba5f3cd5db66d9a5aad20a23b39895d813daf16140",
+      "bytes": 160454
+    },
+    "resources/icons/app-128.png": {
+      "sha256": "a43730f4859d5689131cbe923f66df1d1061fbcee0f269afadbb8d48197f75d5",
+      "bytes": 15309
+    },
+    "resources/icons/app-16.png": {
+      "sha256": "cf5ed2f677388ee24e81eccfbbc852aeffdb2a2c5a00dcaa19912e2c0bd47237",
+      "bytes": 654
+    },
+    "resources/icons/app-24.png": {
+      "sha256": "9125ab203d4b719e03d97ec87c19a23b9b5c41edc55ec47621e46451540d3079",
+      "bytes": 1158
+    },
+    "resources/icons/app-256.png": {
+      "sha256": "b6f631c6a649ec691d2e22403b6e7d34d08bcf5b58ab4ae14cc7f238d3e216d8",
+      "bytes": 51226
+    },
+    "resources/icons/app-32.png": {
+      "sha256": "be2cf81fad50c6bf1928ee7e09314aff15e1084078b8857b278764d7f521b4a0",
+      "bytes": 1767
+    },
+    "resources/icons/app-48.png": {
+      "sha256": "989dabcaadea20daebdd333971a2b4d12ca75c0792764817cf0ffade22acc496",
+      "bytes": 3328
+    },
+    "resources/icons/app-512.png": {
+      "sha256": "1856bbb1fb0a2e31bde5b8ba5f3cd5db66d9a5aad20a23b39895d813daf16140",
+      "bytes": 160454
+    },
+    "resources/icons/app-64.png": {
+      "sha256": "4cc3ca7ac588b2ea33789e84b14f8e8b978933c4fec460c58f66a12b1b4dacd3",
+      "bytes": 5135
+    },
+    "resources/icons/icon.ico": {
+      "sha256": "742bd18e75403c410a4a331eb3505a293860d5610e41079144f8943cdcd40857",
+      "bytes": 372526
+    }
+  }
+}

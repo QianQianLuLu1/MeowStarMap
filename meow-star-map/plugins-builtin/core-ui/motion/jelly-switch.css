@@ -1,0 +1,128 @@
+/* 内置 UI 果冻开关：300ms 弹簧位移、途中横向拉长、终点回弹成圆，轨道灰→绿。 */
+@scope ([data-msm-scope]) to ([data-msm-extension]) {
+  .msm-jelly-switch {
+    --msm-jelly-duration: 300ms;
+    --msm-jelly-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --msm-switch-width: 40px;
+    --msm-switch-height: 24px;
+    --msm-switch-pad: 2px;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    box-sizing: border-box;
+    width: var(--msm-switch-width);
+    height: var(--msm-switch-height);
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background-color: var(--hover-bg-strong);
+    isolation: isolate;
+  }
+
+  .msm-jelly-switch[data-size='sm'] {
+    --msm-switch-width: 32px;
+    --msm-switch-height: 18px;
+  }
+
+  .msm-jelly-switch[data-size='lg'] {
+    --msm-switch-width: 48px;
+    --msm-switch-height: 28px;
+  }
+
+  .msm-jelly-switch[aria-checked='true'] {
+    background-color: var(--success);
+  }
+
+  .msm-jelly-switch:enabled:hover {
+    background-color: color-mix(in srgb, var(--hover-bg-strong) 76%, var(--text-primary));
+  }
+
+  .msm-jelly-switch[aria-checked='true']:enabled:hover {
+    background-color: color-mix(in srgb, var(--success) 88%, var(--text-primary));
+  }
+
+  .msm-jelly-switch > span {
+    position: absolute;
+    top: 50%;
+    left: var(--msm-switch-pad);
+    display: block;
+    box-sizing: border-box;
+    width: calc(var(--msm-switch-height) - var(--msm-switch-pad) * 2);
+    height: calc(var(--msm-switch-height) - var(--msm-switch-pad) * 2);
+    border-radius: 999px;
+    background-color: var(--text-on-accent);
+    box-shadow: var(--shadow-xs);
+    translate: 0 -50%;
+    scale: 1 1;
+    pointer-events: none;
+  }
+
+  .msm-jelly-switch[aria-checked='true'] > span {
+    translate: calc(var(--msm-switch-width) - var(--msm-switch-height)) -50%;
+  }
+
+  .msm-jelly-switch:disabled {
+    cursor: not-allowed;
+    filter: saturate(0.72);
+    transition: none !important;
+  }
+
+  .msm-jelly-switch:disabled > span {
+    animation: none !important;
+    transition: none !important;
+    scale: 1 1 !important;
+  }
+}
+
+@scope (html[data-motion-controls='full'] [data-msm-scope]) to ([data-msm-extension]) {
+  button.msm-jelly-switch {
+    transition: background-color var(--msm-jelly-duration, 300ms)
+      var(--msm-jelly-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+  }
+
+  button.msm-jelly-switch > span {
+    transition: translate var(--msm-jelly-duration, 300ms)
+      var(--msm-jelly-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+  }
+
+  .msm-jelly-switch[data-jelly-dir='on'] > span {
+    animation: msm-jelly-switch-on var(--msm-jelly-duration, 300ms)
+      var(--msm-jelly-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+  }
+
+  .msm-jelly-switch[data-jelly-dir='off'] > span {
+    animation: msm-jelly-switch-off var(--msm-jelly-duration, 300ms)
+      var(--msm-jelly-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+  }
+}
+
+@keyframes msm-jelly-switch-on {
+  0% {
+    scale: 1 1;
+  }
+  45% {
+    scale: 1.32 1;
+  }
+  78% {
+    scale: 0.96 1;
+  }
+  100% {
+    scale: 1 1;
+  }
+}
+
+@keyframes msm-jelly-switch-off {
+  0% {
+    scale: 1 1;
+  }
+  45% {
+    scale: 1.32 1;
+  }
+  78% {
+    scale: 0.96 1;
+  }
+  100% {
+    scale: 1 1;
+  }
+}

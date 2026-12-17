@@ -55,6 +55,7 @@
 ```bash
 # 客户端（meow-star-map/）
 npm run dev / build / preview        # electron-vite：main/preload/renderer
+npm run icons:build / icons:check    # 应用图标真源 resources/icons/icon-master.png → 全端派生资源与一致性校验
 npm run rebuild:electron             # 首次安装或升级 Electron 后重建原生模块
 npm run dist:win                     # 发布包；需先设 MSM_TELEMETRY_URL
 npm run test / typecheck / lint
@@ -93,6 +94,7 @@ cd src-tauri && cargo test && cargo fmt --check
 - Tauri v2（Rust）+ React/Vite：`npm run dev` 自动执行 `dev:web`（Vite 1420）；`npm run build` 先执行 `build:web`。
 - 埋点任何失败都不能影响安装结果；用户取消不计为安装异常；托管卸载只由真正完成删除的子进程上报一次。
 - 修改 Rust 后跑 `cargo test` 与 `cargo fmt --check`。
+- 快捷方式必须写入 `IconLocation="<exe>,0"` 与 `System.AppUserModel.ID=com.qianlu.meow-star-map`，与客户端 `app.setAppUserModelId` 保持一致；卸载项 `DisplayIcon` 指向主程序图标索引 0。图标真源与派生规则见 `docs/DEVELOPMENT.md`。
 
 ## 8. 文档与提交
 

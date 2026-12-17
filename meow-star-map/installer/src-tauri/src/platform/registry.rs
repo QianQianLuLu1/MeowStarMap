@@ -65,15 +65,25 @@ pub(crate) fn verify_registry_write(succeeded: bool, name: &str) -> Result<(), S
     }
 }
 
+/// 卸载项 `DisplayIcon` 统一指向主程序 PE 内嵌图标，显式带索引 0。
+pub(crate) fn display_icon_value(exe: &Path) -> String {
+    let raw = exe.to_string_lossy();
+    let path = raw.trim();
+    if path.is_empty() {
+        String::new()
+    } else {
+        format!("\"{path}\",0")
+    }
+}
+
 pub(crate) fn write_uninstall_registry(
     install_dir: &Path,
     uninstaller: Option<&Path>,
     version: &str,
     steps: &mut Vec<String>,
 ) -> Result<(), String> {
-    let exe = find_app_exe(install_dir)
-        .map(|path| path.to_string_lossy().to_string())
-        .unwrap_or_default();
+    let exe = find_app_exe(install_dir);
+    let display_icon = exe.as_deref().map(display_icon_value).unwrap_or_default();
     let uninstall_string = uninstaller
         .map(|path| format!("\"{}\" --uninstall", path.display()))
         .or_else(|| {
@@ -86,7 +96,7 @@ pub(crate) fn write_uninstall_registry(
         ("DisplayName", legacy_id::CURRENT_DISPLAY_NAME.to_string()),
         ("DisplayVersion", version.to_string()),
         ("InstallLocation", install_dir.to_string_lossy().to_string()),
-        ("DisplayIcon", exe),
+        ("DisplayIcon", display_icon),
         ("UninstallString", uninstall_string),
     ];
 

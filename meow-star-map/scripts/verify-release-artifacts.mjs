@@ -6,6 +6,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { TextDecoder } from 'node:util'
 import { computeUnpackedManifest } from './unpacked-manifest.mjs'
+import { checkBrandIcons } from './build-icons.mjs'
 
 const HASH_CHUNK = 1024 * 1024
 const COMPARE_CHUNK = 64 * 1024
@@ -335,6 +336,21 @@ export async function verifyReleaseArtifacts(root, { requireNsis = false, unpack
   if (manifest.sha256 !== payloadSha256) fail('payload manifest SHA-256 mismatch')
 
   const unpackedRoot = unpacked ?? path.join(releaseDir, 'win-unpacked')
+  let brandManifest
+  try {
+    brandManifest = await checkBrandIcons(root)
+  } catch (err) {
+    fail(`brand icons invalid: ${err.message}`)
+  }
+  for (const [relative, entry] of Object.entries(brandManifest.files)) {
+    if (!relative.startsWith('resources/icons/')) continue
+    const bundled = path.join(unpackedRoot, 'resources', 'icons', path.basename(relative))
+    const bundledStat = await statFile(bundled, `win-unpacked icon ${relative}`)
+    if (bundledStat.size !== entry.bytes) fail(`win-unpacked icon size mismatch: ${relative}`)
+    if ((await hashFile(bundled, 'sha256')) !== entry.sha256) {
+      fail(`win-unpacked icon stale: ${relative}`)
+    }
+  }
   const appAsar = path.join(unpackedRoot, 'resources', 'app.asar')
   const unpackedManifest = computeUnpackedManifest(unpackedRoot)
   if (

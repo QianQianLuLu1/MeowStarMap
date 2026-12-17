@@ -56,6 +56,8 @@ pub(crate) use process::{
     wait_for_successful_start,
 };
 #[cfg(test)]
+pub(crate) use registry::display_icon_value;
+#[cfg(test)]
 pub(crate) use registry::verify_registry_write;
 #[cfg(test)]
 pub(crate) use shortcuts::{create_shortcut, create_shortcut_script};

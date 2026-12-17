@@ -6,6 +6,11 @@
     inline-size: 44px;
     margin-inline: 2px auto;
   }
+  /* 指示器以自身中心横向拉伸，位移与缩放分别由 translate / scale 驱动。 */
+  .msm-nav-indicator {
+    transform-origin: center;
+    will-change: translate, scale;
+  }
   /* 强调色在夜间较亮。选中文字和勾选标记随主题反转。 */
   .msm-accent-fill {
     background-color: color-mix(in srgb, var(--accent) 90%, var(--text-primary));
@@ -136,9 +141,6 @@
   :is(input:not([type='range']), textarea):enabled:focus::placeholder { opacity: .76; }
   [role='combobox'][aria-expanded='true'] > svg { color: var(--accent-deep); }
   .msm-setting-row > div:first-child > p:first-child { transition: color var(--msm-quick) var(--msm-ease); }
-  [role='switch']:enabled:active > span { scale: 1.12 0.92; }
-  [role='switch'][aria-checked='true'] > span { transform-origin: right; }
-  [role='switch'][aria-checked='false'] > span { transform-origin: left; }
   button[data-variant='primary']:enabled:is(:hover, :focus-visible) {
     box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 26%, transparent);
   }

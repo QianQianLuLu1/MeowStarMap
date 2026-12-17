@@ -54,10 +54,11 @@ installer/
 
 ### 3.3 安装登记
 
-- HKCU `Software\Microsoft\Windows\CurrentVersion\Uninstall\{GUID}`（与 NSIS 字段兼容：DisplayName/DisplayVersion/InstallLocation/UninstallString/DisplayIcon/Publisher）；
-- 卸载器 `Uninstall.exe`（安装时截取安装器 PE 本体）；`UninstallString` 指向安装目录内副本，卸载时先复制到临时目录并等待原进程退出，再清理自身；临时副本退出（成功、取消、关窗）时由后台脚本自删除。
+- HKCU `Software\Microsoft\Windows\CurrentVersion\Uninstall\{GUID}`（与 NSIS 字段兼容：DisplayName/DisplayVersion/InstallLocation/UninstallString/DisplayIcon/Publisher）；`DisplayIcon` 指向 `"<安装目录>\喵星图.exe",0`；
+- 卸载器 `Uninstall.exe`（安装时截取安装器 PE 本体，沿用同一嵌入图标）；`UninstallString` 指向安装目录内副本，卸载时先复制到临时目录并等待原进程退出，再清理自身；临时副本退出（成功、取消、关窗）时由后台脚本自删除。
 - 卸载向导：确认页展示安装目录/版本与两个选项（移除根证书、删除用户数据），执行页实时显示进度与日志且不提供取消；完成后列出执行记录与警告。
-- 快捷方式：桌面 + 开始菜单（lnk 名称「喵星图」）。
+- 快捷方式：桌面 + 开始菜单（lnk 名称「喵星图」）；显式写 `IconLocation="<exe>,0"`、`System.AppUserModel.ID=com.qianlu.meow-star-map` 并通知 Shell 刷新图标缓存。
+- 安装器图标唯一来源为主仓库 `resources/icons/icon-master.png`，由 `npm run icons:build` 生成 `src-tauri/icons/*` 与 `public/favicon.ico`；不要手改生成物。
 
 ## 4. 开发前置
 
@@ -78,12 +79,13 @@ cd meow-star-map
 npm run dist:win
 npm run build:installer
 npm run build:installer:payload
+npm run icons:build        # 修改 resources/icons/icon-master.png 后重建全端图标
 
 # 单独开发安装器
 cd installer
 npm install
-npm run dev
-npm run build        # tauri build --no-bundle（产出独立 exe，不内嵌 payload）
+npm run dev                # predev 自动执行 icons:check
+npm run build              # tauri build --no-bundle（prebuild 先校验图标，产出独立 exe 不内嵌 payload）
 ```
 
 `tauri dev` 会自动执行 `dev:web`（Vite 1420），`tauri build` 会先执行 `build:web`；完整脚本说明见 [`docs/DEVELOPMENT.md`](../../docs/DEVELOPMENT.md) 的「脚本与 Vite 命令」。

@@ -9,7 +9,11 @@
     "node": ">=22.12"
   },
   "scripts": {
+    "icons:build": "node scripts/build-icons.mjs --build",
+    "icons:check": "node scripts/build-icons.mjs --check",
+    "predev": "node scripts/build-icons.mjs --check",
     "dev": "electron-vite dev",
+    "prebuild": "node scripts/build-icons.mjs --check",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "dist:win": "npm run rebuild:electron && npm run build && npm run build:builtin && electron-builder --win --dir && npm run build:installer",
@@ -48,6 +52,7 @@
     "electron-builder": "^26.15.3",
     "electron-vite": "^6.0.0",
     "eslint": "^10.16.0",
+    "png-to-ico": "^3.0.2",
     "postcss": "^8.5.34",
     "tailwindcss": "^3.4.19",
     "tsx": "^4.23.1",
@@ -77,8 +82,12 @@
     ],
     "extraResources": [
       {
-        "from": "resources/icons/icon.ico",
-        "to": "icons/icon.ico"
+        "from": "resources/icons",
+        "to": "icons",
+        "filter": [
+          "icon.ico",
+          "app-*.png"
+        ]
       },
       {
         "from": "build/builtin-plugins",

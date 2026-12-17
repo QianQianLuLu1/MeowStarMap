@@ -61,13 +61,13 @@ import {
 } from '@shared/plugin-ui/icons'
 import type { PluginInfo } from '@shared/contracts/domains/plugins'
 import { registerTheme, type ThemeDefinition } from '@shared/theme/registry'
-import brandIcon from './assets/brand-icon.png'
+import brandIcon from '@brand/app-64.png'
 import { adoptPluginTheme, useTheme } from '@shared/theme/theme-controller'
 import { BUILTIN_RENDERER_PLUGINS } from './builtin-registry'
 import { evaluatePluginBundle } from './plugin-loader'
 import { PluginErrorBoundary } from './shell/PluginErrorBoundary'
 import { onPluginEvent } from './shell/plugin-events'
-import { motionMs, sampleMotion, useMotionSettings } from '@plugins/core-ui/motion'
+import { motionMs, planNavIndicator, sampleMotion, useMotionSettings, type NavIndicatorRect } from '@plugins/core-ui/motion'
 import { ScrollIndicator } from './shell/ScrollIndicator'
 import { TaskOverlay } from './shell/TaskOverlay'
 import { useLiquidGlass } from '@shared/plugin-ui/liquid-glass'
@@ -404,7 +404,7 @@ function TitleBar({
     >
       {glassFilter}
       <div className="flex items-center gap-2.5">
-        <img src={brandIcon} alt="" className="h-6 w-6 rounded-[7px] object-cover" />
+        <img src={brandIcon} alt="" className="h-6 w-6 rounded-[7px] object-contain" />
         <span className="text-[13px] font-medium tracking-wide text-ink">喵星图</span>
       </div>
       <div className="app-no-drag flex h-full items-center">
@@ -514,52 +514,100 @@ function Sidebar({
   const navRef = useRef<HTMLElement | null>(null)
   const pillRef = useRef<HTMLSpanElement | null>(null)
   const selected = useRef<string | null>(null)
+  const indicatorAnimations = useRef<Animation[]>([])
   const animateNavigation = useMotionSettings().level('navigation') === 'full'
+
+  const cancelIndicatorAnimations = useCallback(() => {
+    for (const animation of indicatorAnimations.current) animation.cancel()
+    indicatorAnimations.current = []
+  }, [])
+  useLayoutEffect(() => () => cancelIndicatorAnimations(), [cancelIndicatorAnimations])
 
   useLayoutEffect(() => {
     const nav = navRef.current
     const pill = pillRef.current
-    const target = nav?.querySelector<HTMLElement>('[data-nav-active="true"]')
     const changed = selected.current !== activePageId
     selected.current = activePageId
     if (!nav || !pill) return
-    if (!target) {
-      pill.hidden = true
-      return
+    pill.style.transformOrigin = 'center'
+    const target = nav.querySelector<HTMLElement>('[data-nav-active="true"]')
+    let disposed = false
+    let resizePending = false
+
+    const readVisual = (): NavIndicatorRect | null => {
+      const box = pill.getBoundingClientRect()
+      if (box.width <= 0 || box.height <= 0) return null
+      const host = nav.getBoundingClientRect()
+      return {
+        left: box.left - host.left + nav.scrollLeft,
+        top: box.top - host.top + nav.scrollTop,
+        width: box.width,
+        height: box.height
+      }
     }
 
-    // 只有换选项才过渡。父容器缩放期间同步几何，避免指示器追赶上一帧。
-    const from = changed && animateNavigation && !pill.hidden && pill.style.width
-      ? pill.getBoundingClientRect() : null
-    const measure = () => {
-      const left = target.offsetLeft
-      const top = target.offsetTop
-      const width = target.offsetWidth
-      const height = target.offsetHeight
-      const transform = `translate(${left}px, ${top}px)`
-      if (pill.style.transform === transform && pill.style.width === width + 'px' &&
-          pill.style.height === height + 'px' && !pill.hidden) return
-      pill.getAnimations().forEach(animation => animation.cancel())
-      pill.hidden = false
-      pill.style.width = width + 'px'
-      pill.style.height = height + 'px'
-      pill.style.transform = transform
-    }
-    if (!animateNavigation) pill.getAnimations().forEach(animation => animation.cancel())
-    const to = from && target.getBoundingClientRect()
-    measure()
-    if (from && to && to.width && to.height) {
-      const end = pill.style.transform
-      const start = end + ` translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${from.width / to.width}, ${from.height / to.height})`
-      pill.animate([{ transform: start }, { transform: end }], {
-        duration: motionMs.nav, easing: 'cubic-bezier(.22,1.15,.36,1)'
+    const measure = (move: boolean): void => {
+      if (!target || target.offsetWidth <= 0 || target.offsetHeight <= 0) {
+        cancelIndicatorAnimations()
+        pill.hidden = true
+        return
+      }
+      const to = {
+        left: target.offsetLeft,
+        top: target.offsetTop,
+        width: target.offsetWidth,
+        height: target.offsetHeight
+      }
+      // 只有换选项才测量当前视觉矩形；展开、缩放和首次定位直接对齐目标。
+      const from = move && !pill.hidden && pill.style.width ? readVisual() : null
+      const plan = planNavIndicator({
+        from,
+        to,
+        container: { width: nav.clientWidth, height: nav.clientHeight },
+        animate: move && animateNavigation
       })
+      cancelIndicatorAnimations()
+      if (plan.kind === 'hide' || !plan.style) {
+        pill.hidden = true
+        return
+      }
+      pill.hidden = false
+      pill.style.width = plan.style.width
+      pill.style.height = plan.style.height
+      pill.style.translate = plan.style.translate
+      pill.style.scale = plan.style.scale
+      if (plan.kind !== 'animate' || !plan.animation) return
+      const options: KeyframeAnimationOptions = { duration: plan.animation.duration, fill: 'none' }
+      const running = [
+        pill.animate(plan.animation.translateKeyframes as unknown as Keyframe[], options),
+        pill.animate(plan.animation.scaleKeyframes as unknown as Keyframe[], options)
+      ]
+      indicatorAnimations.current = running
+      void Promise.all(running.map(animation => animation.finished)).then(() => {
+        if (disposed) return
+        indicatorAnimations.current = indicatorAnimations.current.filter(animation => !running.includes(animation))
+        if (resizePending) {
+          resizePending = false
+          measure(false)
+        }
+      }).catch(() => {})
     }
-    const observer = new ResizeObserver(measure)
+
+    measure(changed && animateNavigation)
+    const observer = new ResizeObserver(() => {
+      if (indicatorAnimations.current.some(animation => animation.playState === 'running')) {
+        resizePending = true
+        return
+      }
+      measure(false)
+    })
     observer.observe(nav)
-    observer.observe(target)
-    return () => observer.disconnect()
-  }, [activePageId, expanded, menu, collapsedGroups, animateNavigation])
+    if (target) observer.observe(target)
+    return () => {
+      disposed = true
+      observer.disconnect()
+    }
+  }, [activePageId, expanded, menu, collapsedGroups, animateNavigation, cancelIndicatorAnimations])
 
   // 切换悬浮球、图标和展开菜单时，先测新内容的自然高度，再从上帧的实际高度过渡。
   // 宽度和左内距仍由同一 CSS 时间线驱动，避免测量图标时更改内容区宽度。

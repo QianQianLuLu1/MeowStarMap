@@ -42,8 +42,16 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
-            if uninstall_mode {
-                if let Some(window) = app.get_webview_window("main") {
+            if let Some(window) = app.get_webview_window("main") {
+                match app.default_window_icon().cloned() {
+                    Some(icon) => {
+                        if let Err(err) = window.set_icon(icon) {
+                            platform::log_line(format!("设置窗口图标失败: {err}"));
+                        }
+                    }
+                    None => platform::log_line("安装器缺少默认窗口图标资源"),
+                }
+                if uninstall_mode {
                     let _ = window.set_title("喵星图 卸载程序");
                 }
             }

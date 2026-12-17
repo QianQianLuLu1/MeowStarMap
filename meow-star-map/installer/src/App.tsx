@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import brandIcon from '@brand/app-64.png'
 import { useStepMotion } from './useStepMotion'
 import { useContactLight } from './useContactLight'
 import { closeInstaller, detectState, startInstall, startUninstall } from './api'
@@ -121,7 +122,7 @@ const App = (): React.JSX.Element => {
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">喵</div>
+          <img className="brand-mark" src={brandIcon} alt="" aria-hidden="true" />
           <div>
             <div className="brand-title">喵星图</div>
             <div className="brand-sub">MeowStarMap</div>

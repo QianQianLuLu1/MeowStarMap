@@ -22,6 +22,7 @@ import process from 'node:process'
 import { embedPayload } from './installer-payload.mjs'
 import { computeUnpackedManifest } from './unpacked-manifest.mjs'
 import { verifyReleaseArtifacts } from './verify-release-artifacts.mjs'
+import { checkBrandIcons } from './build-icons.mjs'
 import { resolveSigning, signFile } from './windows-signing.mjs'
 
 const root = process.cwd()
@@ -179,6 +180,21 @@ if (!fs.existsSync(appAsar)) {
   fail(
     `win-unpacked 不存在或缺 resources/app.asar（${unpacked}）；请先执行 npm run build 并 electron-builder --win --dir`
   )
+}
+
+let brandManifest
+try {
+  brandManifest = await checkBrandIcons(root)
+} catch (error) {
+  fail(`图标资源校验失败: ${error instanceof Error ? error.message : String(error)}`)
+}
+const unpackedIcons = path.join(unpacked, 'resources', 'icons')
+for (const [relative, entry] of Object.entries(brandManifest.files)) {
+  if (!relative.startsWith('resources/icons/')) continue
+  const name = path.basename(relative)
+  const file = path.join(unpackedIcons, name)
+  if (!fs.existsSync(file)) fail(`win-unpacked 缺少图标资源: ${relative}`)
+  if (hashFile(file) !== entry.sha256) fail(`win-unpacked 图标资源已陈旧: ${relative}`)
 }
 
 if (recordNsisIdentity) {

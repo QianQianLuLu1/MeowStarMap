@@ -5,7 +5,9 @@
   "type": "module",
   "description": "MeowStarMap custom installer (Tauri)",
   "scripts": {
+    "predev": "node ../scripts/build-icons.mjs --check",
     "dev": "tauri dev",
+    "prebuild": "node ../scripts/build-icons.mjs --check",
     "build": "tauri build --no-bundle",
     "dev:web": "vite --port 1420 --strictPort",
     "build:web": "vite build",

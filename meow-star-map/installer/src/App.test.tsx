@@ -56,6 +56,15 @@ describe('App', () => {
     expect(await screen.findByDisplayValue('C:\\用户\\喵星图')).toBeInTheDocument()
   })
 
+  it('侧栏与欢迎页统一使用应用图标而非文字占位或旧副本', async () => {
+    render(<App />)
+
+    expect(await screen.findByAltText('喵星图')).toBeInTheDocument()
+    const mark = document.querySelector('.brand-mark')
+    expect(mark?.tagName).toBe('IMG')
+    expect(mark?.getAttribute('src')).toContain('app-64')
+  })
+
   it('提交点后的失败不得再声称已回滚到安装前状态', async () => {
     mocks.startInstall.mockRejectedValue(new Error('写入注册表失败'))
     render(<App />)

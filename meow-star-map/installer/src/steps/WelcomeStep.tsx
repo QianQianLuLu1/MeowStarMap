@@ -1,4 +1,4 @@
-import logo from '../assets/logo.png'
+import brandIcon from '@brand/app-512.png'
 import type { InstallerState } from '../types'
 
 interface WelcomeStepProps {
@@ -30,7 +30,7 @@ const WelcomeStep = ({ state, onNext }: WelcomeStepProps): React.JSX.Element => 
           )}
         </div>
         <div className="hero-art">
-          <img src={logo} alt="喵星图" />
+          <img src={brandIcon} alt="喵星图" />
         </div>
       </div>
 
