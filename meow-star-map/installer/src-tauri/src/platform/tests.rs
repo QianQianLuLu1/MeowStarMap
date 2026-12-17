@@ -688,16 +688,22 @@ fn shortcut_creation_writes_icon_index_and_app_user_model_id() {
     }
     assert!(target.exists());
 
+    let read_script =
+        write_powershell_script(&read_shortcut_properties_script(), "meow-shortcut-read").unwrap();
     let output = hidden_command("powershell")
         .args([
             "-NoProfile",
             "-NonInteractive",
-            "-Command",
-            "$OutputEncoding=[Console]::OutputEncoding=[Text.Encoding]::UTF8; $w=New-Object -ComObject WScript.Shell; $s=$w.CreateShortcut($env:MSM_TEST_LNK); $sh=New-Object -ComObject Shell.Application; $dir=[IO.Path]::GetDirectoryName($env:MSM_TEST_LNK); $leaf=[IO.Path]::GetFileName($env:MSM_TEST_LNK); $item=$sh.NameSpace($dir).ParseName($leaf); Write-Output ($s.IconLocation + '|' + $s.TargetPath + '|' + $s.WorkingDirectory + '|' + $item.ExtendedProperty('System.AppUserModel.ID'))",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
         ])
-        .env("MSM_TEST_LNK", &target)
+        .arg(&read_script)
+        .args(["-Target"])
+        .arg(&target)
         .output()
         .unwrap();
+    let _ = fs::remove_file(&read_script);
     assert!(
         output.status.success(),
         "stderr: {}",
@@ -743,8 +749,10 @@ fn powershell_scripts_parameterize_paths_instead_of_interpolating_them() {
     assert!(shortcut.contains("[string]$Exe"));
     assert!(shortcut.contains("[string]$WorkDir"));
     assert!(shortcut.contains("[string]$AppId"));
-    assert!(shortcut.contains("$W.CreateShortcut($Target)"));
-    assert!(shortcut.contains("$s.IconLocation = $Exe + ',0'"));
+    assert!(shortcut
+        .contains("[ShortcutInterop]::Create($Target, $Exe, $WorkDir, $Description, $Exe, 0)"));
+    assert!(shortcut.contains("link.SetIconLocation(iconPath, iconIndex)"));
+    assert!(!shortcut.contains("WScript.Shell"));
     assert!(shortcut.contains("SetAppUserModelId($Target, $AppId)"));
     assert!(shortcut.contains("NotifyShell()"));
     assert!(!shortcut.contains("'{}'"));

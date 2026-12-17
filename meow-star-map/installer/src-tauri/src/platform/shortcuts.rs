@@ -337,41 +337,17 @@ pub(crate) fn create_shortcut(target: &Path, exe: &Path, workdir: &Path) -> Resu
     result
 }
 
-pub(crate) fn create_shortcut_script() -> String {
-    r#"param(
-  [string]$Target,
-  [string]$Exe,
-  [string]$WorkDir,
-  [string]$AppId,
-  [string]$Description
-)
-$ErrorActionPreference = 'Stop'
-
-if ([string]::IsNullOrWhiteSpace($Target) -or [string]::IsNullOrWhiteSpace($Exe) -or [string]::IsNullOrWhiteSpace($WorkDir) -or [string]::IsNullOrWhiteSpace($AppId)) {
-  throw '快捷方式参数不能为空'
-}
-if (-not (Test-Path -LiteralPath $Exe -PathType Leaf)) {
-  throw "目标程序不存在: $Exe"
-}
-if (Test-Path -LiteralPath $Target) {
-  Remove-Item -LiteralPath $Target -Force
-}
-
-$W = New-Object -ComObject WScript.Shell
-$s = $W.CreateShortcut($Target)
-$s.TargetPath = $Exe
-$s.WorkingDirectory = $WorkDir
-$s.IconLocation = $Exe + ',0'
-if (-not [string]::IsNullOrWhiteSpace($Description)) {
-  $s.Description = $Description
-}
-$s.Save()
-
-Add-Type -TypeDefinition @"
+/// Unicode 安全的快捷方式读写实现。
+///
+/// 不能使用 `WScript.Shell`：它在非中文系统代码页下写含中文的目标路径会抛
+/// `Value does not fall within the expected range`，导致安装器无法创建快捷方式。
+/// 这里统一走 `IShellLinkW` + `IPersistFile`，属性（AUMID）走 `IPropertyStore`。
+const SHORTCUT_INTEROP_SOURCE: &str = r#"
 using System;
 using System.Runtime.InteropServices;
+using System.Text;
 
-public static class ShortcutAumid {
+public static class ShortcutInterop {
   [StructLayout(LayoutKind.Sequential, Pack = 4)]
   struct PROPERTYKEY {
     public Guid fmtid;
@@ -397,6 +373,41 @@ public static class ShortcutAumid {
     [PreserveSig] int Commit();
   }
 
+  [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
+  class ShellLink { }
+
+  [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IShellLinkW {
+    void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszFile, int cchMaxPath, IntPtr pfd, uint fFlags);
+    void GetIDList(out IntPtr ppidl);
+    void SetIDList(IntPtr pidl);
+    void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszName, int cchMaxName);
+    void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string pszName);
+    void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszDir, int cchMaxPath);
+    void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string pszDir);
+    void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszArgs, int cchMaxPath);
+    void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string pszArgs);
+    void GetHotkey(out short pwHotkey);
+    void SetHotkey(short wHotkey);
+    void GetShowCmd(out int piShowCmd);
+    void SetShowCmd(int iShowCmd);
+    void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder pszIconPath, int cchIconPath, out int piIcon);
+    void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string pszIconPath, int iIcon);
+    void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string pszPathRel, uint dwReserved);
+    void Resolve(IntPtr hwnd, uint fFlags);
+    void SetPath([MarshalAs(UnmanagedType.LPWStr)] string pszFile);
+  }
+
+  [ComImport, Guid("0000010b-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  interface IPersistFile {
+    void GetClassID(out Guid pClassID);
+    [PreserveSig] int IsDirty();
+    void Load([MarshalAs(UnmanagedType.LPWStr)] string pszFileName, uint dwMode);
+    void Save([MarshalAs(UnmanagedType.LPWStr)] string pszFileName, [MarshalAs(UnmanagedType.Bool)] bool fRemember);
+    void SaveCompleted([MarshalAs(UnmanagedType.LPWStr)] string pszFileName);
+    void GetCurFile(out IntPtr ppszFileName);
+  }
+
   [DllImport("shell32.dll", CharSet = CharSet.Unicode, PreserveSig = false)]
   static extern void SHGetPropertyStoreFromParsingName(string pszPath, IntPtr pbc, uint flags, ref Guid riid, out IPropertyStore propertyStore);
 
@@ -406,14 +417,71 @@ public static class ShortcutAumid {
   [DllImport("shell32.dll")]
   static extern void SHChangeNotify(int eventId, uint flags, IntPtr item1, IntPtr item2);
 
+  static PROPERTYKEY AumidKey() {
+    PROPERTYKEY key = new PROPERTYKEY();
+    key.fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
+    key.pid = 5;
+    return key;
+  }
+
+  public static void Create(string lnkPath, string target, string workDir, string description, string iconPath, int iconIndex) {
+    IShellLinkW link = (IShellLinkW)new ShellLink();
+    try {
+      link.SetPath(target);
+      link.SetWorkingDirectory(workDir);
+      link.SetIconLocation(iconPath, iconIndex);
+      if (!String.IsNullOrEmpty(description)) {
+        link.SetDescription(description);
+      }
+      ((IPersistFile)link).Save(lnkPath, true);
+    } finally {
+      Marshal.ReleaseComObject(link);
+    }
+  }
+
+  public static string Read(string lnkPath) {
+    IShellLinkW link = (IShellLinkW)new ShellLink();
+    try {
+      ((IPersistFile)link).Load(lnkPath, 0);
+      StringBuilder target = new StringBuilder(32768);
+      StringBuilder work = new StringBuilder(32768);
+      StringBuilder icon = new StringBuilder(32768);
+      int iconIndex;
+      link.GetPath(target, target.Capacity, IntPtr.Zero, 0);
+      link.GetWorkingDirectory(work, work.Capacity);
+      link.GetIconLocation(icon, icon.Capacity, out iconIndex);
+      return icon.ToString() + "," + iconIndex + "|" + target.ToString() + "|" + work.ToString() + "|" + ReadAppUserModelId(lnkPath);
+    } finally {
+      Marshal.ReleaseComObject(link);
+    }
+  }
+
+  static string ReadAppUserModelId(string lnkPath) {
+    Guid iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
+    IPropertyStore store;
+    SHGetPropertyStoreFromParsingName(lnkPath, IntPtr.Zero, 0, ref iid, out store);
+    if (store == null) throw new InvalidOperationException("无法打开快捷方式属性存储");
+    PROPERTYKEY key = AumidKey();
+    PROPVARIANT pv;
+    try {
+      int hr = store.GetValue(ref key, out pv);
+      if (hr != 0) Marshal.ThrowExceptionForHR(hr);
+      try {
+        return pv.vt == 31 ? (Marshal.PtrToStringUni(pv.p) ?? String.Empty) : String.Empty;
+      } finally {
+        PropVariantClear(ref pv);
+      }
+    } finally {
+      Marshal.ReleaseComObject(store);
+    }
+  }
+
   public static void SetAppUserModelId(string lnkPath, string appId) {
     Guid iid = new Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99");
     IPropertyStore store;
     SHGetPropertyStoreFromParsingName(lnkPath, IntPtr.Zero, 2, ref iid, out store);
     if (store == null) throw new InvalidOperationException("无法打开快捷方式属性存储");
-    PROPERTYKEY key = new PROPERTYKEY();
-    key.fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
-    key.pid = 5;
+    PROPERTYKEY key = AumidKey();
     PROPVARIANT pv = new PROPVARIANT();
     pv.vt = 31;
     pv.p = Marshal.StringToCoTaskMemUni(appId);
@@ -432,18 +500,69 @@ public static class ShortcutAumid {
     SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
   }
 }
+"#;
+
+pub(crate) fn create_shortcut_script() -> String {
+    let mut script = String::from(
+        r#"param(
+  [string]$Target,
+  [string]$Exe,
+  [string]$WorkDir,
+  [string]$AppId,
+  [string]$Description
+)
+$ErrorActionPreference = 'Stop'
+
+if ([string]::IsNullOrWhiteSpace($Target) -or [string]::IsNullOrWhiteSpace($Exe) -or [string]::IsNullOrWhiteSpace($WorkDir) -or [string]::IsNullOrWhiteSpace($AppId)) {
+  throw '快捷方式参数不能为空'
+}
+if (-not (Test-Path -LiteralPath $Exe -PathType Leaf)) {
+  throw "目标程序不存在: $Exe"
+}
+if (Test-Path -LiteralPath $Target) {
+  Remove-Item -LiteralPath $Target -Force
+}
+
+Add-Type -TypeDefinition @"
+"#,
+    );
+    script.push_str(SHORTCUT_INTEROP_SOURCE);
+    script.push_str(
+        r#"
 "@
 
+[ShortcutInterop]::Create($Target, $Exe, $WorkDir, $Description, $Exe, 0)
 try {
-  [ShortcutAumid]::SetAppUserModelId($Target, $AppId)
+  [ShortcutInterop]::SetAppUserModelId($Target, $AppId)
 } catch {
   [Console]::Error.WriteLine("写入 AppUserModelID 失败: " + $_.Exception.Message)
 }
 try {
-  [ShortcutAumid]::NotifyShell()
+  [ShortcutInterop]::NotifyShell()
 } catch {
   [Console]::Error.WriteLine("刷新系统图标缓存失败: " + $_.Exception.Message)
 }
-"#
-    .to_string()
+"#,
+    );
+    script
+}
+
+#[cfg(test)]
+pub(crate) fn read_shortcut_properties_script() -> String {
+    let mut script = String::from(
+        r#"param([string]$Target)
+$ErrorActionPreference = 'Stop'
+$OutputEncoding = [Console]::OutputEncoding = [Text.Encoding]::UTF8
+Add-Type -TypeDefinition @"
+"#,
+    );
+    script.push_str(SHORTCUT_INTEROP_SOURCE);
+    script.push_str(
+        r#"
+"@
+
+Write-Output ([ShortcutInterop]::Read($Target))
+"#,
+    );
+    script
 }
