@@ -53,7 +53,7 @@ import { NetworkProbeService } from './plugins/probe/probe-service'
 import { P2pBudgetService } from './plugins/p2p-budget'
 import { ScannerManager } from './scanner/scanner-manager'
 import { TelemetryReporter } from './telemetry/reporter'
-import { APP_LAUNCH_EVENT, observeTelemetry } from './telemetry/observer'
+import { APP_LAUNCH_EVENT, observeTelemetry, startDailyActiveRollover } from './telemetry/observer'
 import { resolveTelemetryEndpoint } from './telemetry/endpoint'
 import { createAppLogger } from './logging/logger'
 import { UpdateSourceRegistry } from './update/update-sources'
@@ -109,6 +109,7 @@ crashReporter.start({ productName: '喵星图', companyName: 'QianLu', uploadToS
 
 let mainWindow: BrowserWindow | null = null
 let telemetryReporter: TelemetryReporter | null = null
+let stopTelemetryRollover: (() => void) | null = null
 let quitting = false
 let serviceTray: Tray | null = null
 let backgroundServiceActive: () => boolean = () => false
@@ -387,6 +388,8 @@ if (primaryInstance) app.whenReady().then(async () => {
       serviceTray?.destroy()
       serviceTray = null
       // 退出前给上报队列一个排空窗口（best-effort，失败也继续退出）
+      stopTelemetryRollover?.()
+      stopTelemetryRollover = null
       dimensionBackfill.dispose()
       await telemetryReporter?.whenIdle().catch(() => {})
       background.dispose()
@@ -1226,9 +1229,10 @@ if (primaryInstance) app.whenReady().then(async () => {
       appVersion: app.getVersion(),
       platform: process.platform,
       settings,
-      log: (message) => logger.debug('telemetry', message)
+      log: (message) => logger.warn('telemetry', message)
     })
     observeTelemetry(logger, telemetryReporter)
+    stopTelemetryRollover = startDailyActiveRollover(telemetryReporter)
     logger.info('telemetry', '埋点已启用', { endpoint })
   } else {
     logger.info('telemetry', '埋点未启用')

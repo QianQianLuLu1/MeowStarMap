@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Logger } from '../logging/logger'
-import { APP_LAUNCH_EVENT, observeTelemetry } from './observer'
+import { APP_LAUNCH_EVENT, observeTelemetry, startDailyActiveRollover } from './observer'
 import type { TelemetryReporter } from './reporter'
 
 function fakeReporter() {
@@ -23,5 +23,35 @@ describe('埋点观察者', () => {
     unsubscribe()
     logger.event('info', 'app', APP_LAUNCH_EVENT, '退订后')
     expect(reporter.enqueueDailyActive).toHaveBeenCalledTimes(2)
+  })
+
+  it('常驻跨过本地自然日后补报新一天日活，同一天不重复触发', () => {
+    const reporter = fakeReporter()
+    let current = new Date(2026, 11, 4, 23, 59)
+    let tick: (() => void) | null = null
+    const timer = { unref: vi.fn() }
+    const setIntervalImpl = vi.fn((handler: () => void) => {
+      tick = handler
+      return timer
+    })
+    const clearIntervalImpl = vi.fn()
+    const stop = startDailyActiveRollover(reporter, {
+      now: () => current,
+      setIntervalImpl,
+      clearIntervalImpl
+    })
+
+    expect(setIntervalImpl).toHaveBeenCalledWith(expect.any(Function), 7_200_000)
+    tick!()
+    expect(reporter.enqueueDailyActive).not.toHaveBeenCalled()
+
+    current = new Date(2026, 11, 5, 0, 0)
+    tick!()
+    expect(reporter.enqueueDailyActive).toHaveBeenCalledTimes(1)
+    tick!()
+    expect(reporter.enqueueDailyActive).toHaveBeenCalledTimes(1)
+
+    stop()
+    expect(clearIntervalImpl).toHaveBeenCalledWith(timer)
   })
 })
