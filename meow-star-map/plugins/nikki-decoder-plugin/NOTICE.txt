@@ -28,3 +28,10 @@
 
 2. koffi（MIT License，Copyright (c) 2016-2026 Niels Martignène）
    随包 node_modules/koffi 与 node_modules/@koromix/koffi-win32-x64 保留其 LICENSE。
+
+3. exifr（MIT License，Copyright (c) Mike Kovarik）
+   随包 node_modules/exifr 保留其 LICENSE；仅用于读取图片 EXIF 元数据。
+
+4. zod（MIT License，Copyright (c) Colin McDonnell）
+   https://github.com/colinhacks/zod
+   构建时打包进 dist/background.js，用于入参与归档数据的 schema 校验。
