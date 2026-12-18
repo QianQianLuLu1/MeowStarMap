@@ -22,6 +22,7 @@ import process from 'node:process'
 import { embedPayload } from './installer-payload.mjs'
 import { computeUnpackedManifest } from './unpacked-manifest.mjs'
 import { verifyReleaseArtifacts } from './verify-release-artifacts.mjs'
+import { verifyClientTelemetryEndpoint } from './client-telemetry-endpoint.mjs'
 import { checkBrandIcons } from './build-icons.mjs'
 import { resolveSigning, signFile } from './windows-signing.mjs'
 
@@ -91,41 +92,6 @@ function hashFile(file) {
     fs.closeSync(handle)
   }
   return hash.digest('hex')
-}
-
-/** 发布包必须在客户端构建期注入端点；回落到本机端点会让线上只有安装数没有日活。 */
-function verifyClientTelemetryEndpoint() {
-  const archive = fs.readFileSync(appAsar).toString('latin1')
-  const fnStart = archive.indexOf('function resolveTelemetryEndpoint')
-  if (fnStart < 0) fail('无法在客户端 app.asar 中定位埋点端点解析逻辑')
-  const block = archive.slice(fnStart, fnStart + 512)
-  const marker = block.indexOf('runtimeUrl,')
-  if (marker < 0) fail('无法从客户端 app.asar 解析构建期埋点端点')
-  const startQuote = block.indexOf('"', marker)
-  let endQuote = -1
-  if (startQuote >= 0) {
-    for (let index = startQuote + 1; index < block.length; index += 1) {
-      if (block[index] === '\\') {
-        index += 1
-        continue
-      }
-      if (block[index] === '"') {
-        endQuote = index
-        break
-      }
-    }
-  }
-  if (startQuote < 0 || endQuote < 0) fail('无法从客户端 app.asar 解析构建期埋点端点')
-  let compiled
-  try {
-    compiled = JSON.parse(block.slice(startQuote, endQuote + 1))
-  } catch {
-    fail('客户端构建期埋点端点格式异常')
-  }
-  if (typeof compiled !== 'string' || compiled.trim() === '') {
-    fail('客户端构建未注入 MSM_TELEMETRY_URL，发布包会回落到本机端点；请设置环境变量后重新构建')
-  }
-  console.log(`[build-installer] ✓ 客户端埋点端点: ${compiled}`)
 }
 
 const PACKAGED_INPUT_PATHS = [
@@ -237,7 +203,12 @@ if (recordNsisIdentity) {
   process.exit(0)
 }
 verifyBuildIdentity()
-verifyClientTelemetryEndpoint()
+try {
+  const endpoint = verifyClientTelemetryEndpoint(appAsar)
+  console.log(`[build-installer] ✓ 客户端埋点端点: ${endpoint}`)
+} catch (error) {
+  fail(error instanceof Error ? error.message : String(error))
+}
 
 if (!fs.existsSync(path.join(installerDir, 'node_modules'))) {
   fail('installer/node_modules 不存在，请先执行 `cd installer && npm install`')

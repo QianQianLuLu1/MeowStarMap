@@ -20,6 +20,7 @@
     "rebuild:electron": "electron-rebuild --force --only better-sqlite3 && electron-rebuild --force --only sharp",
     "build:installer": "node scripts/build-installer.mjs",
     "build:installer:payload": "node scripts/build-installer.mjs --payload-only",
+    "verify:release": "node scripts/verify-release-artifacts.mjs",
     "sign:cert": "node scripts/create-signing-cert.mjs",
     "dev-cert": "tsx scripts/dev-cert.ts",
     "test": "vitest run",
