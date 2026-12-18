@@ -34,9 +34,9 @@ function token(block: string, name: string): string {
 const levels = ['real', 'natural', 'soft'] as const
 
 const expected = {
-  real: { blur: '0px', fog: '0%', contrast: '1', saturate: '1', refract: '1', stroke: '72%', arc: '24%' },
-  natural: { blur: '5px', fog: '3.5%', contrast: '1', saturate: '1', refract: '0.65', stroke: '52%', arc: '14%' },
-  soft: { blur: '40px', fog: '20%', contrast: '0.8', saturate: '0.4', refract: '0', stroke: '24%', arc: '0%' }
+  real: { blur: '0px', fog: '0%', contrast: '1', saturate: '1', refract: '1', stroke: '72%' },
+  natural: { blur: '5px', fog: '3.5%', contrast: '1', saturate: '1', refract: '0.65', stroke: '52%' },
+  soft: { blur: '40px', fog: '20%', contrast: '0.8', saturate: '0.4', refract: '0', stroke: '24%' }
 } as const
 
 describe('高级材质规格', () => {
@@ -47,7 +47,11 @@ describe('高级材质规格', () => {
         expect(token(block, `--msm-mat-${name}`), `${level}.${name}`).toBe(value)
       }
     }
-    expect(token(materialBlock('soft'), '--msm-mat-arc-image')).toBe('none')
+    for (const level of levels) {
+      const block = materialBlock(level)
+      expect(block).not.toContain('--msm-mat-arc')
+      expect(block).not.toContain('radial-gradient')
+    }
     expect(css).not.toContain('--msm-mat-wash')
     expect(css).not.toContain('--msm-mat-veil')
   })
@@ -55,10 +59,8 @@ describe('高级材质规格', () => {
   it('三档滤镜与雾面严格递进，柔和档命中 contrast(0.8) 与 saturate(0.4)', () => {
     const blur = levels.map(level => parseFloat(expected[level].blur))
     const fog = levels.map(level => parseFloat(expected[level].fog))
-    const arc = levels.map(level => parseFloat(expected[level].arc))
     const [realBlur, naturalBlur, softBlur] = blur
     const [realFog, naturalFog, softFog] = fog
-    const [realArc, naturalArc, softArc] = arc
     expect(realBlur).toBe(0)
     expect(realBlur!).toBeLessThan(naturalBlur!)
     expect(naturalBlur!).toBeLessThan(softBlur!)
@@ -66,8 +68,6 @@ describe('高级材质规格', () => {
     expect(naturalFog!).toBeGreaterThanOrEqual(3)
     expect(naturalFog!).toBeLessThanOrEqual(4)
     expect(naturalFog!).toBeLessThan(softFog!)
-    expect(realArc!).toBeGreaterThan(naturalArc!)
-    expect(naturalArc!).toBeGreaterThan(softArc!)
 
     const realScope = scopeBlock('real')
     const naturalScope = scopeBlock('natural')
@@ -79,20 +79,31 @@ describe('高级材质规格', () => {
     expect(softScope).not.toContain('var(--msm-glass-filter)')
   })
 
-  it('雾面完整覆盖底色与图像层，亮描边固定为 1px', () => {
-    expect(css).toContain('background-color: color-mix(in srgb, var(--text-on-overlay) var(--msm-mat-fog), transparent)')
-    expect(css).toContain('background-image: var(--msm-mat-arc-image)')
-    expect(css).toContain('border: 1px solid var(--msm-mat-stroke-color)')
+  it('雾面覆盖底色且不保留装饰图像，亮描边固定为 1px', () => {
+    const surfaceStart = css.indexOf(':is(.msm-sidebar, .msm-surface-glass')
+    const surfaceRule = braceBlock(css, surfaceStart)
+    expect(surfaceRule).toContain('background-color: color-mix(in srgb, var(--text-on-overlay) var(--msm-mat-fog), transparent)')
+    expect(surfaceRule).toContain('background-image: none;')
+    expect(surfaceRule).toContain('border: 1px solid var(--msm-mat-stroke-color)')
+    expect(surfaceRule).toContain('box-shadow: var(--msm-mat-shadow)')
+    expect(surfaceRule).not.toContain('background-position')
+    expect(css).not.toContain('background-image: var(--msm-mat-arc-image)')
     expect(materialBlock('real')).toContain('--msm-mat-shadow: none')
     expect(materialBlock('soft')).toContain('--msm-mat-shadow: inset')
   })
 
-  it('真实与自然保留圆角暗弧层，柔和档完全消失', () => {
-    expect(materialBlock('real')).toContain('radial-gradient(circle at 22px 22px')
-    expect(materialBlock('real')).toContain('radial-gradient(circle at 22px 6px')
-    expect(materialBlock('natural')).toContain('radial-gradient(circle at 22px 22px')
-    expect(materialBlock('soft')).toContain('--msm-mat-arc: 0%')
-    expect(materialBlock('soft')).toContain('--msm-mat-arc-image: none')
+  it('三档材质均不绘制圆角暗弧或装饰背景图像', () => {
+    expect(css).not.toContain('--msm-mat-arc')
+    expect(css).not.toContain('--msm-mat-arc-image')
+    expect(css).not.toContain('circle at 22px 22px')
+    expect(css).not.toContain('circle at 22px 6px')
+    expect(css).not.toContain('left top, left bottom')
+    expect(css).not.toContain('28px 28px')
+    for (const level of levels) {
+      expect(materialBlock(level)).not.toContain('radial-gradient')
+      expect(materialBlock(level)).not.toContain('background-image')
+    }
+    expect(css).toContain('background: radial-gradient(circle var(--msm-glow) at var(--msm-contact),')
   })
 })
 

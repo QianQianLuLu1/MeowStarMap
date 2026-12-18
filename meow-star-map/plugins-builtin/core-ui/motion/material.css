@@ -8,14 +8,6 @@ html[data-msm-material='real'] {
   --msm-mat-refract: 1;
   --msm-mat-stroke: 72%;
   --msm-mat-stroke-color: color-mix(in srgb, var(--text-on-overlay) var(--msm-mat-stroke), transparent);
-  --msm-mat-arc: 24%;
-  --msm-mat-arc-image:
-    radial-gradient(circle at 22px 22px, transparent 0 18px,
-      color-mix(in srgb, #000 var(--msm-mat-arc), transparent) 19px 21px,
-      transparent 23px),
-    radial-gradient(circle at 22px 6px, transparent 0 18px,
-      color-mix(in srgb, #000 var(--msm-mat-arc), transparent) 19px 21px,
-      transparent 23px);
   --msm-mat-shadow: none;
   --msm-mat-bar-shadow: inset 0 1px 0 var(--msm-mat-stroke-color);
 }
@@ -27,14 +19,6 @@ html[data-msm-material='natural'] {
   --msm-mat-refract: 0.65;
   --msm-mat-stroke: 52%;
   --msm-mat-stroke-color: color-mix(in srgb, var(--text-on-overlay) var(--msm-mat-stroke), transparent);
-  --msm-mat-arc: 14%;
-  --msm-mat-arc-image:
-    radial-gradient(circle at 22px 22px, transparent 0 18px,
-      color-mix(in srgb, #000 var(--msm-mat-arc), transparent) 19px 21px,
-      transparent 23px),
-    radial-gradient(circle at 22px 6px, transparent 0 18px,
-      color-mix(in srgb, #000 var(--msm-mat-arc), transparent) 19px 21px,
-      transparent 23px);
   --msm-mat-shadow: inset 0 1px 0 color-mix(in srgb, var(--text-on-overlay) 28%, transparent), 0 12px 28px rgba(0, 0, 0, 0.1);
   --msm-mat-bar-shadow: inset 0 1px 0 var(--msm-mat-stroke-color);
 }
@@ -46,24 +30,19 @@ html[data-msm-material='soft'] {
   --msm-mat-refract: 0;
   --msm-mat-stroke: 24%;
   --msm-mat-stroke-color: color-mix(in srgb, var(--text-on-overlay) var(--msm-mat-stroke), transparent);
-  --msm-mat-arc: 0%;
-  --msm-mat-arc-image: none;
   --msm-mat-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-on-overlay) 8%, transparent), inset 0 0 18px color-mix(in srgb, var(--text-on-overlay) 12%, transparent), 0 14px 34px rgba(0, 0, 0, 0.1);
   --msm-mat-bar-shadow: inset 0 1px 0 var(--msm-mat-stroke-color), inset 0 0 14px color-mix(in srgb, var(--text-on-overlay) 10%, transparent);
 }
 
 @scope (html[data-msm-material]:not([data-glass='opaque'])) to ([data-msm-extension]) {
-  /* 只有真实与自然档在完整模式下保留既有 SVG 折射；柔和档不引用滤镜，暗弧自然消失。 */
+  /* 只有真实与自然档在完整模式下保留既有 SVG 折射；柔和档不引用滤镜。 */
   :scope[data-glass='full'] [data-msm-scope] .msm-sidebar { --msm-glass-filter: url(#msm-glass-sidebar); }
   :scope[data-glass='full'] [data-msm-scope] .msm-titlebar::before { --msm-glass-filter: url(#msm-glass-titlebar); }
 
   /* 完整覆盖底色与图像层，避免底层镜面渐变稀释三档雾面浓度。 */
   :scope [data-msm-scope] :is(.msm-sidebar, .msm-surface-glass, .msm-immersive-glass, [data-msm-glass-panel], .msm-select-menu, .msm-toast-glass, [data-msm-preset='toast']:not(.pointer-events-none)) {
     background-color: color-mix(in srgb, var(--text-on-overlay) var(--msm-mat-fog), transparent);
-    background-image: var(--msm-mat-arc-image);
-    background-repeat: no-repeat;
-    background-position: left top, left bottom;
-    background-size: 28px 28px, 28px 28px;
+    background-image: none;
     border: 1px solid var(--msm-mat-stroke-color);
     box-shadow: var(--msm-mat-shadow);
   }
@@ -91,7 +70,7 @@ html[data-msm-material='soft'] {
   }
 }
 
-/* 真实：不模糊、不提亮，只保留边缘折射、1px 亮描边与圆角暗弧。 */
+/* 真实：不模糊、不提亮，只保留边缘折射与 1px 亮描边。 */
 @scope (html[data-msm-material='real']:not([data-glass='opaque'])) to ([data-msm-extension]) {
   :scope [data-msm-scope] :is(.msm-sidebar, .msm-surface-glass, .msm-immersive-glass, [data-msm-glass-panel],
     .msm-select-menu, .msm-video-controls, .msm-toast-glass, [data-msm-preset='toast']:not(.pointer-events-none)),
@@ -105,7 +84,7 @@ html[data-msm-material='soft'] {
   }
 }
 
-/* 自然：5px 高斯模糊 + 3.5% 白色提亮，保留收敛后的折射与暗弧。 */
+/* 自然：5px 高斯模糊 + 3.5% 白色提亮，保留收敛后的折射。 */
 @scope (html[data-msm-material='natural']:not([data-glass='opaque'])) to ([data-msm-extension]) {
   :scope [data-msm-scope] :is(.msm-sidebar, .msm-surface-glass, .msm-immersive-glass, [data-msm-glass-panel],
     .msm-select-menu, .msm-video-controls, .msm-toast-glass, [data-msm-preset='toast']:not(.pointer-events-none)),
