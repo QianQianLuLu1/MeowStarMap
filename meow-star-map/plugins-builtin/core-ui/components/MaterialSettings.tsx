@@ -14,9 +14,9 @@ import third from '../assets/hero/hero-01.jpg'
 const photos = [first, second, third]
 const names = { real: '真实', natural: '自然', soft: '柔和' }
 const descriptions = {
-  real: '保留更多背景细节，玻璃边缘清晰通透。',
-  natural: '适度模糊，保留背景色彩，文字清晰易读。',
-  soft: '柔化背景纹理，让前景内容更突出。'
+  real: '不模糊、不提亮，仅保留 1px 亮描边与圆角折射，细节通透锐利。',
+  natural: '5px 轻模糊叠加微亮雾面，亮带走向仍可辨认，保留收敛后的边缘折射。',
+  soft: '40px 重磨砂叠加奶油雾面，压低对比与饱和度，让背景去细节、更柔和。'
 }
 const items = materialLevels.map(value => ({ value, label: names[value] }))
 
