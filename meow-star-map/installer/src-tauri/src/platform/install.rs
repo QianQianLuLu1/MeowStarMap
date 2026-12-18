@@ -1,6 +1,6 @@
 use std::env;
 use std::fs::{self, File};
-use std::io::Read;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
@@ -295,7 +295,7 @@ pub(crate) fn swap_in(
                 );
                 steps.push(format!("安装文件已就地覆盖: {}", install_dir.display()));
                 log_line("就地覆盖安装完成");
-                let _ = fs::remove_dir_all(staging);
+                cleanup_staging(staging, warnings);
                 return Ok(());
             }
         }
@@ -338,10 +338,10 @@ pub(crate) fn finish_swap(
                 Ok(()) => {
                     mark_commit_point();
                     cleanup_backup(backup, had_existing, warnings);
-                    warnings.push("安装目录被其它程序占用，已改为复制安装".to_string());
+                    warnings.push("文件被其它程序占用，已改为复制安装".to_string());
                     steps.push(format!("安装文件已复制就位: {}", install_dir.display()));
                     log_line("复制安装完成");
-                    let _ = fs::remove_dir_all(staging);
+                    cleanup_staging(staging, warnings);
                     Ok(())
                 }
                 Err(fallback) => {
@@ -351,7 +351,7 @@ pub(crate) fn finish_swap(
                         })
                         .map_err(|rollback| {
                             format!(
-                                "替换安装目录失败: {err}；回滚失败: {rollback}；旧版本保留在 {}",
+                                "替换安装目录失败: {err}；回滚失败: {rollback}；旧版本保留在 {}；复制兜底失败: {fallback}",
                                 backup.display()
                             )
                         })?;
@@ -383,14 +383,37 @@ fn cleanup_backup(backup: &Path, had_existing: bool, warnings: &mut Vec<String>)
     }
 }
 
+/// 目录改名的失败原因常是杀软/索引器临时持有句柄，删除同样需要等待句柄释放。
+fn remove_dir_with_retry(path: &Path) -> io::Result<()> {
+    retry_io(
+        10,
+        Duration::from_millis(200),
+        || match fs::remove_dir_all(path) {
+            Ok(()) => Ok(()),
+            Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(err) => Err(err),
+        },
+    )
+}
+
+fn cleanup_staging(staging: &Path, warnings: &mut Vec<String>) {
+    if let Err(err) = remove_dir_with_retry(staging) {
+        warnings.push(format!("暂存目录清理失败，已保留: {}", staging.display()));
+        log_line(format!("暂存目录清理失败（{}）: {err}", staging.display()));
+    }
+}
+
 /// 目录改名持续失败时的兜底：直接复制到目标；中途失败要清掉半成品，否则回滚无法还原目录名。
-fn copy_into_place(staging: &Path, install_dir: &Path) -> Result<(), String> {
+pub(crate) fn copy_into_place(staging: &Path, install_dir: &Path) -> Result<(), String> {
     match overwrite_tree(staging, install_dir) {
         Ok(()) => Ok(()),
-        Err(err) => {
-            let _ = fs::remove_dir_all(install_dir);
-            Err(err)
-        }
+        Err(err) => match remove_dir_with_retry(install_dir) {
+            Ok(()) => Err(err),
+            Err(cleanup) => Err(format!(
+                "{err}；清理半成品失败: {cleanup}（安装目录可能残留部分文件: {}）",
+                install_dir.display()
+            )),
+        },
     }
 }
 
