@@ -54,4 +54,59 @@ describe('埋点观察者', () => {
     stop()
     expect(clearIntervalImpl).toHaveBeenCalledWith(timer)
   })
+
+  it('系统时钟回拨再前进不会对已处理的日期重复入队', () => {
+    const reporter = fakeReporter()
+    let current = new Date(2026, 11, 4, 23, 59)
+    let tick: (() => void) | null = null
+    const setIntervalImpl = vi.fn((handler: () => void) => {
+      tick = handler
+      return { unref: vi.fn() }
+    })
+    startDailyActiveRollover(reporter, {
+      now: () => current,
+      setIntervalImpl,
+      clearIntervalImpl: vi.fn()
+    })
+
+    current = new Date(2026, 11, 5, 0, 0)
+    tick!()
+    expect(reporter.enqueueDailyActive).toHaveBeenCalledTimes(1)
+
+    current = new Date(2026, 11, 4, 23, 59)
+    tick!()
+    current = new Date(2026, 11, 5, 0, 0)
+    tick!()
+    expect(reporter.enqueueDailyActive).toHaveBeenCalledTimes(1)
+  })
+
+  it('入队抛错时吞掉异常并在下个周期重试当天上报', () => {
+    const enqueue = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw new Error('settings read failed')
+      })
+      .mockReturnValue(true)
+    const reporter = { enqueueDailyActive: enqueue } as unknown as TelemetryReporter
+    let current = new Date(2026, 11, 4, 23, 59)
+    let tick: (() => void) | null = null
+    const setIntervalImpl = vi.fn((handler: () => void) => {
+      tick = handler
+      return { unref: vi.fn() }
+    })
+    startDailyActiveRollover(reporter, {
+      now: () => current,
+      setIntervalImpl,
+      clearIntervalImpl: vi.fn()
+    })
+
+    current = new Date(2026, 11, 5, 0, 0)
+    expect(() => tick!()).not.toThrow()
+    expect(enqueue).toHaveBeenCalledTimes(1)
+
+    tick!()
+    expect(enqueue).toHaveBeenCalledTimes(2)
+    tick!()
+    expect(enqueue).toHaveBeenCalledTimes(2)
+  })
 })

@@ -17,8 +17,9 @@ function fakeAsar(source: string): string {
   return file
 }
 
-function bundleWithEndpoint(literal: string): string {
+function bundleWithEndpoint(literal: string, padding = ''): string {
   return `prefix function resolveTelemetryEndpoint(runtimeUrl = process.env.MSM_TELEMETRY_URL) {
+	${padding}
 	const candidates = [
 		runtimeUrl,
 		${literal},
@@ -45,6 +46,33 @@ describe('客户端构建期埋点端点校验', () => {
     const file = fakeAsar(bundleWithEndpoint(JSON.stringify(endpoint)))
     expect(readClientTelemetryEndpoint(file)).toBe(endpoint)
     expect(verifyClientTelemetryEndpoint(file)).toBe(endpoint)
+  })
+
+  it('不限制函数体长度与端点 URL 长度', () => {
+    const endpoint = `https://api.qianqianlulu.cn/${'a'.repeat(700)}`
+    const file = fakeAsar(
+      bundleWithEndpoint(JSON.stringify(endpoint), `const pad = '${'x'.repeat(700)}';`)
+    )
+    expect(verifyClientTelemetryEndpoint(file)).toBe(endpoint)
+  })
+
+  it('精确匹配 resolveTelemetryEndpoint，不误读带前缀的其它函数', () => {
+    const endpoint = 'https://api.qianqianlulu.cn/api/v1/telemetry/events'
+    const legacy = bundleWithEndpoint('"https://wrong.example/events"').replace(
+      'function resolveTelemetryEndpoint(',
+      'function resolveTelemetryEndpointLegacy('
+    )
+    const file = fakeAsar(`${legacy}\n${bundleWithEndpoint(JSON.stringify(endpoint))}`)
+    expect(readClientTelemetryEndpoint(file)).toBe(endpoint)
+  })
+
+  it('编译值不是双引号字面量时拒绝，不跳到后面的字符串', () => {
+    const source = bundleWithEndpoint(
+      "'https://wrong.example/events'",
+      'const later = "https://api.qianqianlulu.cn/api/v1/telemetry/events";'
+    )
+    const file = fakeAsar(source)
+    expect(() => verifyClientTelemetryEndpoint(file)).toThrow('不是双引号字符串字面量')
   })
 
   it('未注入端点（编译为空串）时拒绝', () => {

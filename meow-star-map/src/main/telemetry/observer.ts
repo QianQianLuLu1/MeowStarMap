@@ -31,7 +31,8 @@ export interface DailyRolloverOptions {
 
 /**
  * 常驻跨天补报：托盘/后台服务让进程活过本地零点时，新的一天也要上报一次日活。
- * 每两小时比对本地自然日，避免直接算到下一个零点的定时器受休眠与改系统时间影响。
+ * 每两小时比对本地自然日，避免直接算到下一个零点的定时器受休眠与改系统时间影响；
+ * handledDays 防止系统时钟回拨再前进时对已处理日期重复入队。
  */
 export function startDailyActiveRollover(
   reporter: Pick<TelemetryReporter, 'enqueueDailyActive'>,
@@ -45,11 +46,19 @@ export function startDailyActiveRollover(
     options.clearIntervalImpl ??
     ((timer: unknown) => clearInterval(timer as ReturnType<typeof setInterval>))
   let lastDay = localDay(now())
+  const handledDays = new Set([lastDay])
   const timer = schedule(() => {
     const day = localDay(now())
-    if (day === lastDay) return
-    lastDay = day
-    reporter.enqueueDailyActive()
+    if (day === lastDay || handledDays.has(day)) return
+    try {
+      const accepted = reporter.enqueueDailyActive()
+      if (accepted) {
+        lastDay = day
+        handledDays.add(day)
+      }
+    } catch {
+      // 入队失败（如读取设置异常）保留 lastDay，下一个周期重试当天上报
+    }
   }, intervalMs)
   if (typeof timer === 'object' && timer !== null && 'unref' in timer) {
     const handle = timer as { unref?: () => void }

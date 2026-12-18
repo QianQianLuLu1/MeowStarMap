@@ -6,33 +6,30 @@ import fs from 'node:fs'
  */
 export function readClientTelemetryEndpoint(appAsar) {
   const archive = fs.readFileSync(appAsar).toString('latin1')
-  const fnStart = archive.indexOf('function resolveTelemetryEndpoint')
-  if (fnStart < 0) throw new Error('无法在客户端 app.asar 中定位埋点端点解析逻辑')
-  const block = archive.slice(fnStart, fnStart + 512)
-  const marker = block.indexOf('runtimeUrl,')
+  const fnMatch = /\bfunction\s+resolveTelemetryEndpoint\s*\(/.exec(archive)
+  if (!fnMatch) throw new Error('无法在客户端 app.asar 中定位埋点端点解析逻辑')
+  const marker = archive.indexOf('runtimeUrl,', fnMatch.index + fnMatch[0].length)
   if (marker < 0) throw new Error('无法从客户端 app.asar 解析构建期埋点端点')
-  const startQuote = block.indexOf('"', marker)
-  let endQuote = -1
-  if (startQuote >= 0) {
-    for (let index = startQuote + 1; index < block.length; index += 1) {
-      if (block[index] === '\\') {
-        index += 1
-        continue
-      }
-      if (block[index] === '"') {
-        endQuote = index
-        break
-      }
-    }
+  let cursor = marker + 'runtimeUrl,'.length
+  while (cursor < archive.length && /\s/.test(archive[cursor])) cursor += 1
+  if (archive[cursor] !== '"') {
+    throw new Error('客户端构建期埋点端点不是双引号字符串字面量，无法校验')
   }
-  if (startQuote < 0 || endQuote < 0) throw new Error('无法从客户端 app.asar 解析构建期埋点端点')
+  let end = cursor + 1
+  for (; end < archive.length; end += 1) {
+    if (archive[end] === '\\') {
+      end += 1
+      continue
+    }
+    if (archive[end] === '"') break
+  }
+  if (end >= archive.length) throw new Error('无法从客户端 app.asar 解析构建期埋点端点')
   let compiled
   try {
-    compiled = JSON.parse(block.slice(startQuote, endQuote + 1))
+    compiled = JSON.parse(archive.slice(cursor, end + 1))
   } catch {
     throw new Error('客户端构建期埋点端点格式异常')
   }
-  if (typeof compiled !== 'string') throw new Error('客户端构建期埋点端点格式异常')
   return compiled
 }
 
