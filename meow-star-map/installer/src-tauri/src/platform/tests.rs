@@ -703,6 +703,39 @@ fn finish_swap_copies_when_final_rename_is_denied() {
 }
 
 #[test]
+fn finish_swap_cleans_backup_after_copy_fallback_on_upgrade() {
+    let _guard = TEST_STATE_LOCK.lock().unwrap();
+    let root = temp_dir("swap-copy-upgrade");
+    let target = root.join("app");
+    let staging = root.join("staging");
+    let backup = root.join(".app.backup");
+    fs::create_dir_all(&staging).unwrap();
+    fs::create_dir_all(&backup).unwrap();
+    fs::write(staging.join("new.txt"), "new").unwrap();
+    fs::write(backup.join("old.txt"), "old").unwrap();
+    let mut steps = Vec::new();
+    let mut warnings = Vec::new();
+
+    let outcome = finish_swap(
+        &target,
+        &staging,
+        &backup,
+        true,
+        Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied)),
+        &mut steps,
+        &mut warnings,
+    );
+
+    assert!(outcome.is_ok(), "升级复制兜底应成功: {outcome:?}");
+    assert_eq!(fs::read_to_string(target.join("new.txt")).unwrap(), "new");
+    assert!(!backup.exists());
+    assert!(!staging.exists());
+    assert!(warnings.iter().any(|item| item.contains("复制安装")));
+    assert!(steps.iter().any(|item| item.contains("复制就位")));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn finish_swap_rolls_back_old_version_when_copy_fallback_also_fails() {
     let _guard = TEST_STATE_LOCK.lock().unwrap();
     let root = temp_dir("swap-copy-fail");
@@ -713,6 +746,7 @@ fn finish_swap_rolls_back_old_version_when_copy_fallback_also_fails() {
     fs::write(backup.join("old.txt"), "old").unwrap();
     let mut steps = Vec::new();
     let mut warnings = Vec::new();
+    mark_commit_point();
 
     let outcome = finish_swap(
         &target,
@@ -731,6 +765,77 @@ fn finish_swap_rolls_back_old_version_when_copy_fallback_also_fails() {
     );
     assert_eq!(fs::read_to_string(target.join("old.txt")).unwrap(), "old");
     assert!(!backup.exists());
+    assert!(!is_commit_point(), "回滚后应恢复可取消状态");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn copy_into_place_reports_partial_cleanup_failure() {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_SHARE_READ: u32 = 0x0000_0001;
+
+    let root = temp_dir("copy-partial-cleanup");
+    let staging = root.join("staging");
+    let target = root.join("app");
+    fs::create_dir_all(&staging).unwrap();
+    fs::create_dir_all(&target).unwrap();
+    fs::write(staging.join("new.txt"), "new").unwrap();
+    fs::write(target.join("new.txt"), "old").unwrap();
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(target.join("new.txt"))
+        .unwrap();
+
+    let outcome = copy_into_place(&staging, &target);
+    drop(held);
+
+    let message = outcome.unwrap_err();
+    assert!(message.contains("清理半成品失败"), "{message}");
+    assert!(message.contains("残留部分文件"), "{message}");
+    assert!(target.join("new.txt").exists());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn finish_swap_warns_when_staging_cleanup_fails() {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_SHARE_READ: u32 = 0x0000_0001;
+
+    let _guard = TEST_STATE_LOCK.lock().unwrap();
+    let root = temp_dir("swap-staging-cleanup");
+    let target = root.join("app");
+    let staging = root.join("staging");
+    let backup = root.join(".app.backup");
+    fs::create_dir_all(&staging).unwrap();
+    fs::write(staging.join("new.txt"), "new").unwrap();
+    let held = fs::OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(staging.join("new.txt"))
+        .unwrap();
+    let mut steps = Vec::new();
+    let mut warnings = Vec::new();
+
+    let outcome = finish_swap(
+        &target,
+        &staging,
+        &backup,
+        false,
+        Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied)),
+        &mut steps,
+        &mut warnings,
+    );
+    drop(held);
+
+    assert!(outcome.is_ok(), "复制兜底应成功: {outcome:?}");
+    assert_eq!(fs::read_to_string(target.join("new.txt")).unwrap(), "new");
+    assert!(warnings
+        .iter()
+        .any(|item| item.contains("暂存目录清理失败")));
+    assert!(staging.exists());
     fs::remove_dir_all(root).unwrap();
 }
 
