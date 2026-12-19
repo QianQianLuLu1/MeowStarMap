@@ -1,0 +1,77 @@
+{
+  "format": "msm.nikki.params",
+  "formatVersion": 1,
+  "decoderVersion": "1.1.0",
+  "items": [
+    {
+      "kind": "photo-params",
+      "id": 1,
+      "data": {
+        "format": "v3+",
+        "cameraVersion": "v3",
+        "worldId": 1,
+        "taken": {
+          "day": 42,
+          "hour": 13,
+          "minute": 5,
+          "second": 9
+        },
+        "location": {
+          "x": 100,
+          "y": 200,
+          "z": 0
+        },
+        "weather": 2,
+        "photoMode": 1,
+        "windIntensity": 0,
+        "windDirection": 2,
+        "multiplayer": true,
+        "edited": true,
+        "place": "奇迹大陆 · 花焰群岛",
+        "city": "奇迹大陆",
+        "unknownSummary": {
+          "count": 0,
+          "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+        },
+        "camera": {
+          "focalLength": 35,
+          "aperture": "f/2.8",
+          "vignette": 0.2,
+          "filterId": "FilterWarm",
+          "filterStrength": 0.8,
+          "lightId": null,
+          "lightStrength": 0,
+          "rotation": 0,
+          "yaw": 1.2,
+          "pitch": -0.1,
+          "zoom": 6.275,
+          "position": {
+            "x": 150,
+            "y": 200,
+            "z": 0
+          },
+          "momoAction": {
+            "poseId": 101,
+            "poseTime": 0.75,
+            "horizontal": 40,
+            "distance": 80,
+            "height": 120,
+            "rotateMomo": 45,
+            "autoGroundSnap": true,
+            "floatingEffect": false,
+            "poseWithNikki": true
+          },
+          "nikkiPose": {
+            "poseId": 777,
+            "playingPercent": 0.5,
+            "inIdle": false
+          }
+        }
+      }
+    }
+  ],
+  "integrity": {
+    "algorithm": "sha256",
+    "value": "29d490bd2bbdbbbf03a30f661770b7e6f04adac4ec379664c7ac5f10ed49bc76"
+  }
+}

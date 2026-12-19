@@ -1,4 +1,4 @@
-// @core-change: 在保存偏好前后提供可操作的材质样图，提示系统透明度对效果的影响。
+// @core-change: 三档文案对齐实际视觉，样图按钮跟随档位阴影令牌。
 import { useState } from 'react'
 import { IconGallery, IconRefresh } from '@shared/plugin-ui/icons'
 import { GlassButton } from '../gallery/GlassControls'
@@ -14,11 +14,13 @@ import third from '../assets/hero/hero-01.jpg'
 const photos = [first, second, third]
 const names = { real: '真实', natural: '自然', soft: '柔和' }
 const descriptions = {
-  real: '不模糊、不提亮，仅保留 1px 亮描边与圆角折射，细节通透锐利。',
-  natural: '5px 轻模糊叠加微亮雾面，亮带走向仍可辨认，保留收敛后的边缘折射。',
-  soft: '40px 重磨砂叠加奶油雾面，压低对比与饱和度，让背景去细节、更柔和。'
+  real: '不模糊、不提亮，仅保留 1 px 亮描边与左侧圆角折射暗弧，信息无损、通透锐利。',
+  natural: '5 px 轻磨砂叠加约 3–4% 白色提亮，亮带走向仍可辨认，保留收敛后的折射与描边。',
+  soft: '40 px 重磨砂叠加 20% 白色雾面，对比度与饱和度降低，去暗弧并呈奶油雾面质感。'
 }
 const items = materialLevels.map(value => ({ value, label: names[value] }))
+/** 样图是材质本身的样子，需要跟随档位阴影（含左侧圆角暗弧），不用控件默认的零投影。 */
+const sampleShadow = { boxShadow: 'var(--msm-mat-shadow)' }
 
 export function MaterialSettings() {
   const material = useMaterial()
@@ -66,6 +68,7 @@ export function MaterialSettings() {
         ))}
         <GlassButton radius={24} aria-label="切换材质预览照片"
           className="relative flex h-12 min-w-[52%] items-center justify-center gap-2 rounded-full px-6 text-xs font-medium text-ink"
+          style={sampleShadow}
           onClick={() => setPhoto(index => (index + 1) % photos.length)}>
           <IconGallery size={16} />换张照片
         </GlassButton>

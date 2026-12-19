@@ -1173,7 +1173,7 @@ if (primaryInstance) app.whenReady().then(async () => {
       }
       if (SMOKE) {
         p2pBudget.confirm(bytes)
-        return { ...decision, iceServers }
+        return { ...decision, ...p2pBudget.state(), approved: true, needsConfirm: false, iceServers }
       }
       const options = {
         type: 'warning' as const,
@@ -1188,9 +1188,9 @@ if (primaryInstance) app.whenReady().then(async () => {
         mainWindow && !mainWindow.isDestroyed()
           ? await dialog.showMessageBox(mainWindow, options)
           : await dialog.showMessageBox(options)
-      if (response !== 0) return { ...decision, iceServers, approved: false }
+      if (response !== 0) return { ...decision, ...p2pBudget.state(), iceServers, approved: false }
       p2pBudget.confirm(bytes)
-      return { ...decision, iceServers, approved: true }
+      return { ...decision, ...p2pBudget.state(), iceServers, approved: true, needsConfirm: false }
     },
     p2pReport: (name, bytes) => {
       const manifest = resolveManifest(name)

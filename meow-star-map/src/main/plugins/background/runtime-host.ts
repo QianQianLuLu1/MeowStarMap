@@ -5,6 +5,11 @@
  */
 import { pathToFileURL } from 'node:url'
 import type { PluginManifest } from '../../../shared/plugin-kernel/manifest'
+import {
+  beginHandlerTask,
+  endHandlerTask,
+  type TaskCancellationState
+} from './task-state'
 import type {
   BackgroundIdentitySummary,
   BackgroundLibraryCount,
@@ -148,8 +153,7 @@ interface LoadedPlugin {
   deactivate?: () => void | Promise<void>
 }
 
-interface TaskState {
-  cancelled: boolean
+interface TaskState extends TaskCancellationState {
   listeners: Set<() => void>
 }
 
@@ -221,6 +225,7 @@ function removePluginListeners(plugin: string): void {
   for (const key of [...netHandlers.keys()]) {
     if (key.startsWith(prefix)) netHandlers.delete(key)
   }
+  wsListeners.delete(plugin)
 }
 
 function post(message: RuntimeToHostMessage): void {
@@ -357,7 +362,7 @@ function contextFor(plugin: BackgroundPluginDescriptor): BackgroundContext {
   }
   let task = taskStates.get(plugin.name)
   if (!task) {
-    task = { cancelled: false, listeners: new Set() }
+    task = { cancelled: false, active: 0, listeners: new Set() }
     taskStates.set(plugin.name, task)
   }
   const taskState = task
@@ -603,6 +608,8 @@ function serializeHandlerResult(value: unknown): unknown {
 async function handleHandlerCall(
   message: Extract<HostToRuntimeMessage, { type: 'handler-call' }>
 ): Promise<void> {
+  const taskState = taskStates.get(message.plugin)
+  if (taskState) beginHandlerTask(taskState)
   try {
     const handler = handlerMaps.get(message.plugin)?.get(message.name)
     if (!handler) throw new Error(`handler 未注册: ${message.name}`)
@@ -614,6 +621,8 @@ async function handleHandlerCall(
       id: message.id,
       error: error instanceof Error ? error.message : String(error)
     })
+  } finally {
+    if (taskState) endHandlerTask(taskState)
   }
 }
 
