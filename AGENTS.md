@@ -31,6 +31,7 @@
 - 不提交密钥与本地文件：`.env*`（`.env.example` 除外）、`release/`、`out/`、`*.zip`、SQLite 数据库。
 - 发布签名私钥不入库：Authenticode 证书 `meowstarmap-codesign.pfx`、密码与指纹只在本机 `%USERPROFILE%\.msm-signing/`，或打包时用 `MSM_SIGN_PFX` / `CSC_LINK` + `MSM_SIGN_PFX_PASSWORD` / `CSC_KEY_PASSWORD` 提供；仓库只保留签名脚本 `meow-star-map/scripts/windows-signing.mjs` 和公钥根证书 `meow-star-map/installer/src-tauri/trust/root.cer`（须与私钥证书对应，安装器用它校验更新包）。缺证书会产出未签名包，设置 `MSM_SIGN_REQUIRED=1` 时直接失败。
 - 先修根因，不用 `--no-verify`、不绕过门禁；类型/测试/格式坏了就修。
+- **插件打包/签名前强制门禁**：所有插件（含内置插件）在打包、签名或发布 zip 前，必须先在 `MeowStarMap-Gates` 通过门禁审查，且审查范围必须同时包含宿主与目标插件：先跑 `npm run gate:framework`（宿主/框架完整校验，含核心路径授权与文档链接），再跑 `npm run gate -- plugin -- --plugin <插件目录>`（目标插件）；`gate:all` 默认只含 `hello-plugin` 示例，不能替代对目标插件的插件门禁。任一未通过不得打包、签名或交付插件包。
 - 提交信息用 Conventional Commits：`feat(client|installer|telemetry)`、`fix`、`refactor`、`docs`、`chore`。
 - `pre-commit` 默认调用同级 `MeowStarMap-Gates`（`docs:links` + `verify:staged`）；只有架构开发者邮箱可自动直通，其他贡献者缺门禁仓或缺依赖一律阻断。
 - 命名：只修正项目名引用（喵星图 / MeowStarMap）；契约字段、通道名、第三方名称与历史文档保持原样，避免全仓改名。

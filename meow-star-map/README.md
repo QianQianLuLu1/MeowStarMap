@@ -17,7 +17,7 @@ main（主进程）                  preload                  renderer（Shell +
 - **插件内核**：`src/shared/plugin-kernel` — Manifest v2 严格校验（名称、版本、kind、engines、slots）、引擎约束（`^x.y.z` / `x.y.z`）、插槽 id 规则。
 - **插件宿主**：`src/main/plugins` — 内置清单、已注册第三方插件、启停状态持久化（`userData/plugins-state.json`，原子写）、健康 watchdog、超时弹窗定责。
 - **第三方插件（注册制）**：仅经客户端内安装、写入 `userData/plugins/registry.json` 的插件才会加载；不扫描插件目录，避免被随意投放文件注入。
-- **日志与埋点**：`src/main/logging` 提供统一日志器（`LogEntry { time, level, scope, event, message, data }`，控制台 + `userData/logs/main.log` JSON Lines，超限轮转）；`src/main/telemetry` 用观察者只订阅白名单日志事件（当前 `app.launch`）触发日活上报，上报走容量 8 的有界队列，端点由构建期 `MSM_TELEMETRY_URL` 注入。
+- **日志与埋点**：`src/main/logging` 提供统一日志器（`LogEntry { time, level, scope, event, message, data }`，控制台 + `userData/logs/main.log` JSON Lines，超限轮转）；`src/main/telemetry` 用观察者只订阅白名单日志事件（当前 `app.launch`）触发日活上报，常驻进程跨过本地零点后由定时器补报新一天，上报走容量 8 的有界队列，端点由构建期 `MSM_TELEMETRY_URL` 注入。
 - **内置插件**：`plugins-builtin/core-ui`（默认 UI，内置不可禁用）与 `nikki.decoder`（源码在 `plugins/nikki-decoder-plugin/`，后台解码，内置不可禁用、不可卸载）；扩展示例见 `plugins/hello-plugin`。
 - **交互动效**在「设置 → 外观」管理，详见[动效配置与接入](../docs/UI-MOTION.md)。
 
@@ -162,6 +162,6 @@ plugins/           插件源码与第三方示例（nikki-decoder-plugin 内置�
 - 删除与回收站：时间口径统一 ISO-Z、来源分区、系统回收站优先、衍生副本策略、失败熔断与可重试。
 - 导入：入口在「设置 → 导入」，自动探测游戏图片目录作为默认源；引用式目录（登记/启停/移除整批软删、重加按前缀恢复）；复制式导入经决策不做。
 - 关于页与更新源：关于位于「设置 → 关于」二级；核心内置 AtomGit，插件可声明其他源；更新器（检查/下载/安装）已接入。
-- 埋点：仅上报**日活**一种事件（安装 / 卸载 / 安装异常由安装器负责）；打包态每个本地自然日一次，只含随机设备标识、版本与平台，不含账号与图库内容；安装异常额外带安装目录、错误摘要与日志末行。端点构建期注入（`MSM_TELEMETRY_URL`），运行时 env 仅本机调试覆盖；dev 默认关闭，`MSM_TELEMETRY_FORCE=1` 强制开启，`MSM_TELEMETRY_DISABLED=1` 关闭。主进程日志为 JSON Lines，埋点由观察者从白名单事件抽取，经有界队列后台上报。
+- 埋点：仅上报**日活**一种事件（安装 / 卸载 / 安装异常由安装器负责）；打包态每个本地自然日一次（启动时触发，应用常驻跨天也会补报新一天），只含随机设备标识、版本与平台，不含账号与图库内容；安装异常额外带安装目录、错误摘要与日志末行。端点构建期注入（`MSM_TELEMETRY_URL`，发布构建若未注入客户端端点会直接失败），运行时 env 仅本机调试覆盖；dev 默认关闭，`MSM_TELEMETRY_FORCE=1` 强制开启，`MSM_TELEMETRY_DISABLED=1` 关闭。主进程日志为 JSON Lines，埋点由观察者从白名单事件抽取，经有界队列后台上报。
 - 插件化规划：分享、备份/同步、共鸣作为扩展插件提供，不内置核心；hybrid 后台运行时、TLS 身份、入站 HTTPS/WS、媒体流、Windows 防火墙授权、托盘驻留、只读媒体库与内置「同步」状态页已支持，配对/控制台由插件实现：参考插件 `plugins/nikkisync-plugin` 已覆盖 NikkiSync v1 只读同步；仍需补任务调度。
 - 待办：UI 与 2.x 布局逐页对齐（宿主完成后）。

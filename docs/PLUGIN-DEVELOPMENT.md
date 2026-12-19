@@ -109,7 +109,11 @@ hello-plugin.zip
 - 作者：`msm1:author:<base64url(公钥32B)>:<base64url(签名64B)>`
 - 市场：`msm1:market:<kid>:<base64url(签名64B)>`
 
-签名无效直接拒绝安装；未签名的插件仍可安装，管理页标注「未签名」。声明了市场签名但宿主未配置公钥时同样拒绝，避免「看起来已验证」。签名工具：
+签名无效直接拒绝安装；未签名的插件仍可安装，管理页标注「未签名」。声明了市场签名但宿主未配置公钥时同样拒绝，避免「看起来已验证」。
+
+**打包与签名前必须先过门禁**：所有插件（含内置插件）在 `pack`、签名或发布 zip 前，必须先在同级 `MeowStarMap-Gates` 通过宿主门禁（`npm run gate:framework`）与目标插件的插件门禁（`npm run gate -- plugin -- --plugin <插件目录>`）；任一失败不得打包或签名。`gate:all` 默认只检查 `hello-plugin`，不能替代目标插件门禁。
+
+签名工具：
 
 ```bash
 node scripts/sign-plugin.mjs --gen-key my-key.pem        # 生成 Ed25519 私钥
@@ -656,7 +660,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 
 示例的打包脚本按平台调用系统自带能力（Windows 用 .NET ZipFile，macOS/Linux 用 `zip`），条目名统一为正斜杠——反斜杠条目会被安装器按不安全路径整包拒绝。
 
-本地打包的未签名插件通过文件选择安装；同名插件更新由宿主覆盖升级并保留插件数据。每次改动先升 `manifest.version`。
+本地打包的未签名插件通过文件选择安装；同名插件更新由宿主覆盖升级并保留插件数据。每次改动先升 `manifest.version`。正式打包或签名前必须先通过 `MeowStarMap-Gates` 的宿主门禁与目标插件门禁（见上文「插件签名」）；插件门禁会核对图标与菜单图标、贡献字段完整性、`slots`/`listeners` 声明，以及权限与源码实际能力是否一致（漏声明或声明未使用都会失败）。
 
 调试要点：
 
