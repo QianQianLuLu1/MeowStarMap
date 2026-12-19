@@ -8,6 +8,7 @@
   "engines": { "meowStarMap": "^3.0.0" },
   "entry": "index.js",
   "permissions": ["net.listen", "library.read"],
+  "listeners": [{ "id": "default", "transport": "https", "port": 27124 }],
   "slots": ["page.widget", "main.handlers"],
   "background": { "entry": "background.js", "mode": "service", "protocol": "NikkiSync v1" }
 }

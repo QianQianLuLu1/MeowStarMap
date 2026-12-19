@@ -22,6 +22,7 @@ import process from 'node:process'
 import { embedPayload } from './installer-payload.mjs'
 import { computeUnpackedManifest } from './unpacked-manifest.mjs'
 import { verifyReleaseArtifacts } from './verify-release-artifacts.mjs'
+import { verifyClientTelemetryEndpoint } from './client-telemetry-endpoint.mjs'
 import { checkBrandIcons } from './build-icons.mjs'
 import { resolveSigning, signFile } from './windows-signing.mjs'
 
@@ -202,6 +203,12 @@ if (recordNsisIdentity) {
   process.exit(0)
 }
 verifyBuildIdentity()
+try {
+  const endpoint = verifyClientTelemetryEndpoint(appAsar)
+  console.log(`[build-installer] ✓ 客户端埋点端点: ${endpoint}`)
+} catch (error) {
+  fail(error instanceof Error ? error.message : String(error))
+}
 
 if (!fs.existsSync(path.join(installerDir, 'node_modules'))) {
   fail('installer/node_modules 不存在，请先执行 `cd installer && npm install`')
