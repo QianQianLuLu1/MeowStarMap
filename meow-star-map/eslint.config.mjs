@@ -6,6 +6,7 @@ export default tseslint.config(
       'out/',
       'dist/',
       'build/',
+      'release/',
       'node_modules/',
       'plugins/**/dist/',
       'plugins/**/release/',

@@ -5,8 +5,16 @@ export interface LibraryItem {
   modifiedAt: string
 }
 
+export type TaskState = 'running' | 'done' | 'error' | 'cancelled'
+
 export interface TaskBridge {
-  report?(update: { label?: string; percent?: number; message?: string; state?: string }): void
+  report?(update: {
+    label?: string
+    percent?: number
+    message?: string
+    state?: TaskState
+  }): void
+  onCancel?(listener: () => void): void
   isCancelled?(): boolean
 }
 

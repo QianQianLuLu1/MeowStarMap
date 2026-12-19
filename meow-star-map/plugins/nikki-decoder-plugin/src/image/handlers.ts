@@ -127,6 +127,8 @@ async function defaultFindHighQualityCopy(filePath: string): Promise<string | nu
   return null
 }
 
+const TASK_LABEL = '照片解码'
+
 export interface ImageHandlerDeps {
   getDll?: () => DllAccess
   withMutex?: <T>(task: () => T | Promise<T>) => Promise<T>
@@ -379,6 +381,31 @@ export function createImageHandlers(
   decodeMany: (payload: unknown) => Promise<unknown>
 } {
   const resolved = resolveDeps(deps)
+  const activeCancels = new Set<() => void>()
+  let hasOnCancel = false
+  const task = ctx.task
+  if (task?.onCancel) {
+    try {
+      task.onCancel(() => {
+        for (const cancel of [...activeCancels]) cancel()
+      })
+      hasOnCancel = true
+    } catch {
+      hasOnCancel = false
+    }
+  }
+
+  const reportTask = (update: {
+    percent: number
+    message: string
+    state: 'running' | 'done' | 'cancelled' | 'error'
+  }): void => {
+    try {
+      ctx.task?.report?.({ label: TASK_LABEL, ...update })
+    } catch {
+      // 进度上报失败不影响解码结果
+    }
+  }
 
   const info = (): unknown => {
     const access = resolved.getDll()
@@ -486,88 +513,136 @@ export function createImageHandlers(
     const pendingIds: number[] = []
     let cancelled = false
     let timedOut = false
-    for (let index = 0; index < ids.length; index += 1) {
-      if (ctx.task?.isCancelled?.()) {
-        cancelled = true
-        pendingIds.push(...ids.slice(index))
-        break
-      }
-      if (index > 0 && resolved.now() - started > LIMITS.timeBudgetMs) {
-        timedOut = true
-        pendingIds.push(...ids.slice(index))
-        break
-      }
-      const id = ids[index]
-      const item: LibraryItem | null = await ctx.library.get(id).catch(() => null)
-      const cached = item ? cache.getMedia<DecodeSuccess>(id, item.modifiedAt) : undefined
-      if (cached) {
-        results.push({ id, ...cached })
-      } else {
-        try {
-          const result = await decodeOne(ctx, resolved, id)
-          if (result.ok) {
-            if (item) cache.setMedia(id, item.modifiedAt, result)
-            results.push({ id, ...result })
-          } else {
-            results.push({ id, ...result })
-          }
-        } catch {
-          const failure = fail(CODES.internalError, STATUS.decoderError, '解码器内部错误', null)
-          results.push({ id, ...failure })
-        }
-      }
-      ctx.task?.report?.({
-        percent: Math.round(((index + 1) / ids.length) * 100),
-        message: `解码 ${index + 1}/${ids.length}`
-      })
-      await resolved.yieldTurn()
-    }
-
-    const byStatus: Record<string, number> = {}
-    let okCount = 0
-    let partialCount = 0
+    let terminalPercent = 0
     let failedCount = 0
-    for (const item of results) {
-      const status = String(item.status ?? (item.ok ? 'ok' : 'decoder-error'))
-      byStatus[status] = (byStatus[status] ?? 0) + 1
-      if (item.ok === true && status === 'ok') okCount += 1
-      else if (item.ok === true) partialCount += 1
-      else failedCount += 1
+    let unexpectedError = false
+    const markCancelled = (): void => {
+      cancelled = true
     }
-    const summary: DecodeManySummary = {
-      requested: rawIds.length,
-      processed: results.length,
-      ok: okCount,
-      partial: partialCount,
-      failed: failedCount,
-      byStatus,
-      truncatedInput,
-      truncated: cancelled || timedOut || truncatedInput,
-      deduplicated,
-      pendingIds
+    const isCancelled = (): boolean => {
+      if (cancelled) return true
+      if (hasOnCancel) return false
+      try {
+        return ctx.task?.isCancelled?.() === true
+      } catch {
+        return false
+      }
     }
-    const status = cancelled
-      ? STATUS.cancelled
-      : timedOut || partialCount > 0 || truncatedInput
-        ? STATUS.partial
-        : STATUS.ok
-    if (timedOut) batchWarnings.push({ code: CODES.timeBudgetExceeded })
-    if (cancelled) batchWarnings.push({ code: CODES.cancelled })
+    activeCancels.add(markCancelled)
+    try {
+      reportTask({ percent: 0, message: `准备解码 0/${ids.length}`, state: 'running' })
+      for (let index = 0; index < ids.length; index += 1) {
+        if (isCancelled()) {
+          cancelled = true
+          pendingIds.push(...ids.slice(index))
+          break
+        }
+        if (index > 0 && resolved.now() - started > LIMITS.timeBudgetMs) {
+          timedOut = true
+          pendingIds.push(...ids.slice(index))
+          break
+        }
+        const id = ids[index]
+        const item: LibraryItem | null = await ctx.library.get(id).catch(() => null)
+        const cached = item ? cache.getMedia<DecodeSuccess>(id, item.modifiedAt) : undefined
+        if (cached) {
+          results.push({ id, ...cached })
+        } else {
+          try {
+            const result = await decodeOne(ctx, resolved, id)
+            if (result.ok) {
+              if (item) cache.setMedia(id, item.modifiedAt, result)
+              results.push({ id, ...result })
+            } else {
+              results.push({ id, ...result })
+            }
+          } catch {
+            const failure = fail(CODES.internalError, STATUS.decoderError, '解码器内部错误', null)
+            results.push({ id, ...failure })
+          }
+        }
+        if (isCancelled()) {
+          cancelled = true
+          pendingIds.push(...ids.slice(index + 1))
+          break
+        }
+        terminalPercent = Math.round(((index + 1) / ids.length) * 100)
+        reportTask({
+          percent: terminalPercent,
+          message: `解码 ${index + 1}/${ids.length}`,
+          state: 'running'
+        })
+        await resolved.yieldTurn()
+      }
 
-    logger.info({
-      event: 'handler',
-      handler: 'decode-many',
-      status,
-      elapsedMs: resolved.now() - started,
-      count: results.length
-    })
-    return {
-      ok: !cancelled,
-      status,
-      results,
-      summary,
-      ...(pendingIds.length > 0 ? { pendingIds } : {}),
-      ...baseFields({ warnings: batchWarnings })
+      const byStatus: Record<string, number> = {}
+      let okCount = 0
+      let partialCount = 0
+      for (const item of results) {
+        const status = String(item.status ?? (item.ok ? 'ok' : 'decoder-error'))
+        byStatus[status] = (byStatus[status] ?? 0) + 1
+        if (item.ok === true && status === 'ok') okCount += 1
+        else if (item.ok === true) partialCount += 1
+        else failedCount += 1
+      }
+      const summary: DecodeManySummary = {
+        requested: rawIds.length,
+        processed: results.length,
+        ok: okCount,
+        partial: partialCount,
+        failed: failedCount,
+        byStatus,
+        truncatedInput,
+        truncated: cancelled || timedOut || truncatedInput,
+        deduplicated,
+        pendingIds
+      }
+      const status = cancelled
+        ? STATUS.cancelled
+        : timedOut || partialCount > 0 || truncatedInput
+          ? STATUS.partial
+          : STATUS.ok
+      if (timedOut) batchWarnings.push({ code: CODES.timeBudgetExceeded })
+      if (cancelled) batchWarnings.push({ code: CODES.cancelled })
+
+      logger.info({
+        event: 'handler',
+        handler: 'decode-many',
+        status,
+        elapsedMs: resolved.now() - started,
+        count: results.length
+      })
+      return {
+        ok: !cancelled,
+        status,
+        results,
+        summary,
+        ...(pendingIds.length > 0 ? { pendingIds } : {}),
+        ...baseFields({ warnings: batchWarnings })
+      }
+    } catch (error) {
+      unexpectedError = true
+      throw error
+    } finally {
+      activeCancels.delete(markCancelled)
+      if (unexpectedError) {
+        reportTask({ percent: terminalPercent, message: '解码失败', state: 'error' })
+      } else if (cancelled) {
+        reportTask({
+          percent: Math.round((results.length / ids.length) * 100),
+          message: `已取消 ${results.length}/${ids.length}`,
+          state: 'cancelled'
+        })
+      } else {
+        const base = timedOut
+          ? `已解码 ${results.length}/${ids.length}，其余待续`
+          : `解码完成 ${results.length}/${ids.length}`
+        reportTask({
+          percent: Math.round((results.length / ids.length) * 100),
+          message: failedCount > 0 ? `${base}（失败 ${failedCount}）` : base,
+          state: 'done'
+        })
+      }
     }
   }
 

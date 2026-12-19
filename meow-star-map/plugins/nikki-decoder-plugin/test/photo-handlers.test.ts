@@ -16,6 +16,13 @@ const photoText = JSON.stringify(photo)
 const cameraParamsBase64 = Buffer.from(JSON.stringify(cameraV3), 'utf8').toString('base64')
 const photoTextWithParams = JSON.stringify({ ...photo, CameraParams: cameraParamsBase64 })
 
+type TaskUpdate = {
+  label?: string
+  percent?: number
+  message?: string
+  state?: 'running' | 'done' | 'error' | 'cancelled'
+}
+
 function makeApi(overrides: Partial<DllApi> = {}): DllApi {
   const base: DllApi = {
     abi: 1,
@@ -293,5 +300,137 @@ describe('decode-many', () => {
       results: []
     })
     expect(await handlers.decodeMany(null)).toMatchObject({ ok: true, results: [] })
+  })
+
+  it('任务上报：统一标签、逐项进度，并以 done 收尾（正常）', async () => {
+    const updates: TaskUpdate[] = []
+    const { handlers } = makeSetup({
+      task: {
+        report: (update) => {
+          updates.push(update)
+        }
+      }
+    })
+    await handlers.decodeMany({ ids: [1, 2] })
+    expect(updates.every((update) => update.label === '照片解码')).toBe(true)
+    expect(updates[0]).toMatchObject({ state: 'running', percent: 0 })
+    expect(updates.filter((update) => update.state === 'running').map((update) => update.percent)).toEqual([
+      0, 50, 100
+    ])
+    expect(updates.filter((update) => update.state === 'done')).toHaveLength(1)
+    expect(updates[updates.length - 1]).toMatchObject({
+      label: '照片解码',
+      percent: 100,
+      state: 'done',
+      message: expect.stringContaining('解码完成 2/2')
+    })
+  })
+
+  it('任务上报：预算耗尽仍以 done 收尾，不残留 running（异常）', async () => {
+    const updates: TaskUpdate[] = []
+    let calls = 0
+    const { handlers } = makeSetup({
+      task: {
+        report: (update) => {
+          updates.push(update)
+        }
+      },
+      deps: {
+        now: () => (calls++ === 0 ? 0 : calls * 30_000)
+      }
+    })
+    await handlers.decodeMany({ ids: [1, 2] })
+    expect(updates[updates.length - 1]).toMatchObject({
+      label: '照片解码',
+      percent: 50,
+      state: 'done',
+      message: expect.stringContaining('其余待续')
+    })
+  })
+
+  it('任务取消：onCancel 后不再报 running，下一次任务仍可完成（异常）', async () => {
+    const updates: TaskUpdate[] = []
+    const listeners: Array<() => void> = []
+    let decoded = 0
+    const api = makeApi({
+      decodeFileBytes: () => {
+        decoded += 1
+        if (decoded === 1) {
+          for (const listener of listeners) listener()
+        }
+        return { status: 0, body: Buffer.from(photoTextWithParams, 'utf8') }
+      }
+    })
+    const { handlers } = makeSetup({
+      api,
+      task: {
+        report: (update) => {
+          updates.push(update)
+        },
+        onCancel: (listener) => {
+          listeners.push(listener)
+        },
+        // 模拟宿主在上一次取消后仍保留 true 的取消标志
+        isCancelled: () => true
+      }
+    })
+
+    const first = (await handlers.decodeMany({ ids: [1, 2] })) as Record<string, unknown>
+    expect(first.status).toBe('cancelled')
+    expect((first.results as unknown[]).length).toBe(1)
+    expect(first.pendingIds).toEqual([2])
+    expect(updates.map((update) => update.state)).toEqual(['running', 'cancelled'])
+    expect(updates[updates.length - 1]).toMatchObject({
+      label: '照片解码',
+      percent: 50,
+      state: 'cancelled'
+    })
+
+    const firstCount = updates.length
+    const second = (await handlers.decodeMany({ ids: [1, 2] })) as Record<string, unknown>
+    const secondUpdates = updates.slice(firstCount)
+    expect(second.ok).toBe(true)
+    expect((second.results as unknown[]).length).toBe(2)
+    expect(secondUpdates.some((update) => update.state === 'cancelled')).toBe(false)
+    expect(secondUpdates[secondUpdates.length - 1]).toMatchObject({
+      label: '照片解码',
+      state: 'done'
+    })
+  })
+
+  it('任务上报：空批次不产生任务事件（边界）', async () => {
+    const updates: TaskUpdate[] = []
+    const { handlers } = makeSetup({
+      task: {
+        report: (update) => {
+          updates.push(update)
+        }
+      }
+    })
+    await handlers.decodeMany({ ids: [] })
+    await handlers.decodeMany(null)
+    expect(updates).toEqual([])
+  })
+
+  it('任务上报：未预期异常以 error 收尾，不残留 running（异常）', async () => {
+    const updates: TaskUpdate[] = []
+    const { handlers } = makeSetup({
+      task: {
+        report: (update) => {
+          updates.push(update)
+        }
+      },
+      deps: {
+        yieldTurn: async () => {
+          throw new Error('yield failed')
+        }
+      }
+    })
+    await expect(handlers.decodeMany({ ids: [1] })).rejects.toThrow('yield failed')
+    expect(updates[updates.length - 1]).toMatchObject({
+      label: '照片解码',
+      message: '解码失败',
+      state: 'error'
+    })
   })
 })
