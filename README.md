@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-3.0.0-blue?style=flat-square" alt="version">
+  <img src="https://img.shields.io/badge/version-3.0.1-blue?style=flat-square" alt="version">
   <img src="https://img.shields.io/badge/platform-Windows%20x64-success?style=flat-square" alt="platform">
   <img src="https://img.shields.io/badge/Electron-41-blueviolet?style=flat-square" alt="electron">
   <img src="https://img.shields.io/badge/React-19-61dafb?style=flat-square" alt="react">
@@ -54,7 +54,7 @@
 - [x] 核心体验补齐：搜索与筛选、详情评分/标签/备注/EXIF、文件操作与撤销、列表/时间线视图、设置、游戏档案、操作历史、诊断、分类树（i18n 暂缓）
 - [x] 插件化进阶能力：同步宿主能力与 NikkiSync v1 参考插件已提供；插件 handler RPC、后台事件、长任务进度/取消、作者/市场签名校验与纯主进程插件已开放；分享、备份/同步、共鸣以扩展插件实现（分享/共鸣插件待接入）
 - [x] 数据层与旧版数据迁移：加法式原地迁移；启动时自动合并旧版 wxnn 数据（打包态，或 dev 下 `MSM_LEGACY_IMPORT=1`）
-- [x] 安装包与自动更新链路：单文件安装器已出 3.0.0；更新器接入 AtomGit（sha512 校验）；构建期自签名 Authenticode，安装器内嵌并导入根证书（AtomGit 首发 Release 后即可端到端验证）
+- [x] 安装包与自动更新链路：单文件安装器已出 3.0.1；更新器接入 AtomGit（sha512 校验）；构建期自签名 Authenticode，安装器内嵌并导入根证书（AtomGit 首发 Release 后即可端到端验证）
 - [x] 埋点与数据看板：客户端日活 + 安装器安装/卸载/安装异常上报，后台按 UTC+8 日维度聚合，管理端大屏看板（RBAC `Metrics`）
 
 ## 技术栈
