@@ -1,4 +1,4 @@
-// @core-change: 三档文案对齐实际视觉，样图按钮跟随档位阴影令牌。
+// @core-change: 同步柔和档说明，避免设置页仍显示旧的模糊半径与白雾比例。
 import { useState } from 'react'
 import { IconGallery, IconRefresh } from '@shared/plugin-ui/icons'
 import { GlassButton } from '../gallery/GlassControls'
@@ -16,7 +16,7 @@ const names = { real: '真实', natural: '自然', soft: '柔和' }
 const descriptions = {
   real: '不模糊、不提亮，仅保留 1 px 亮描边与左侧圆角折射暗弧，信息无损、通透锐利。',
   natural: '5 px 轻磨砂叠加约 3–4% 白色提亮，亮带走向仍可辨认，保留收敛后的折射与描边。',
-  soft: '40 px 重磨砂叠加 20% 白色雾面，对比度与饱和度降低，去暗弧并呈奶油雾面质感。'
+  soft: '30 px 重磨砂叠加 10% 白色雾面，降低对比度与饱和度，轻微提亮，呈现奶油般柔和的磨砂质感。'
 }
 const items = materialLevels.map(value => ({ value, label: names[value] }))
 /** 样图是材质本身的样子，需要跟随档位阴影（含左侧圆角暗弧），不用控件默认的零投影。 */

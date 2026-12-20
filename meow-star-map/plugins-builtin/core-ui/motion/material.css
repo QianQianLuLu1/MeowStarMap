@@ -1,4 +1,4 @@
-/* @core-change: 新增边缘与背景滤镜令牌，月牙内阴影贴左侧圆角随档位淡出。 */
+/* @core-change: 减轻柔和档过度模糊和发暗的问题，降低磨砂与白雾强度并补偿亮度。 */
 /* 档位描述外观。data-glass 仍由渲染器决定折射、普通模糊或实底。 */
 html[data-msm-material='real'] {
   --msm-mat-blur: 0px;
@@ -30,16 +30,16 @@ html[data-msm-material='natural'] {
   --msm-mat-bar-shadow: inset 0 1px 0 var(--msm-mat-stroke-color);
 }
 html[data-msm-material='soft'] {
-  --msm-mat-blur: 40px;
-  --msm-mat-fog: 20%;
-  --msm-mat-contrast: 0.8;
-  --msm-mat-saturate: 0.4;
+  --msm-mat-blur: 30px;
+  --msm-mat-fog: 10%;
+  --msm-mat-contrast: 0.75;
+  --msm-mat-saturate: 0.35;
   --msm-mat-refract: 0;
   --msm-mat-stroke: 24%;
   --msm-mat-stroke-color: color-mix(in srgb, var(--text-on-overlay) var(--msm-mat-stroke), transparent);
   --msm-mat-edge: 12%;
   --msm-mat-edge-color: color-mix(in srgb, var(--text-on-overlay) var(--msm-mat-edge), transparent);
-  --msm-mat-backdrop: blur(var(--msm-mat-blur)) contrast(var(--msm-mat-contrast)) saturate(var(--msm-mat-saturate));
+  --msm-mat-backdrop: blur(var(--msm-mat-blur)) contrast(var(--msm-mat-contrast)) saturate(var(--msm-mat-saturate)) brightness(1.12);
   --msm-mat-shadow: inset 0 0 14px color-mix(in srgb, var(--text-on-overlay) 10%, transparent), 0 10px 28px rgba(0, 0, 0, 0.08);
   --msm-mat-bar-shadow: inset 0 1px 0 var(--msm-mat-stroke-color), inset 0 0 14px color-mix(in srgb, var(--text-on-overlay) 10%, transparent);
 }

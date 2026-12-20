@@ -38,7 +38,7 @@ const levels = ['real', 'natural', 'soft'] as const
 const expected = {
   real: { blur: '0px', fog: '0%', contrast: '1', saturate: '1', refract: '1', stroke: '72%', edge: '36%' },
   natural: { blur: '5px', fog: '3.5%', contrast: '1', saturate: '1', refract: '0.65', stroke: '52%', edge: '26%' },
-  soft: { blur: '40px', fog: '20%', contrast: '0.8', saturate: '0.4', refract: '0', stroke: '24%', edge: '12%' }
+  soft: { blur: '30px', fog: '10%', contrast: '0.75', saturate: '0.35', refract: '0', stroke: '24%', edge: '12%' }
 } as const
 
 describe('高级材质规格', () => {
@@ -53,14 +53,14 @@ describe('高级材质规格', () => {
     expect(css).not.toContain('--msm-mat-veil')
   })
 
-  it('三档滤镜严格递进，柔和档命中 contrast(0.8) 与 saturate(0.4)', () => {
+  it('三档模糊与雾面逐级增强，柔和档降低对比度和饱和度并补偿亮度', () => {
     const blur = levels.map(level => Number.parseFloat(expected[level].blur))
     const fog = levels.map(level => Number.parseFloat(expected[level].fog))
-    expect(blur).toEqual([0, 5, 40])
+    expect(blur).toEqual([0, 5, 30])
     expect(fog[0]).toBe(0)
     expect(fog[1]).toBeGreaterThanOrEqual(3)
     expect(fog[1]).toBeLessThanOrEqual(4)
-    expect(fog[2]).toBe(20)
+    expect(fog[2]).toBe(10)
 
     const real = materialBlock('real')
     const natural = materialBlock('natural')
@@ -68,7 +68,7 @@ describe('高级材质规格', () => {
     expect(token(real, '--msm-mat-backdrop')).toBe('none')
     expect(token(natural, '--msm-mat-backdrop')).toBe('blur(var(--msm-mat-blur))')
     expect(token(soft, '--msm-mat-backdrop')).toBe(
-      'blur(var(--msm-mat-blur)) contrast(var(--msm-mat-contrast)) saturate(var(--msm-mat-saturate))'
+      'blur(var(--msm-mat-blur)) contrast(var(--msm-mat-contrast)) saturate(var(--msm-mat-saturate)) brightness(1.12)'
     )
     expect(token(soft, '--msm-mat-backdrop')).not.toContain('url(')
     expect(css).toContain('backdrop-filter: var(--msm-mat-backdrop);')
@@ -134,7 +134,7 @@ describe('材质降级与边界保护', () => {
     expect(scopeBlock('natural')).toContain('blur(var(--msm-mat-blur)) var(--msm-glass-filter)')
     expect(materialBlock('natural')).toContain('--msm-mat-backdrop: blur(var(--msm-mat-blur))')
     expect(materialBlock('soft')).toContain(
-      '--msm-mat-backdrop: blur(var(--msm-mat-blur)) contrast(var(--msm-mat-contrast)) saturate(var(--msm-mat-saturate))'
+      '--msm-mat-backdrop: blur(var(--msm-mat-blur)) contrast(var(--msm-mat-contrast)) saturate(var(--msm-mat-saturate)) brightness(1.12)'
     )
   })
 
