@@ -84,8 +84,9 @@ const installResultSchema = z.discriminatedUnion('status', [
 
 export type PluginInstallResult = z.infer<typeof installResultSchema>
 
-/** 插件市场下载包上限（base64 字符串另按 4/3 放大） */
-export const MAX_INSTALL_PACKAGE_BYTES = 20 * 1024 * 1024
+// @core-change: 将安装包限额与普通网络响应限额分开，支持 200 MB 插件包
+/** 插件安装包上限（base64 字符串另按 4/3 放大） */
+export const MAX_INSTALL_PACKAGE_BYTES = 200 * 1024 * 1024
 
 const installPackageInput = z.object({
   /** 插件下载的 zip，base64；必须由主进程重新解析与验签 */
@@ -102,9 +103,9 @@ export type PluginInstallPackageResult = z.infer<typeof installPackageResultSche
 
 /** 第三方插件入口源码上限（IPC 单条消息带源码） */
 export const MAX_PLUGIN_ENTRY_BYTES = 10 * 1024 * 1024
-/** 网络请求体与响应体上限（插件包下载需覆盖 20MB 安装包上限） */
+/** 普通网络请求体与响应体上限 */
 export const MAX_NETWORK_BODY_BYTES = 5 * 1024 * 1024
-export const MAX_NETWORK_RESPONSE_BYTES = MAX_INSTALL_PACKAGE_BYTES
+export const MAX_NETWORK_RESPONSE_BYTES = 20 * 1024 * 1024
 /** handler 调用入参/出参 JSON 上限（大结果走 storage/files） */
 export const MAX_HANDLER_PAYLOAD_BYTES = 1024 * 1024
 
