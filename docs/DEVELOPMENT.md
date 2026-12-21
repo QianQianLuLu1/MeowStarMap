@@ -73,6 +73,7 @@ npm run dev-cert -- [--no-install|--reset] # 开发机 localhost TLS 证书（De
 npm run dist:win                  # 原生模块 → build → build:builtin → electron-builder --dir → Tauri 安装器与更新元数据
 npm run build:installer           # 只构建 Tauri 安装器（复用 release/win-unpacked 与 payload.zip）
 npm run build:installer:payload   # 只重做安装器内嵌载荷
+npm run verify:release            # 校验发布产物（清单/footer/内嵌字节/更新 feed/构建期埋点端点）
 npm run test                      # vitest
 npm run typecheck                 # tsc --noEmit
 npm run lint                      # eslint
@@ -192,7 +193,7 @@ npm run build:payload # 只生成安装器载荷
 - 两类数据分开存：`reports` 是逐条明细（崩溃 / 错误 / 插件健康），`telemetry_events` 是**日维度计数**（客户端日活 + 安装器安装 / 卸载 / 安装异常）。
 - 上报通道：`POST /api/v1/telemetry/events`，契约见管理后台仓库 `server/src/contracts/telemetry.ts`。入口**不鉴权**；服务端校验后写入有界队列（容量 2000、批量 50、单条 body ≤ 8KB，立即 202），队列满直接 429，超大包 413，落库用唯一键静默去重，关停前排空。客户端与安装器对任何响应都静默处理，不弹给用户。
 - 日归属统一按 **UTC+8** 切日；唯一键 `(day, event, device_id, dedupe_key)` 保证幂等——日活留空（同设备同日一次），安装 / 卸载 / 异常每次带唯一键（每次动作独立计数，卸载不抵消安装）。
-- 客户端 `src/main/telemetry/`：端点由 `electron.vite.config.ts` 在**构建期注入** `MSM_TELEMETRY_URL`（发布包不依赖用户机器环境变量），运行时 env 仅作 dev 覆盖。主进程日志走统一框架（`{userData}/logs/main.log`，JSON Lines：`time/level/scope/event/message/data`）；观察者只把白名单日志事件（当前为 `app.launch`）交给 `TelemetryReporter` 的有界队列（容量 8）串行发送；本地自然日去重（`app_settings.telemetry.last_dau_day`），成功才记日期、失败下次启动重试；设备标识是随机 UUID，不含硬件指纹、路径或账号。
+- 客户端 `src/main/telemetry/`：端点由 `electron.vite.config.ts` 在**构建期注入** `MSM_TELEMETRY_URL`（发布包不依赖用户机器环境变量；`build-installer.mjs` 与 `verify-release-artifacts.mjs` 都会校验 `app.asar` 已注入非空构建期端点，避免打包或发布校验时静默回落到本机端点），运行时 env 仅作 dev 覆盖。主进程日志走统一框架（`{userData}/logs/main.log`，JSON Lines：`time/level/scope/event/message/data`）；观察者把白名单日志事件（当前为 `app.launch`）交给 `TelemetryReporter` 的有界队列（容量 8）串行发送，另有每两小时检查本地自然日的常驻定时器，托盘/后台服务让进程跨过零点后补报新一天；本地自然日去重（`app_settings.telemetry.last_dau_day`），成功才记日期、失败下次启动重试；设备标识是随机 UUID，不含硬件指纹、路径或账号。
   - dev / 冒烟默认不上报：`MSM_TELEMETRY_FORCE=1` 才强制开启；`MSM_TELEMETRY_DISABLED=1` 关闭；默认端点 `http://127.0.0.1:8787/api/v1/telemetry/events`。
 - 安装器 `installer/src-tauri/src/telemetry.rs`：安装成功 / 卸载成功 / 安装异常各上报一次；端点同样**编译期注入**（`option_env!("MSM_TELEMETRY_URL")`，`build.rs` 已声明 env 变化触发重编）；设备标识由注册表 `MachineGuid` 哈希得到；经系统 `curl.exe` 发送，最坏 5s 超时，任何失败只记日志、绝不影响安装结果。安装异常 payload 带 `stage/message/installDir/lastLog`（文本按字符截断 200），用于定位失败目录与阶段；`installDir` 是用户选择或默认的安装目录（默认 `%LOCALAPPDATA%\Programs\MeowStarMap`），可能包含 Windows 用户名，按设计不做路径脱敏，因此对外说明不要把它统称为“匿名”。`MSM_SMOKE=1` / `MSM_TELEMETRY_DISABLED=1` 整体禁用（需在启动安装器 / 客户端前设置环境变量，静默安装与更新拉起的安装器沿用该环境）。
 - 看板：`GET /api/admin/metrics/overview`（RBAC `Metrics:read`，内置 operator 默认只读）返回「DAU 趋势 + 今日实时块 + 区间汇总 + 最新版更新率/卸载率/安装失败率」。区间参数化（`?days=` 默认 7、上限 180，或 `?from&to` 自定义），聚合查询按区间复用（管理后台仓库 `server/src/metrics/aggregate.ts`），以后加维度只传区间。管理前端**首页**即该看板（菜单为「首页」+「系统管理」二级分组），今日数字每 10 秒轮询、页面不可见时暂停。

@@ -8,14 +8,15 @@ import {
   validateManifest,
   type PluginManifest
 } from '../../shared/plugin-kernel/manifest'
-import { MAX_PLUGIN_ENTRY_BYTES } from '../../shared/contracts/domains/plugins'
+import { MAX_INSTALL_PACKAGE_BYTES, MAX_PLUGIN_ENTRY_BYTES } from '../../shared/contracts/domains/plugins'
 import type { ExternalPluginStore } from './external-store'
 import { verifyPluginSignature, type VerifySignatureOptions } from './signature'
 import { compareVersions } from '../update/update-feed'
 
-const MAX_ZIP_BYTES = 20 * 1024 * 1024
-const MAX_ENTRY_BYTES = 20 * 1024 * 1024
-const MAX_TOTAL_BYTES = 100 * 1024 * 1024
+// @core-change: 让预检和安装的解压限制与 200 MB 插件包上限一致
+const MAX_ZIP_BYTES = MAX_INSTALL_PACKAGE_BYTES
+const MAX_ENTRY_BYTES = MAX_INSTALL_PACKAGE_BYTES
+const MAX_TOTAL_BYTES = MAX_INSTALL_PACKAGE_BYTES
 const MAX_FILE_COUNT = 1000
 
 export interface InstallOptions {
@@ -35,7 +36,7 @@ export function inspectPluginZip(
 ): { manifest: PluginManifest; existing: PluginManifest | undefined } {
   const stat = fs.statSync(zipPath)
   if (!stat.isFile()) throw new Error('下载内容不是文件')
-  if (stat.size > MAX_ZIP_BYTES) throw new Error('插件包超过 20MB 上限')
+  if (stat.size > MAX_ZIP_BYTES) throw new Error(`插件包超过 ${MAX_ZIP_BYTES / (1024 * 1024)}MB 上限`)
   const files = readZip(fs.readFileSync(zipPath))
   const names = Object.keys(files)
   if (names.length === 0) throw new Error('插件包为空')
@@ -48,7 +49,7 @@ export function inspectPluginZip(
     if (bytes.byteLength > MAX_ENTRY_BYTES) throw new Error(`插件包内文件过大：${name}`)
     total += bytes.byteLength
   }
-  if (total > MAX_TOTAL_BYTES) throw new Error('插件包解压后超过 100MB 上限')
+  if (total > MAX_TOTAL_BYTES) throw new Error(`插件包解压后超过 ${MAX_TOTAL_BYTES / (1024 * 1024)}MB 上限`)
   const manifestNames = names.filter(
     (name) => name === 'manifest.json' || /^[^/]+\/manifest\.json$/.test(name)
   )
@@ -81,7 +82,7 @@ export function installFromZip(
 ): PluginManifest {
   const stat = fs.statSync(zipPath)
   if (!stat.isFile()) throw new Error('所选路径不是文件')
-  if (stat.size > MAX_ZIP_BYTES) throw new Error('插件包超过 20MB 上限')
+  if (stat.size > MAX_ZIP_BYTES) throw new Error(`插件包超过 ${MAX_ZIP_BYTES / (1024 * 1024)}MB 上限`)
 
   const files = readZip(fs.readFileSync(zipPath))
   const names = Object.keys(files)
@@ -97,7 +98,7 @@ export function installFromZip(
     if (size > MAX_ENTRY_BYTES) throw new Error(`插件包内文件过大：${name}`)
     total += size
   }
-  if (total > MAX_TOTAL_BYTES) throw new Error('插件包解压后超过 100MB 上限')
+  if (total > MAX_TOTAL_BYTES) throw new Error(`插件包解压后超过 ${MAX_TOTAL_BYTES / (1024 * 1024)}MB 上限`)
 
   const manifestNames = names.filter(
     (name) => name === 'manifest.json' || /^[^/]+\/manifest\.json$/.test(name)

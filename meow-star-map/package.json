@@ -1,6 +1,6 @@
 {
   "name": "meow-star-map",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "private": true,
   "description": "喵星图客户端（插件化桌面相册框架）",
   "author": "QianLu",
@@ -20,6 +20,7 @@
     "rebuild:electron": "electron-rebuild --force --only better-sqlite3 && electron-rebuild --force --only sharp",
     "build:installer": "node scripts/build-installer.mjs",
     "build:installer:payload": "node scripts/build-installer.mjs --payload-only",
+    "verify:release": "node scripts/verify-release-artifacts.mjs",
     "sign:cert": "node scripts/create-signing-cert.mjs",
     "dev-cert": "tsx scripts/dev-cert.ts",
     "test": "vitest run",

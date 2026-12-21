@@ -27,6 +27,8 @@ import { useTheme } from '@shared/theme/theme-controller'
 import { Feedback, MotionPresence, MotionSurface, useMotionSettings } from '../motion'
 import { useListMotion } from '../motion/use-list-motion'
 import { DialogLayer, DialogPortal } from './DialogPortal'
+import { InfoRow } from './InfoRow'
+import { NikkiParamsCard } from './NikkiParamsCard'
 import { GlassButton, GlassTag } from './GlassControls'
 import { Slideshow, TransitionPhoto, useDecodedPhoto, useVideoFade } from './Slideshow'
 import { usePhotoOrigin } from './use-photo-origin'
@@ -99,15 +101,6 @@ function MarqueeTitle({ text, onClick }: { text: string; onClick(): void }) {
       ) : (
         <span className="block truncate">{text}</span>
       )}
-    </div>
-  )
-}
-
-function InfoRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-start justify-between gap-4 py-1.5 text-xs">
-      <span className="shrink-0 text-ink-3">{label}</span>
-      <span className="break-all text-right text-ink-2">{value}</span>
     </div>
   )
 }
@@ -1064,6 +1057,8 @@ function DetailContent({
             )}
           </div>
         </section>
+
+        <NikkiParamsCard file={file} />
 
         <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] p-3">
           <InfoCell label="相册" value={albumLabel(file.albumKey)} />

@@ -1,70 +1,74 @@
-/* @core-change: 三档材质复用现有折射与不透明回退，确保面板文字可读。 */
+/* @core-change: 减轻柔和档过度模糊和发暗的问题，降低磨砂与白雾强度并补偿亮度。 */
 /* 档位描述外观。data-glass 仍由渲染器决定折射、普通模糊或实底。 */
 html[data-msm-material='real'] {
-  --msm-mat-blur: 5px;
-  --msm-mat-color: 175%;
-  --msm-mat-wash: 4%;
-  --msm-mat-veil: 72%;
+  --msm-mat-blur: 0px;
+  --msm-mat-fog: 0%;
+  --msm-mat-contrast: 1;
+  --msm-mat-saturate: 1;
+  --msm-mat-refract: 1;
+  --msm-mat-stroke: 72%;
+  --msm-mat-stroke-color: color-mix(in srgb, var(--text-on-overlay) var(--msm-mat-stroke), transparent);
+  --msm-mat-edge: 36%;
+  --msm-mat-edge-color: color-mix(in srgb, var(--text-on-overlay) var(--msm-mat-edge), transparent);
+  --msm-mat-backdrop: none;
+  /* 月牙内阴影排在阴影令牌首位，随档位淡出，不单独拼接，避免 none 使整条声明失效。 */
+  --msm-mat-shadow: inset 2px 0 6px -2px rgba(19, 8, 27, 0.5), inset 0 1px 1px color-mix(in srgb, var(--text-on-overlay) 56%, transparent), 0 0 0 1px rgba(84, 34, 69, 0.06), 0 4px 14px rgba(88, 44, 72, 0.05);
+  --msm-mat-bar-shadow: inset 0 1px 0 var(--msm-mat-stroke-color);
 }
 html[data-msm-material='natural'] {
-  --msm-mat-blur: 12px;
-  --msm-mat-color: 160%;
-  --msm-mat-wash: 12%;
-  --msm-mat-veil: 78%;
+  --msm-mat-blur: 5px;
+  --msm-mat-fog: 3.5%;
+  --msm-mat-contrast: 1;
+  --msm-mat-saturate: 1;
+  --msm-mat-refract: 0.65;
+  --msm-mat-stroke: 52%;
+  --msm-mat-stroke-color: color-mix(in srgb, var(--text-on-overlay) var(--msm-mat-stroke), transparent);
+  --msm-mat-edge: 26%;
+  --msm-mat-edge-color: color-mix(in srgb, var(--text-on-overlay) var(--msm-mat-edge), transparent);
+  --msm-mat-backdrop: blur(var(--msm-mat-blur));
+  --msm-mat-shadow: inset 2px 0 6px -2px rgba(19, 8, 27, 0.26), inset 0 1px 1px color-mix(in srgb, var(--text-on-overlay) 34%, transparent), 0 0 0 1px rgba(84, 34, 69, 0.05), 0 8px 22px rgba(0, 0, 0, 0.07);
+  --msm-mat-bar-shadow: inset 0 1px 0 var(--msm-mat-stroke-color);
 }
 html[data-msm-material='soft'] {
-  --msm-mat-blur: 22px;
-  --msm-mat-color: 140%;
-  --msm-mat-wash: 25%;
-  --msm-mat-veil: 84%;
+  --msm-mat-blur: 30px;
+  --msm-mat-fog: 10%;
+  --msm-mat-contrast: 0.75;
+  --msm-mat-saturate: 0.35;
+  --msm-mat-refract: 0;
+  --msm-mat-stroke: 24%;
+  --msm-mat-stroke-color: color-mix(in srgb, var(--text-on-overlay) var(--msm-mat-stroke), transparent);
+  --msm-mat-edge: 12%;
+  --msm-mat-edge-color: color-mix(in srgb, var(--text-on-overlay) var(--msm-mat-edge), transparent);
+  --msm-mat-backdrop: blur(var(--msm-mat-blur)) contrast(var(--msm-mat-contrast)) saturate(var(--msm-mat-saturate)) brightness(1.12);
+  --msm-mat-shadow: inset 0 0 14px color-mix(in srgb, var(--text-on-overlay) 10%, transparent), 0 10px 28px rgba(0, 0, 0, 0.08);
+  --msm-mat-bar-shadow: inset 0 1px 0 var(--msm-mat-stroke-color), inset 0 0 14px color-mix(in srgb, var(--text-on-overlay) 10%, transparent);
 }
 
 @scope (html[data-msm-material]:not([data-glass='opaque'])) to ([data-msm-extension]) {
-  :scope [data-msm-scope] :is(.msm-sidebar, .msm-surface-glass),
+  /* 只有真实与自然档在完整模式下保留既有 SVG 折射；柔和档的滤镜令牌不含 url()。 */
+  :scope[data-glass='full'] [data-msm-scope] .msm-sidebar { --msm-glass-filter: url(#msm-glass-sidebar); }
+  :scope[data-glass='full'] [data-msm-scope] .msm-titlebar::before { --msm-glass-filter: url(#msm-glass-titlebar); }
+
+  /* 统一覆盖底色、描边与滤镜；月牙内阴影贴着左侧圆角，随档位淡出。 */
+  :scope [data-msm-scope] :is(.msm-sidebar, .msm-surface-glass, .msm-immersive-glass, [data-msm-glass-panel], .msm-select-menu, .msm-video-controls, .msm-toast-glass, [data-msm-preset='toast']:not(.pointer-events-none)) {
+    background-color: color-mix(in srgb, var(--text-on-overlay) var(--msm-mat-fog), transparent);
+    border: 1px solid var(--msm-mat-stroke-color);
+    border-bottom-color: var(--msm-mat-edge-color);
+    box-shadow: var(--msm-mat-shadow);
+    backdrop-filter: var(--msm-mat-backdrop);
+    -webkit-backdrop-filter: var(--msm-mat-backdrop);
+  }
   :scope [data-msm-scope] .msm-titlebar::before,
   :scope [data-msm-scope] .msm-statusbar::before {
-    backdrop-filter: blur(var(--msm-mat-blur)) saturate(var(--msm-mat-color));
+    background-color: color-mix(in srgb, var(--text-on-overlay) var(--msm-mat-fog), transparent);
+    box-shadow: var(--msm-mat-bar-shadow);
+    backdrop-filter: var(--msm-mat-backdrop);
+    -webkit-backdrop-filter: var(--msm-mat-backdrop);
   }
-  :scope[data-glass='full'] [data-msm-scope] .msm-sidebar {
-    backdrop-filter: blur(var(--msm-mat-blur)) url(#msm-glass-sidebar) saturate(var(--msm-mat-color));
-  }
-  :scope[data-glass='full'] [data-msm-scope] .msm-titlebar::before {
-    backdrop-filter: blur(var(--msm-mat-blur)) url(#msm-glass-titlebar) saturate(var(--msm-mat-color));
-  }
-  :scope[data-msm-material] [data-msm-scope] :is(.msm-sidebar, .msm-surface-glass),
-  :scope[data-msm-material] [data-msm-scope] .msm-titlebar::before {
-    background-color: color-mix(in srgb, var(--bg-opaque) var(--msm-mat-wash), transparent);
-  }
+  :scope [data-msm-scope] .msm-statusbar::before { box-shadow: none; }
+
   :scope [data-msm-scope] .msm-immersive-glass {
-    --msm-control-blur: var(--msm-mat-blur);
-    backdrop-filter: blur(var(--msm-control-blur)) saturate(var(--msm-mat-color)) brightness(var(--msm-glass-brightness));
-    background:
-      linear-gradient(155deg, color-mix(in srgb, var(--text-on-overlay) 20%, transparent), transparent 43%),
-      color-mix(in srgb, var(--overlay-control-bg) calc(58% + var(--msm-mat-wash)), transparent);
-    border-color: color-mix(in srgb, var(--text-on-overlay) 22%, transparent);
     text-shadow: 0 1px 3px var(--overlay-bg-strong);
-  }
-  :scope[data-glass='full'] [data-msm-scope] .msm-immersive-glass {
-    backdrop-filter: blur(var(--msm-control-blur)) var(--msm-glass-filter)
-      saturate(var(--msm-mat-color)) brightness(var(--msm-glass-brightness));
-  }
-  :scope [data-msm-scope] :is([data-msm-glass-panel], .msm-select-menu, .msm-toast-glass, [data-msm-preset='toast']:not(.pointer-events-none)) {
-    background:
-      linear-gradient(145deg, color-mix(in srgb, var(--bg-tertiary) 32%, transparent), transparent 55%),
-      color-mix(in srgb, var(--bg-opaque) var(--msm-mat-veil), transparent);
-    backdrop-filter: blur(var(--msm-mat-blur)) saturate(var(--msm-mat-color));
-    border-color: color-mix(in srgb, var(--bg-tertiary) 55%, var(--border-subtle));
-    box-shadow: inset 0 1px 0 var(--border-subtle), var(--shadow-lg);
-  }
-  :scope [data-msm-scope] .msm-video-controls {
-    backdrop-filter: blur(var(--msm-mat-blur)) saturate(var(--msm-mat-color));
-  }
-  /* 文字所在的区域需要遮住亮暗反差大的照片。保留主题墨色，避免影响扩展自绘区。 */
-  :scope[data-msm-material] [data-msm-scope] .msm-statusbar::before {
-    background: linear-gradient(to bottom, transparent 12%,
-      color-mix(in srgb, var(--bg-opaque) 14%, transparent) 40%,
-      color-mix(in srgb, var(--bg-opaque) var(--msm-mat-veil), transparent) 70%,
-      color-mix(in srgb, var(--bg-opaque) 92%, transparent));
   }
   :scope [data-msm-scope] .msm-statusbar,
   :scope [data-msm-scope] [data-msm-glass-panel] .text-ink-2:not(button:hover) {
@@ -78,6 +82,32 @@ html[data-msm-material='soft'] {
     background: var(--hover-bg);
   }
 }
+
+/* 真实档不生成模糊：不支持 SVG 折射时直接退回透明，自然与柔和仍保留各自模糊。 */
+@scope (html[data-msm-material='real']:not([data-glass='opaque'])) to ([data-msm-extension]) {
+  :scope [data-msm-scope] :is(.msm-sidebar, .msm-surface-glass, .msm-immersive-glass, [data-msm-glass-panel],
+    .msm-select-menu, .msm-video-controls, .msm-toast-glass, [data-msm-preset='toast']:not(.pointer-events-none)),
+  :scope [data-msm-scope] .msm-titlebar::before,
+  :scope [data-msm-scope] .msm-statusbar::before {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  :scope[data-glass='full'] [data-msm-scope] :is(.msm-sidebar, .msm-immersive-glass),
+  :scope[data-glass='full'] [data-msm-scope] .msm-titlebar::before {
+    backdrop-filter: var(--msm-glass-filter);
+    -webkit-backdrop-filter: var(--msm-glass-filter);
+  }
+}
+
+/* 自然档在完整模式下把 5px 模糊与收敛后的 SVG 折射合并。 */
+@scope (html[data-msm-material='natural']:not([data-glass='opaque'])) to ([data-msm-extension]) {
+  :scope[data-glass='full'] [data-msm-scope] :is(.msm-sidebar, .msm-immersive-glass),
+  :scope[data-glass='full'] [data-msm-scope] .msm-titlebar::before {
+    backdrop-filter: blur(var(--msm-mat-blur)) var(--msm-glass-filter);
+    -webkit-backdrop-filter: blur(var(--msm-mat-blur)) var(--msm-glass-filter);
+  }
+}
+
 @scope (html[data-glass='opaque']) to ([data-msm-extension]) {
   :scope [data-msm-scope] :is(.msm-titlebar, .msm-statusbar)::before { backdrop-filter: none; }
   :scope [data-msm-scope] :is([data-msm-glass-panel], .msm-toast-glass, [data-msm-preset='toast']:not(.pointer-events-none)) {
@@ -94,7 +124,7 @@ html[data-msm-material='soft'] {
 @property --msm-control-blur {
   syntax: '<length>';
   inherits: false;
-  initial-value: 12px;
+  initial-value: 5px;
 }
 
 @scope ([data-msm-scope]) to ([data-msm-extension]) {
@@ -102,7 +132,7 @@ html[data-msm-material='soft'] {
   @media (max-width: 960px) {
     .msm-material-settings { grid-template-columns: minmax(0, 1fr); }
   }
-  .msm-material-sample .msm-immersive-glass { border: 1px solid var(--border-strong); }
+  .msm-material-sample .msm-immersive-glass { border-width: 1px; border-style: solid; }
   :scope .msm-hero-controls .msm-hero-dot[data-on] {
     background: var(--text-primary);
     opacity: .52;

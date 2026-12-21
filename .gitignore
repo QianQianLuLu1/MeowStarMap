@@ -94,6 +94,8 @@ Desktop.ini
 .workbuddy*/
 .workbuddy-ai/
 .codegraph/
+.arts/
+.security/
 
 # ===== legacy/ 冻结参考（代码仍受跟踪；下列本地产物不入仓；legacy 最终会整体删除） =====
 legacy/preview.html

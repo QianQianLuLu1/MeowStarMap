@@ -117,13 +117,19 @@ class HostP2PSession implements P2PSession {
     if (this.closed) throw new P2PError('closed', 'P2P 连接已关闭')
     if (this.paused) throw new P2PError('budget_exceeded', '本地上传额度已达确认线，传输已暂停')
     channel.bufferedAmountLowThreshold = LOW_WATER
-    while (channel.bufferedAmount > HIGH_WATER && !this.closed) {
+    const target = channel
+    while (target.bufferedAmount > HIGH_WATER && !this.closed) {
       await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, 100)
-        channel.onbufferedamountlow = () => {
+        let settled = false
+        const timer = setTimeout(finish, 100)
+        function finish(): void {
+          if (settled) return
+          settled = true
           clearTimeout(timer)
+          target.onbufferedamountlow = null
           resolve()
         }
+        target.onbufferedamountlow = finish
       })
     }
     if (typeof data === 'string') {
@@ -153,6 +159,11 @@ class HostP2PSession implements P2PSession {
   }
 
   onOpen(listener: () => void): () => void {
+    // 通道可能在插件注册监听前就已打开，此时直接补发一次，避免等待永不触发的事件
+    if (!this.closed && this.channel?.readyState === 'open') {
+      listener()
+      return () => {}
+    }
     this.openListeners.add(listener)
     return () => this.openListeners.delete(listener)
   }
@@ -217,7 +228,13 @@ class HostP2PSession implements P2PSession {
     this.closed = true
     void this.flushUsage().catch(() => {})
     this.bucket.cancel(new P2PError('closed', 'P2P 连接已关闭'))
-    this.channel?.close()
+    const channel = this.channel
+    this.channel = null
+    if (channel) {
+      channel.onopen = channel.onclose = channel.onmessage = channel.onbufferedamountlow = null
+      channel.close()
+    }
+    this.pc.onicecandidate = this.pc.onconnectionstatechange = this.pc.ondatachannel = null
     this.pc.close()
     this.emitClose()
   }
@@ -243,6 +260,11 @@ class HostP2PSession implements P2PSession {
     if (this.closeEmitted) return
     this.closeEmitted = true
     for (const listener of this.closeListeners) listener()
+    this.messageListeners.clear()
+    this.iceListeners.clear()
+    this.stateListeners.clear()
+    this.openListeners.clear()
+    this.closeListeners.clear()
   }
 
   private async flushUsage(): Promise<void> {

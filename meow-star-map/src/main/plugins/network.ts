@@ -3,6 +3,7 @@ import https from 'node:https'
 import net from 'node:net'
 import { URL } from 'node:url'
 import {
+  MAX_INSTALL_PACKAGE_BYTES,
   MAX_NETWORK_BODY_BYTES,
   MAX_NETWORK_RESPONSE_BYTES,
   type NetRequestInput,
@@ -152,7 +153,8 @@ function sendHttps(
   method: NetworkMethod,
   headers: Record<string, string>,
   body: Buffer | null,
-  timeoutMs: number
+  timeoutMs: number,
+  maxResponseBytes = MAX_NETWORK_RESPONSE_BYTES
 ): Promise<HttpResult> {
   return (async () => {
     const target = await resolvePublicAddress(url.hostname)
@@ -176,10 +178,10 @@ function sendHttps(
           let size = 0
           response.on('data', (chunk: Buffer) => {
             size += chunk.length
-            if (size > MAX_NETWORK_RESPONSE_BYTES) {
+            if (size > maxResponseBytes) {
               request.destroy(
                 new Error(
-                  `响应超过 ${MAX_NETWORK_RESPONSE_BYTES / (1024 * 1024)}MB 上限：请减少分页大小或批量条数后重试`
+                  `响应超过 ${maxResponseBytes / (1024 * 1024)}MB 上限：请减少分页大小或批量条数后重试`
                 )
               )
               return
@@ -384,12 +386,19 @@ export class PluginNetworkService {
     }
     this.active.set(input.plugin, current + 1)
     try {
+      // @core-change: 仅为官方市场下载插件包放宽响应上限，其他请求仍限 20 MB
+      const isMarketDownload =
+        manifest.name === 'meow-star-map.plugin-market' &&
+        url.origin === 'https://api.qianqianlulu.cn' &&
+        input.method === 'GET' &&
+        input.responseType === 'base64'
       const result = await sendHttps(
         url,
         input.method,
         headers,
         body,
-        input.timeoutMs ?? DEFAULT_TIMEOUT_MS
+        input.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+        isMarketDownload ? MAX_INSTALL_PACKAGE_BYTES : MAX_NETWORK_RESPONSE_BYTES
       )
       const bodyText =
         input.responseType === 'base64'

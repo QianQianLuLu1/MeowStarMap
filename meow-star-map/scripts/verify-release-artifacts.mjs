@@ -6,6 +6,7 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { TextDecoder } from 'node:util'
 import { computeUnpackedManifest } from './unpacked-manifest.mjs'
+import { verifyClientTelemetryEndpoint } from './client-telemetry-endpoint.mjs'
 import { checkBrandIcons } from './build-icons.mjs'
 
 const HASH_CHUNK = 1024 * 1024
@@ -390,6 +391,12 @@ export async function verifyReleaseArtifacts(root, { requireNsis = false, unpack
     fail('payload manifest app.asar SHA-256 must be 64 lowercase hex characters')
   }
   if (manifest.appAsarSha256 !== appAsarSha256) fail('payload manifest app.asar SHA-256 mismatch')
+  let telemetryEndpoint
+  try {
+    telemetryEndpoint = verifyClientTelemetryEndpoint(appAsar)
+  } catch (error) {
+    fail(`client telemetry endpoint invalid: ${error instanceof Error ? error.message : String(error)}`)
+  }
 
   const installerHandle = await fs.promises.open(installer, 'r')
   let footer
@@ -488,6 +495,7 @@ export async function verifyReleaseArtifacts(root, { requireNsis = false, unpack
     version,
     payload: { file: 'payload.zip', size: payloadStat.size, sha256: payloadSha256 },
     installer: { file: installerName, size: installerStat.size, sha512: installerSha512 },
+    client: { telemetryEndpoint },
     nsis: nsisReport,
     buildIdentity: buildIdentityReport,
     feed: { file: 'latest.yml', sha512: installerSha512, releaseDate: feed.releaseDate }
@@ -510,7 +518,7 @@ async function main() {
       console.log(JSON.stringify(report, null, 2))
     } else {
       console.log(
-        `release artifacts verified: ${report.version}, payload=${report.payload.size}, installer=${report.installer.size}, nsis=${report.nsis?.size ?? 'not-required'}`
+        `release artifacts verified: ${report.version}, payload=${report.payload.size}, installer=${report.installer.size}, nsis=${report.nsis?.size ?? 'not-required'}, telemetry=${report.client.telemetryEndpoint}`
       )
     }
   } catch (err) {

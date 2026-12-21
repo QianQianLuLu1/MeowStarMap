@@ -238,7 +238,7 @@ export function activate(ctx) {
     title: 'Hello Plugin',
     component: BoundHelloPage,
     // 菜单树由宿主解析：这里只声明挂载位置，order 越小越靠前
-    menu: { label: 'Hello 插件', order: 200 }
+    menu: { label: 'Hello 插件', order: 200, icon: 'store' }
     // edgeToEdge: true // 需要整窗自绘（沉浸首屏类页面）时打开，壳层不再注入内边距
   })
 

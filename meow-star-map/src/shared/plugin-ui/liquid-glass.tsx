@@ -1,4 +1,89 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode
+} from 'react'
+
+type MaterialLevel = 'real' | 'natural' | 'soft'
+
+const refractionFallbacks: Record<MaterialLevel, number> = {
+  real: 1,
+  natural: 0.65,
+  soft: 0
+}
+
+function normalizeMaterialLevel(level: string | null | undefined): MaterialLevel {
+  return level === 'real' || level === 'soft' ? level : 'natural'
+}
+
+/** CSS 令牌缺失或损坏时按档位回退，并把倍率限制在有效范围。 */
+export function resolveMaterialRefraction(
+  level: string | null | undefined,
+  token: string | null | undefined
+): number {
+  const fallback = refractionFallbacks[normalizeMaterialLevel(level)]
+  if (token == null || !token.trim()) return fallback
+  const value = Number.parseFloat(token)
+  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : fallback
+}
+
+let currentRefraction = refractionFallbacks.natural
+let refractionReady = false
+const refractionListeners = new Set<() => void>()
+let refractionObserver: MutationObserver | undefined
+
+function readMaterialRefraction(): number {
+  const root = document.documentElement
+  return resolveMaterialRefraction(
+    root.dataset.msmMaterial,
+    getComputedStyle(root).getPropertyValue('--msm-mat-refract')
+  )
+}
+
+function refreshMaterialRefraction() {
+  refractionReady = true
+  const next = readMaterialRefraction()
+  if (next === currentRefraction) return
+  currentRefraction = next
+  for (const listener of refractionListeners) listener()
+}
+
+function subscribeMaterialRefraction(listener: () => void) {
+  refractionListeners.add(listener)
+  if (refractionListeners.size === 1) {
+    refreshMaterialRefraction()
+    refractionObserver = new MutationObserver(refreshMaterialRefraction)
+    refractionObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-msm-material']
+    })
+  }
+  return () => {
+    refractionListeners.delete(listener)
+    if (refractionListeners.size === 0) {
+      refractionObserver?.disconnect()
+      refractionObserver = undefined
+    }
+  }
+}
+
+function getMaterialRefraction() {
+  if (!refractionReady && typeof document !== 'undefined') {
+    refractionReady = true
+    currentRefraction = readMaterialRefraction()
+  }
+  return currentRefraction
+}
+
+function useMaterialRefraction(): number {
+  return useSyncExternalStore(
+    subscribeMaterialRefraction,
+    getMaterialRefraction,
+    () => refractionFallbacks.natural
+  )
+}
 
 // 相同几何只生成一次。强度由 feDisplacementMap 独立设置，不参与贴图计算。
 const cache = new Map<string, { url: string; pixels: number }>()
@@ -104,6 +189,7 @@ export function useLiquidGlass(
 ): { glassRef: (node: HTMLElement | null) => void; glassFilter: ReactNode } {
   const [node, glassRef] = useState<HTMLElement | null>(null)
   const image = useRef<SVGFEImageElement>(null)
+  const refraction = useMaterialRefraction()
   useLayoutEffect(() => {
     if (!node) return
     let revision = 0
@@ -155,7 +241,7 @@ export function useLiquidGlass(
           <feDisplacementMap
             in="SourceGraphic"
             in2="normalMap"
-            scale={strength}
+            scale={strength * refraction}
             xChannelSelector="R"
             yChannelSelector="G"
           />

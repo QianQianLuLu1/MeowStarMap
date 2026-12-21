@@ -1,0 +1,51 @@
+{
+  "social_photo": {
+    "time": {
+      "day": 42,
+      "hour": 13,
+      "min": 5,
+      "sec": 9
+    },
+    "weather_type": 2,
+    "TrackInfo": {
+      "WorldID": 1
+    },
+    "photo_info": {
+      "nikki_loc_x": 100,
+      "nikki_loc_y": 200,
+      "nikki_loc_z": 0,
+      "camera_actor_loc_x": 150,
+      "camera_actor_loc_y": 200,
+      "camera_actor_loc_z": 0,
+      "cameraFocalLength": 35,
+      "apertureValue": "f/2.8",
+      "vignetteIntensity": 0.2,
+      "filterId": "FilterWarm",
+      "filterStrength": 0.8,
+      "lightId": "None",
+      "lightStrength": 0,
+      "camera_actor_rot_roll": 0,
+      "camera_actor_rot_yaw": 1.2,
+      "camera_actor_rot_pitch": -0.1,
+      "nikki_clothes": [
+        1020600092
+      ],
+      "magicball_color_ids": [
+        10031
+      ],
+      "pose_id": 0,
+      "framed_moment": 0
+    }
+  },
+  "normal_photo_info": {
+    "photo_mode": 1,
+    "wind_intensity": 0,
+    "wind_direction": 2
+  },
+  "multi_player_handler": {
+    "role_id": 123,
+    "pose_id": "",
+    "pose_playing_percent": ""
+  },
+  "edit_photo_handler": {}
+}
