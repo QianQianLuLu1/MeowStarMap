@@ -70,6 +70,7 @@ import { onPluginEvent } from './shell/plugin-events'
 import { motionMs, planNavIndicator, sampleMotion, useMotionSettings, type NavIndicatorRect } from '@plugins/core-ui/motion'
 import { ScrollIndicator } from './shell/ScrollIndicator'
 import { TaskOverlay } from './shell/TaskOverlay'
+import { UpdateNotice } from './shell/UpdateNotice'
 import { useLiquidGlass } from '@shared/plugin-ui/liquid-glass'
 import { buildMenu } from './shell/menu'
 import { resolveStartupPageId, shouldRevealChrome } from './shell/start-page'
@@ -1011,6 +1012,7 @@ export default function App() {
           {!chromeRevealed && <FloatingClose onClose={closeWindow} />}
           <ScrollIndicator />
           <TaskOverlay />
+          <UpdateNotice />
           <OverlayHost />
           <MediaDetailHost />
         </div>
