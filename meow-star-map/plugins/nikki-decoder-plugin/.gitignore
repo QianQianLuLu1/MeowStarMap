@@ -1,0 +1,3 @@
+/native/target/
+/lib/nikki_params_bridge.dll
+/lib/.nikki_params_bridge*.tmp

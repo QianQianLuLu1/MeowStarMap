@@ -65,6 +65,7 @@ function makeSetup(options?: {
   item?: Partial<LibraryItem> | null
   size?: number
   task?: BackgroundContext['task']
+  library?: Partial<BackgroundContext['library']>
   deps?: ImageHandlerDeps
 }) {
   const logs: string[] = []
@@ -95,7 +96,8 @@ function makeSetup(options?: {
           return null
         }
         return items.get(id) ?? null
-      }
+      },
+      ...options?.library
     },
     task: options?.task
   }
@@ -128,7 +130,7 @@ describe('info', () => {
       status: STATUS.ok,
       abi: 1,
       contractVersion: 1,
-      decoderVersion: '1.1.0'
+      decoderVersion: '1.2.0'
     })
     expect(result.capabilities).toContain('photo-decode')
     expect(result.supportedFormats).toMatchObject({ archive: 1 })
@@ -148,13 +150,113 @@ describe('info', () => {
 })
 
 describe('decode', () => {
+  it('图片离开账号目录后优先使用入库 UID，无 UID 时也支持可用通用相机参数的图片', async () => {
+    const filePath = 'D:/Photos/loose.jpg'
+    const db = makeSetup({ item: { filePath, accountUid: '100234567' } })
+    expect(await db.handlers.decode({ id: 1 })).toMatchObject({
+      ok: true,
+      photo: { uid: '100234567', cameraVersion: 'v3' }
+    })
+    const generic = makeSetup({
+      item: { filePath },
+      api: makeApi({
+        mediaKeyFromStr() {
+          throw new Error('缺少 UID 时不应构造账号密钥')
+        }
+      })
+    })
+    expect(await generic.handlers.decode({ id: 1 })).toMatchObject({
+      ok: true,
+      photo: { uid: '', cameraVersion: 'v3' }
+    })
+    const bad = makeSetup({
+      item: { filePath },
+      api: makeApi({ decodeFileBytes: () => ({ status: 5, body: Buffer.alloc(0) }) })
+    })
+    expect(await bad.handlers.decode({ id: 1 })).toMatchObject({
+      ok: false,
+      code: CODES.uidNotFound
+    })
+  })
+
+  it('同一媒体切换账号或完整度时缓存互相独立，优先使用明确指定的账号', async () => {
+    const { handlers } = makeSetup()
+    expect(await handlers.decode({ id: 1, uid: '900000001' })).toMatchObject({
+      ok: true,
+      photo: { uid: '900000001' },
+      details: { kind: 'nikki-photo' }
+    })
+    const basic = await handlers.decode({ id: 1, includeDetails: false })
+    expect(basic).toMatchObject({ ok: true, photo: { uid: '100234567' } })
+    expect(basic).not.toHaveProperty('details')
+    expect(await handlers.decode({ id: 1 })).toHaveProperty('details')
+  })
+
+  it('库内截图只回退到同一游戏、同一账号、同名的已入库高质图', async () => {
+    const base = 'D:/X6Game/Saved/GamePlayPhotos/'
+    const high = (id: number, uid: string) => ({
+      id,
+      filePath: base + uid + '/NikkiPhotos_HighQuality/a.jpg',
+      fileType: 'image',
+      modifiedAt: 't1'
+    })
+    const hit = high(8, '100111222')
+    const wrong = high(9, '100999888')
+    const low = { filePath: 'D:/X6Game/ScreenShot/a.jpg' }
+    const setup = (accountUid?: string) =>
+      makeSetup({
+        item: { ...low, accountUid },
+        library: {
+          async list({ cursor }) {
+            return cursor
+              ? { items: [hit], nextCursor: null }
+              : { items: [wrong], nextCursor: { id: wrong.id, updatedAt: 't1' } }
+          }
+        },
+        deps: {
+          findHighQualityCopy: undefined,
+          readFile: async (file) => Buffer.from(file === hit.filePath ? 'good' : 'empty')
+        },
+        api: makeApi({
+          decodeFileBytes: (data) =>
+            data.toString() === 'good'
+              ? { status: 0, body: Buffer.from(photoTextWithParams) }
+              : { status: 5, body: Buffer.alloc(0) }
+        })
+      })
+    expect(await setup('100111222').handlers.decode({ id: 1 })).toMatchObject({
+      ok: true,
+      photo: { uid: '100111222', cameraVersion: 'v3' }
+    })
+    expect(await setup().handlers.decode({ id: 1 })).toMatchObject({
+      ok: false,
+      code: CODES.uidNotFound
+    })
+  })
+
+  it('主图已可解时不会读取高质图，非普通文件拒绝读取', async () => {
+    const { handlers } = makeSetup({
+      deps: {
+        findHighQualityCopy: async () => {
+          throw new Error('不应额外查找')
+        }
+      }
+    })
+    expect(await handlers.decode({ id: 1 })).toMatchObject({ ok: true })
+    const folder = makeSetup({ deps: { stat: async () => ({ size: 200, isFile: () => false }) } })
+    expect(await folder.handlers.decode({ id: 1 })).toMatchObject({
+      ok: false,
+      code: CODES.fileUnreadable
+    })
+  })
+
   it('正常解码：旧字段齐全 + 新字段（contractVersion/cameraVersion/status）', async () => {
     const { handlers } = makeSetup()
     const result = (await handlers.decode({ id: 1 })) as Record<string, unknown>
     expect(result.ok).toBe(true)
     expect(result.status).toBe('ok')
     expect(result.contractVersion).toBe(1)
-    expect(result.decoderVersion).toBe('1.1.0')
+    expect(result.decoderVersion).toBe('1.2.0')
     const p = result.photo as Record<string, unknown>
     expect(p.uid).toBe('100234567')
     expect(p.cameraVersion).toBe('v3')
@@ -226,6 +328,31 @@ describe('decode', () => {
     expect(r2.status).toBe('partial')
     expect(r2.warnings).toContainEqual({ code: 'PARTIAL_FIELDS', field: 'cameraParams' })
   })
+
+  it('原库首次报告成功但返回无效 UTF-8 时恢复相机，明确的失败或连续乱码仍标记部分成功', async () => {
+    const bad = { status: 0, text: Buffer.from([255, 254, 252]).toString('utf8') }
+    const good = { status: 0, text: JSON.stringify(cameraV3) }
+    const run = (responses: { status: number; text: string | null }[]) =>
+      makeSetup({
+        api: makeApi({ decryptBase64: () => responses.shift() ?? good })
+      }).handlers.decode({ id: 1 })
+    expect(await run([bad, good])).toMatchObject({
+      ok: true,
+      status: 'ok',
+      photo: { cameraVersion: 'v3' }
+    })
+    for (const attempts of [
+      [bad, bad, good],
+      [{ status: 3, text: null }, good],
+      [{ status: 0, text: 'broken' }, good]
+    ]) {
+      expect(await run(attempts)).toMatchObject({
+        ok: true,
+        status: 'partial',
+        warnings: expect.arrayContaining([{ code: 'PARTIAL_FIELDS', field: 'cameraParams' }])
+      })
+    }
+  })
 })
 
 describe('decode-many', () => {
@@ -258,8 +385,42 @@ describe('decode-many', () => {
     const result = (await handlers.decodeMany({ ids })) as Record<string, unknown>
     expect((result.results as unknown[]).length).toBe(200)
     expect((result.summary as Record<string, unknown>).truncatedInput).toBe(true)
-    expect((result.warnings as Array<{ code: string }>).some((w) => w.code === 'INPUT_TRUNCATED')).toBe(true)
+    expect(result.pendingIds).toEqual([201, 202, 203, 204, 205])
+    expect(result.summary).toMatchObject({ pendingIds: [201, 202, 203, 204, 205] })
+    expect(
+      (result.warnings as Array<{ code: string }>).some((w) => w.code === 'INPUT_TRUNCATED')
+    ).toBe(true)
   })
+
+  it.runIf(process.platform === 'win32' && process.arch === 'x64')(
+    '批量默认只返回摘要，指定详情后按 RPC 预算保留续传位置',
+    async () => {
+      const huge = JSON.stringify({ Content: { wearingClothes: Array(2500).fill(1020600092) } })
+      const { handlers } = makeSetup({
+        library: {
+          get: async (id) => ({
+            id,
+            filePath: 'D:/100234567/' + id + '.jpg',
+            fileType: 'image',
+            modifiedAt: 't'
+          })
+        },
+        api: makeApi({ decodeFileBytes: () => ({ status: 0, body: Buffer.from(huge) }) })
+      })
+      const ids = [1, 2, 3, 4, 5, 6]
+      const brief = (await handlers.decodeMany({ ids })) as { results: unknown[] }
+      expect(brief.results).toHaveLength(6)
+      expect(brief.results[0]).not.toHaveProperty('details')
+      const full = (await handlers.decodeMany({ ids, includeDetails: true })) as {
+        results: { id: number }[]
+        pendingIds: number[]
+      }
+      expect(full.results[0]).toHaveProperty('details.clothes')
+      expect(full.pendingIds.length).toBeGreaterThan(0)
+      expect([...full.results.map((r) => r.id), ...full.pendingIds]).toEqual(ids)
+      expect(Buffer.byteLength(JSON.stringify(full))).toBeLessThan(1024 * 1024)
+    }
+  )
 
   it('软时间预算耗尽：返回已处理结果 + pendingIds（异常）', async () => {
     let calls = 0
@@ -272,7 +433,9 @@ describe('decode-many', () => {
     expect(result.status).toBe('partial')
     expect((result.results as unknown[]).length).toBe(1)
     expect(result.pendingIds).toEqual([2])
-    expect((result.warnings as Array<{ code: string }>).some((w) => w.code === CODES.timeBudgetExceeded)).toBe(true)
+    expect(
+      (result.warnings as Array<{ code: string }>).some((w) => w.code === CODES.timeBudgetExceeded)
+    ).toBe(true)
   })
 
   it('任务取消：停止后续条目并返回 cancelled（异常）', async () => {
@@ -314,9 +477,9 @@ describe('decode-many', () => {
     await handlers.decodeMany({ ids: [1, 2] })
     expect(updates.every((update) => update.label === '照片解码')).toBe(true)
     expect(updates[0]).toMatchObject({ state: 'running', percent: 0 })
-    expect(updates.filter((update) => update.state === 'running').map((update) => update.percent)).toEqual([
-      0, 50, 100
-    ])
+    expect(
+      updates.filter((update) => update.state === 'running').map((update) => update.percent)
+    ).toEqual([0, 50, 100])
     expect(updates.filter((update) => update.state === 'done')).toHaveLength(1)
     expect(updates[updates.length - 1]).toMatchObject({
       label: '照片解码',

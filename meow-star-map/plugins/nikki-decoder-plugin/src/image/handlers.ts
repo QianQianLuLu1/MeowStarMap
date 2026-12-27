@@ -1,12 +1,14 @@
 import { CODES, LIMITS, STATUS, WARN, type Warning } from '../contract'
 import type { BackgroundContext, LibraryItem } from '../context'
-import { getDll, withDllMutex, type DllAccess, type DllApi } from '../dll'
+import { getBridge, getDll, withDllMutex, type DllAccess, type DllApi } from '../dll'
 import { baseFields, mapDllStatus, type MappedError } from '../errors'
 import type { SafeLogger } from '../log'
-import { CAPABILITIES, SUPPORTED_FORMATS } from '../version'
-import { buildPhoto, parseCameraParamsText, type DecodedPhoto } from './photo-parse'
+import { CAPABILITIES, NATIVE_CAPABILITIES, SUPPORTED_FORMATS, UPSTREAM_COMMIT } from '../version'
+import type { DecodedPhoto } from './photo-parse'
+import { cameraReader } from './camera'
+import { projectPhoto, type PhotoProjection } from './details'
 import fsp from 'node:fs/promises'
-import path from 'node:path'
+import { createCopyFinder, type CopyFinder } from './copies'
 import exifr from 'exifr'
 
 export interface DecodedExif {
@@ -89,6 +91,9 @@ export function extractUidFromPath(filePath: string): string | null {
 /** 低清副本/系统截图本身不携带载荷：解出成功但所有字段为空 */
 function isSparsePhoto(photo: DecodedPhoto): boolean {
   return (
+    photo.format !== 'collage' &&
+    photo.format !== 'diy' &&
+    photo.format !== 'clock-in' &&
     photo.worldId === null &&
     photo.taken === null &&
     photo.location === null &&
@@ -104,29 +109,6 @@ async function defaultReadFile(filePath: string): Promise<Buffer | null> {
   return fsp.readFile(filePath).catch(() => null)
 }
 
-/** 游戏会为同一张照片另存高质版本；元数据只在 NikkiPhotos_HighQuality 里 */
-async function defaultFindHighQualityCopy(filePath: string): Promise<string | null> {
-  const dir = path.dirname(filePath)
-  const base = path.basename(filePath)
-  const dirName = path.basename(dir).toLowerCase()
-  const candidates: string[] = []
-  if (dirName.startsWith('nikkiphotos_')) {
-    candidates.push(path.join(path.dirname(dir), 'NikkiPhotos_HighQuality', base))
-  } else if (dirName === 'screenshot') {
-    const root = path.join(path.dirname(dir), 'Saved', 'GamePlayPhotos')
-    const accounts = await fsp.readdir(root).catch(() => [] as string[])
-    for (const account of accounts) {
-      candidates.push(path.join(root, account, 'NikkiPhotos_HighQuality', base))
-    }
-  }
-  for (const candidate of candidates) {
-    if (candidate === filePath) continue
-    const stat = await fsp.stat(candidate).catch(() => null)
-    if (stat?.isFile() && stat.size <= LIMITS.maxFileSize) return candidate
-  }
-  return null
-}
-
 const TASK_LABEL = '照片解码'
 
 export interface ImageHandlerDeps {
@@ -134,7 +116,7 @@ export interface ImageHandlerDeps {
   withMutex?: <T>(task: () => T | Promise<T>) => Promise<T>
   stat?: (filePath: string) => Promise<{ size: number; isFile(): boolean } | null>
   readFile?: (filePath: string) => Promise<Buffer | null>
-  findHighQualityCopy?: (filePath: string) => Promise<string | null>
+  findHighQualityCopy?: CopyFinder
   readExif?: (fileData: Buffer) => Promise<DecodedExif | null>
   now?: () => number
   yieldTurn?: () => Promise<void>
@@ -145,7 +127,6 @@ interface ResolvedDeps {
   withMutex: <T>(task: () => T | Promise<T>) => Promise<T>
   stat: (filePath: string) => Promise<{ size: number; isFile(): boolean } | null>
   readFile: (filePath: string) => Promise<Buffer | null>
-  findHighQualityCopy: (filePath: string) => Promise<string | null>
   readExif: (fileData: Buffer) => Promise<DecodedExif | null>
   now: () => number
   yieldTurn: () => Promise<void>
@@ -157,11 +138,9 @@ function resolveDeps(deps: ImageHandlerDeps = {}): ResolvedDeps {
     withMutex: deps.withMutex ?? withDllMutex,
     stat: deps.stat ?? defaultStat,
     readFile: deps.readFile ?? defaultReadFile,
-    findHighQualityCopy: deps.findHighQualityCopy ?? defaultFindHighQualityCopy,
     readExif: deps.readExif ?? readExif,
     now: deps.now ?? (() => Date.now()),
-    yieldTurn:
-      deps.yieldTurn ?? (() => new Promise<void>((resolve) => setImmediate(resolve)))
+    yieldTurn: deps.yieldTurn ?? (() => new Promise<void>((resolve) => setImmediate(resolve)))
   }
 }
 
@@ -169,6 +148,7 @@ export interface DecodeSuccess {
   ok: true
   status: 'ok' | 'partial'
   photo: DecodedPhoto
+  details?: PhotoProjection['details']
   exif: DecodedExif | null
   contractVersion: number
   decoderVersion: string
@@ -188,10 +168,8 @@ export interface DecodeFailure {
 
 export type DecodeResult = DecodeSuccess | DecodeFailure
 
-interface AttemptSuccess {
+interface AttemptSuccess extends PhotoProjection {
   ok: true
-  photo: DecodedPhoto
-  warnings: Warning[]
 }
 
 interface AttemptFailure {
@@ -199,7 +177,13 @@ interface AttemptFailure {
   mapped: MappedError
 }
 
-function fail(code: string, status: DecodeFailure['status'], message: string, exif: DecodedExif | null, warnings?: Warning[]): DecodeFailure {
+function fail(
+  code: string,
+  status: DecodeFailure['status'],
+  message: string,
+  exif: DecodedExif | null,
+  warnings?: Warning[]
+): DecodeFailure {
   return {
     ok: false,
     status,
@@ -211,18 +195,18 @@ function fail(code: string, status: DecodeFailure['status'], message: string, ex
 }
 
 async function decodeOne(
-  ctx: BackgroundContext,
   deps: ResolvedDeps,
-  id: number,
-  uidOverride?: string
+  findCopy: CopyFinder,
+  uidOverride: string | undefined,
+  complete: boolean,
+  item: LibraryItem | null
 ): Promise<DecodeResult> {
-  const item = await ctx.library.get(id)
   if (!item) return fail(CODES.mediaNotFound, STATUS.notFound, '媒体不存在', null)
   if (item.fileType !== 'image') {
     return fail(CODES.unsupportedMediaType, STATUS.unsupportedType, '仅支持图片', null)
   }
   const stat = await deps.stat(item.filePath)
-  if (!stat) return fail(CODES.fileUnreadable, STATUS.decoderError, '文件不可读', null)
+  if (!stat?.isFile()) return fail(CODES.fileUnreadable, STATUS.decoderError, '文件不可读', null)
   if (stat.size > LIMITS.maxFileSize) {
     return fail(CODES.fileTooLarge, STATUS.limitExceeded, '文件超过 10MB 上限', null)
   }
@@ -231,11 +215,9 @@ async function decodeOne(
   }
   const fileData = await deps.readFile(item.filePath)
   if (!fileData) return fail(CODES.fileUnreadable, STATUS.decoderError, '文件不可读', null)
+  if (fileData.length > LIMITS.maxFileSize)
+    return fail(CODES.fileTooLarge, STATUS.limitExceeded, '文件超过 10MB 上限', null)
   const exif = await deps.readExif(fileData)
-
-  // 低清副本解不出数据时改用同名高质照片；两者是同一张照片，只差分辨率与载荷
-  const siblingPath = await deps.findHighQualityCopy(item.filePath)
-  const siblingData = siblingPath ? await deps.readFile(siblingPath) : null
 
   const warnings: Warning[] = []
   let uidOverrideValid: string | null = null
@@ -246,100 +228,92 @@ async function decodeOne(
   const uid =
     uidOverrideValid ??
     extractUidFromPath(item.filePath) ??
-    // 系统截图路径不含 UID 目录，用高质副本的路径反推
-    (siblingPath ? extractUidFromPath(siblingPath) : null)
-  if (!uid) {
+    (item.accountUid && /^\d{9,16}$/.test(item.accountUid) ? item.accountUid : null)
+
+  const attempt = (data: Buffer, account: string | null) =>
+    deps.withMutex<AttemptSuccess | AttemptFailure>(() => {
+      const access = deps.getDll()
+      if (!access.ok)
+        return {
+          ok: false,
+          mapped: { code: access.code, status: STATUS.decoderUnavailable, message: access.message }
+        }
+      const api: DllApi = access.api
+      const camKey = api.mediaKeyCameraParam()
+      if (!camKey)
+        return {
+          ok: false,
+          mapped: {
+            code: CODES.cameraKeyFailed,
+            status: STATUS.decoderError,
+            message: '相机密钥创建失败'
+          }
+        }
+      let uidKey: unknown = null
+      try {
+        uidKey = account ? api.mediaKeyFromStr(account) : null
+        const first = api.decodeFileBytes(data, uidKey || camKey)
+        const result =
+          uidKey && (first.status !== 0 || !first.body.length)
+            ? api.decodeFileBytes(data, camKey)
+            : first
+        if (result.status !== 0 || !result.body.length) {
+          return { ok: false, mapped: mapDllStatus(first.status || result.status) }
+        }
+        const projected = projectPhoto(
+          account ?? '',
+          result.body.toString('utf8'),
+          cameraReader(api, camKey),
+          complete
+        )
+        return { ok: true, ...projected }
+      } finally {
+        if (uidKey && uidKey !== camKey) api.freeMediaKey(uidKey)
+        api.freeMediaKey(camKey)
+      }
+    })
+
+  const primary = await attempt(fileData, uid)
+  if (primary.ok && !isSparsePhoto(primary.photo)) {
+    return success(primary, exif, [...warnings, ...primary.warnings])
+  }
+  if (
+    !primary.ok &&
+    (primary.mapped.status === STATUS.decoderUnavailable ||
+      primary.mapped.code === CODES.cameraKeyFailed)
+  ) {
+    return fail(primary.mapped.code, primary.mapped.status, primary.mapped.message, exif, warnings)
+  }
+  const siblingPath = await findCopy(item.filePath, uid)
+  if (siblingPath && siblingPath !== item.filePath) {
+    const meta = await deps.stat(siblingPath)
+    if (meta?.isFile() && meta.size >= LIMITS.minFileSize && meta.size <= LIMITS.maxFileSize) {
+      const sibling = await deps.readFile(siblingPath)
+      if (sibling && sibling.length >= LIMITS.minFileSize && sibling.length <= LIMITS.maxFileSize) {
+        const fallback = await attempt(sibling, uid ?? extractUidFromPath(siblingPath))
+        if (fallback.ok && !isSparsePhoto(fallback.photo)) {
+          return success(fallback, exif, [...warnings, ...fallback.warnings])
+        }
+      }
+    }
+  }
+  if (primary.ok) return success(primary, exif, [...warnings, ...primary.warnings])
+  if (!uid)
     return fail(
       CODES.uidNotFound,
       STATUS.invalidInput,
-      '无法从路径识别 UID（可在插件参数中手动指定）',
+      '无法识别 UID，请手动指定账号',
       exif,
       warnings
     )
-  }
-
-  return deps.withMutex(async () => {
-    const access = deps.getDll()
-    if (!access.ok) {
-      return fail(access.code, STATUS.decoderUnavailable, access.message, exif, warnings)
-    }
-    const api: DllApi = access.api
-    const camKey = api.mediaKeyCameraParam()
-    if (!camKey) return fail(CODES.cameraKeyFailed, STATUS.decoderError, '相机密钥创建失败', exif, warnings)
-
-    const attempt = (buffer: Buffer, pathUid: string): AttemptSuccess | AttemptFailure => {
-      let uidKey = api.mediaKeyFromStr(pathUid)
-      const usedFallback = !uidKey
-      if (!uidKey) uidKey = camKey
-      try {
-        const first = api.decodeFileBytes(buffer, uidKey)
-        let body = first.status === 0 && first.body.length > 0 ? first.body : null
-        if (first.status !== 0 && !usedFallback) {
-          const retry = api.decodeFileBytes(buffer, camKey)
-          body = retry.status === 0 && retry.body.length > 0 ? retry.body : null
-        }
-        if (!body) {
-          return { ok: false, mapped: mapDllStatus(first.status) }
-        }
-
-        const attemptWarnings: Warning[] = []
-        const photoText = body.toString('utf-8')
-        const match = photoText.match(/"CameraParams":"([^"]+)"/)
-        if (!match) {
-          const built = buildPhoto(pathUid, photoText, null)
-          attemptWarnings.push(...built.warnings, { code: CODES.paramsNotContained })
-          return { ok: true, photo: built.photo, warnings: attemptWarnings }
-        }
-        const b64 = Buffer.from(match[1].replace(/\\\//g, '/'), 'utf-8')
-        const second = api.decryptBase64(b64, camKey)
-        let cameraArr: unknown[] | null = null
-        let csvForm = false
-        if (second.status === 0 && second.text) {
-          const parsedCamera = parseCameraParamsText(second.text)
-          if (parsedCamera.ok && parsedCamera.arr) {
-            cameraArr = parsedCamera.arr
-            csvForm = parsedCamera.csvForm
-          } else {
-            attemptWarnings.push({ code: WARN.partialFields, field: 'cameraParams' })
-          }
-        } else {
-          attemptWarnings.push({ code: WARN.partialFields, field: 'cameraParams' })
-        }
-        const built = buildPhoto(pathUid, photoText, cameraArr, csvForm)
-        attemptWarnings.push(...built.warnings)
-        return { ok: true, photo: built.photo, warnings: attemptWarnings }
-      } finally {
-        if (uidKey !== camKey) api.freeMediaKey(uidKey)
-      }
-    }
-
-    try {
-      const primary = attempt(fileData, uid)
-      if (primary.ok && !isSparsePhoto(primary.photo)) {
-        return success(primary.photo, exif, [...warnings, ...primary.warnings])
-      }
-      if (siblingData && siblingPath) {
-        const siblingUid = extractUidFromPath(siblingPath) ?? uid
-        const fallback = attempt(siblingData, siblingUid)
-        if (fallback.ok && !isSparsePhoto(fallback.photo)) {
-          return success(fallback.photo, exif, [...warnings, ...fallback.warnings])
-        }
-      }
-      if (primary.ok) return success(primary.photo, exif, [...warnings, ...primary.warnings])
-      return fail(
-        primary.mapped.code,
-        primary.mapped.status,
-        primary.mapped.message,
-        exif,
-        warnings
-      )
-    } finally {
-      api.freeMediaKey(camKey)
-    }
-  })
+  return fail(primary.mapped.code, primary.mapped.status, primary.mapped.message, exif, warnings)
 }
 
-function success(photo: DecodedPhoto, exif: DecodedExif | null, warnings: Warning[]): DecodeSuccess {
+function success(
+  { photo, details }: PhotoProjection,
+  exif: DecodedExif | null,
+  warnings: Warning[]
+): DecodeSuccess {
   const unique: Warning[] = []
   const seen = new Set<string>()
   for (const warning of warnings) {
@@ -352,6 +326,7 @@ function success(photo: DecodedPhoto, exif: DecodedExif | null, warnings: Warnin
     ok: true,
     status: unique.length > 0 ? 'partial' : 'ok',
     photo,
+    ...(details ? { details } : {}),
     exif,
     ...baseFields({ warnings: unique })
   }
@@ -409,6 +384,14 @@ export function createImageHandlers(
 
   const info = (): unknown => {
     const access = resolved.getDll()
+    const parser = getBridge()
+    const formats = {
+      upstreamCommit: UPSTREAM_COMMIT,
+      bridge: { ok: !!parser, abi: parser?.abi ?? null },
+      capabilities: [...CAPABILITIES, ...(parser ? NATIVE_CAPABILITIES : [])],
+      supportedFormats: SUPPORTED_FORMATS,
+      offline: true
+    }
     if (!access.ok) {
       return {
         ok: false,
@@ -416,6 +399,7 @@ export function createImageHandlers(
         code: access.code,
         error: access.message,
         platform: process.platform,
+        ...formats,
         ...baseFields()
       }
     }
@@ -424,29 +408,62 @@ export function createImageHandlers(
       status: STATUS.ok,
       abi: access.api.abi,
       platform: process.platform,
-      capabilities: [...CAPABILITIES],
-      supportedFormats: SUPPORTED_FORMATS,
+      ...formats,
       ...baseFields()
     }
   }
 
+  const copies = () => deps.findHighQualityCopy ?? createCopyFinder(ctx.library)
+  const read = async (
+    id: number,
+    uid: string | undefined,
+    complete: boolean,
+    findCopy: CopyFinder
+  ): Promise<DecodeResult> => {
+    const item = await ctx.library.get(id).catch(() => null)
+    const variant = JSON.stringify([complete, uid, item?.accountUid, item?.filePath])
+    const valid = uid === undefined || /^\d{9,16}$/.test(uid)
+    if (item && valid) {
+      const cached = cache.getMedia<DecodeSuccess>(id, item.modifiedAt, variant)
+      if (cached) return cached
+    }
+    const result = await decodeOne(resolved, findCopy, uid, complete, item)
+    if (
+      result.ok &&
+      item &&
+      valid &&
+      !result.warnings?.some((w) => w.code === CODES.bridgeUnavailable) &&
+      (!complete || Buffer.byteLength(JSON.stringify(result)) <= 128 * 1024)
+    ) {
+      cache.setMedia(id, item.modifiedAt, result, variant)
+    }
+    return result
+  }
+
   const decode = async (payload: unknown): Promise<unknown> => {
     const started = resolved.now()
-    const input = (payload ?? {}) as { id?: unknown; uid?: unknown }
+    const input = (payload ?? {}) as { id?: unknown; uid?: unknown; includeDetails?: boolean }
     const id = Number(input.id)
     if (!Number.isInteger(id) || id <= 0 || !Number.isSafeInteger(id)) {
       const result = fail(CODES.invalidMediaId, STATUS.invalidInput, '缺少合法媒体 id', null)
-      logger.warn({ event: 'handler', handler: 'decode', status: result.status, code: result.code, elapsedMs: resolved.now() - started })
+      logger.warn({
+        event: 'handler',
+        handler: 'decode',
+        status: result.status,
+        code: result.code,
+        elapsedMs: resolved.now() - started
+      })
       return result
     }
-    const uid = typeof input.uid === 'string' ? input.uid : input.uid === undefined ? undefined : String(input.uid)
+    const uid =
+      typeof input.uid === 'string'
+        ? input.uid
+        : input.uid === undefined
+          ? undefined
+          : String(input.uid)
     let result: DecodeResult
     try {
-      result = await decodeOne(ctx, resolved, id, uid)
-      if (result.ok) {
-        const item = await ctx.library.get(id)
-        if (item) cache.setMedia(id, item.modifiedAt, result)
-      }
+      result = await read(id, uid, input.includeDetails !== false, copies())
     } catch (error) {
       result = fail(CODES.internalError, STATUS.decoderError, '解码器内部错误', null)
       logger.error({
@@ -470,9 +487,9 @@ export function createImageHandlers(
 
   const decodeMany = async (payload: unknown): Promise<unknown> => {
     const started = resolved.now()
-    const input = (payload ?? {}) as { ids?: unknown }
+    const input = (payload ?? {}) as { ids?: unknown; includeDetails?: boolean }
     const rawIds = Array.isArray(input.ids)
-      ? input.ids.map((value) => Number(value)).filter((id) => Number.isInteger(id) && id > 0)
+      ? input.ids.map((value) => Number(value)).filter((id) => Number.isSafeInteger(id) && id > 0)
       : []
     const seen = new Set<number>()
     const uniqueIds: number[] = []
@@ -509,8 +526,10 @@ export function createImageHandlers(
       }
     }
 
+    const findCopy = copies()
     const results: Array<Record<string, unknown>> = []
-    const pendingIds: number[] = []
+    let bytesUsed = 0
+    let sizeLimited = false
     let cancelled = false
     let timedOut = false
     let terminalPercent = 0
@@ -534,36 +553,29 @@ export function createImageHandlers(
       for (let index = 0; index < ids.length; index += 1) {
         if (isCancelled()) {
           cancelled = true
-          pendingIds.push(...ids.slice(index))
           break
         }
         if (index > 0 && resolved.now() - started > LIMITS.timeBudgetMs) {
           timedOut = true
-          pendingIds.push(...ids.slice(index))
           break
         }
         const id = ids[index]
-        const item: LibraryItem | null = await ctx.library.get(id).catch(() => null)
-        const cached = item ? cache.getMedia<DecodeSuccess>(id, item.modifiedAt) : undefined
-        if (cached) {
-          results.push({ id, ...cached })
-        } else {
-          try {
-            const result = await decodeOne(ctx, resolved, id)
-            if (result.ok) {
-              if (item) cache.setMedia(id, item.modifiedAt, result)
-              results.push({ id, ...result })
-            } else {
-              results.push({ id, ...result })
-            }
-          } catch {
-            const failure = fail(CODES.internalError, STATUS.decoderError, '解码器内部错误', null)
-            results.push({ id, ...failure })
-          }
+        let result: DecodeResult
+        try {
+          result = await read(id, undefined, input.includeDetails === true, findCopy)
+        } catch {
+          result = fail(CODES.internalError, STATUS.decoderError, '解码器内部错误', null)
         }
+        const entry = { id, ...result }
+        const bytes = Buffer.byteLength(JSON.stringify(entry)) + 1
+        if (index > 0 && bytesUsed + bytes > LIMITS.maxRpcBytes - 24 * 1024) {
+          sizeLimited = true
+          break
+        }
+        bytesUsed += bytes
+        results.push(entry)
         if (isCancelled()) {
           cancelled = true
-          pendingIds.push(...ids.slice(index + 1))
           break
         }
         terminalPercent = Math.round(((index + 1) / ids.length) * 100)
@@ -585,6 +597,7 @@ export function createImageHandlers(
         else if (item.ok === true) partialCount += 1
         else failedCount += 1
       }
+      const pendingIds = uniqueIds.slice(results.length)
       const summary: DecodeManySummary = {
         requested: rawIds.length,
         processed: results.length,
@@ -593,15 +606,16 @@ export function createImageHandlers(
         failed: failedCount,
         byStatus,
         truncatedInput,
-        truncated: cancelled || timedOut || truncatedInput,
+        truncated: cancelled || timedOut || sizeLimited || truncatedInput,
         deduplicated,
         pendingIds
       }
       const status = cancelled
         ? STATUS.cancelled
-        : timedOut || partialCount > 0 || truncatedInput
+        : timedOut || sizeLimited || partialCount > 0 || truncatedInput
           ? STATUS.partial
           : STATUS.ok
+      if (sizeLimited) batchWarnings.push({ code: CODES.resultTooLarge, field: 'results' })
       if (timedOut) batchWarnings.push({ code: CODES.timeBudgetExceeded })
       if (cancelled) batchWarnings.push({ code: CODES.cancelled })
 
@@ -634,9 +648,10 @@ export function createImageHandlers(
           state: 'cancelled'
         })
       } else {
-        const base = timedOut
-          ? `已解码 ${results.length}/${ids.length}，其余待续`
-          : `解码完成 ${results.length}/${ids.length}`
+        const base =
+          timedOut || sizeLimited || truncatedInput
+            ? `已解码 ${results.length}/${ids.length}，其余待续`
+            : `解码完成 ${results.length}/${ids.length}`
         reportTask({
           percent: Math.round((results.length / ids.length) * 100),
           message: failedCount > 0 ? `${base}（失败 ${failedCount}）` : base,

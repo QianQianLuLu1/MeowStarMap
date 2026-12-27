@@ -2,7 +2,7 @@ import { createRequire } from 'node:module'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CODES } from './contract'
+import { CODES, LIMITS } from './contract'
 
 /**
  * DLL 适配层：唯一触碰 koffi 的模块。
@@ -74,12 +74,12 @@ function readBytes(bytes: CBytes | null | undefined): Buffer {
   return Buffer.from(koffi.decode(bytes.data, 'uint8_t', bytes.len) as number[])
 }
 
-function resolveDllPath(): string | null {
+function resolveDllPath(file = 'nuan5_decryption.dll'): string | null {
   const baseDir = path.dirname(fileURLToPath(import.meta.url))
   const candidates = [
-    path.join(baseDir, 'lib', 'nuan5_decryption.dll'),
-    path.join(baseDir, '..', 'lib', 'nuan5_decryption.dll'),
-    path.join(baseDir, '..', '..', 'lib', 'nuan5_decryption.dll')
+    path.join(baseDir, 'lib', file),
+    path.join(baseDir, '..', 'lib', file),
+    path.join(baseDir, '..', '..', 'lib', file)
   ]
   return candidates.find((candidate) => existsSync(candidate)) ?? null
 }
@@ -225,7 +225,7 @@ function loadApi(): DllAccess {
     // 防止未使用告警：lib 仅用于生命周期持有
     void lib
     return { ok: true, api }
-  } catch (error) {
+  } catch {
     try {
       loaded?.unload()
     } catch {
@@ -234,7 +234,7 @@ function loadApi(): DllAccess {
     return {
       ok: false,
       code: CODES.dllLoadFailed,
-      message: `解码库加载失败：${error instanceof Error ? error.message : '未知原因'}`
+      message: '解码库加载失败'
     }
   }
 }
@@ -270,4 +270,84 @@ export function withDllMutex<T>(task: () => T | Promise<T>): Promise<T> {
   const next = mutexChain.then(task)
   mutexChain = next.catch(() => {})
   return next
+}
+
+const operations = {
+  document: 1,
+  camera: 2,
+  photo: 3,
+  cloth: 4,
+  home: 5,
+  history: 6,
+  qrText: 7,
+  qrImage: 8,
+  boxRead: 9,
+  boxWrite: 10
+} as const
+
+export interface ParamsBridge {
+  readonly abi: number
+  convert(operation: keyof typeof operations, input: Buffer | string): Buffer | null
+}
+
+let bridge: ParamsBridge | null = null
+let bridgeRetryAt = 0
+
+/** Rust 返回的字节仅在本调用内有效，复制后必须由同一动态库释放。 */
+export function getBridge(): ParamsBridge | null {
+  if (bridge || Date.now() < bridgeRetryAt) return bridge
+  bridgeRetryAt = Date.now() + FAILURE_RETRY_MS
+  const file = resolveDllPath('nikki_params_bridge.dll')
+  if (!file) return null
+  let lib: KoffiLibrary | undefined
+  try {
+    lib = koffi.load(file)
+    const abi = lib.func('nikki_params_abi', 'uint32_t', [])()
+    if (abi !== 1) throw new Error('ABI')
+    const parse = lib.func('nikki_params_parse', 'void *', [
+      'uint32_t',
+      'uint8_t *',
+      'uint32_t',
+      'uint32_t *'
+    ])
+    const release = lib.func('nikki_params_free', 'void', ['void *', 'uint32_t'])
+    bridge = {
+      abi,
+      convert(operation, input) {
+        const bytes = typeof input === 'string' ? Buffer.from(input, 'utf8') : input
+        if (bytes.length === 0 || bytes.length > LIMITS.maxNativeBytes) return null
+        const size = Buffer.alloc(4)
+        const ptr = parse(operations[operation], bytes, bytes.length, size)
+        if (!ptr) return null
+        const len = size.readUInt32LE()
+        try {
+          if (!len || len > LIMITS.maxNativeBytes) return null
+          return Buffer.from(koffi.decode(ptr, 'uint8_t', len) as Uint8Array)
+        } finally {
+          release(ptr, len)
+        }
+      }
+    }
+    return bridge
+  } catch {
+    try {
+      lib?.unload()
+    } catch {
+      /* 库尚未就绪 */
+    }
+    return null
+  }
+}
+
+export function convertJson<T>(
+  operation: Exclude<keyof typeof operations, 'boxWrite'>,
+  input: string | Buffer,
+  parser = getBridge()
+): T | null {
+  try {
+    const result = parser?.convert(operation, input)
+    return result ? (JSON.parse(result.toString('utf8')) as T) : null
+  } catch {
+    return null
+  }
 }

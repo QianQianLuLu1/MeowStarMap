@@ -3,9 +3,10 @@ import { z } from 'zod'
 import { CODES, LIMITS, STATUS, type Warning } from '../contract'
 import { baseFields, failureEnvelope, PluginError } from '../errors'
 import { DECODER_VERSION } from '../version'
+import { isObject } from '../document'
 
 export const ARCHIVE_FORMAT = 'msm.nikki.params'
-export const ARCHIVE_VERSION = 1
+export const ARCHIVE_VERSION = 2
 
 const hex64 = z.string().regex(/^[0-9a-f]{64}$/)
 const hexBytes = z.string().regex(/^[0-9a-fA-F]{2,128}$/)
@@ -129,7 +130,30 @@ const archiveItemSchema = z.discriminatedUnion('kind', [
   homeItemSchema
 ])
 
+const fullPhotoSchema = photoParamsSchema.extend({
+  taken: takenSchema.extend({ second: z.number() }).nullable()
+})
+const details = (kinds: string[]) =>
+  z.object({ kind: z.string().refine((kind) => kinds.includes(kind)) }).catchall(z.json())
+const archiveV2ItemSchema = z.discriminatedUnion('kind', [
+  photoItemSchema.extend({
+    data: fullPhotoSchema,
+    details: details(['nikki-photo', 'clock-in', 'collage', 'diy']).optional()
+  }),
+  clothItemSchema.extend({ details: details(['diy']).optional() }),
+  homeItemSchema.extend({ details: details(['home-build']).optional() }),
+  z
+    .object({
+      kind: z.literal('camera-params'),
+      cameraVersion: z.enum(['v1', 'v2', 'v3', 'unknown']),
+      data: z.object({ focalLength: z.number() }).catchall(z.json())
+    })
+    .strict()
+])
+
 export type ArchiveItem = z.infer<typeof archiveItemSchema>
+export type ArchiveItemV2 = z.infer<typeof archiveV2ItemSchema>
+
 export type PhotoParamsItem = z.infer<typeof photoItemSchema>
 
 export interface ArchiveIntegrity {
@@ -139,11 +163,39 @@ export interface ArchiveIntegrity {
 
 export interface ArchiveV1 {
   format: typeof ARCHIVE_FORMAT
-  formatVersion: typeof ARCHIVE_VERSION
+  formatVersion: 1
   decoderVersion: string
   exportedAt?: string
   items: ArchiveItem[]
   integrity: ArchiveIntegrity
+}
+
+export interface ArchiveV2 extends Omit<ArchiveV1, 'formatVersion' | 'items'> {
+  formatVersion: 2
+  items: ArchiveItemV2[]
+}
+
+const sensitiveFields = new Set([
+  'uid',
+  'uidbyteshex',
+  'roleid',
+  'originimagepath',
+  'filepath',
+  'payload'
+])
+
+function sanitizeItem<T extends ArchiveItem | ArchiveItemV2>(item: T, version: number): T {
+  if (version === 1) {
+    if (item.kind === 'photo-params') delete item.data.uid
+    if (item.kind === 'cloth-diy') delete item.local.uidBytesHex
+    return item
+  }
+  // In v2 the structured fields replace the opaque payload for a redacted export.
+  return JSON.parse(
+    JSON.stringify(item, (key, value) =>
+      sensitiveFields.has(key.toLowerCase().replaceAll('_', '')) ? undefined : value
+    )
+  ) as T
 }
 
 /** 规范化 JSON：对象键按字典序递归排序，保证同一内容字节级一致 */
@@ -186,11 +238,31 @@ function isValidIsoDate(value: unknown): value is string {
  * 导出参数归档（纯函数）。校验失败抛 PluginError（由 handler 统一转信封）。
  * 默认脱敏：photo uid 与搭配码 uidBytesHex 仅在 includeSensitive=true 时输出。
  */
-export function exportArchive(input: unknown): ArchiveV1 {
+export function exportArchive(input: {
+  items: unknown[]
+  formatVersion?: 1
+  [key: string]: unknown
+}): ArchiveV1
+export function exportArchive(input: {
+  items: unknown[]
+  formatVersion: 2
+  [key: string]: unknown
+}): ArchiveV2
+export function exportArchive(input: unknown): ArchiveV1 | ArchiveV2
+export function exportArchive(input: unknown): ArchiveV1 | ArchiveV2 {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
     throw new PluginError(CODES.invalidInput, STATUS.invalidInput, '参数必须为对象')
   }
   const record = input as Record<string, unknown>
+  const version = record.formatVersion === undefined ? 1 : record.formatVersion
+  if (version !== 1 && version !== 2) {
+    throw new PluginError(
+      CODES.archiveVersionUnsupported,
+      STATUS.versionUnknown,
+      '导出格式仅支持版本 1 或 2'
+    )
+  }
+  const schema = version === 2 ? archiveV2ItemSchema : archiveItemSchema
   const rawItems = record.items
   if (!Array.isArray(rawItems)) {
     throw new PluginError(CODES.invalidInput, STATUS.invalidInput, 'items 必须为数组')
@@ -215,41 +287,32 @@ export function exportArchive(input: unknown): ArchiveV1 {
     throw new PluginError(CODES.invalidInput, STATUS.invalidInput, 'exportedAt 不是合法时间字符串')
   }
 
-  const items: ArchiveItem[] = []
+  const items: (ArchiveItem | ArchiveItemV2)[] = []
   for (let index = 0; index < rawItems.length; index += 1) {
-    const parsed = archiveItemSchema.safeParse(rawItems[index])
+    const item = rawItems[index]
+    const normalized =
+      isObject(item) && item.kind === 'photo-params' && isObject(item.data) && item.data.uid === ''
+        ? {
+            ...item,
+            data: Object.fromEntries(Object.entries(item.data).filter(([key]) => key !== 'uid'))
+          }
+        : item
+    const parsed = schema.safeParse(normalized)
     if (!parsed.success) {
       throw new PluginError(CODES.invalidInput, STATUS.invalidInput, `第 ${index} 项不符合导出格式`)
     }
-    const item = parsed.data
-    if (item.kind === 'photo-params') {
-      const data = { ...item.data }
-      if (!sensitive) delete data.uid
-      items.push(item.id === undefined ? { kind: item.kind, data } : { kind: item.kind, id: item.id, data })
-    } else if (item.kind === 'cloth-diy') {
-      const local = { ...item.local }
-      if (!sensitive) delete local.uidBytesHex
-      const clean: ArchiveItem = {
-        kind: item.kind,
-        code: item.code,
-        local
-      }
-      if (item.payload !== undefined) clean.payload = item.payload
-      items.push(clean)
-    } else {
-      items.push(item)
-    }
+    items.push(sensitive ? parsed.data : sanitizeItem(parsed.data, version))
   }
 
   const base = {
     format: ARCHIVE_FORMAT as typeof ARCHIVE_FORMAT,
-    formatVersion: ARCHIVE_VERSION as typeof ARCHIVE_VERSION,
+    formatVersion: version,
     decoderVersion: DECODER_VERSION,
     ...(exportedAt !== undefined ? { exportedAt } : {}),
     items
   }
   const integrity = computeIntegrity(archiveBody(base))
-  const archive: ArchiveV1 = { ...base, integrity }
+  const archive = { ...base, integrity } as ArchiveV1 | ArchiveV2
   if (Buffer.byteLength(JSON.stringify(archive), 'utf8') > LIMITS.maxArchiveBytes) {
     throw new PluginError(
       CODES.archiveTooLarge,
@@ -276,11 +339,15 @@ const ARCHIVE_TOP_KEYS = new Set([
 export function importArchivePayload(payload: unknown): Record<string, unknown> {
   try {
     if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) {
-      return failureEnvelope(new PluginError(CODES.invalidInput, STATUS.invalidInput, '参数必须为对象'))
+      return failureEnvelope(
+        new PluginError(CODES.invalidInput, STATUS.invalidInput, '参数必须为对象')
+      )
     }
     const rawArchive = (payload as Record<string, unknown>).archive
     if (rawArchive === undefined) {
-      return failureEnvelope(new PluginError(CODES.invalidInput, STATUS.invalidInput, '缺少 archive 字段'))
+      return failureEnvelope(
+        new PluginError(CODES.invalidInput, STATUS.invalidInput, '缺少 archive 字段')
+      )
     }
     let parsedArchive: unknown = rawArchive
     if (typeof rawArchive === 'string') {
@@ -297,7 +364,11 @@ export function importArchivePayload(payload: unknown): Record<string, unknown> 
         )
       }
     }
-    if (typeof parsedArchive !== 'object' || parsedArchive === null || Array.isArray(parsedArchive)) {
+    if (
+      typeof parsedArchive !== 'object' ||
+      parsedArchive === null ||
+      Array.isArray(parsedArchive)
+    ) {
       return failureEnvelope(
         new PluginError(CODES.archiveInvalidFormat, STATUS.corruptedFormat, '归档必须为对象')
       )
@@ -307,7 +378,11 @@ export function importArchivePayload(payload: unknown): Record<string, unknown> 
     for (const key of Object.keys(archive)) {
       if (!ARCHIVE_TOP_KEYS.has(key)) {
         return failureEnvelope(
-          new PluginError(CODES.archiveInvalidFormat, STATUS.corruptedFormat, '归档包含未知顶层字段')
+          new PluginError(
+            CODES.archiveInvalidFormat,
+            STATUS.corruptedFormat,
+            '归档包含未知顶层字段'
+          )
         )
       }
     }
@@ -340,9 +415,17 @@ export function importArchivePayload(payload: unknown): Record<string, unknown> 
         )
       )
     }
-    if (typeof archive.decoderVersion !== 'string' || archive.decoderVersion.length === 0 || archive.decoderVersion.length > 64) {
+    if (
+      typeof archive.decoderVersion !== 'string' ||
+      archive.decoderVersion.length === 0 ||
+      archive.decoderVersion.length > 64
+    ) {
       return failureEnvelope(
-        new PluginError(CODES.archiveInvalidFormat, STATUS.corruptedFormat, '归档缺少 decoderVersion')
+        new PluginError(
+          CODES.archiveInvalidFormat,
+          STATUS.corruptedFormat,
+          '归档缺少 decoderVersion'
+        )
       )
     }
     if (archive.exportedAt !== undefined && !isValidIsoDate(archive.exportedAt)) {
@@ -374,7 +457,11 @@ export function importArchivePayload(payload: unknown): Record<string, unknown> 
       !hex64.safeParse((integrity as Record<string, unknown>).value).success
     ) {
       return failureEnvelope(
-        new PluginError(CODES.archiveIntegrityFailed, STATUS.corruptedFormat, '归档完整性信息缺失或格式错误')
+        new PluginError(
+          CODES.archiveIntegrityFailed,
+          STATUS.corruptedFormat,
+          '归档完整性信息缺失或格式错误'
+        )
       )
     }
     const body = archiveBody({
@@ -391,10 +478,11 @@ export function importArchivePayload(payload: unknown): Record<string, unknown> 
       )
     }
 
-    const accepted: Array<{ index: number; item: ArchiveItem }> = []
+    const schema = version === 2 ? archiveV2ItemSchema : archiveItemSchema
+    const accepted: Array<{ index: number; item: ArchiveItem | ArchiveItemV2 }> = []
     const rejected: Array<{ index: number; code: string; error: string }> = []
     rawItems.forEach((rawItem, index) => {
-      const parsed = archiveItemSchema.safeParse(rawItem)
+      const parsed = schema.safeParse(rawItem)
       if (parsed.success) {
         accepted.push({ index, item: parsed.data })
       } else {
@@ -438,6 +526,8 @@ export function importArchivePayload(payload: unknown): Record<string, unknown> 
       ...baseFields()
     }
   } catch {
-    return failureEnvelope(new PluginError(CODES.internalError, STATUS.decoderError, '解码器内部错误'))
+    return failureEnvelope(
+      new PluginError(CODES.internalError, STATUS.decoderError, '解码器内部错误')
+    )
   }
 }

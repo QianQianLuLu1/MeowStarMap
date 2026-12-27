@@ -1,11 +1,11 @@
 import { build, context } from 'esbuild'
-import { rmSync } from 'node:fs'
+import './build-native.mjs'
 
 const watch = process.argv.includes('--watch')
 
 const options = {
-  entryPoints: ['src/background.ts'],
-  outfile: 'dist/background.js',
+  entryPoints: ['src/background.ts', 'src/offline.ts'],
+  outdir: 'dist',
   bundle: true,
   format: 'esm',
   platform: 'node',
@@ -16,13 +16,11 @@ const options = {
   legalComments: 'none'
 }
 
-rmSync('dist', { recursive: true, force: true })
-
 if (watch) {
   const ctx = await context(options)
   await ctx.watch()
-  console.log('[build] 监听中：src/background.ts → dist/background.js')
+  console.log('[build] 监听中：dist/background.js、dist/offline.js')
 } else {
   await build(options)
-  console.log('[build] 完成：dist/background.js')
+  console.log('[build] 完成：dist/background.js、dist/offline.js')
 }

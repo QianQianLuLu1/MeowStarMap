@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { WARN, type Warning } from '../contract'
+import { normalizeIdMaps, parseDocument } from '../document'
 
 export interface ClothIdParts {
   species: number
@@ -93,59 +94,15 @@ export function decomposeClothId(rawId: number): ClothIdParts {
 }
 
 /** IdMap 条目 BNF：key=裸整数，value=裸数字（允许负数/小数） */
-const ID_MAP_ENTRY_RE = /^(-?\d+)\s*:\s*(-?\d+(?:\.\d+)?)$/
-
-function idMapBodyToJson(body: string): string | null {
-  if (body.trim() === '') return ''
-  const parts: string[] = []
-  for (const entry of body.split(',')) {
-    const match = entry.trim().match(ID_MAP_ENTRY_RE)
-    if (!match) return null
-    parts.push(`"${match[1]}":${match[2]}`)
-  }
-  return parts.join(',')
-}
-
-/**
- * 把参数文本中的 IdMap 自定义语法改写为标准 JSON 对象文本：
- * "[:1020600092:0,1021830003:0]" → '{"1020600092":0,"1021830003":0}'，空表 "[:]" → '{}'。
- * 不符合 BNF 的 "[:...]" 原样保留，交由 JSON.parse 自然失败降级。
- */
-export function normalizeClothDiyIdMap(text: string): string {
-  if (!text.includes('[:')) return text
-  let out = ''
-  let i = 0
-  while (i < text.length) {
-    const start = text.indexOf('[:', i)
-    if (start === -1) {
-      out += text.slice(i)
-      break
-    }
-    const end = text.indexOf(']', start + 2)
-    if (end === -1) {
-      out += text.slice(i, start + 2)
-      i = start + 2
-      continue
-    }
-    const body = text.slice(start + 2, end)
-    const jsonBody = idMapBodyToJson(body)
-    if (jsonBody === null) {
-      out += text.slice(i, end + 1)
-      i = end + 1
-      continue
-    }
-    out += `${text.slice(i, start)}{${jsonBody}}`
-    i = end + 1
-  }
-  return out
-}
+export const normalizeClothDiyIdMap = normalizeIdMaps
 
 const KNOWN_INNER_KEYS = new Set([
   'PoseId',
   'wearingClothes',
   'patternData',
   'nsHiddenData',
-  'wearingDIYInfos'
+  'wearingDIYInfos',
+  'attachmentData'
 ])
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -155,7 +112,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function stableStringify(value: unknown, depth = 0): string {
   if (depth > 6) return '"…"'
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null'
-  if (Array.isArray(value)) return `[${value.map((item) => stableStringify(item, depth + 1)).join(',')}]`
+  if (Array.isArray(value))
+    return `[${value.map((item) => stableStringify(item, depth + 1)).join(',')}]`
   const record = value as Record<string, unknown>
   return `{${Object.keys(record)
     .sort()
@@ -193,12 +151,14 @@ function sanitizeValue(value: unknown, depth: number): unknown {
 
 function classifyDiyCore(core: Record<string, unknown>): DiyCoreKind {
   const keys = Object.keys(core)
-  if ('TargetColor0' in core || 'HairColorMode' in core) return 'Hair'
+  if ('TargetColor0' in core || 'HairColorMode' in core || 'ColorGridID0' in core) return 'Hair'
   if (keys.some((key) => /CoverDIYColor|Effect|BlendMode/i.test(key))) return 'SpecialEffect'
-  if (keys.some((key) => /ReplaceTexture|OverridePattern|Pattern/i.test(key))) return 'PatternCreation'
-  if (keys.some((key) => /Tiling|Tile|Scale|Rotation|Offset/i.test(key))) return 'PatternCreationExt'
+  if (keys.some((key) => /ReplaceTexture|OverridePattern|Pattern/i.test(key)))
+    return 'PatternCreation'
+  if (keys.some((key) => /Tiling|Tile|Scale|Rotation|Offset/i.test(key)))
+    return 'PatternCreationExt'
   if ('R' in core && 'G' in core && 'B' in core) return 'GeneralRgba'
-  if ('ColorGridID' in core || 'ColorGridID0' in core) return 'GeneralRgba'
+  if ('ColorGridID' in core) return 'GeneralRgba'
   return 'unknown'
 }
 
@@ -251,24 +211,15 @@ function invalid(error: string): ClothDiyPayloadResult {
 export function parseClothDiyPayload(text: string): ClothDiyPayloadResult {
   if (typeof text !== 'string' || !text.trim()) return invalid('搭配码参数为空')
 
-  let jsonText: string
-  try {
-    jsonText = normalizeClothDiyIdMap(text)
-  } catch {
-    jsonText = text
-  }
+  return parseClothDiyDocument(parseDocument(text))
+}
 
-  let raw: unknown
-  try {
-    raw = JSON.parse(jsonText)
-  } catch {
-    return invalid('参数数据不是合法 JSON')
+export function parseClothDiyDocument(raw: unknown): ClothDiyPayloadResult {
+  if (raw === null) return invalid('参数数据不是合法 JSON')
+  if (!isRecord(raw) || !isRecord(raw.Content)) {
+    return invalid('参数数据缺少 Content 信封')
   }
-
-  if (!isRecord(raw) || !isRecord(raw.Content) || !isRecord(raw.Content.Content)) {
-    return invalid('参数数据缺少 Content.Content 信封')
-  }
-  const inner = raw.Content.Content as Record<string, unknown>
+  const inner = isRecord(raw.Content.Content) ? raw.Content.Content : raw.Content
   if (!Array.isArray(inner.wearingClothes)) {
     return invalid('参数数据缺少 wearingClothes')
   }
@@ -277,7 +228,12 @@ export function parseClothDiyPayload(text: string): ClothDiyPayloadResult {
   const clothes: ClothDiyStructuredCloth[] = []
   let skippedClothes = 0
   for (const item of inner.wearingClothes) {
-    if (typeof item !== 'number' || !Number.isFinite(item) || !Number.isInteger(item) || item <= 0) {
+    if (
+      typeof item !== 'number' ||
+      !Number.isFinite(item) ||
+      !Number.isInteger(item) ||
+      item <= 0
+    ) {
       skippedClothes += 1
       continue
     }
