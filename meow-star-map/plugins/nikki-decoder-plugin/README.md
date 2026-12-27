@@ -1,108 +1,122 @@
 # Nikki 解码器插件（nikki.decoder）
 
-**内置主进程插件**：随客户端发行（打包后位于 `resources/builtin-plugins/nikki.decoder`），由宿主静态装配，设置页标记「内置」，不可禁用、不可卸载，安装包同名的第三方插件会被拒绝。
+喵星图 3.0 的内置主进程插件，供图库详情、足迹地图、数据报告、相机工坊等通过 `ctx.handlers.callOther` 调用。插件没有页面或菜单，仅声明 `library.read`。调用方需要 `handlers.call` 权限。
 
-本地离线解码 Nikki 游戏照片与分享码参数，供信息卡、数据报告、足迹地图、相机工坊等插件通过 `callOther` 调用；也可作为主进程内置插件与跨插件调用的参考实现。**不发起任何网络请求**，权限仅 `library.read`。
+1.2.0 对照 [RanAxro/nikki_albums 的 0abcca1](https://github.com/RanAxro/nikki_albums/tree/0abcca1136a104a5134313be5d8f15ddbdd0b4c1) 实现本地解析。保留原有 7 个处理器和结果契约 v1，新增 7 个处理器。高级功能依赖插件自建的 Windows x64 参数桥。运行时不下载文件，不访问游戏服务器。
 
-## Handler 契约（`main.handlers`，入参/返回值 JSON ≤1MB）
+**短码和完整参数的区别**　搭配码本身可读出时间戳与账号字节，家园码本身可读出服务器。解析完整服饰、配饰和家园摘要需要用户提供相应的本地缓存原文或备份。上游从网络补齐缓存的步骤没有接入。相机参数码可以直接离线解析。
 
-| Handler | 入参 | 说明 |
-| --- | --- | --- |
-| `info` | 无 | DLL 自检；返回 `ok/abi/platform/contractVersion/decoderVersion/capabilities/supportedFormats`，DLL 不可用时 `ok:false` + `status:'decoder-unavailable'` |
-| `decode` | `{ id, uid? }` | 单图解码；保留旧字段 `ok/photo/exif/error`，新增 `status/code/warnings/contractVersion/decoderVersion` |
-| `decode-many` | `{ ids }`（≤200，去重保序） | 批量解码；返回 `results[]`、`summary`、`pendingIds?`；25s 软预算、可选任务取消（`ctx.task`）、内存缓存 300 条 |
-| `share-code-parse` | `{ text, hint?, payload? }` | 分享码识别与规范化；只用 DLL 本地解析，返回 `type/normalized/candidates/result/warnings` |
-| `params-export` | `{ items, includeSensitive?, exportedAt? }` | 参数归档导出（`msm.nikki.params` v1，sha256 完整性，默认脱敏） |
-| `params-import` | `{ archive }`（对象或 JSON 字符串） | 归档校验与逐项导入；单条非法进 `rejected[]`，其余 `accepted[]` |
-| `cache-clear` | `{ scope?: 'all' \| 'media' \| 'share-code' }` | 清理内存缓存（不落盘） |
+## 调用入口
 
-统一状态 `status`：`ok` / `partial` / `invalid-input` / `limit-exceeded` / `not-found` / `unsupported-type` / `corrupted-format` / `version-unknown` / `decoder-unavailable` / `decoder-error` / `cancelled`。所有 handler 永不向宿主抛错；失败返回 `{ ok:false, status, code, error }`（`error` 为固定中文短句，不回显路径/载荷）。
-
-### 图片解码（保持兼容 + 新增）
-
-- 数据来源：宿主 `ctx.library` 给出的文件路径；UID 优先取路径中的 9–16 位数字目录，非法 `uid` 参数被忽略并给出 `UID_IGNORED` 警告，路径无 UID 时回退相机密钥
-- 低清副本回退：`NikkiPhotos_LowQuality` 与 `X6Game\ScreenShot` 的文件本身不携带载荷；解出空数据（或无法解码）时自动改用同名 `NikkiPhotos_HighQuality` 副本再解一次，截图路径缺失的 UID 也从高质副本路径反推
-- 照片字段：拍摄时间（游戏天/时分秒）、世界坐标、世界 ID、城市名、完整地点名、天气、拍照模式、风力（`windIntensity/windDirection`，保留 0 值）、相机参数（焦距 mm、变焦倍率、`f/x` 光圈文本、晕影、滤镜/光源与强度、镜头旋转与位置）
-- 相机参数版本按结构判定（长度 + flag + 元素类型一致性）：`cameraVersion` 为 `v1`(31) / `v2`(32 或 40) / `v3`(44) / `unknown`；V2/V3 追加解析 `camera.momoAction`，V3 追加 `camera.nikkiPose`。无法匹配时不猜字段：`unknown` + `status:'partial'` + `CAMERA_VERSION_UNKNOWN` 警告，仅保留可直读字段
-- 载荷格式 `photo.format`：`v3+` / `v3` / `normal` / `v1` / `unknown`；JSON 非法 → `PHOTO_JSON_INVALID` 警告 + `partial`；文件可读但无 `CameraParams` → `PARAMS_NOT_CONTAINED` 警告；相机参数解出但无法解析 → `PARTIAL_FIELDS(cameraParams)` 警告
-- 未知顶层字段只留摘要 `unknownSummary: { count, sha256 }`，不进入 UI 承诺
-- 同时解析 EXIF（Make/Model/Lens、ISO、光圈、曝光、焦距、拍摄时间），字段与格式化结果和宿主 `media:get-metadata` 保持一致；通常为 `null`
-
-### 分享码（`share-code-parse`）
-
-- `hint`：`auto`（默认）/ `cloth-diy` / `home-build`，只影响尝试顺序，不跳过 DLL 校验
-- 规范化候选：NFKC、去零宽字符与全角空格、统一换行、去控制字符、trim、剥一层成对引号/括号、多行逐行、去空白变体、行内 8 位以上类码 token；候选 ≤4096 字符、最多 64 个，重复去重保序
-- 最终 `normalized` 是 DLL 本地解析唯一接受的候选原文；多个不同有效码 → `SHARE_CODE_AMBIGUOUS`（不猜）；无有效码 → `INVALID_SHARE_CODE`；空文本 → `SHARE_CODE_EMPTY`
-- 搭配码本地字段：`result.timestamp`（正整数或 `null`）、`result.uidBytesHex`（仅本地 RPC 返回，不写日志、默认不进导出）；家园码：`result.server`（正整数或 `null`）
-- 可附带 `payload`（用户导入/备份的搭配码原始参数文本，≤256KB）做结构化解析：`Content.Content` 信封校验、IdMap `[:k:v,...]` 预归一化、`wearingClothes` 十位服饰 ID 拆解（`species/state/clothType/outfitFeature`）、`patternData/nsHiddenData` 数值表、`wearingDIYInfos` 自定义配饰 `CoreData` 判别为 `Hair` / `GeneralRgba` / `SpecialEffect` / `PatternCreation` / `PatternCreationExt`，无法判别的只留 `coreDigest: { count, sha256 }`。payload 非法时本地字段照常返回，`status:'partial'` + `PAYLOAD_INVALID`
-- 明确不绑定、不调用 DLL 的 `cloth_diy_decode_network` / `home_build_decode_network`（静态守卫测试覆盖）
-
-### 参数归档（`params-export` / `params-import`）
-
-```json
-{
-  "format": "msm.nikki.params",
-  "formatVersion": 1,
-  "decoderVersion": "1.1.0",
-  "exportedAt": "可选 ISO 时间",
-  "items": [
-    { "kind": "photo-params", "id": 1, "data": { "format": "v3+", "cameraVersion": "v3", "worldId": 1, "...": "..." } },
-    { "kind": "cloth-diy", "code": "规范化码", "local": { "timestamp": 1700000000 }, "payload": "可选原始参数文本" },
-    { "kind": "home-build", "code": "规范化码", "local": { "server": 42 } }
-  ],
-  "integrity": { "algorithm": "sha256", "value": "<hex>" }
-}
+```ts
+const call = (name: string, input?: unknown) => ctx.handlers.callOther('nikki.decoder', name, input)
+const info = await call('info')
+const one = await call('decode', { id: 123 })
+const batch = await call('decode-many', { ids: [123, 456], includeDetails: true })
+const camera = await call('camera-params-parse', { text: cameraCode })
+const outfit = await call('share-payload-parse', { type: 'cloth-diy', text: cacheText })
 ```
 
-- 完整性：对 `{ format, formatVersion, decoderVersion, exportedAt?, items }` 的规范化 JSON（键按字典序递归排序）计算 sha256；导出字节级确定
-- 脱敏：`photo-params.data.uid` 与 `cloth-diy.local.uidBytesHex` 仅在 `includeSensitive: true` 时输出
-- 限额：导出 1–200 项、序列化后 ≤512KB；导入 ≤500 项、≤512KB；归档条目与顶层严格校验（未知键拒绝）
-- 版本：`formatVersion` 主版本 >1 → `version-unknown` / `ARCHIVE_VERSION_UNSUPPORTED`，整体拒绝不部分接受
-- 导入分类：格式错误 `ARCHIVE_INVALID_FORMAT`、完整性失败 `ARCHIVE_INTEGRITY_FAILED`、超限 `ARCHIVE_TOO_LARGE`；单条非法进 `rejected[{ index, code, error }]`，其余进 `accepted[{ index, item }]`，部分成功 `status:'partial'`，全部非法 `ok:false` + `ARCHIVE_ITEM_INVALID`
-
-### 稳定字段（供上层筛选索引，其余字段仅展示）
-
-- 图片：`worldId / place / city / weather / photoMode / taken.{day,hour,minute,second} / camera.{filterId,lightId,focalLength}`
-- 搭配码：`type / timestamp / clothes[].{id,clothType,state,species,outfitFeature}`
-- 家园码：`type / server`
-
-### 版本模型
-
-| 维度 | 字段 | 说明 |
+| 处理器 | 输入 | 主要返回值 |
 | --- | --- | --- |
-| 结果契约 | `contractVersion` | 当前 `1`，只做加法 |
-| 解码器 | `decoderVersion` | 与 `manifest.json` / `package.json` 版本一致（测试强制同步） |
-| 图片载荷/相机参数 | `photo.format`、`photo.cameraVersion` | `v1/v2/v3/unknown` |
-| 归档格式 | `formatVersion` | 当前 `1` |
-| 游戏版本 | 不硬编码 | 不支持的结构返回 `unknown`/`partial`，调用方提示升级；README 兼容范围为相机参数 V1–V3、搭配码/家园码本地字段、搭配码载荷当前结构 |
+| `info` | 无 | 原 DLL 的 `ok/abi`、参数桥的 `bridge.ok/abi`、`upstreamCommit`、`capabilities`、`supportedFormats`、`offline` |
+| `decode` | `{ id, uid?, includeDetails? }` | `photo`、`exif` 与默认开启的 `details` |
+| `decode-many` | `{ ids, includeDetails? }` | `results[]`、`summary`、`pendingIds?`。默认只返回基础字段，按需开启详情 |
+| `camera-params-parse` | `{ text }` | 独立相机码、JSON 数组、`{"camera":[…]}`、`{"CameraParams":"…"}` 或 CSV → `cameraVersion`、`camera` |
+| `share-code-parse` | `{ text, hint?, payload? }` | `type`、`normalized`、`candidates`、`result`。可附带对应搭配或家园缓存 |
+| `share-payload-parse` | `{ type, text }` | 直接解析搭配或家园原文，无需先提供短码 |
+| `share-history-parse` | `{ text }` | 按时间降序的 `entries[{roleId,timeStamp,shareCode}]` 和不合法条目的原始下标 `rejected[]` |
+| `share-qr-parse` | `{ id }`、`{ dataBase64 }`、`{ text }` 三选一 | 从图库图片、图片字节或上游二维码 JSON 信封提取 `shareCode` |
+| `params-export` | `{ items, formatVersion?, includeSensitive?, exportedAt? }` | 带 SHA-256 完整性校验的 `archive`，默认 v1，完整详情选 v2 |
+| `params-import` | `{ archive }` | 对象或 JSON 字符串 → `accepted[]`、`rejected[]`、`summary` |
+| `parambox-import` | `{ manifestBase64, includeSensitive? }` | 上游 MessagePack 清单 → `box: {sets,tags,items}` |
+| `parambox-export` | `{ box, includeSensitive? }` | `manifestBase64`，使用上游数字键和类型编号 |
+| `result-read` | `{ token, index }` | 按零基序号读取 `dataBase64`，用法见下文 |
+| `cache-clear` | `{ scope? }` | 清理 `all`（默认）、`media` 或 `share-code` 内存缓存及相应分段结果 |
 
-### 错误分类与隐私
+各处理器统一返回 `ok/status/contractVersion/decoderVersion`。部分成功用 `status: 'partial'` 和 `warnings[]` 标明缺失项，失败附带 `code/error`。日志只记录处理器名、状态、错误码、数量、耗时和版本等固定字段，不写路径、UID、坐标、原码、原文或异常堆栈。
 
-- DLL 状态映射（`src/errors.ts` 单一真源）：2/3/4/5/7/12 → `DLL_BAD_PAYLOAD`/`corrupted-format`；8/11 → `INVALID_SHARE_CODE`/`invalid-input`；9 → `INVALID_UID`；6 → `DLL_IO`；1 → `DLL_NULL_POINTER`；10 → `NETWORK_DISABLED`（正常不可达）；未知状态保守回落 `decoder-error`
-- DLL 缺失/ABI 不匹配/加载失败 → `decoder-unavailable`，失败结果缓存 30 秒；DLL 懒加载，`activate` 不加载 DLL
-- 日志白名单字段：`event/handler/status/code/elapsedMs/count/formatVersion/kind`；**不记录**路径、UID、码串、坐标、原始载荷、异常堆栈
-- 缓存仅内存：图片键含 `id + modifiedAt + 解码器/契约版本`（上限 300）；码键为 `sha256(规范化码)`（上限 200）；`cache-clear` 可清理
+## 照片与镜头
 
-### 限额
+- 图库读取从 `ctx.library.get(id)` 开始。按有效手填 UID、路径中的 9–16 位账号目录、图库记录 `accountUid` 的顺序取账号。无 UID 时尝试上游通用相机方式，成功时 `photo.uid` 为空串，归档时省略。非法手填值会触发 `UID_IGNORED`。
+- 仅在主图失败或没有有效载荷时，通过 `ctx.library.list` 分页查找已入库的同名 `NikkiPhotos_HighQuality` 副本。低清图限同账号目录，`ScreenShot` 限同一游戏目录。无法排除多个账号重名时不自动选取。批次内共用查询结果，不扫描游戏目录。
+- 基础 `photo` 保留原字段，包括游戏日期和时间、世界 ID、坐标、地点、天气、风向风力、拍照模式、多人和编辑标记、焦距、变焦、滤镜、光源与镜头位置。缺失坐标不会推成原点。另读 EXIF 的相机、镜头、ISO、光圈、曝光、焦距和时间。顶层未知字段只保留数量与摘要。
+- `details.kind` 为 `nikki-photo`、`clock-in`、`collage` 或 `diy`。普通与打卡照片可包含 `photography`、`camera`、`nikki`、`momo`、`multiPlayer`、`normalDressing`、`tag`。可读取任务与编辑状态、服装与染色、祝福闪光、挂点变换、武器、交互物、坐骑和载具。拼图保留模板、子图布局和 `regionPictures[].oriCustomData`，最多 128 张。部分损坏时 `regionIndices` 指明保留项在原图中的位置。
+- 相机行按长度和标志区分 v1（31）、v2（32 或 40）、v3（44）。未知行只保留可读基础字段并发出 `CAMERA_VERSION_UNKNOWN`。完整结果包括相机与组件变换、竖拍、光圈档位、晕影、泛光、亮度、曝光、对比度、饱和度、鲜艳度、高光、阴影、滤镜、光源、大喵动作及暖暖姿势。独立相机的 `cameraFocalLength` 是原始滑杆，`focalLength` 是毫米。照片自带的镜头数值优先。缺失相机码时 `details.camera` 仍可提供照片内的已知值。
+- 单图和拼图子图都会从旧版 `NormalPhotoInfo.PhotoInfo` 或 `normal_photo_info.photo_info` 读取普通服饰。武器、坐骑、载具或任务等可选字段损坏时，保留可读内容，通过 `details.partialFields` 和 `warnings` 标出受影响的字段。
+- `details.labels` 和 `camera.labels` 提供上游中文名称，原有数值和 ID 继续返回。未知 ID 用“未知”表示，无值用 `null` 表示。
 
-文件 ≤10MB；`decode-many` ≤200 个 id、25s 软预算；`share-code-parse.text` / `payload` ≤256KB；候选 ≤64 个、每个 ≤4096 字符；归档导出 ≤200 项 / 导入 ≤500 项、≤512KB。
+## 分享码和本地原文
 
-## 依赖与构建
+- `hint` 支持 `auto`（默认）、`camera`、`cloth-diy`、`home-build`。规范化全角字符、引号、零宽字符、多行与聊天文案。长码按上游规则尝试相机解码，短码按提示及尾部 `#` 选择本地校验顺序。候选最多 64 个，每个不超过 4096 字符。不同有效码同时存在时返回 `SHARE_CODE_AMBIGUOUS`。
+- 相机码的 `result` 包含 `cameraVersion/camera`。搭配码包含 `timestamp/uidBytesHex`。家园码包含 `server` 及顶层 `labels.server`。附带的原文损坏时保留本地码字段，返回部分成功。
+- `share-payload-parse` 的 `type` 仅接受 `cloth-diy` 或 `home-build`。搭配原文兼容 `Content.Content` 和照片 DIY 的 `Content` 信封。保留基础 `result.payload`，在 `result.details` 中提供套装、服饰分组、染色、特效、贴图、平铺、挂点及隐藏状态。支持嵌套的游戏 IdMap。损坏挂点单独剔除，未知配饰核心只留摘要。
+- 家园原文提供 `name/coverImage/mapId/lastModifyTime/uid/gameArea/templateType/furnitureCount/version`。长 UID 以十进制字符串保留。只返回上游摘要，不展开家具列表。
+- 分享历史原文为 `[{ "RoleID": "…", "TimeStamp": 123, "ShareCode": "…" }]`。二维码文本为 `{"Content":{"Content":"…"}}`。支持 PNG、JPEG、WebP 图片中的二维码。提取的分享码可交给 `share-code-parse` 继续验证。
 
-运行时依赖：`koffi ^3.1.1`、`exifr ^7.1.3`（随包外置）与 `zod ^4.6.7`（打进 `dist/background.js`）。开发依赖：`typescript`、`esbuild ^0.28.2`、`@types/node`、`vitest ^5.1.2`。平台：Windows x64（原生库限制）；其他平台 `info` 返回失败，调用方应降级到 EXIF/文件时间。
+## 归档与隐私
+
+`msm.nikki.params` 使用规范化 JSON 计算 SHA-256，校验传输完整性。导入时先校验整个归档，再逐项校验。未知版本拒绝导入，部分损坏时保留合格项。
+
+| 版本 | 条目 | 默认导出行为 |
+| --- | --- | --- |
+| v1（默认） | `photo-params` 的 `data`，`cloth-diy/home-build` 的 `code/local` | 省略照片 UID 与 `uidBytesHex`。保持旧行为，调用方传入的搭配 `payload` 原文仍会保留 |
+| v2 | 以上三类可附带 `details`，另支持 `{kind:'camera-params', cameraVersion, data: camera}` 和小数秒 | 递归去除 UID、角色 ID、账号字节、原始路径及 `payload`。需要保留上述字段时显式传 `includeSensitive: true` |
+
+分享码、位置、名称等业务数据仍可能识别个人，公开归档前请自行确认。处理器的本地解码结果本身可能含账号。照片和码缓存仅驻留内存，分别最多 300 与 200 项，分段结果另计。
+
+上游 ParamBox 是独立格式，`manifest` 存集合、标签及相机、搭配、家园条目。处理器只转换清单，默认省略 `originImagePath`。清单参考上游的数字键与 0/1/2 类型编号。重复 UUID、越界文件名、未知编号会导致拒绝转换。目录备份使用下方本地工具，会保留原始路径及封面字节，适合私有备份。
+
+## 限额和续读
+
+宿主调用的单次 JSON 入参和返回值各不超过 1 MiB。图片和二维码文件上限 10 MiB。分享文本、参数原文和历史文本各限 256 KiB。归档导出最多 200 项，导入最多 500 项，文件不超过 512 KiB。批量解码每次最多 200 个不同 ID，25 秒软预算，支持 `ctx.task` 进度与取消。调用方可将 `pendingIds` 作为下一批的 `ids`，取消后由用户决定是否继续。
+
+超过 1 MiB 的结果可能返回 `RESULT_CHUNKED` 和 `resultRef`。依次读取 `0..chunks-1`，将各段 Base64 分别还原成字节后拼接，再统一解码 UTF-8 和 JSON，避免多字节字符断开。令牌有效期为 120 秒，每段 512 KiB 原始字节，单份结果上限 32 MiB，同时最多 8 份、合计 48 MiB。缓存清理或淘汰后需重新解析。大于调用限额的输入请用本地工具。
+
+## 构建和验证
+
+使用 Node.js 22.12+ 与 Windows x64。构建参数桥需要稳定版 Rust MSVC 工具链、Visual Studio C++ 构建工具与 Windows SDK。运行时仅加载插件目录里的 DLL。Rust 源码及锁文件在 `native/`，生成的 `lib/nikki_params_bridge.dll` 不纳入版本管理。
 
 ```powershell
-cd "D:\项目\软件\MeowStarMap\meow-star-map\plugins\nikki-decoder-plugin"
-npm install                 # 首次或依赖变更后
-npm run typecheck           # tsc --noEmit
-npm test                    # vitest run（合成夹具，真实 DLL 相关用桩）
-npm run build               # esbuild → dist\background.js
-npm run smoke               # 真实 DLL：info / decode / share-code-parse / params 回环 / cache-clear
-node scripts\probe.mjs      # DLL 本地导出符号与 ABI 探针（不绑定联网函数）
+# 在插件目录运行
+npm ci
+npm run typecheck
+npm test
+npm run test:native
+cargo fmt --manifest-path native/Cargo.toml --check
+cargo clippy --manifest-path native/Cargo.toml --all-targets --locked -- -D warnings
+npm run build
+npm run smoke
+node scripts/probe.mjs
 ```
 
-开发生成 `dist/` 后重启 dev 即可加载；发行时由客户端根目录 `npm run build:builtin`（`dist:win` 自动调用）把入口、原生库与运行时依赖平铺到 `build/builtin-plugins/nikki.decoder`，再随 `extraResources` 打进安装包。插件类型为 `main-process`、`scheduled` 模式，无页面/菜单入口，常驻但不出托盘。`npm run pack` 仅用于历史 zip 产物，发布不再需要。回滚：替换插件构建产物即可，无磁盘数据迁移。
+`npm run build` 先以 `cargo build --locked --release` 构建参数桥，再生成 `dist/background.js` 和 `dist/offline.js`。开发环境重启后由宿主装配。内置发行目录沿用现有 `build:builtin` 流程，只装配后台入口、`lib/`、许可和运行依赖。CLI 只用于本地开发与离线备份，不作为宿主处理器运行。内置插件不可独立安装、禁用或卸载。
+
+原 DLL 不可用时 `info.ok` 为假，图片解码仍尽可能返回 EXIF。参数桥不可用时 `info.bridge.ok` 为假，基础照片和搭配字段仍可用，图片识别二维码和 ParamBox 转换会返回 `BRIDGE_UNAVAILABLE`。未成功加载的库约 30 秒后可重试。
+
+## 本地工具
+
+```powershell
+node dist/offline.js --help
+node dist/offline.js info
+node dist/offline.js photo .\照片.jpg 123456789
+node dist/offline.js photo-json test/fixtures/photo-v3.json
+node dist/offline.js camera test/fixtures/upstream-camera.txt
+node dist/offline.js share .\分享码.txt .\对应缓存.json
+node dist/offline.js cloth .\搭配缓存.json
+node dist/offline.js home .\家园缓存.json
+node dist/offline.js history .\diy_history_sharecode.json
+node dist/offline.js qr .\二维码.png
+node dist/offline.js archive-export .\含items的请求.json
+node dist/offline.js archive-import test/fixtures/archive-v1.json
+node dist/offline.js box-list .\ParamBox\manifest
+node dist/offline.js box-unpack .\ParamBox .\展开
+node dist/offline.js box-pack .\展开 .\新备份
+node dist/offline.js box-merge .\备份一 .\备份二 .\合并结果
+```
+
+文本输入可用 `-` 从标准输入读取。本地搭配、家园、历史和二进制清单文件可达 16 MiB。默认查看结果会隐藏账号字段，使用 `--sensitive` 保留。目录命令只写到新的输出目录，不覆盖源数据，不跟随封面目录和文件链接。合并以修改时间较新的条目为准，时间相同、集合或标签重名标识时保留第一份，删除标记一起合并。缺少封面时返回 `partial` 和 `missingImages`。
 
 ## 许可
 
-`lib/nuan5_decryption.dll` 来自 [RanAxro/nikki_albums](https://github.com/RanAxro/nikki_albums)（MIT），黑盒调用、未修改；koffi、exifr、zod 均为 MIT。完整声明见 `NOTICE.txt`。
+原版 `nuan5_decryption.dll` 未修改。复用的 Rust 模块、中文名称、相机样例与适配范围见 [第三方声明](NOTICE.txt)、[上游 MIT 许可](native/upstream/LICENSE) 和 [依赖许可](lib/THIRD-PARTY-LICENSES.txt)。

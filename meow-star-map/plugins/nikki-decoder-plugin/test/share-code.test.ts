@@ -9,9 +9,11 @@ import { createSafeLogger } from '../src/log'
 import { createShareHandlers } from '../src/share/handlers'
 
 const fixtures = path.resolve(__dirname, 'fixtures')
-const fixturePayload = (JSON.parse(readFileSync(path.join(fixtures, 'cloth-diy-payload.json'), 'utf8')) as {
-  payload: string
-}).payload
+const fixturePayload = (
+  JSON.parse(readFileSync(path.join(fixtures, 'cloth-diy-payload.json'), 'utf8')) as {
+    payload: string
+  }
+).payload
 
 function buildApi(options?: {
   clothCodes?: string[]
@@ -95,14 +97,17 @@ describe('share-code-parse', () => {
   it('搭配码：本地解析 timestamp / uid，规范化包裹文本（正常）', async () => {
     const { api, calls } = buildApi()
     const { handlers } = setup(api)
-    const result = (await handlers.shareCodeParse({ text: '  「CLOTH-OK」  ' })) as Record<string, unknown>
+    const result = (await handlers.shareCodeParse({ text: '  「CLOTH-OK」  ' })) as Record<
+      string,
+      unknown
+    >
     expect(result).toMatchObject({
       ok: true,
       status: 'ok',
       type: 'cloth-diy',
       normalized: 'CLOTH-OK',
       contractVersion: 1,
-      decoderVersion: '1.1.0'
+      decoderVersion: '1.2.0'
     })
     expect(result.result).toEqual({ timestamp: 1700000000, uidBytesHex: 'abcd' })
     expect(calls.freeCloth).toBe(1)
@@ -111,7 +116,10 @@ describe('share-code-parse', () => {
   it('家园码：本地解析 server（正常）', async () => {
     const { api } = buildApi({ server: 88, homeCodes: ['HOME-OKAY'] })
     const { handlers } = setup(api)
-    const result = (await handlers.shareCodeParse({ text: '口令：HOME-OKAY' })) as Record<string, unknown>
+    const result = (await handlers.shareCodeParse({ text: '口令：HOME-OKAY' })) as Record<
+      string,
+      unknown
+    >
     expect(result).toMatchObject({ ok: true, type: 'home-build', normalized: 'HOME-OKAY' })
     expect(result.result).toEqual({ server: 88 })
   })
@@ -119,9 +127,15 @@ describe('share-code-parse', () => {
   it('hint 只影响尝试顺序，不跳过校验（边界）', async () => {
     const { api } = buildApi({ dualCode: 'DUAL-CODE' })
     const { handlers } = setup(api)
-    const cloth = (await handlers.shareCodeParse({ text: 'DUAL-CODE', hint: 'cloth-diy' })) as Record<string, unknown>
+    const cloth = (await handlers.shareCodeParse({
+      text: 'DUAL-CODE',
+      hint: 'cloth-diy'
+    })) as Record<string, unknown>
     expect(cloth).toMatchObject({ ok: true, type: 'cloth-diy', normalized: 'DUAL-CODE' })
-    const home = (await handlers.shareCodeParse({ text: 'DUAL-CODE', hint: 'home-build' })) as Record<string, unknown>
+    const home = (await handlers.shareCodeParse({
+      text: 'DUAL-CODE',
+      hint: 'home-build'
+    })) as Record<string, unknown>
     expect(home).toMatchObject({ ok: true, type: 'home-build', normalized: 'DUAL-CODE' })
     const bad = await handlers.shareCodeParse({ text: 'DUAL-CODE', hint: 'unknown-hint' })
     expect(bad).toMatchObject({ ok: false, status: STATUS.invalidInput, code: CODES.invalidInput })
@@ -130,7 +144,10 @@ describe('share-code-parse', () => {
   it('多个不同有效码 → 歧义失败，不猜（异常/边界）', async () => {
     const { api } = buildApi()
     const { handlers } = setup(api)
-    const result = (await handlers.shareCodeParse({ text: 'CLOTH-OK\nHOME-OK' })) as Record<string, unknown>
+    const result = (await handlers.shareCodeParse({ text: 'CLOTH-OK\nHOME-OK' })) as Record<
+      string,
+      unknown
+    >
     expect(result).toMatchObject({
       ok: false,
       status: STATUS.invalidInput,
@@ -158,7 +175,10 @@ describe('share-code-parse', () => {
       ok: false,
       code: CODES.invalidInput
     })
-    expect(await handlers.shareCodeParse(null)).toMatchObject({ ok: false, code: CODES.invalidInput })
+    expect(await handlers.shareCodeParse(null)).toMatchObject({
+      ok: false,
+      code: CODES.invalidInput
+    })
     expect(await handlers.shareCodeParse({ text: 'A'.repeat(256 * 1024 + 1) })).toMatchObject({
       ok: false,
       status: STATUS.limitExceeded
@@ -175,28 +195,44 @@ describe('share-code-parse', () => {
   it('附带 payload：搭配码结构化成功 / payload 非法降级 partial 保留本地字段（正常/异常）', async () => {
     const { api } = buildApi()
     const { handlers } = setup(api)
-    const good = (await handlers.shareCodeParse({ text: 'CLOTH-OK', payload: fixturePayload })) as Record<string, unknown>
+    const good = (await handlers.shareCodeParse({
+      text: 'CLOTH-OK',
+      payload: fixturePayload
+    })) as Record<string, unknown>
     expect(good.ok).toBe(true)
     expect(good.status).toBe('ok')
-    const goodResult = good.result as { timestamp: number; payload: { status: string; diyAccessories: unknown[] } }
+    const goodResult = good.result as {
+      timestamp: number
+      payload: { status: string; diyAccessories: unknown[] }
+    }
     expect(goodResult.timestamp).toBe(1700000000)
     expect(goodResult.payload.status).toBe('ok')
     expect(goodResult.payload.diyAccessories).toHaveLength(5)
 
-    const bad = (await handlers.shareCodeParse({ text: 'CLOTH-OK', payload: '{broken' })) as Record<string, unknown>
+    const bad = (await handlers.shareCodeParse({ text: 'CLOTH-OK', payload: '{broken' })) as Record<
+      string,
+      unknown
+    >
     expect(bad.ok).toBe(true)
     expect(bad.status).toBe('partial')
     expect(bad.warnings).toContainEqual({ code: 'PAYLOAD_INVALID', field: 'payload' })
-    expect(((bad.result as { timestamp: number }).timestamp)).toBe(1700000000)
+    expect((bad.result as { timestamp: number }).timestamp).toBe(1700000000)
 
-    const homePayload = (await handlers.shareCodeParse({ text: 'HOME-OK', payload: fixturePayload })) as Record<string, unknown>
+    const homePayload = (await handlers.shareCodeParse({
+      text: 'HOME-OK',
+      payload: fixturePayload
+    })) as Record<string, unknown>
     expect(homePayload.ok).toBe(true)
     expect(homePayload.status).toBe('partial')
     expect(homePayload.warnings).toContainEqual({ code: 'PARTIAL_FIELDS', field: 'payload' })
   })
 
   it('DLL 不可用 / DLL 抛错：返回结构化失败，不抛错（异常）', async () => {
-    const unavailable = setup({ ok: false, code: CODES.dllMissing, message: '未找到 nuan5_decryption.dll' })
+    const unavailable = setup({
+      ok: false,
+      code: CODES.dllMissing,
+      message: '未找到 nuan5_decryption.dll'
+    })
     expect(await unavailable.handlers.shareCodeParse({ text: 'CLOTH-OK' })).toMatchObject({
       ok: false,
       status: STATUS.decoderUnavailable,
@@ -215,12 +251,18 @@ describe('share-code-parse', () => {
     const { handlers } = setup(api)
     await handlers.shareCodeParse({ text: 'CLOTH-OK' })
     expect(calls.clothFrom).toBe(1)
-    const second = (await handlers.shareCodeParse({ text: '  CLOTH-OK  ' })) as Record<string, unknown>
+    const second = (await handlers.shareCodeParse({ text: '  CLOTH-OK  ' })) as Record<
+      string,
+      unknown
+    >
     expect(second).toMatchObject({ ok: true, type: 'cloth-diy', normalized: 'CLOTH-OK' })
     expect(calls.clothFrom).toBe(1)
     expect(calls.freeCloth).toBe(1)
     // 外层带括号的候选仍需尝试一次本地解析，剥壳后的码命中缓存
-    const third = (await handlers.shareCodeParse({ text: '「CLOTH-OK」' })) as Record<string, unknown>
+    const third = (await handlers.shareCodeParse({ text: '「CLOTH-OK」' })) as Record<
+      string,
+      unknown
+    >
     expect(third).toMatchObject({ ok: true, type: 'cloth-diy', normalized: 'CLOTH-OK' })
     expect(calls.clothFrom).toBe(2)
   })

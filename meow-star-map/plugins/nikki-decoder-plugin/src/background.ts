@@ -1,4 +1,11 @@
-import { DecoderCache } from './cache'
+import { DecoderCache, type CacheScope } from './cache'
+import { CODES, LIMITS, STATUS } from './contract'
+import { failureEnvelope, PluginError } from './errors'
+import { parseCameraInput } from './image/camera'
+import { parsePayloadInput, parseShareHistory, parseShareQr } from './share/import'
+import { importParamBox, exportParamBox } from './io/parambox'
+import { ResultPages } from './io/results'
+import { isObject } from './document'
 import type { BackgroundContext } from './context'
 import { createImageHandlers } from './image/handlers'
 import { createArchiveHandlers } from './io/handlers'
@@ -25,11 +32,46 @@ export function activate(ctx: BackgroundContext): void {
   const share = createShareHandlers(ctx, cache, logger)
   const archive = createArchiveHandlers(cache, logger)
 
-  ctx.handlers.register('info', () => image.info())
-  ctx.handlers.register('decode', (payload) => image.decode(payload))
-  ctx.handlers.register('decode-many', (payload) => image.decodeMany(payload))
-  ctx.handlers.register('share-code-parse', (payload) => share.shareCodeParse(payload))
-  ctx.handlers.register('params-export', (payload) => archive.paramsExport(payload))
-  ctx.handlers.register('params-import', (payload) => archive.paramsImport(payload))
-  ctx.handlers.register('cache-clear', (payload) => archive.cacheClear(payload))
+  const pages = new ResultPages()
+  const register = (
+    name: string,
+    handler: (payload: unknown) => unknown,
+    scope: CacheScope = 'all'
+  ) => {
+    ctx.handlers.register(name, async (payload) => {
+      try {
+        if (
+          payload !== undefined &&
+          Buffer.byteLength(JSON.stringify(payload)) > LIMITS.maxRpcBytes
+        ) {
+          throw new PluginError(
+            CODES.invalidInput,
+            STATUS.limitExceeded,
+            '请求超过 1MB，请使用本地工具'
+          )
+        }
+        return pages.publish(await handler(payload), scope)
+      } catch (error) {
+        return failureEnvelope(error)
+      }
+    })
+  }
+  register('info', image.info)
+  register('decode', image.decode, 'media')
+  register('decode-many', image.decodeMany, 'media')
+  register('camera-params-parse', parseCameraInput, 'media')
+  register('share-code-parse', share.shareCodeParse, 'share-code')
+  register('share-payload-parse', parsePayloadInput, 'share-code')
+  register('share-history-parse', parseShareHistory, 'share-code')
+  register('share-qr-parse', (payload) => parseShareQr(ctx, payload), 'share-code')
+  register('params-export', archive.paramsExport)
+  register('params-import', archive.paramsImport)
+  register('parambox-import', importParamBox)
+  register('parambox-export', exportParamBox)
+  register('result-read', (payload) => pages.read(payload))
+  register('cache-clear', (payload) => {
+    const result = archive.cacheClear(payload)
+    if (isObject(result) && result.ok === true) pages.clear(result.scope as CacheScope)
+    return result
+  })
 }

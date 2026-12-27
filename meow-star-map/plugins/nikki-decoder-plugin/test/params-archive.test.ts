@@ -53,7 +53,7 @@ describe('params-export', () => {
     const archive = exportArchive({ items: sampleItems() })
     expect(archive.format).toBe(ARCHIVE_FORMAT)
     expect(archive.formatVersion).toBe(1)
-    expect(archive.decoderVersion).toBe('1.1.0')
+    expect(archive.decoderVersion).toBe('1.2.0')
     expect(archive.exportedAt).toBeUndefined()
     expect(archive.integrity.algorithm).toBe('sha256')
     expect(archive.integrity.value).toMatch(/^[0-9a-f]{64}$/)
@@ -88,8 +88,16 @@ describe('params-export', () => {
   it('空 items / 超 200 项 / 非法条目 / 非法 exportedAt 抛 PluginError（异常/边界）', () => {
     const cases: Array<[unknown, string, string]> = [
       [{ items: [] }, STATUS.invalidInput, CODES.invalidInput],
-      [{ items: Array.from({ length: 201 }, () => sampleItems()[2]) }, STATUS.limitExceeded, CODES.invalidInput],
-      [{ items: [{ kind: 'photo-params', data: { worldId: 1 }, extra: true }] }, STATUS.invalidInput, CODES.invalidInput],
+      [
+        { items: Array.from({ length: 201 }, () => sampleItems()[2]) },
+        STATUS.limitExceeded,
+        CODES.invalidInput
+      ],
+      [
+        { items: [{ kind: 'photo-params', data: { worldId: 1 }, extra: true }] },
+        STATUS.invalidInput,
+        CODES.invalidInput
+      ],
       [{ items: sampleItems(), exportedAt: 'not-a-date' }, STATUS.invalidInput, CODES.invalidInput],
       [{ items: sampleItems(), includeSensitive: 'yes' }, STATUS.invalidInput, CODES.invalidInput]
     ]
@@ -129,9 +137,11 @@ describe('params-import', () => {
       status: STATUS.ok,
       summary: { total: 3, accepted: 3, rejected: 0 },
       contractVersion: 1,
-      decoderVersion: '1.1.0'
+      decoderVersion: '1.2.0'
     })
-    expect((fromObject.accepted as Array<{ item: unknown }>).map((a) => a.item)).toEqual(archive.items)
+    expect((fromObject.accepted as Array<{ item: unknown }>).map((a) => a.item)).toEqual(
+      archive.items
+    )
     const fromString = importArchivePayload({ archive: JSON.stringify(archive) })
     expect(fromString).toMatchObject({ ok: true, status: STATUS.ok, summary: { accepted: 3 } })
   })
@@ -152,7 +162,9 @@ describe('params-import', () => {
       status: STATUS.partial,
       summary: { total: 3, accepted: 2, rejected: 1 }
     })
-    expect(partial.rejected).toEqual([{ index: 1, code: CODES.archiveItemInvalid, error: '条目字段不符合归档格式' }])
+    expect(partial.rejected).toEqual([
+      { index: 1, code: CODES.archiveItemInvalid, error: '条目字段不符合归档格式' }
+    ])
 
     const allBad = forge(base, (draft) => {
       draft.items = [{ kind: 'unknown-kind' } as never, { kind: 'home-build' } as never]
@@ -185,7 +197,7 @@ describe('params-import', () => {
   it('版本过高 → version-unknown；格式错误/未知顶层键/非法 JSON/缺字段分类正确（异常/边界）', () => {
     const archive = exportArchive({ items: sampleItems() })
     const tooNew = forge(archive, (draft) => {
-      ;(draft as unknown as Record<string, unknown>).formatVersion = 2
+      ;(draft as unknown as Record<string, unknown>).formatVersion = 3
     })
     expect(importArchivePayload({ archive: tooNew })).toMatchObject({
       ok: false,
@@ -210,13 +222,19 @@ describe('params-import', () => {
     })
     expect(importArchivePayload({})).toMatchObject({ ok: false, code: CODES.invalidInput })
     expect(importArchivePayload(null)).toMatchObject({ ok: false, code: CODES.invalidInput })
-    expect(importArchivePayload({ archive: 123 })).toMatchObject({ code: CODES.archiveInvalidFormat })
+    expect(importArchivePayload({ archive: 123 })).toMatchObject({
+      code: CODES.archiveInvalidFormat
+    })
   })
 
   it('导入超过 500 条 → limit-exceeded（边界）', () => {
     const base = exportArchive({ items: sampleItems() })
     const tooMany = forge(base, (draft) => {
-      draft.items = Array.from({ length: 501 }, () => ({ kind: 'home-build', code: 'HOME-OK', local: { server: 1 } }))
+      draft.items = Array.from({ length: 501 }, () => ({
+        kind: 'home-build',
+        code: 'HOME-OK',
+        local: { server: 1 }
+      }))
     })
     expect(importArchivePayload({ archive: tooMany })).toMatchObject({
       ok: false,
@@ -228,7 +246,11 @@ describe('params-import', () => {
   it('静态夹具 archive-v1.json 可导入（回归夹具）', () => {
     const fixture = load('archive-v1.json')
     const result = importArchivePayload({ archive: fixture })
-    expect(result).toMatchObject({ ok: true, status: STATUS.ok, summary: { accepted: 1, rejected: 0 } })
+    expect(result).toMatchObject({
+      ok: true,
+      status: STATUS.ok,
+      summary: { accepted: 1, rejected: 0 }
+    })
   })
 })
 
@@ -249,7 +271,11 @@ describe('archive handlers + cache-clear', () => {
     const badExport = handlers.paramsExport({ items: [] }) as Record<string, unknown>
     expect(badExport).toMatchObject({ ok: false, status: STATUS.invalidInput })
 
-    expect(handlers.cacheClear({ scope: 'media' })).toMatchObject({ ok: true, cleared: 1, scope: 'media' })
+    expect(handlers.cacheClear({ scope: 'media' })).toMatchObject({
+      ok: true,
+      cleared: 1,
+      scope: 'media'
+    })
     expect(handlers.cacheClear({ scope: 'share-code' })).toMatchObject({ ok: true, cleared: 1 })
     expect(handlers.cacheClear({ scope: 'nope' })).toMatchObject({
       ok: false,

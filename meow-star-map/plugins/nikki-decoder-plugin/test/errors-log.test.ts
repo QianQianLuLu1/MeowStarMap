@@ -6,7 +6,10 @@ import { formatLogLine } from '../src/log'
 
 describe('errors.mapDllStatus', () => {
   it('已定义状态逐一映射（正常）', () => {
-    expect(mapDllStatus(1)).toMatchObject({ code: CODES.dllNullPointer, status: STATUS.decoderError })
+    expect(mapDllStatus(1)).toMatchObject({
+      code: CODES.dllNullPointer,
+      status: STATUS.decoderError
+    })
     for (const status of [2, 3, 4, 5, 7, 12]) {
       expect(mapDllStatus(status)).toMatchObject({
         code: CODES.dllBadPayload,
@@ -46,14 +49,16 @@ describe('errors.mapDllStatus', () => {
   })
 
   it('PluginError 保留 code/status/message', () => {
-    const envelope = failureEnvelope(new PluginError(CODES.invalidMediaId, STATUS.invalidInput, '缺少合法媒体 id'))
+    const envelope = failureEnvelope(
+      new PluginError(CODES.invalidMediaId, STATUS.invalidInput, '缺少合法媒体 id')
+    )
     expect(envelope).toMatchObject({
       ok: false,
       status: 'invalid-input',
       code: 'INVALID_MEDIA_ID',
       error: '缺少合法媒体 id',
       contractVersion: 1,
-      decoderVersion: '1.1.0'
+      decoderVersion: '1.2.0'
     })
   })
 })

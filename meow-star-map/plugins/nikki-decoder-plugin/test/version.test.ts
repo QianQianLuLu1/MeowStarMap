@@ -38,7 +38,7 @@ describe('version', () => {
   it('能力与支持格式声明完整（异常防御：不允许空列表）', () => {
     expect(CAPABILITIES.length).toBeGreaterThanOrEqual(6)
     expect(SUPPORTED_FORMATS.cameraParams).toEqual(['v1', 'v2', 'v3'])
-    expect(SUPPORTED_FORMATS.shareCode).toEqual(['cloth-diy', 'home-build'])
+    expect(SUPPORTED_FORMATS.shareCode).toEqual(['cloth-diy', 'home-build', 'camera'])
     expect(SUPPORTED_FORMATS.archive).toBe(1)
   })
 })

@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 import { WARN, type Warning } from '../contract'
 import { placeNameFor } from '../place-name'
+import { parseDocument } from '../document'
+import { apertureLabel } from '../labels'
 
 export type CameraVersion = 'v1' | 'v2' | 'v3' | 'unknown'
 
@@ -61,6 +63,13 @@ export interface DecodedPhoto {
 }
 
 const KNOWN_TOP_KEYS = new Set([
+  'CameraParams',
+  'cameraParams',
+  'camera_params',
+  'ClockGamePlugin',
+  'RegionPictures',
+  'TemplateId',
+  'Content',
   'social_photo',
   'socialPhoto',
   'SocialPhoto',
@@ -115,8 +124,12 @@ function numOrNull(value: unknown): number | null {
 }
 
 function normalizeParamId(value: unknown): string | null {
-  if (typeof value !== 'string') return typeof value === 'number' && value !== 0 ? String(value) : null
-  const trimmed = value.trim().replace(/^['"]+|['"]+$/g, '').trim()
+  if (typeof value !== 'string')
+    return typeof value === 'number' && value !== 0 ? String(value) : null
+  const trimmed = value
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
+    .trim()
   if (!trimmed || trimmed.toLowerCase() === 'none') return null
   return trimmed
 }
@@ -250,7 +263,8 @@ export function parseCameraParamsText(text: string): CameraParamsText {
     if (trimmed.startsWith('{')) {
       const obj = JSON.parse(trimmed) as Record<string, unknown>
       const camera = obj.camera
-      if (!Array.isArray(camera) || camera.length < 31) return { ok: false, arr: null, csvForm: false }
+      if (!Array.isArray(camera) || camera.length < 31)
+        return { ok: false, arr: null, csvForm: false }
       return { ok: true, arr: camera, csvForm: false }
     }
     if (trimmed.startsWith('[')) {
@@ -276,22 +290,7 @@ export interface PhotoJsonResult {
 /** 游戏侧 JSON 的 InteractivePhoto 用 [:id:bool,...] 映射，且 payload 尾部有 NUL 填充 */
 export function parsePhotoJson(text: string): PhotoJsonResult {
   if (!text || !text.trim()) return { json: {}, valid: false }
-  const normalized = text.replace(/\[:([^\]]*)\]/g, (_, inner: string) => {
-    const entries = inner
-      .split(',')
-      .filter(Boolean)
-      .map((pair) => {
-        const split = pair.indexOf(':')
-        if (split < 0) return null
-        const key = pair
-          .slice(0, split)
-          .trim()
-          .replace(/^"|"$/g, '')
-        return `${JSON.stringify(key)}:${pair.slice(split + 1).trim()}`
-      })
-      .filter((entry): entry is string => entry !== null)
-    return `{${entries.join(',')}}`
-  })
+  const normalized = text
   const start = normalized.indexOf('{')
   if (start < 0) return { json: {}, valid: false }
   let depth = 0
@@ -308,12 +307,12 @@ export function parsePhotoJson(text: string): PhotoJsonResult {
     if (char === '"') {
       inString = true
     } else if (char === '{' || char === '[') {
-      depth += 1
+      if (++depth > 96) return { json: {}, valid: false }
     } else if (char === '}' || char === ']') {
       depth -= 1
       if (depth === 0) {
         try {
-          const parsed = JSON.parse(normalized.slice(start, index + 1)) as unknown
+          const parsed = parseDocument(normalized.slice(start, index + 1))
           return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
             ? { json: parsed as Record<string, unknown>, valid: true }
             : { json: {}, valid: false }
@@ -348,11 +347,7 @@ function summarizeUnknown(json: Record<string, unknown>): { count: number; sha25
   }
 }
 
-function detectPhotoFormat(
-  jsonValid: boolean,
-  hasSocial: boolean,
-  hasNormal: boolean
-): string {
+function detectPhotoFormat(jsonValid: boolean, hasSocial: boolean, hasNormal: boolean): string {
   if (!jsonValid) return 'unknown'
   if (hasSocial && hasNormal) return 'v3+'
   if (hasSocial) return 'v3'
@@ -370,22 +365,30 @@ export function buildPhoto(
   uid: string,
   photoText: string,
   cameraArr: unknown[] | null,
-  csvForm = false
+  csvForm = false,
+  parsed?: PhotoJsonResult
 ): BuildPhotoResult {
   const warnings: Warning[] = []
-  const { json, valid: jsonValid } = parsePhotoJson(photoText)
+  const { json, valid: jsonValid } = parsed ?? parsePhotoJson(photoText)
   if (!jsonValid) warnings.push({ code: WARN.photoJsonInvalid })
 
   const social = pick(json, 'social_photo', 'socialPhoto', 'SocialPhoto')
   const socialPhoto =
     typeof social === 'object' && social !== null ? (social as Record<string, unknown>) : null
-  const photoInfoRaw = socialPhoto ? pick(socialPhoto, 'photo_info', 'photoInfo', 'PhotoInfo') : null
+  const photoInfoRaw = socialPhoto
+    ? pick(socialPhoto, 'photo_info', 'photoInfo', 'PhotoInfo')
+    : null
   const photoInfo =
     typeof photoInfoRaw === 'object' && photoInfoRaw !== null && !Array.isArray(photoInfoRaw)
       ? (photoInfoRaw as Record<string, unknown>)
       : null
 
-  const timeRaw = socialPhoto ? pick(socialPhoto, 'time', 'Time') : null
+  const normalRaw = pick(json, 'normal_photo_info', 'normalPhotoInfo', 'NormalPhotoInfo')
+  const normal =
+    typeof normalRaw === 'object' && normalRaw !== null && !Array.isArray(normalRaw)
+      ? (normalRaw as Record<string, unknown>)
+      : null
+  const timeRaw = pick(socialPhoto, 'time', 'Time') ?? pick(normal, 'time', 'Time')
   const time =
     typeof timeRaw === 'object' && timeRaw !== null ? (timeRaw as Record<string, unknown>) : null
   const taken = time
@@ -403,21 +406,20 @@ export function buildPhoto(
       ? (trackRaw as Record<string, unknown>)
       : null
   const worldRaw = track ? numOrNull(pick(track, 'WorldID', 'world_id', 'worldId')) : null
-  const worldId = worldRaw !== null && Number.isSafeInteger(worldRaw) && worldRaw > 0 ? worldRaw : null
+  const worldId =
+    worldRaw !== null && Number.isSafeInteger(worldRaw) && worldRaw > 0 ? worldRaw : null
 
-  const location = photoInfo
-    ? {
-        x: num(pick(photoInfo, 'nikki_loc_x', 'nikkiLocX')),
-        y: num(pick(photoInfo, 'nikki_loc_y', 'nikkiLocY')),
-        z: num(pick(photoInfo, 'nikki_loc_z', 'nikkiLocZ'))
-      }
-    : null
-
-  const normalRaw = pick(json, 'normal_photo_info', 'normalPhotoInfo', 'NormalPhotoInfo')
-  const normal =
-    typeof normalRaw === 'object' && normalRaw !== null && !Array.isArray(normalRaw)
-      ? (normalRaw as Record<string, unknown>)
+  const location =
+    photoInfo &&
+    numOrNull(pick(photoInfo, 'nikki_loc_x', 'nikkiLocX')) !== null &&
+    numOrNull(pick(photoInfo, 'nikki_loc_y', 'nikkiLocY')) !== null
+      ? {
+          x: num(pick(photoInfo, 'nikki_loc_x', 'nikkiLocX')),
+          y: num(pick(photoInfo, 'nikki_loc_y', 'nikkiLocY')),
+          z: num(pick(photoInfo, 'nikki_loc_z', 'nikkiLocZ'))
+        }
       : null
+
   const photoMode = normal ? numOrNull(pick(normal, 'photo_mode', 'photoMode', 'PhotoMode')) : null
   const windIntensity = normal
     ? numOrNull(pick(normal, 'wind_intensity', 'windIntensity', 'WindIntensity'))
@@ -426,10 +428,17 @@ export function buildPhoto(
     ? numOrNull(pick(normal, 'wind_direction', 'windDirection', 'WindDirection'))
     : null
 
-  const weatherRaw = socialPhoto ? pick(socialPhoto, 'weather_type', 'weatherType', 'WeatherType') : null
+  const weatherRaw =
+    pick(socialPhoto, 'weather_type', 'weatherType', 'WeatherType') ??
+    pick(normal, 'weather_type', 'weatherType', 'WeatherType')
   const weather = numOrNull(weatherRaw)
 
-  const multiplayer = !!pick(json, 'multi_player_handler', 'multiPlayerHandler', 'MultiPlayerHandler')
+  const multiplayer = !!pick(
+    json,
+    'multi_player_handler',
+    'multiPlayerHandler',
+    'MultiPlayerHandler'
+  )
   const edited = !!pick(json, 'edit_photo_handler', 'editPhotoHandler', 'EditPhotoHandler')
 
   let cameraVersion: CameraVersion = 'unknown'
@@ -448,17 +457,22 @@ export function buildPhoto(
 
   let camera: DecodedPhoto['camera'] = null
   if (cameraArr) {
-    const cameraLoc = photoInfo
-      ? {
-          x: num(pick(photoInfo, 'camera_actor_loc_x', 'cameraActorLocX')),
-          y: num(pick(photoInfo, 'camera_actor_loc_y', 'cameraActorLocY')),
-          z: num(pick(photoInfo, 'camera_actor_loc_z', 'cameraActorLocZ'))
-        }
-      : null
+    const cameraLoc =
+      photoInfo &&
+      numOrNull(pick(photoInfo, 'camera_actor_loc_x', 'cameraActorLocX')) !== null &&
+      numOrNull(pick(photoInfo, 'camera_actor_loc_y', 'cameraActorLocY')) !== null
+        ? {
+            x: num(pick(photoInfo, 'camera_actor_loc_x', 'cameraActorLocX')),
+            y: num(pick(photoInfo, 'camera_actor_loc_y', 'cameraActorLocY')),
+            z: num(pick(photoInfo, 'camera_actor_loc_z', 'cameraActorLocZ'))
+          }
+        : null
     let zoom = 0
     if (location && cameraLoc) {
       const distance = Math.sqrt(
-        (location.x - cameraLoc.x) ** 2 + (location.y - cameraLoc.y) ** 2 + (location.z - cameraLoc.z) ** 2
+        (location.x - cameraLoc.x) ** 2 +
+          (location.y - cameraLoc.y) ** 2 +
+          (location.z - cameraLoc.z) ** 2
       )
       zoom = -0.0035 * distance + 6.45
     }
@@ -476,24 +490,28 @@ export function buildPhoto(
     const focalLength =
       focalFromInfo ?? (rawFocal >= 0 && rawFocal <= 1 ? 10 + rawFocal * 45 : rawFocal)
     const apertureRaw = photoInfo ? pick(photoInfo, 'apertureValue', 'ApertureValue') : null
-    const aperture =
-      typeof apertureRaw === 'string' && apertureRaw.trim() && apertureRaw.trim() !== 'None'
-        ? apertureRaw.trim()
-        : null
+    const section = numOrNull(
+      pick(photoInfo, 'apertureSection', 'ApertureSection', 'aperture_section')
+    )
+    const raw = numOrNull(cameraArr[15])
+    const aperture = apertureLabel(
+      section ?? raw,
+      apertureRaw ?? (section === null && raw !== null && !Number.isInteger(raw) ? raw : null)
+    )
     camera = {
       focalLength,
       aperture,
-      vignette: photoInfo
-        ? numOrNull(pick(photoInfo, 'vignetteIntensity', 'VignetteIntensity'))
-        : null,
+      vignette:
+        numOrNull(photoInfo ? pick(photoInfo, 'vignetteIntensity', 'VignetteIntensity') : null) ??
+        numOrNull(cameraArr[19]),
       filterId,
-      filterStrength: photoInfo
-        ? numOrNull(pick(photoInfo, 'filterStrength', 'FilterStrength'))
-        : numOrNull(cameraArr[30]),
+      filterStrength:
+        (photoInfo ? numOrNull(pick(photoInfo, 'filterStrength', 'FilterStrength')) : null) ??
+        numOrNull(cameraArr[30]),
       lightId,
-      lightStrength: photoInfo
-        ? numOrNull(pick(photoInfo, 'lightStrength', 'LightStrength'))
-        : numOrNull(cameraArr[18]),
+      lightStrength:
+        (photoInfo ? numOrNull(pick(photoInfo, 'lightStrength', 'LightStrength')) : null) ??
+        numOrNull(cameraArr[18]),
       rotation: photoInfo ? num(pick(photoInfo, 'camera_actor_rot_roll', 'cameraActorRotRoll')) : 0,
       yaw: photoInfo ? num(pick(photoInfo, 'camera_actor_rot_yaw', 'cameraActorRotYaw')) : 0,
       pitch: photoInfo ? num(pick(photoInfo, 'camera_actor_rot_pitch', 'cameraActorRotPitch')) : 0,

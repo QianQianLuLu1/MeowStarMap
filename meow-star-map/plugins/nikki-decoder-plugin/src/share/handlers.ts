@@ -2,19 +2,17 @@ import { createHash } from 'node:crypto'
 import { CODES, LIMITS, STATUS, WARN, type Status, type Warning } from '../contract'
 import type { BackgroundContext } from '../context'
 import type { DecoderCache } from '../cache'
-import { getDll, type DllAccess, type DllApi } from '../dll'
+import { getDll, withDllMutex, type DllAccess, type DllApi } from '../dll'
+import { decodeCameraCode, readCamera, type CameraData } from '../image/camera'
 import { baseFields } from '../errors'
 import type { SafeLogger } from '../log'
-import {
-  parseClothDiyLocal,
-  parseClothDiyPayload,
-  type ClothDiyLocalResult,
-  type ClothDiyPayloadResult
-} from './cloth-diy'
+import { parseClothDiyLocal, type ClothDiyLocalResult } from './cloth-diy'
 import { parseHomeBuildLocal, type HomeBuildLocalResult } from './home-build'
 import { normalizeShareCodeText } from './normalize'
+import { decodeSharePayload, type ShareDetails } from './import'
+import { label } from '../labels'
 
-export type ShareCodeType = 'cloth-diy' | 'home-build'
+export type ShareCodeType = 'cloth-diy' | 'home-build' | 'camera'
 type ShareCodeHint = 'auto' | ShareCodeType
 
 interface CandidateAttempt {
@@ -23,14 +21,14 @@ interface CandidateAttempt {
 }
 
 type AcceptedLocal =
+  | { type: 'camera'; local: CameraData }
   | { type: 'cloth-diy'; local: Extract<ClothDiyLocalResult, { accepted: true }> }
   | { type: 'home-build'; local: Extract<HomeBuildLocalResult, { accepted: true }> }
 
-interface ShareResultPayload {
+interface ShareResultPayload extends ShareDetails {
   timestamp?: number | null
   uidBytesHex?: string | null
   server?: number | null
-  payload?: ClothDiyPayloadResult
 }
 
 export interface ShareHandlerDeps {
@@ -38,19 +36,25 @@ export interface ShareHandlerDeps {
   now?: () => number
 }
 
-const HINT_VALUES: ShareCodeHint[] = ['auto', 'cloth-diy', 'home-build']
+const HINT_VALUES: ShareCodeHint[] = ['auto', 'cloth-diy', 'home-build', 'camera']
 
 function fingerprint(code: string): string {
   return createHash('sha256').update(code, 'utf8').digest('hex')
 }
 
-function typeOrder(hint: ShareCodeHint): ShareCodeType[] {
-  if (hint === 'cloth-diy') return ['cloth-diy', 'home-build']
-  if (hint === 'home-build') return ['home-build', 'cloth-diy']
-  return ['cloth-diy', 'home-build']
+function typeOrder(hint: ShareCodeHint, code: string): ShareCodeType[] {
+  // 和上游 code_parser.dart 一致，长码交给相机解析器，短码仍以 DLL 解析成功为准。
+  if (code.length >= 64) return /^[A-Za-z0-9+/=_-]+$/.test(code) ? ['camera'] : []
+  if (hint === 'cloth-diy' || (hint !== 'home-build' && code.endsWith('#')))
+    return ['cloth-diy', 'home-build']
+  return ['home-build', 'cloth-diy']
 }
 
 function tryLocal(api: DllApi, type: ShareCodeType, code: string): AcceptedLocal | null {
+  if (type === 'camera') {
+    const parsed = readCamera(code, (raw) => decodeCameraCode(api, raw))
+    return parsed ? { type, local: parsed } : null
+  }
   if (type === 'cloth-diy') {
     const parsed = parseClothDiyLocal(api, code)
     return parsed.accepted ? { type, local: parsed } : null
@@ -98,12 +102,27 @@ export function createShareHandlers(
       if (typeof text !== 'string') {
         return failure(STATUS.invalidInput, CODES.invalidInput, 'text 必须为字符串', [], [])
       }
-      if (text.length > LIMITS.maxInputTextLength) {
-        return failure(STATUS.limitExceeded, CODES.invalidInput, '分享码文本超过 256KB 上限', [], [])
+      if (Buffer.byteLength(text) > LIMITS.maxInputTextLength) {
+        return failure(
+          STATUS.limitExceeded,
+          CODES.invalidInput,
+          '分享码文本超过 256KB 上限',
+          [],
+          []
+        )
       }
       const hintRaw = input.hint
-      if (hintRaw !== undefined && (typeof hintRaw !== 'string' || !HINT_VALUES.includes(hintRaw as ShareCodeHint))) {
-        return failure(STATUS.invalidInput, CODES.invalidInput, 'hint 只能是 auto/cloth-diy/home-build', [], [])
+      if (
+        hintRaw !== undefined &&
+        (typeof hintRaw !== 'string' || !HINT_VALUES.includes(hintRaw as ShareCodeHint))
+      ) {
+        return failure(
+          STATUS.invalidInput,
+          CODES.invalidInput,
+          'hint 只能是 auto/camera/cloth-diy/home-build',
+          [],
+          []
+        )
       }
       const hint: ShareCodeHint = (hintRaw as ShareCodeHint | undefined) ?? 'auto'
 
@@ -111,13 +130,17 @@ export function createShareHandlers(
       if (rawPayload !== undefined && typeof rawPayload !== 'string') {
         return failure(STATUS.invalidInput, CODES.invalidInput, 'payload 必须为字符串', [], [])
       }
-      if (typeof rawPayload === 'string' && rawPayload.length > LIMITS.maxPayloadLength) {
+      if (
+        typeof rawPayload === 'string' &&
+        Buffer.byteLength(rawPayload) > LIMITS.maxPayloadLength
+      ) {
         return failure(STATUS.limitExceeded, CODES.invalidInput, 'payload 超过 256KB 上限', [], [])
       }
 
       const normalizedResult = normalizeShareCodeText(text)
       const warnings: Warning[] = []
-      if (normalizedResult.truncated) warnings.push({ code: WARN.inputTruncated, field: 'candidates' })
+      if (normalizedResult.truncated)
+        warnings.push({ code: WARN.inputTruncated, field: 'candidates' })
       if (normalizedResult.candidates.length === 0) {
         const trimmedEmpty = text.trim() === ''
         return failure(
@@ -135,27 +158,25 @@ export function createShareHandlers(
       }
       const api = access.api
 
-      const order = typeOrder(hint)
       const attempts: CandidateAttempt[] = []
       const accepted: Array<{ code: string; match: AcceptedLocal }> = []
       const maxReportedAttempts = 16
-      let attemptBudget = maxReportedAttempts
 
       for (const candidate of normalizedResult.candidates) {
         let match: AcceptedLocal | null = null
         const cachedFingerprint = fingerprint(candidate)
-        for (const type of order) {
-          if (attemptBudget <= 0) break
+        for (const type of typeOrder(hint, candidate)) {
           const cached = cache.getShareCode<AcceptedLocal>(cachedFingerprint)
           let localMatch: AcceptedLocal | null = null
           if (cached && cached.type === type) {
             localMatch = cached
           } else {
-            localMatch = tryLocal(api, type, candidate)
-            if (localMatch) cache.setShareCode(cachedFingerprint, localMatch)
+            localMatch = await withDllMutex(() => tryLocal(api, type, candidate))
+            if (localMatch && localMatch.type !== 'camera')
+              cache.setShareCode(cachedFingerprint, localMatch)
           }
-          attempts.push({ type, valid: localMatch !== null })
-          attemptBudget -= 1
+          if (attempts.length < maxReportedAttempts)
+            attempts.push({ type, valid: localMatch !== null })
           if (localMatch) {
             match = localMatch
             break
@@ -185,23 +206,27 @@ export function createShareHandlers(
       }
 
       const { code: normalized, match } = accepted[0]
+      if (match.type === 'camera') {
+        warnings.push(...match.local.warnings)
+        if (rawPayload !== undefined) warnings.push({ code: WARN.payloadInvalid, field: 'payload' })
+        return {
+          ok: true,
+          status: warnings.length ? STATUS.partial : STATUS.ok,
+          type: match.type,
+          normalized,
+          candidates: attempts,
+          result: { cameraVersion: match.local.version, camera: match.local.params },
+          input: { length: normalizedResult.inputLength, normalizedLength: normalized.length },
+          ...baseFields({ warnings })
+        }
+      }
       const result: ShareResultPayload =
         match.type === 'cloth-diy'
           ? { timestamp: match.local.timestamp, uidBytesHex: match.local.uidBytesHex }
           : { server: match.local.server }
 
       if (rawPayload !== undefined) {
-        if (match.type === 'cloth-diy') {
-          const parsedPayload = parseClothDiyPayload(rawPayload)
-          result.payload = parsedPayload
-          if (parsedPayload.status === 'invalid') {
-            warnings.push({ code: WARN.payloadInvalid, field: 'payload' })
-          } else if (parsedPayload.status === 'partial') {
-            warnings.push({ code: WARN.partialFields, field: 'payload' })
-          }
-        } else {
-          warnings.push({ code: WARN.partialFields, field: 'payload' })
-        }
+        Object.assign(result, decodeSharePayload(match.type, rawPayload, warnings))
       }
 
       const status: Status = warnings.length > 0 ? STATUS.partial : STATUS.ok
@@ -217,6 +242,9 @@ export function createShareHandlers(
         status,
         type: match.type,
         normalized,
+        ...(match.type === 'home-build'
+          ? { labels: { server: label('server', match.local.server) } }
+          : {}),
         candidates: attempts,
         result,
         ...(warnings.length > 0 ? { warnings } : {}),
