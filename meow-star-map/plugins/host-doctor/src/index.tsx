@@ -9,8 +9,8 @@ const STYLE_ID = 'msm-host-doctor-style'
 const NETWORK_URL = 'https://api.qianqianlulu.cn/api/plugins/stats'
 
 const STYLES = `
-.hd-page{display:flex;height:100%;flex-direction:column;overflow:hidden;color:var(--text-primary)}
-.hd-header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--divider)}
+.hd-page{display:flex;flex-direction:column;gap:14px;color:var(--text-primary)}
+.hd-header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--divider)}
 .hd-title{margin:0;font-size:18px;font-weight:600}
 .hd-subtitle{margin:4px 0 0;font-size:12px;line-height:1.6;color:var(--text-secondary)}
 .hd-actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -18,7 +18,7 @@ const STYLES = `
 .hd-btn:hover:not(:disabled){background:var(--hover-bg)}
 .hd-btn:disabled{cursor:default;opacity:.6}
 .hd-btn-primary{border-color:transparent;background:var(--accent);color:#fff}
-.hd-body{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:16px}
+.hd-body{display:flex;flex-direction:column;gap:16px}
 .hd-summary{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:16px;border:1px solid var(--divider);border-radius:var(--radius-md);background:var(--bg-secondary)}
 .hd-summary-main{display:flex;flex-direction:column;gap:4px;min-width:180px}
 .hd-summary-label{font-size:11px;color:var(--text-tertiary)}
@@ -131,11 +131,12 @@ interface NetResponse {
 
 interface DoctorContext {
   manifest: { name: string; version: string }
-  registerPage(page: {
+  registerSettingsSection(section: {
     id: string
     title: string
     component: ComponentType
-    menu?: { label?: string; icon?: string; order?: number; hidden?: boolean; parent?: string }
+    order?: number
+    description?: string
   }): void
   invoke<T = unknown>(channel: string, input?: unknown): Promise<T>
   net: {
@@ -864,10 +865,11 @@ function DoctorPage({ ctx }: { ctx: DoctorContext }) {
 export function activate(ctx: DoctorContext): void {
   injectStyles()
   const BoundDoctorPage = () => <DoctorPage ctx={ctx} />
-  ctx.registerPage({
-    id: 'host-doctor:main',
+  ctx.registerSettingsSection({
+    id: 'host-doctor:settings',
     title: '宿主检查',
+    description: '只读诊断 UI 渲染、布局、插件状态与官方网络；不会修改任何配置。',
     component: BoundDoctorPage,
-    menu: { label: '宿主检查', order: 900, icon: 'shield' }
+    order: 900
   })
 }
