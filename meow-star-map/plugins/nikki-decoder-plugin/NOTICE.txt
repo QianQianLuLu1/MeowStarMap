@@ -1,8 +1,15 @@
 喵星图 Nikki 解码器插件 第三方声明
 
-1. nuan5_decryption.dll
+1. nuan5_decryption.dll、离线参数转换代码、中文文本及相机样例
    来源：RanAxro/nikki_albums（MIT License，Copyright (c) 2025 Ran）
-   授权依据：nikki_albums#20 作者回复；本项目以黑盒方式调用该原生库，二进制未修改。
+   对照版本：https://github.com/RanAxro/nikki_albums/tree/0abcca1136a104a5134313be5d8f15ddbdd0b4c1
+   nuan5_decryption.dll 来自 rust/lib/windows，按上游 #20 作者回复以黑盒方式调用，二进制未修改。
+   native/upstream 保留上游许可证，并复用 rust/macros、rust/src/serde_nuan5_json 和
+   rust/src/nuan5_params 的格式定义、解析与转换代码。移除了 Flutter 绑定及网络、写回依赖，
+   适配了 Serde 输出、相机行输入、空值处理和确定性排序。插件桥接层在 native/src。
+   src/labels 取自 assets/lang/infinity_nikki 下的两份 zh-CN.json。
+   相机测试向量取自 rust/src/nuan5_params/decode.rs。ParamBox 字段和合并规则参考
+   lib/modules/parameter_manager，光圈档位参考 lib/modules/nuan5_params/model/enumeration.dart。
 
    MIT License
 
@@ -34,4 +41,8 @@
 
 4. zod（MIT License，Copyright (c) Colin McDonnell）
    https://github.com/colinhacks/zod
-   构建时打包进 dist/background.js，用于入参与归档数据的 schema 校验。
+   随 JavaScript 入口构建，用于入参与归档数据校验。
+
+5. nikki_params_bridge.dll
+   插件自建的离线参数桥接库。Rust 依赖版本锁定在 native/Cargo.lock。
+   上述 zod 和 Rust 依赖的第三方许可文本见 lib/THIRD-PARTY-LICENSES.txt。

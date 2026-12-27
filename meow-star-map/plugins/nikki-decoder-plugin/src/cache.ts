@@ -51,25 +51,26 @@ export type CacheScope = 'all' | 'media' | 'share-code'
 
 /** 解码结果缓存：仅内存，键包含解码器/契约版本与媒体修改时间，不存敏感原文 */
 export class DecoderCache {
-  private readonly media = new BoundedCache<number, MediaEntry<unknown>>(LIMITS.mediaCacheSize)
+  private readonly media = new BoundedCache<string, MediaEntry<unknown>>(LIMITS.mediaCacheSize)
   private readonly shareCodes = new BoundedCache<string, unknown>(LIMITS.shareCodeCacheSize)
 
   private static versionKey(): string {
     return `${DECODER_VERSION}:${CONTRACT_VERSION}`
   }
 
-  getMedia<T>(id: number, modifiedAt: string): T | undefined {
-    const entry = this.media.get(id)
+  getMedia<T>(id: number, modifiedAt: string, variant = 'basic'): T | undefined {
+    const key = id + ':' + variant
+    const entry = this.media.get(key)
     if (!entry) return undefined
     if (entry.modifiedAt !== modifiedAt || entry.versionKey !== DecoderCache.versionKey()) {
-      this.media.delete(id)
+      this.media.delete(key)
       return undefined
     }
     return entry.value as T
   }
 
-  setMedia(id: number, modifiedAt: string, value: unknown): void {
-    this.media.set(id, { modifiedAt, versionKey: DecoderCache.versionKey(), value })
+  setMedia(id: number, modifiedAt: string, value: unknown, variant = 'basic'): void {
+    this.media.set(id + ':' + variant, { modifiedAt, versionKey: DecoderCache.versionKey(), value })
   }
 
   getShareCode<T>(fingerprintHex: string): T | undefined {

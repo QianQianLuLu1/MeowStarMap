@@ -22,12 +22,16 @@ const WRAPPER_PAIRS: Array<[string, string]> = [
 
 const ZERO_WIDTH = /[\u200B-\u200D\u2060\uFEFF]/g
 const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g
-const TOKEN_PATTERN = /[A-Za-z0-9+/=_-]{8,}/g
+const TOKEN_PATTERN = /[A-Za-z0-9+/=_-]{8,}#?/g
 
 function stripOneWrapperLayer(text: string): string {
   const trimmed = text.trim()
   for (const [open, close] of WRAPPER_PAIRS) {
-    if (trimmed.length > open.length + close.length && trimmed.startsWith(open) && trimmed.endsWith(close)) {
+    if (
+      trimmed.length > open.length + close.length &&
+      trimmed.startsWith(open) &&
+      trimmed.endsWith(close)
+    ) {
       return trimmed.slice(open.length, trimmed.length - close.length).trim()
     }
   }
@@ -59,6 +63,10 @@ export function normalizeShareCodeText(text: string): NormalizeResult {
     const trimmed = value.trim()
     if (!trimmed) return
     if (trimmed.length > LIMITS.maxCandidateLength) {
+      truncated = true
+      return
+    }
+    if (ordered.length >= LIMITS.maxCandidates) {
       truncated = true
       return
     }

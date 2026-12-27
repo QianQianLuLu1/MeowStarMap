@@ -3,17 +3,20 @@ export interface LibraryItem {
   filePath: string
   fileType: string
   modifiedAt: string
+  accountUid?: string
+  deleted?: boolean
+  isMissing?: boolean
+}
+
+export interface LibraryCursor {
+  updatedAt: string
+  id: number
 }
 
 export type TaskState = 'running' | 'done' | 'error' | 'cancelled'
 
 export interface TaskBridge {
-  report?(update: {
-    label?: string
-    percent?: number
-    message?: string
-    state?: TaskState
-  }): void
+  report?(update: { label?: string; percent?: number; message?: string; state?: TaskState }): void
   onCancel?(listener: () => void): void
   isCancelled?(): boolean
 }
@@ -24,7 +27,13 @@ export interface BackgroundContext {
   handlers: {
     register(name: string, handler: (payload: unknown) => unknown | Promise<unknown>): void
   }
-  library: { get(id: number): Promise<LibraryItem | null> }
+  library: {
+    get(id: number): Promise<LibraryItem | null>
+    list?(input: { limit: number; cursor?: LibraryCursor }): Promise<{
+      items: LibraryItem[]
+      nextCursor: LibraryCursor | null
+    }>
+  }
   task?: TaskBridge
   storage?: {
     get(key: string): Promise<unknown>
