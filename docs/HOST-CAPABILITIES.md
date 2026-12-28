@@ -12,7 +12,7 @@
 | 渲染层扩展插件 | `manifest.type = "renderer"` | 已支持 | IIFE + `MSM_PLUGIN`，React 由宿主注入 |
 | hybrid 插件 | `manifest.type = "hybrid"` + `background` | 已支持 | 渲染 UI + 共享 utilityProcess 后台 |
 | 纯主进程插件 | `manifest.type = "main-process"` + `background` | 已支持 | 无渲染入口，可暴露 handler/监听/定时任务 |
-| 后台进程类别 | `background.mode` | 已支持 | `job` 一次性 / `scheduled`（`intervalMinutes`）/ `service` 常驻 |
+| 后台进程类别 | `background.mode` | 已支持 | `job` 一次性 / `scheduled`（`intervalMinutes`）/ `service` 常驻 / `on-demand` 首次 handler 调用拉起、空闲回收（仅 `main.handlers`，不支持监听/protocol） |
 | 安装 / 卸载 / 启停 | 客户端「设置 → 插件管理」 | 已支持 | 注册制，不做目录扫描；启停需整窗重载 |
 | 健康监测 | 20s `ui-ready` + 心跳 | 已支持 | 超时/异常自动禁用扩展插件，默认 UI 回滚 |
 | 热卸载 | — | 不支持 | 采用整窗重载 |

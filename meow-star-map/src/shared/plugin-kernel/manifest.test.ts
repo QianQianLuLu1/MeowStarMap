@@ -190,6 +190,40 @@ describe('background', () => {
       })
     ).toThrow()
   })
+
+  it('on-demand 接受仅 handler 的后台声明', () => {
+    const manifest = validateManifest({
+      ...base,
+      slots: ['main.handlers'],
+      background: { mode: 'on-demand' }
+    })
+    expect(manifest.background?.mode).toBe('on-demand')
+  })
+
+  it('on-demand 必须声明 main.handlers，且不支持监听与 protocol', () => {
+    expect(() =>
+      validateManifest({
+        ...base,
+        background: { mode: 'on-demand' }
+      })
+    ).toThrow('main.handlers')
+    expect(() =>
+      validateManifest({
+        ...base,
+        slots: ['main.handlers'],
+        permissions: ['net.listen'],
+        listeners: [{ id: 'web' }],
+        background: { mode: 'on-demand' }
+      })
+    ).toThrow('入站监听')
+    expect(() =>
+      validateManifest({
+        ...base,
+        slots: ['main.handlers'],
+        background: { mode: 'on-demand', protocol: 'NikkiSync v1' }
+      })
+    ).toThrow('protocol')
+  })
 })
 
 describe('network', () => {

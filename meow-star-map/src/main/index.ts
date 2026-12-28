@@ -33,6 +33,7 @@ import { PluginLibraryImportService } from './plugins/background/library-import-
 import { PluginLibraryService } from './plugins/background/library-service'
 import { PluginMediaService } from './plugins/background/media-service'
 import { PluginBackgroundManager } from './plugins/background/manager'
+import { effectiveBackgroundMode } from './plugins/background/protocol'
 import { PluginHost } from './plugins/host'
 import { assertPluginUpgrade, inspectPluginZip, installFromZip, readPluginEntry, uninstallPlugin } from './plugins/installer'
 import { BrowserDiscoveryServer } from './plugins/browser-discovery-server'
@@ -1081,7 +1082,7 @@ if (primaryInstance) app.whenReady().then(async () => {
       return {
         ...(manifest?.background
           ? {
-              mode: manifest.background.mode,
+              mode: effectiveBackgroundMode(manifest).mode,
               ...(manifest.background.protocol ? { protocol: manifest.background.protocol } : {})
             }
           : {}),

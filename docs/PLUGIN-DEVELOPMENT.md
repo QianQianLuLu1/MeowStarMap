@@ -84,7 +84,7 @@ hello-plugin.zip
 | `permissions` | 否 | 权限声明，默认 `[]`；声明 `net.request` 时必须同时提供 `network`，网络请求会校验该权限；hybrid 调用入站监听必须声明 `net.listen`，读取媒体库必须声明 `library.read`，软删除/恢复/重命名/移动必须声明 `library.write`，物理删除必须声明 `library.delete`，从插件暂存目录导入图库必须声明 `library.import`，插件文件能力必须声明 `files.read` / `files.write`；受管 WSS 必须声明 `net.ws` 且 `network.ws: true`，网络探测需 `net.probe`，点对点传输需 `net.p2p`；每插件 Ed25519 身份固定可用（无需权限） |
 | `listeners` | 否 | 声明入站 Listener：`{ id, transport:'https', bind?, port?, strictPort?, tls:'sync'\|'browser', origins?, discoverable? }`；最多 8 个，id/端口不能重复；声明后运行时必须用相同 id 调用 `ctx.net.serve` |
 | `network` | 否 | 网络能力声明：`hosts`（固定域名）、`methods`、`ws`（允许 `ctx.net.ws` 连接 `hosts` 内的 `wss://` 地址）、`userEndpoint`（用户配置端点）、`probe`（只读探测路径）；详见「网络权限」 |
-| `background` | hybrid / main-process 必填 | `{ entry, mode, protocol?, schedule? }`；`entry` 为包内后台入口（默认 `background.js`），`mode` 为 `job` / `scheduled` / `service`，`protocol` 为对端互通协议标识（如 `NikkiSync v1`，展示在「同步」页卡片），`schedule.intervalMinutes` 仅供 `scheduled` 使用 |
+| `background` | hybrid / main-process 必填 | `{ entry, mode, protocol?, schedule? }`；`entry` 为包内后台入口（默认 `background.js`），`mode` 为 `job` / `scheduled` / `service` / `on-demand`，`protocol` 为对端互通协议标识（如 `NikkiSync v1`，展示在「同步」页卡片），`schedule.intervalMinutes` 仅供 `scheduled` 使用；`on-demand` 仅用于 handler RPC（必须声明 `main.handlers`，不支持 `listeners` / `net.listen` / `protocol`） |
 | `updateProviders` | 否 | 更新源声明（最多 5 个）：`{ id, label, feedUrl?, configurable? }`；`id` 为小写字母/数字/`.`/`-`（2–32），不得占用内置 `atomgit`；`feedUrl` 必须为 `https://`，返回 electron-updater 兼容的 `latest.yml`（或等价 JSON：`version` + `files[0].url/sha512(base64)/size`）。`configurable: true` 允许不声明地址，由用户在「关于」页填写（https，持久化覆盖初始值） |
 | `signatures.author` | 否 | 作者 Ed25519 签名（`msm1:author:公钥:签名`）；安装时校验，公钥指纹按插件名固定 |
 | `signatures.marketplace` | 否 | 市场 Ed25519 签名（`msm1:market:kid:签名`）；用构建期内置公钥校验，未配置公钥时拒绝 |
@@ -437,8 +437,9 @@ export async function activate(ctx) {
 export async function deactivate() {}
 ```
 
-- 宿主按 `mode` 把插件加载进 **job / scheduled / service** 三类共享后台进程；同一进程可承载多个插件，卸载/停用会调用 `deactivate`。
-- 生命周期：`service` 启动后常驻；`job` 在 `activate` 完成后由宿主停用（一次性任务需在 `activate` 内 await 完成）；`scheduled` 可在清单声明 `background.schedule.intervalMinutes`（1–1440），宿主按间隔停用/重启插件，未声明则只启动一次。
+- 宿主按 `mode` 把插件加载进 **job / scheduled / service / on-demand** 四类共享后台进程；同一进程可承载多个插件，卸载/停用会调用 `deactivate`。
+- 生命周期：`service` 启动后常驻（会显示托盘并关闭窗口隐藏节流）；`job` 在 `activate` 完成后由宿主停用（一次性任务需在 `activate` 内 await 完成）；`scheduled` 在清单声明 `background.schedule.intervalMinutes`（1–1440），宿主按间隔停用/重启插件；`on-demand` 仅用于 handler 型插件，首次 `ctx.handlers.call` 时才拉起共享后台进程，无进行中的 handler 调用且无 `ctx.task.report({ state: 'running' })` 长任务约 5 分钟后回收进程，下次调用按需重启。
+- 兼容说明：旧清单若使用 `scheduled` 但未声明 `schedule`，且仅声明 `main.handlers`（无 `listeners` / `protocol`），运行时会按 `on-demand` 处理并记录提示；新插件请直接声明 `mode: "on-demand"`，`scheduled` 必须提供 `schedule.intervalMinutes`。
 - 后台能力当前提供 `ctx.storage`、`ctx.log`、`ctx.handlers`、`ctx.events`、`ctx.task`、`ctx.tls.identity()`、`ctx.net.serve()`、`ctx.net.ws`、`ctx.net.probe`、`ctx.identity` 与 `ctx.files`；TLS 私钥由宿主持有，插件只拿到 `{ fingerprintSha256, certificatePem }`，用于配对二维码/证书固定。
 - **受管 WSS（`ctx.net.ws`）**：后台不能自行建 WebSocket，统一用 `ctx.net.ws.open(url)` 拿到连接 id，再 `send/close`，事件经 `onEvent` 订阅 `open/message/close/error`；地址必须落在 `network.hosts` 且 `network.ws: true`，并已获域名授权（与 `net.request` 共用授权记录，`net.ws` 插件无需声明 `net.request`），未授权时提示到插件管理页补授权（渲染层 CSP 不透传 `wss`）。宿主负责退避重连（1s×2ⁿ 至 30s）、单插件最多 2 条连接、单条消息 ≤ 1MB。
 - **网络探测（`ctx.net.probe({ force? })`）**：只读、带缓存，返回 NAT 映射类型、出口与网络路径、IPv6 可用性、UDP 可达性、置信度、上行预算与今日/本月用量；失败时返回降级结果而非抛错。
@@ -715,7 +716,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | 宿主托管密钥（`ctx.secrets`） | 已支持：safeStorage 加密、只写不读、请求时注入 |
 | 插件卸载 | 已支持：删除插件文件、网络/监听授权、密钥与存储（整窗重载生效） |
 | 作者签名 / 市场签名校验（离线 Ed25519） | 已支持：安装时校验；作者公钥首次记录，市场公钥构建期内置 |
-| hybrid 插件（渲染层 + 后台入口） | 已支持：service 常驻、job 一次性、scheduled 支持 intervalMinutes 周期重启 |
+| hybrid 插件（渲染层 + 后台入口） | 已支持：service 常驻、job 一次性、scheduled 支持 intervalMinutes 周期重启、on-demand 按需拉起并空闲回收 |
 | 后台 TLS 身份 `ctx.tls.identity()` | 已支持（宿主生成/持久化自签证书，插件只拿指纹与证书） |
 | 入站 HTTPS/WS `ctx.net.serve()` | 已支持（多 Listener、`id`/`bind`、端口回退、HTTP/WS 桥、局域网地址） |
 | 浏览器本地服务 `web serve` | 已支持（`browser: true` 本地 CA 可信证书、CurrentUser 根信任、独立浏览器授权；CORS/PNA/鉴权仍归插件） |
@@ -731,5 +732,5 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 ### 插件化规划
 
 - 分享、备份/同步、共鸣计划以扩展插件提供，不并入宿主核心。
-- 网络、权限校验、宿主托管密钥、插件存储、插件文件目录、设置分区、页面小组件、媒体动作、宿主浮层、hybrid 后台进程与 job/scheduled 调度、TLS 身份、入站 HTTPS/WS、监听授权、局域网地址、Windows 防火墙授权、托盘驻留、只读媒体库与已入库文件 Range 流已经提供；媒体转码/导出归插件实现（参考插件已自带 JPEG/EXIF），宿主不另做通用转码。后台进程按既定设计共享（不做每插件 worker 隔离，插件代码非安全沙箱）。
+- 网络、权限校验、宿主托管密钥、插件存储、插件文件目录、设置分区、页面小组件、媒体动作、宿主浮层、hybrid 后台进程与 job/scheduled/on-demand 调度、TLS 身份、入站 HTTPS/WS、监听授权、局域网地址、Windows 防火墙授权、托盘驻留、只读媒体库与已入库文件 Range 流已经提供；媒体转码/导出归插件实现（参考插件已自带 JPEG/EXIF），宿主不另做通用转码。后台进程按既定设计共享（不做每插件 worker 隔离，插件代码非安全沙箱）。
 - 在剩余能力面就绪前，核心不内置这些功能，避免把文件权限直接塞进宿主。

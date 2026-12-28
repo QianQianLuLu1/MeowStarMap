@@ -18,6 +18,7 @@ export function SyncPage() {
   const widgets = pageWidgets.filter((widget) => widget.pageId === 'core:sync')
   const [plugins, setPlugins] = useState<PluginInfo[] | null>(null)
   const [states, setStates] = useState<Record<string, PluginBackgroundState>>({})
+  const [statesReady, setStatesReady] = useState(false)
   const [notice, setNotice] = useBriefNotice()
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -39,7 +40,10 @@ export function SyncPage() {
 
   useEffect(() => {
     const hybrids = (plugins ?? []).filter((info) => info.type === 'hybrid')
-    if (hybrids.length === 0) return
+    if (hybrids.length === 0) {
+      if (plugins !== null) setStatesReady(true)
+      return
+    }
     let cancelled = false
     void Promise.all(
       hybrids.map(async (info) => {
@@ -55,6 +59,7 @@ export function SyncPage() {
       const next: Record<string, PluginBackgroundState> = {}
       for (const entry of entries) if (entry) next[entry[0]] = entry[1]
       setStates(next)
+      setStatesReady(true)
     })
     return () => {
       cancelled = true
@@ -87,8 +92,18 @@ export function SyncPage() {
   }
   const widgetsFor = (plugin: string): typeof widgets =>
     widgets.filter((widget) => widget.plugin === plugin)
+  // 同步页只展示声明了协议、监听或注册了同步页组件的提供方，普通后台插件不在此列
+  const syncProviders = hybrids.filter((info) => {
+    const state = states[info.name]
+    return Boolean(
+      state?.protocol ||
+        state?.listenDeclared ||
+        (state?.listeners?.length ?? 0) > 0 ||
+        widgets.some((widget) => widget.plugin === info.name)
+    )
+  })
   const orphans = widgets.filter((widget) => !claimed.has(widget.id))
-  const empty = hybrids.length === 0 && widgets.length === 0
+  const empty = syncProviders.length === 0 && widgets.length === 0
 
   return (
     <section className="h-full space-y-4 overflow-y-auto p-5">
@@ -104,7 +119,7 @@ export function SyncPage() {
 
       {error && <Feedback kind="error">{error}</Feedback>}
 
-      {plugins === null ? (
+      {plugins === null || !statesReady ? (
         <p role="status" data-msm-motion="feedback" className="msm-loading text-sm text-ink-2">加载插件状态…</p>
       ) : empty ? (
         <div role="status" className="msm-empty msm-panel p-5 text-sm text-ink-2">
@@ -112,7 +127,7 @@ export function SyncPage() {
         </div>
       ) : (
         <div className="grid items-start gap-3 md:grid-cols-2">
-          {hybrids.map((info) => {
+          {syncProviders.map((info) => {
             const state = states[info.name]
             const own = widgetsFor(info.name)
             const listeners = state?.listeners?.length
@@ -170,11 +185,9 @@ export function SyncPage() {
                       </div>
                     ))}
                   </div>
-                ) : (
-                  <div className="text-xs text-ink-3">
-                    {state?.listenDeclared ? '尚未开始监听' : '该插件未声明监听'}
-                  </div>
-                )}
+                ) : state?.listenDeclared ? (
+                  <div className="text-xs text-ink-3">尚未开始监听</div>
+                ) : null}
 
                 <div className="flex flex-wrap items-center gap-2">
                   <Button

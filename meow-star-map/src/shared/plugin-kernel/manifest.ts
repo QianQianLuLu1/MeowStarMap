@@ -21,7 +21,7 @@ export type PluginKind = (typeof PLUGIN_KINDS)[number]
 export const PLUGIN_TYPES = ['renderer', 'main-process', 'hybrid'] as const
 export type PluginType = (typeof PLUGIN_TYPES)[number]
 
-export const PLUGIN_BACKGROUND_MODES = ['job', 'scheduled', 'service'] as const
+export const PLUGIN_BACKGROUND_MODES = ['job', 'scheduled', 'service', 'on-demand'] as const
 export type PluginBackgroundMode = (typeof PLUGIN_BACKGROUND_MODES)[number]
 
 const pluginBackgroundSchema = z
@@ -32,7 +32,7 @@ const pluginBackgroundSchema = z
       .max(200)
       .refine(isSafeRelativePath, '后台入口必须是包内相对路径')
       .default('background.js'),
-    /** job=一次性任务；scheduled=短周期；service=常驻 */
+    /** job=一次性任务；scheduled=短周期；service=常驻；on-demand=首次 handler 调用时拉起、空闲回收 */
     mode: z.enum(PLUGIN_BACKGROUND_MODES).default('service'),
     /** 对端互通协议标识（如 NikkiSync v1），用于同步页展示与配对提示 */
     protocol: z.string().min(1).max(40).optional(),
@@ -297,6 +297,30 @@ export const pluginManifestSchema = z
         message: '只有 scheduled 模式可以声明 schedule'
       })
     }
+    if (manifest.background?.mode === 'on-demand') {
+      if (!manifest.slots.includes('main.handlers')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['slots'],
+          message: 'on-demand 后台仅服务于 handler 调用，必须在 slots 中声明 main.handlers'
+        })
+      }
+      if (manifest.listeners.length > 0 || manifest.permissions.includes('net.listen')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['background', 'mode'],
+          message: 'on-demand 后台不支持入站监听，需要常驻监听请使用 service 模式'
+        })
+      }
+      if (manifest.background.protocol) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['background', 'protocol'],
+          message: 'on-demand 后台不能声明 protocol，同步/协议服务请使用 service 模式'
+        })
+      }
+    }
+
     if (manifest.listeners.length > 0) {
       if (!manifest.permissions.includes('net.listen')) {
         ctx.addIssue({

@@ -1,6 +1,25 @@
 import type { PluginManifest } from '../../../shared/plugin-kernel/manifest'
 
-export type BackgroundClass = 'job' | 'scheduled' | 'service'
+export type BackgroundClass = 'job' | 'scheduled' | 'service' | 'on-demand'
+
+/** 兼容旧清单：scheduled 未声明 schedule 且仅用于 handler 的插件按 on-demand 处理 */
+export function effectiveBackgroundMode(manifest: PluginManifest): {
+  mode: BackgroundClass
+  legacyScheduled?: boolean
+} {
+  const background = manifest.background
+  if (!background) return { mode: 'service' }
+  if (
+    background.mode === 'scheduled' &&
+    !background.schedule &&
+    manifest.slots.includes('main.handlers') &&
+    manifest.listeners.length === 0 &&
+    !background.protocol
+  ) {
+    return { mode: 'on-demand', legacyScheduled: true }
+  }
+  return { mode: background.mode }
+}
 
 export interface BackgroundPluginDescriptor {
   name: string
