@@ -67,7 +67,8 @@ installer/
 3. Node 22+ / pnpm 或 npm；
 4. 主仓库已执行 `npm run dist:win`，保证 `release/win-unpacked/resources/app.asar` 存在，用于打载荷。
 
-> 本机 Rust 位于 `%USERPROFILE%\.cargo`，未写入系统/用户 PATH；运行 `tauri` 前在会话临时前置 PATH：
+> 以上为开发机构建要求，最终用户无需安装 Rust / MSVC / Windows SDK。
+> 本机工具链已具备（Rust 1.100.0 / VS Build Tools 2022 MSVC 14.44 / Windows SDK 10.0.26100）；Rust 位于 `%USERPROFILE%\.cargo`，未写入系统/用户 PATH；运行 `tauri` 或 `cargo` 前在会话临时前置 PATH：
 > `$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"`（bash：`export PATH="$HOME/.cargo/bin:$PATH"`）。
 > MSVC 发布构建需要完整 C++ 工具链；仅安装 Rust target 或替换 CRT 启动对象不能作为有效构建环境。
 
@@ -93,7 +94,7 @@ npm run build              # tauri build --no-bundle（prebuild 先校验图标�
 ## 6. 当前进度与下一步
 
 - [x] 工程骨架（React 向导 UI + Tauri 后端命令桩）
-- [x] 工具链（Rust 1.96.1 / Windows SDK 10.0.26100）；MSVC C++ 构建工具为本机待补齐项
+- [x] 工具链已具备（开发机：Rust 1.100.0 / VS Build Tools 2022 MSVC 14.44 / Windows SDK 10.0.26100）；Rust 位于 `%USERPROFILE%\.cargo\bin`，未写入默认 PATH，构建前需在会话中前置 PATH（开发机要求，最终用户无需安装）
 - [x] 向导 UI 本机启动截图验证（欢迎页/侧边栏步骤）
 - [x] `detect_state` 读取旧安装（注册表/install-manifest）
 - [x] 载荷 sha256/size 校验（`payload.zip.json` 清单；正式发布由 `build-installer.mjs` 调用的 `verifyReleaseArtifacts` 强制清单完整；兼容模式下运行期允许缺清单或缺 `size`，此时跳过对应校验，安装日志仍写“载荷 sha256/大小校验通过”仅表示流程结束，不能据此判断两项都执行过）

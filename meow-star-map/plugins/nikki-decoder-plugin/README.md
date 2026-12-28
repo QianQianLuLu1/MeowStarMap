@@ -75,7 +75,9 @@ const outfit = await call('share-payload-parse', { type: 'cloth-diy', text: cach
 
 ## 构建和验证
 
-使用 Node.js 22.12+ 与 Windows x64。构建参数桥需要稳定版 Rust MSVC 工具链、Visual Studio C++ 构建工具与 Windows SDK。运行时仅加载插件目录里的 DLL。Rust 源码及锁文件在 `native/`，生成的 `lib/nikki_params_bridge.dll` 不纳入版本管理。
+使用 Node.js 22.12+ 与 Windows x64。构建参数桥需要稳定版 Rust MSVC 工具链、Visual Studio C++ 构建工具与 Windows SDK（开发机上 `cargo` 位于 `%USERPROFILE%\.cargo\bin`，未写入默认 PATH，构建前需在会话中临时前置）。运行时仅加载插件目录里的 DLL。Rust 源码及锁文件在 `native/`，生成的 `lib/nikki_params_bridge.dll` 不纳入版本管理。
+
+面向最终用户：客户端目标平台为 Windows x64，发布包已包含编译好的 `lib/nikki_params_bridge.dll` 与 `lib/nuan5_decryption.dll`，无需安装 Rust、MSVC 或 Windows SDK。两个原生 DLL 运行时依赖 `VCRUNTIME140.dll`，即 Microsoft Visual C++ 2015–2022 Redistributable (x64)；UCRT 由 Windows 10/11 系统自带。缺少运行库时插件按设计降级（`info.bridge.ok=false`，基础照片/EXIF 仍可用，参数桥功能不可用），需要完整功能请安装 VC++ 2015–2022 x64 运行库。
 
 ```powershell
 # 在插件目录运行

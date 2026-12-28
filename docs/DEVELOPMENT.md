@@ -218,7 +218,7 @@ MSM_TELEMETRY_URL=https://api.qianqianlulu.cn/api/v1/telemetry/events npm run di
 | `MeowStarMap-Installer-<版本>.exe` | 单文件安装器：`[安装器 exe][payload][24 字节 footer]` |
 | `latest.yml` / `latest-installer.yml` | 在线更新元数据 |
 
-构建前置：Rust 工具链 + MSVC Build Tools / Windows SDK（Tauri 安装器编译需要）；首次运行前在 `installer/` 内执行 `npm install`（`scripts/build-installer.mjs` 会检查该依赖）。
+构建前置：Rust MSVC 工具链（stable，`x86_64-pc-windows-msvc`）+ Visual Studio Build Tools（C++ 工作负载）/ Windows SDK。Tauri 安装器编译与 Nikki 解码插件 1.2.0 的 `build:native`（编译参数桥 `lib/nikki_params_bridge.dll`，见 [`nikki-decoder-plugin/README.md`](../meow-star-map/plugins/nikki-decoder-plugin/README.md)）共用这套工具链；开发机上 `cargo` 位于 `%USERPROFILE%\.cargo\bin`、未写入默认 PATH，构建前需在会话中临时前置（`$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"`，bash：`export PATH="$HOME/.cargo/bin:$PATH"`，详见 [`installer/README.md`](../meow-star-map/installer/README.md) 的「开发前置」）；若 shell 带有 `HTTP_PROXY` / `HTTPS_PROXY`，`cargo` 可能卡在联网阶段，构建前清掉代理或确认代理可用。首次运行前在 `installer/` 内执行 `npm install`（`scripts/build-installer.mjs` 会检查该依赖）。
 
 注意：
 
