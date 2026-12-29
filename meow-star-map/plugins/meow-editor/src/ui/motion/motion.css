@@ -1,0 +1,670 @@
+/* Unified motion tokens and 5-group gating for the editor plugin.
+   Scope: .me-root (in-tree plugin page) and .me-motion-scope (React-managed body
+   portals). Durations inherit host --msm-* custom properties; plugin roots also
+   receive exact duration variables from ctx.ui.motion.durations. Host html
+   attributes and preferences are never written by this plugin. */
+
+:where(.me-root, .me-motion-scope) {
+  --me-press: var(--msm-press, 80ms);
+  --me-quick: var(--msm-quick, 120ms);
+  --me-release: var(--msm-release, 180ms);
+  --me-switch: var(--msm-switch, 200ms);
+  --me-nav: var(--msm-nav, 250ms);
+  --me-panel: var(--msm-panel, 240ms);
+  --me-exit: var(--msm-exit, 150ms);
+  --me-load: var(--msm-load, 180ms);
+  --me-jelly: 300ms;
+  --me-thumb-ms: 300ms;
+  --me-indicator-ms: 300ms;
+  --me-spin-ms: 1000ms;
+  --me-shimmer-ms: 1400ms;
+  --me-indeterminate-ms: 1200ms;
+  --me-reduced: 100ms;
+  --me-ease: var(--msm-ease, cubic-bezier(0.2, 0, 0, 1));
+  --me-spring: var(--msm-spring, cubic-bezier(0.22, 1.15, 0.36, 1));
+  --me-jelly-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --me-press-scale: 0.97;
+  --me-press-opacity: 0.78;
+  --me-thumb-hover: 1.03;
+}
+
+/* Body portal shell and modal stacking geometry. */
+.me-portal-root {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+}
+.me-motion-scope {
+  position: relative;
+  color: var(--me-text);
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.me-motion-scope :is(button, input, textarea, .me-select-trigger) {
+  color: inherit;
+  font: inherit;
+}
+.me-motion-scope button {
+  cursor: pointer;
+}
+.me-motion-scope button:disabled {
+  cursor: default;
+}
+.me-root :focus-visible,
+.me-motion-scope :focus-visible {
+  outline: 2px solid var(--me-accent);
+  outline-offset: 2px;
+}
+.me-root [role="dialog"]:focus,
+.me-motion-scope [role="dialog"]:focus {
+  outline: none;
+}
+
+.me-modal-layer {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.me-modal-layer .me-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  margin: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--me-black, rgba(10, 12, 16, 0.74)) 50%, transparent);
+  backdrop-filter: none;
+}
+.me-modal-center {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  pointer-events: none;
+}
+.me-modal-layer .me-dialog {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  margin: 0;
+  width: min(425px, 92vw);
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  pointer-events: auto;
+}
+.me-motion-preview {
+  width: min(380px, 92vw);
+}
+.me-motion-preview p {
+  white-space: pre-line;
+}
+
+/* MotionSurface is driven every frame by MotionValue inline writes: CSS
+   transitions on the surface itself must never lag or fight those writes. */
+:where(.me-root, .me-motion-scope) [data-msm-surface] {
+  transition: none !important;
+}
+
+/* ---------------- controls: buttons & forms ---------------- */
+:where(.me-root, .me-motion-scope) :is(button:not(:disabled, .me-switch, .me-tile-photo, .mi-cover, .me-select, .me-select-option, [data-me-no-press])) {
+  transition-property: scale, opacity, background-color, border-color, color, box-shadow;
+  transition-duration: var(--me-release), var(--me-quick), var(--me-quick), var(--me-quick), var(--me-quick), var(--me-quick);
+  transition-timing-function: var(--me-spring), var(--me-ease), var(--me-ease), var(--me-ease), var(--me-ease), var(--me-ease);
+}
+:where(.me-root, .me-motion-scope) button:not(:disabled, .me-switch, .me-tile-photo, .mi-cover, .me-select, .me-select-option, [role="option"], [data-me-no-press]):active {
+  scale: var(--me-press-scale);
+  opacity: var(--me-press-opacity);
+  transition-duration: var(--me-press), var(--me-press), var(--me-quick), var(--me-quick), var(--me-quick), var(--me-quick);
+  transition-timing-function: ease-out, ease-out, var(--me-ease), var(--me-ease), var(--me-ease), var(--me-ease);
+}
+
+:where(.me-root, .me-motion-scope) :is(input:not([type="range"], [type="color"], [type="checkbox"], [type="radio"]), textarea, .me-select-trigger) {
+  transition: border-color var(--me-quick) var(--me-ease), background-color var(--me-quick) var(--me-ease), box-shadow var(--me-quick) var(--me-ease), color var(--me-quick) var(--me-ease);
+}
+:where(.me-root, .me-motion-scope) :is(input:not([type="range"], [type="color"], [type="checkbox"], [type="radio"]), textarea, .me-select-trigger):focus {
+  border-color: var(--me-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--me-accent) 18%, transparent);
+}
+:where(.me-root, .me-motion-scope) :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--me-accent);
+  transition: scale var(--me-switch) var(--me-spring);
+}
+:where(.me-root, .me-motion-scope)[data-me-motion-controls="full"] :is(input[type="checkbox"], input[type="radio"]):not(:disabled):active {
+  scale: 0.9;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where(.me-root, .me-motion-scope)[data-me-motion-controls="full"] :is(.me-utility button, .me-close, .me-toast-close, .me-banner-close) > svg:not(.me-spin) {
+    transition: scale var(--me-release) var(--me-spring), color var(--me-quick) var(--me-ease);
+  }
+  :where(.me-root, .me-motion-scope)[data-me-motion-controls="full"] :is(.me-utility button, .me-close, .me-toast-close, .me-banner-close):enabled:hover > svg:not(.me-spin) {
+    scale: 1.08;
+    color: var(--me-accent);
+  }
+}
+:where(.me-root, .me-motion-scope) :is(.me-toast-close,.me-banner-close):hover {
+  background: var(--me-line);
+}
+
+/* Selection highlight (200ms switch). */
+:where(.me-root, .me-motion-scope) :is(.me-select, .mep-thumb, .mi-tabs button, .mep-choice .mep-btn, .mr-card) {
+  transition: background-color var(--me-switch) var(--me-ease), color var(--me-switch) var(--me-ease), border-color var(--me-switch) var(--me-ease), box-shadow var(--me-switch) var(--me-ease), scale var(--me-release) var(--me-spring);
+}
+.me-select svg, .mi-seal svg {
+  transition: scale var(--me-switch) var(--me-spring), opacity var(--me-quick) var(--me-ease);
+}
+
+/* controls reduced: only 100ms opacity / background / border / text color. */
+:is(.me-root, .me-motion-scope)[data-me-motion-controls="reduced"] :is(button, [role="button"], input, textarea, .me-select-trigger, .me-select-option) {
+  transition-property: opacity, background-color, border-color, color !important;
+  transition-duration: var(--me-reduced) !important;
+  transition-delay: 0s !important;
+  transition-timing-function: var(--me-ease) !important;
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-controls="reduced"] button:not(:disabled):active {
+  scale: none !important;
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-controls="reduced"] :is(.me-select svg, .mi-seal svg) {
+  transition: opacity var(--me-reduced) var(--me-ease) !important;
+  scale: none !important;
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-controls="off"] :is(button, [role="button"], [role="combobox"], input, textarea, select, .me-select-trigger, .me-switch, .me-switch-thumb, .me-select-chevron) {
+  animation: none !important;
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-controls="off"] :is(button, [role="button"], [role="combobox"], input, textarea, .me-select-trigger, .me-select-option, .me-select-chevron, .me-switch, .me-switch-thumb) {
+  transition: none !important;
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-controls="off"] button:active {
+  scale: none !important;
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-controls="off"] :is(.me-select svg, .mi-seal svg) {
+  transition: none !important;
+}
+
+/* ---------------- jelly switch (controls group) ---------------- */
+.me-switch {
+  --me-switch-w: 40px;
+  --me-switch-h: 24px;
+  --me-switch-pad: 2px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--me-switch-w);
+  height: var(--me-switch-h);
+  padding: 0;
+  border: 1px solid var(--me-line);
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--me-muted) 28%, transparent);
+  isolation: isolate;
+}
+.me-switch[data-size="sm"] { --me-switch-w: 32px; --me-switch-h: 18px; }
+.me-switch[data-size="lg"] { --me-switch-w: 48px; --me-switch-h: 28px; }
+.me-switch[aria-checked="true"] {
+  background-color: var(--me-accent);
+  border-color: transparent;
+}
+.me-switch:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+.me-switch-thumb {
+  position: absolute;
+  top: 50%;
+  left: var(--me-switch-pad);
+  display: block;
+  width: calc(var(--me-switch-h) - var(--me-switch-pad) * 2);
+  height: calc(var(--me-switch-h) - var(--me-switch-pad) * 2);
+  border-radius: 999px;
+  background: var(--me-paper, #fff);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  translate: 0 -50%;
+  scale: 1 1;
+  pointer-events: none;
+}
+.me-switch[aria-checked="true"] .me-switch-thumb {
+  translate: calc(var(--me-switch-w) - var(--me-switch-h)) -50%;
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-controls="full"] .me-switch {
+  transition: background-color var(--me-jelly) var(--me-jelly-spring), border-color var(--me-jelly) var(--me-jelly-spring);
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-controls="full"] .me-switch-thumb {
+  transition: translate var(--me-jelly) var(--me-jelly-spring);
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-controls="full"] .me-switch[data-jelly-dir] .me-switch-thumb {
+  animation: me-switch-jelly var(--me-jelly) var(--me-jelly-spring) both;
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-controls="reduced"] .me-switch {
+  transition: background-color var(--me-reduced) var(--me-ease), border-color var(--me-reduced) var(--me-ease);
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-controls="reduced"] .me-switch-thumb,
+:is(.me-root, .me-motion-scope)[data-me-motion-controls="off"] .me-switch-thumb,
+:is(.me-root, .me-motion-scope)[data-me-motion-controls="off"] .me-switch {
+  transition: none !important;
+  animation: none !important;
+}
+@keyframes me-switch-jelly {
+  0% { scale: 1 1; }
+  45% { scale: 1.32 1; }
+  78% { scale: 0.96 1; }
+  100% { scale: 1 1; }
+}
+
+/* ---------------- Listbox dropdown (overlays menu / controls highlight) ---------------- */
+.me-select-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 33px;
+  padding: 0 10px;
+  border: 1px solid var(--me-line);
+  border-radius: 9px;
+  background: var(--me-surface);
+  color: var(--me-text);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  max-width: 100%;
+}
+.me-select-value {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.me-select-chevron {
+  flex: none;
+  color: var(--me-muted);
+}
+.me-select-chevron.has-motion {
+  transition: rotate var(--me-release) var(--me-ease);
+}
+.me-select-chevron[data-open="true"] {
+  rotate: 180deg;
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-controls="reduced"] .me-select-chevron,
+:is(.me-root, .me-motion-scope)[data-me-motion-controls="off"] .me-select-chevron {
+  transition: none !important;
+}
+.me-select-positioner {
+  position: fixed;
+  pointer-events: none;
+}
+.me-select-menu {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border: 1px solid var(--me-line);
+  border-radius: 12px;
+  background: var(--me-raised);
+  color: var(--me-text);
+  box-shadow: var(--me-shadow);
+}
+.me-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--me-text);
+  font-size: 12.5px;
+  text-align: left;
+  transition: background-color var(--me-quick) var(--me-ease), color var(--me-quick) var(--me-ease);
+}
+.me-select-option-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.me-select-option[data-active="true"] {
+  background-color: color-mix(in srgb, var(--me-accent) 14%, transparent);
+}
+.me-select-option[data-selected="true"] {
+  color: var(--me-accent);
+  font-weight: 600;
+}
+.me-select-option:disabled {
+  opacity: 0.45;
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-controls="reduced"] .me-select-option {
+  transition: background-color var(--me-reduced) var(--me-ease), color var(--me-reduced) var(--me-ease) !important;
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-controls="off"] .me-select-option {
+  transition: none !important;
+}
+
+/* ---------------- navigation & page indicator ---------------- */
+.me-bar nav, .mi-tabs, .mep-tools { position: relative; }
+.me-bar nav button, .mi-tabs button, .mep-tools .mep-btn { position: relative; z-index: 1; }
+.me-nav-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 9px;
+  background: var(--me-soft);
+}
+.me-nav-indicator.mi {
+  border-radius: 8px;
+  background: var(--me-raised);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+.me-nav-indicator.mep {
+  border-radius: 11px;
+  background: var(--mep-pressed, var(--me-soft));
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-navigation="full"] .me-bar nav button[aria-current],
+:is(.me-root, .me-motion-scope)[data-me-motion-navigation="full"] .mi-tabs button[aria-pressed="true"],
+:is(.me-root, .me-motion-scope)[data-me-motion-navigation="full"] .mep-tools .mep-btn[aria-pressed="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* ---------------- gallery thumbnails (300ms thumb) ---------------- */
+.me-tile-photo :is(img, video), .mi-cover img {
+  transition: scale var(--me-thumb-ms) var(--me-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(.me-root, .me-motion-scope)[data-me-motion-gallery="full"]:not([data-me-pressure="2"]) .me-tile-photo:hover :is(img, video),
+  :is(.me-root, .me-motion-scope)[data-me-motion-gallery="full"]:not([data-me-pressure="2"]) .mi-cover:hover img {
+    scale: var(--me-thumb-hover);
+  }
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-gallery="reduced"] :is(.me-tile-photo, .mi-cover) :is(img, video),
+:is(.me-root, .me-motion-scope)[data-me-motion-gallery="off"] :is(.me-tile-photo, .mi-cover) :is(img, video) {
+  transition: none !important;
+  scale: none !important;
+}
+
+/* ---------------- feedback: spinner / skeleton / progress / toast ---------------- */
+.me-spin {
+  animation: me-spin var(--me-spin-ms) linear infinite;
+}
+@keyframes me-spin {
+  to { rotate: 360deg; }
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-feedback="reduced"] .me-spin,
+:is(.me-root, .me-motion-scope)[data-me-motion-feedback="off"] .me-spin {
+  animation: none !important;
+}
+
+.me-skeleton {
+  display: block;
+  background: var(--me-line);
+  position: relative;
+  overflow: hidden;
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-feedback="full"]:not([data-me-pressure="1"]):not([data-me-pressure="2"]) .me-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  translate: -100% 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--me-text) 7%, transparent), transparent);
+  animation: me-shimmer var(--me-shimmer-ms) var(--me-ease) infinite;
+}
+@keyframes me-shimmer {
+  to { translate: 100% 0; }
+}
+
+.me-bar-track {
+  position: relative;
+  flex: 1;
+  min-width: 60px;
+  height: 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+  overflow: hidden;
+}
+.me-bar-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--me-accent);
+  transform-origin: left center;
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-feedback="full"] .me-bar-fill {
+  transition: scale var(--me-load) var(--me-ease), background-color var(--me-quick) var(--me-ease);
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-feedback="reduced"] .me-bar-fill,
+:is(.me-root, .me-motion-scope)[data-me-motion-feedback="off"] .me-bar-fill {
+  transition: none !important;
+}
+.me-bar-indeterminate {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--me-accent) 22%, transparent) 0 8px,
+    color-mix(in srgb, var(--me-accent) 38%, transparent) 8px 16px
+  );
+}
+:is(.me-root, .me-motion-scope)[data-me-motion-feedback="full"] .me-bar-indeterminate {
+  inset: 0 auto 0 0;
+  width: 40%;
+  background: var(--me-accent);
+  animation: me-indeterminate var(--me-indeterminate-ms) ease-in-out infinite;
+}
+@keyframes me-indeterminate {
+  0% { translate: -100% 0; }
+  100% { translate: 250% 0; }
+}
+
+/* Feedback live-region text styling (single live region, buttons outside). */
+.me-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.me-feedback-alert, .me-summary [role="alert"] {
+  color: var(--me-danger);
+}
+
+/* Floating progress + toast stack: non-overlapping vertical layout, below modal
+   portals (z-index 75 in .me-root vs portals >= 90), opaque surface (no blur). */
+.me-floating-stack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14px;
+  z-index: 75;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  pointer-events: none;
+}
+.me-floating-stack .me-progress,
+.me-floating-stack .me-notice,
+.me-progress.me-floating-item,
+.me-notice.me-floating-item {
+  position: relative;
+  bottom: auto;
+  left: auto;
+  right: auto;
+  margin: 0;
+  max-width: min(560px, 90%);
+  pointer-events: auto;
+  z-index: auto;
+}
+.me-notice.me-toast {
+  position: relative;
+  bottom: auto;
+  left: auto;
+  right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 9px 14px;
+  border-radius: 11px;
+  background: var(--me-raised);
+  color: var(--me-text);
+  border: 1px solid var(--me-line);
+  box-shadow: var(--me-shadow);
+  max-width: min(560px, 90%);
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+.me-notice.me-toast-error {
+  border-color: color-mix(in srgb, var(--me-danger) 45%, var(--me-line));
+  background: color-mix(in srgb, var(--me-danger) 10%, var(--me-raised));
+  color: var(--me-danger);
+}
+.me-toast-msg {
+  min-width: 0;
+}
+.me-toast-icon { flex:none; }
+.me-toast-success .me-toast-icon { color:var(--me-accent); }
+.me-toast-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+}
+
+/* Tooltip bubble (non-interactive). */
+.me-tooltip {
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--me-raised);
+  color: var(--me-text);
+  border: 1px solid var(--me-line);
+  box-shadow: var(--me-shadow);
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------- read-only host motion status panel ---------------- */
+.me-motion-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px 0 2px;
+  border-top: 1px solid var(--me-line);
+  margin-top: 8px;
+}
+.me-motion-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.me-motion-status {
+  color: var(--me-muted);
+  font-size: 11.5px;
+  text-align: right;
+}
+.me-motion-desc, .me-motion-hint {
+  margin: 0;
+  color: var(--me-muted);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+.me-motion-mode-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--me-soft);
+  font-size: 11.5px;
+}
+.me-motion-mode-summary span:last-child {
+  color: var(--me-muted);
+}
+.me-motion-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+.me-motion-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  font-size: 12px;
+}
+.me-motion-group dt {
+  display: flex;
+  flex-direction: column;
+  font-weight: 500;
+}
+.me-motion-group dt small {
+  color: var(--me-muted);
+  font-weight: 400;
+  font-size: 11px;
+}
+.me-motion-group dd {
+  margin: 0;
+  font-size: 12px;
+  color: var(--me-muted);
+}
+.me-motion-group[data-level="full"] dd { color: var(--me-accent); }
+.me-motion-group[data-level="off"] dd { color: var(--me-muted); }
+
+/* ---------------- visibility pause & global off safety ---------------- */
+:is(.me-root, .me-motion-scope)[data-page-hidden="true"] *,
+:is(.me-root, .me-motion-scope)[data-page-hidden="true"] *::before,
+:is(.me-root, .me-motion-scope)[data-page-hidden="true"] *::after {
+  animation-play-state: paused !important;
+}
+:is(.me-root, .me-motion-scope)[data-me-motion="off"] *,
+:is(.me-root, .me-motion-scope)[data-me-motion="off"] *::before,
+:is(.me-root, .me-motion-scope)[data-me-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+:is(.me-root, .me-motion-scope) :is(button, input, textarea):disabled {
+  transition: none !important;
+}
+
+/* Forced-colors support: keep focus and selection legible with system colors. */
+@media (forced-colors: active) {
+  .me-root :focus-visible,
+  .me-motion-scope :focus-visible {
+    outline: 2px solid Highlight;
+  }
+  .me-tile[data-selected="true"] .me-tile-photo,
+  .me-select[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+  }
+  .me-select-option[data-selected="true"],
+  .me-select-option[data-active="true"] {
+    background-color: Highlight;
+    color: HighlightText;
+  }
+  .me-switch[aria-checked="true"] {
+    background-color: Highlight;
+  }
+}

@@ -1,0 +1,95 @@
+.me-root .me-selection .me-to-studio+.me-primary{margin-left:0}
+.me-editor.mes{flex-direction:column;container:mes / size}
+.mes-top,.mes-strip,.mes-items,.mes-foot,.mes-save,.mes-work,.mes-center,.mes-settings,.mes-view,.mes-side,.mes-empty,.mes-layer-list,.mes-number,.mes-timeline,.mes-sizes{display:flex;min-width:0;min-height:0}
+.mes-top,.mes-strip,.mes-items,.mes-foot,.mes-save,.mes-number,.mes-timeline,.mes-sizes{align-items:center;gap:7px}
+.mes-top{padding:10px 18px;flex-shrink:0;border-bottom:1px solid var(--me-line);background:var(--me-surface)}
+.mes-top>.mep-choice{width:220px}
+.mes-top .mes-recover{font-variant-numeric:tabular-nums;flex-shrink:0}
+.mes-top .mes-recover[data-error=true]{color:var(--me-danger)}
+@container mes (max-width:960px){.mes-recover small{display:none}}
+.mes-top>strong{margin-left:12px;font-size:13px;font-weight:550}
+.mes-flex{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+.mes-work,.mes-center,.mes-view,.mes-settings{flex:1}
+.mes-center,.mes-view,.mes-side,.mes-settings,.mes-empty,.mes-layer-list{flex-direction:column}
+.mes-center{background:var(--mep-well)}
+.mes-view{position:relative;margin:18px;justify-content:center;align-items:center;overflow:hidden;container:mes-view / size}
+.mes-empty,.mes-surface{align-items:center;justify-content:center;text-align:center;gap:14px;color:var(--me-muted)}
+.mes-empty h3{color:var(--me-text);font-size:18px}
+.mes-empty p{font-size:12px;max-width:304px;line-height:1.7}
+.mes-surface{position:absolute;inset:0;display:flex;overflow:hidden}
+.mes-board,.mes-anime{position:relative;background:repeating-conic-gradient(var(--me-line) 0 25%,var(--me-surface) 0 50%) 0 0/20px 20px;isolation:isolate}
+.mes-board>video,.mes-board>.mes-canvas,.mes-board .mes-canvas canvas,.mes-ink,.mes-anime>img{position:absolute;inset:0;width:100%;height:100%}
+.mes-ink{touch-action:none}
+.mes-ink[data-pan=true]{cursor:grab}
+.mes-cell{pointer-events:none;position:absolute;box-shadow:inset 0 0 0 2px var(--me-accent);outline:1px solid #ffffffa8;outline-offset:-3px}
+.mes-foot{padding:6px 15px;flex-shrink:0;font-size:12px;color:var(--me-muted);justify-content:space-between;flex-wrap:wrap}
+.mes-foot input{accent-color:var(--me-accent)}
+.mes-strip,.mes-timeline{flex-shrink:0;padding:10px 14px;background:var(--me-surface);border-top:1px solid var(--me-line)}
+.mes-strip .mep-btn{padding-inline:5px}
+.mes-timeline,.mes-items{flex:1;overflow:auto;overscroll-behavior:contain}
+.mes-items{padding:3px 1px 5px}
+.mes-timeline{flex:none}
+.mes-timeline button,.mes-items button{position:relative;border-radius:7px;flex:none;background:var(--mep-well);border:2px solid transparent;overflow:hidden;font-size:11px;cursor:grab}
+.mes-items button{width:55px;height:53px}
+.mes-items :is(img,video){height:100%;width:100%;object-fit:cover}
+.mes-items b,.mes-library b{position:absolute;left:2px;top:2px;padding:1px 5px;border-radius:5px;color:white;background:#0009;font-size:11px}
+.mes-items button[aria-pressed=true],.mes-library button[aria-pressed=true],.mes-timeline button[aria-pressed=true]{border-color:var(--me-accent)}
+.mes-items button[aria-pressed=true] b,.mes-library button[aria-pressed=true] b{background:var(--me-accent)}
+.mes-timeline button{padding:3px 10px;display:grid;font-variant-numeric:tabular-nums}
+.mes-timeline button[aria-pressed=true]{color:var(--mep-active);background:var(--me-soft)}
+.mes-anime{width:min(100cqw,calc(100cqh * var(--mes-ratio)));max-height:100%;display:grid;place-items:center;overflow:hidden}
+.mes-side{width:clamp(290px,29cqw,348px);background:var(--me-surface);border-left:1px solid var(--me-line)}
+.mes-settings{overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.mes-settings>*{flex-shrink:0}
+.mes-settings>.mep-choice{margin:14px 14px 2px;position:sticky;top:0;z-index:2;background:color-mix(in srgb,var(--me-muted) 9%,var(--me-surface))}
+.mes-settings .me-select-trigger{min-width:0;max-width:66%;padding:5px 10px;border-radius:7px;background:var(--mep-well)}
+.mes-settings .mep-pair .mep-btn{font-size:12px;padding:4px}
+.mes-sizes{justify-content:space-between}
+.mes-save{border-top:1px solid var(--me-line);padding:14px;justify-content:space-between;flex-shrink:0}
+.mes-save .mep-btn{flex:1;min-height:36px;padding:6px;font-size:12px}
+.mes-field{resize:vertical;min-height:42px;max-height:180px}
+.mes-paper{display:inline-block;width:11px;height:14px;border:1px solid;border-radius:2px}
+.mes-number>input{width:96px;text-align:right}
+.mes-layer-list .mep-btn:first-child{min-width:0;flex:1;display:block;overflow:hidden;text-align:left;text-overflow:ellipsis}
+.mes-layer-list{gap:5px}
+.mes-alert{position:absolute;bottom:8px;max-width:94%;padding:6px 12px;background:var(--me-bg);border-radius:8px;color:var(--me-danger)}
+.mes-settings .mes-warning{color:var(--me-danger);margin:8px 14px 0;font-size:12px}
+.me-modal-layer .me-dialog.mes-gallery,.me-modal-layer .me-dialog.mes-shelf{display:flex;flex-direction:column;gap:12px;position:relative;width:min(780px,92%);max-height:88%;overflow:auto}
+.me-modal-layer .me-dialog.mes-shelf{width:min(680px,94%)}
+.mes-gallery input,.mes-shelf input{flex:1;min-width:70px;background:var(--me-surface);color:inherit;padding:7px 10px;border:1px solid var(--me-line);border-radius:8px}
+.mes-gallery .me-row,.mes-shelf .me-row{flex-wrap:wrap}
+.mes-library{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:10px;min-height:112px;overflow:auto;overscroll-behavior:contain;padding:3px}
+.mes-library button{position:relative;background:var(--me-surface);min-width:0;border:2px solid transparent;color:var(--me-text);border-radius:9px;padding:2px;cursor:pointer}
+.mes-library button :is(img,video){width:100%;height:78px;object-fit:cover;border-radius:6px}
+.mes-library button span,.mes-shelf-list strong{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px}
+.mes-library button:disabled{opacity:.45}
+.mes-shelf-list{overflow:auto;min-height:72px;overscroll-behavior:contain}
+.mes-shelf-list>.me-row{padding:10px 0;border-top:1px solid var(--me-line)}
+.mes-shelf-list small{color:var(--me-muted)}
+@container mes (max-width:810px){.mes-top>strong{visibility:hidden}.mes-top>.mep-choice{width:170px}.mes-top{padding:8px;gap:3px}.mes-top .mep-btn span{display:none}.mes-view{margin:10px}.mes-strip{gap:2px;padding:6px}.mes-side{width:274px}}
+@container mes (max-width:605px){.mes-top>.mep-choice{flex:1;min-width:115px}.mes-top>strong{display:none}.mes-top{overflow:auto}.mes-work{flex-direction:column;overflow:auto}.mes-center{flex:none;height:54%}.mes-side{flex:none;width:100%;height:46%;min-height:180px}.mes-settings>.mep-choice{margin-top:4px}.mes-items button{height:38px;width:40px}.mes-save{padding:6px}.mes-foot{padding-block:1px}}
+@container me (max-width:720px){.me-bar nav button{padding:0 7px;gap:5px}.me-bar nav{gap:1px}}
+@container me (max-width:470px){.me-bar nav button{padding:0 5px;font-size:12px}.me-bar{padding:0 6px;gap:3px}.me-bar .me-utility button{width:26px}}
+.mes-side .mep-choice[aria-label="拼图工具"] .mep-btn[data-nav-key="marks"]{flex:1.35;gap:0}
+.mes-games>strong,.mes-caption strong{font-size:12px;font-weight:550}
+.mes-games>div,.mes-decor,.mes-grid-guide{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.mes-games>div{margin-top:6px}
+.mes-games .mep-btn,.mes-decor .mep-btn{padding:5px 3px;flex-direction:column;gap:4px;background:var(--mep-well);color:var(--me-text);font-size:11px}
+.mes-games .mep-btn[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--me-accent)}
+.mes-games img{width:100%;height:69px;object-fit:contain;pointer-events:none}
+.mes-games small{font-size:10px;color:var(--me-muted)}
+.mes-caption{display:grid;gap:7px}
+.mes-caption>.me-row{justify-content:space-between}
+.mes-caption label{display:grid;grid-template-columns:56px 1fr;align-items:center;gap:6px;color:var(--me-muted);font-size:12px}
+.mes-caption input{border:1px solid var(--me-line);border-radius:7px;background:var(--me-surface);color:var(--me-text);min-width:0;width:100%;padding:6px;font-size:12px}
+.mes-decor img{width:40px;height:40px;border-radius:8px;pointer-events:none;object-fit:contain;filter:drop-shadow(0 1px 3px #25173630)}
+.mes-decor.mes-light img{background:#342e43}
+.mes-layer-list .mes-sort{gap:3px;background:var(--me-surface)}
+.mes-layer-list .mes-sort[data-dragging=true]{position:relative;z-index:1;box-shadow:0 3px 10px #20183529}
+.mes-layer-list .mes-sort .mes-grip{flex:0 0 22px;min-width:22px;padding:0;cursor:grab;touch-action:none;text-align:center}
+.mes-layer-list .mes-sort .mes-layer-name{flex:1;display:block;min-width:0;text-overflow:ellipsis;text-align:left;overflow:hidden}
+.mes-print>.mes-canvas,.mes-print canvas,.mes-grid-guide{position:absolute;inset:0;width:100%;height:100%}
+.mes-grid-guide{pointer-events:none;gap:0;grid-template-rows:repeat(3,minmax(0,1fr))}
+.mes-grid-guide span{padding:6px;color:#fff;font-size:12px;line-height:1;text-shadow:0 1px 3px #000,0 0 4px #000;box-shadow:inset 0 0 0 1px #ffffffb0;overflow:hidden}
+.mes-anime>.mes-canvas,.mes-anime>.mes-canvas canvas{position:absolute;inset:0;width:100%;height:100%}
+

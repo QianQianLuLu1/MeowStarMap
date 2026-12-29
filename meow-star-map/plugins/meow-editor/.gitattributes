@@ -1,0 +1,4 @@
+# Keep the signed build inputs and vendored file hashes stable on Windows.
+* text=auto eol=lf
+*.onnx binary
+*.wasm binary

@@ -1,0 +1,11 @@
+node_modules/
+.lab/
+release/
+reports/
+dist/
+*.log
+*.zip
+*.tmp
+*.pem
+# Local-only originals used by the official game decoder
+tests/fixtures/game/

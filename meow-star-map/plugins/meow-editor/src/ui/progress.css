@@ -1,0 +1,6 @@
+.me-photo-labels{position:absolute;inset:auto 8px 8px;display:flex;gap:4px;flex-wrap:wrap;pointer-events:none}
+.me-photo-labels b{background:color-mix(in srgb,var(--me-black) 76%,transparent);color:var(--me-paper);font-size:11px;line-height:15px;padding:2px 6px;border-radius:5px;font-weight:500}
+@container me (max-width:650px){
+  .me-root .me-selection{flex-wrap:wrap;gap:4px 6px}
+  .me-root .me-selection>.me-btn,.me-root .me-selection>.me-text-btn{padding-inline:6px}
+}
