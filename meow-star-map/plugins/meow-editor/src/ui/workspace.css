@@ -1,0 +1,22 @@
+.me-dialog.me-personal{display:flex;flex-direction:column;gap:14px;width:min(510px,92%);overflow:hidden}
+.me-personal .me-options{min-height:0;overflow:auto;padding-right:6px}
+.me-personal .me-drag-tool{padding:5px 0;border-bottom:1px solid var(--me-line);position:relative;background:var(--me-bg)}
+.me-personal .me-drag-tool button:first-child{cursor:grab;touch-action:none}
+.me-personal .me-drag-tool span{flex:1}
+.me-personal [role=alert]{color:var(--me-danger)}
+.me-personal input[type=range]{min-width:0;width:46%;accent-color:var(--me-accent)}
+.me-editor .mep-layout .mep-main,.me-editor .mep-layout .mep-panel{height:100%;width:100%}
+.me-editor .mep-layout[data-side=left] .mep-panel{border-left:none;border-right:1px solid var(--me-line)}
+.me-editor .me-divider{flex:none;background:var(--me-surface);width:4px}
+.me-editor .me-divider:is(:hover,:focus-visible,[data-separator=active]){background:var(--me-accent)}
+@container mep (max-width:622px){.me-editor .me-divider{width:auto;height:4px}}
+.me-editor .mep-tools [data-pinned=true]:after{content:"";width:4px;height:4px;border-radius:50%;background:var(--me-accent);position:absolute;top:5px;right:6px}
+.me-editor .me-looks>div{position:relative;min-width:0}
+.me-editor .me-looks .mep-btn:first-child{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;padding:0 0 5px;overflow:hidden;background:var(--mep-well);border:1px solid transparent}
+.me-editor .me-looks .mep-btn:first-child[aria-pressed=true]{border-color:var(--me-accent);background:var(--me-soft)}
+.me-editor .me-looks img{width:100%;height:clamp(52px,6cqw,84px);object-fit:cover}
+.me-editor .me-looks .mep-tick{position:absolute;left:6px;bottom:8px;color:var(--me-accent)}
+.me-editor .me-looks .mep-btn:last-child{position:absolute;top:5px;right:5px;width:24px;min-height:24px;padding:0;border:0;border-radius:100%;color:white;background:#15112477}
+.me-editor .me-looks .mep-btn:last-child[aria-pressed=true]{color:#ffe3a2;background:#151124ac}
+.me-editor .mep-row+ .me-looks{gap:7px}
+.me-editor input[type=number]{border:1px solid var(--me-line);background:var(--me-surface);color:var(--me-text);padding:5px;border-radius:6px}
