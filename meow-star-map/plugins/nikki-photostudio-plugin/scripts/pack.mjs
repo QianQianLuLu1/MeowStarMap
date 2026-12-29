@@ -7,17 +7,25 @@ const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'u
 const outDir = path.join(root, 'release')
 const stage = path.join(outDir, '.stage')
 const zipPath = path.join(outDir, `${manifest.name}-${manifest.version}.zip`)
-const entry = manifest.entry
-
-for (const file of ['manifest.json', 'dist/index.js']) {
+const required = [
+  'manifest.json',
+  'dist/index.js',
+  'dist/background.js',
+  'dist/NOTICE.txt',
+  'dist/vendor/ai/ort.wasm.bundle.min.mjs',
+  'dist/vendor/ai/ort-wasm-simd-threaded.wasm',
+  'dist/vendor/ai/u2netp.onnx',
+  'dist/vendor/ai/migan_pipeline_v2.onnx'
+]
+for (const file of required) {
   if (!fs.existsSync(path.join(root, file))) throw new Error(`缺少构建产物：${file}`)
 }
 
 fs.rmSync(stage, { recursive: true, force: true })
 fs.rmSync(zipPath, { force: true })
-fs.mkdirSync(path.dirname(path.join(stage, entry)), { recursive: true })
+fs.mkdirSync(stage, { recursive: true })
 fs.copyFileSync(path.join(root, 'manifest.json'), path.join(stage, 'manifest.json'))
-fs.copyFileSync(path.join(root, 'dist/index.js'), path.join(stage, ...entry.split('/')))
+fs.cpSync(path.join(root, 'dist'), path.join(stage, 'dist'), { recursive: true })
 
 if (process.platform === 'win32') {
   const rootPrefix = stage.length + 1

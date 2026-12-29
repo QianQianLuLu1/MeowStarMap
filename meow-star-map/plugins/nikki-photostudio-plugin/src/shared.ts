@@ -10,6 +10,7 @@ export interface MediaFile {
   thumbnailPath?: string | null
   fileType?: 'image' | 'video' | null
   duration?: number | null
+  outfit?: string
 }
 
 export interface PhotoExif {
@@ -54,7 +55,10 @@ export interface DecodedPhoto {
 
 export interface PluginContext {
   invoke(channel: string, input?: unknown): Promise<unknown>
-  handlers: { callOther(plugin: string, name: string, payload?: unknown): Promise<unknown> }
+  handlers: {
+    call(name: string, payload?: unknown): Promise<unknown>
+    callOther(plugin: string, name: string, payload?: unknown): Promise<unknown>
+  }
   ui: {
     openOverlay(descriptor: {
       id?: string
@@ -172,20 +176,22 @@ export function clamp(value: number, min: number, max: number): number {
 
 /** 当前倍率下图片可平移的最大偏移（画布像素） */
 export function coverOffsetLimit(
-  image: HTMLImageElement,
+  image: PhotoSource,
   width: number,
   height: number,
   zoom: number
 ): { x: number; y: number } {
-  const cover = Math.max(width / image.naturalWidth, height / image.naturalHeight)
-  const dw = image.naturalWidth * cover * zoom
-  const dh = image.naturalHeight * cover * zoom
+  const imgW = sourceWidth(image)
+  const imgH = sourceHeight(image)
+  const cover = Math.max(width / imgW, height / imgH)
+  const dw = imgW * cover * zoom
+  const dh = imgH * cover * zoom
   return { x: Math.max(0, (dw - width) / 2), y: Math.max(0, (dh - height) / 2) }
 }
 
 export function drawCover(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: PhotoSource,
   x: number,
   y: number,
   width: number,
@@ -197,8 +203,8 @@ export function drawCover(
   const rotation = ((adjust?.rotation ?? 0) * Math.PI) / 180
   const cos = Math.abs(Math.cos(rotation))
   const sin = Math.abs(Math.sin(rotation))
-  const imgW = image.naturalWidth
-  const imgH = image.naturalHeight
+  const imgW = sourceWidth(image)
+  const imgH = sourceHeight(image)
   // 旋转后要让旋转矩形的包围盒铺满单元格，否则四角会露底
   const scale =
     (cos === 1 && sin === 0
@@ -283,16 +289,33 @@ export function formatClock(hour: number, minute: number): string {
   return `${pad2(hour)}:${pad2(minute)}`
 }
 
+export type ExportFormat = 'jpeg' | 'png' | 'webp'
+
+export const EXPORT_MIME: Record<ExportFormat, string> = {
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp'
+}
+
+export const EXPORT_EXT: Record<ExportFormat, string> = {
+  jpeg: 'jpg',
+  png: 'png',
+  webp: 'webp'
+}
+
 export async function exportPng(
   canvas: HTMLCanvasElement,
   ctx: PluginContext,
   suggestedName: string,
-  targetDir?: string
+  targetDir?: string,
+  format: ExportFormat = 'png',
+  quality = 92
 ): Promise<{ cancelled: boolean; path?: string }> {
-  const dataUrl = canvas.toDataURL('image/png')
+  const dataUrl =
+    format === 'png' ? canvas.toDataURL('image/png') : canvas.toDataURL(EXPORT_MIME[format], quality / 100)
   return (await ctx.invoke('media:save-image', {
     suggestedName,
-    mimeType: 'image/png',
+    mimeType: EXPORT_MIME[format],
     dataBase64: dataUrl.slice(dataUrl.indexOf(',') + 1),
     ...(targetDir ? { targetDir } : {})
   })) as { cancelled: boolean; path?: string }

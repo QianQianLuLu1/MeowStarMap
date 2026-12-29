@@ -8,6 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent
 } from 'react'
 import {
+  EXPORT_EXT,
   clamp,
   coverOffsetLimit,
   drawCover,
@@ -18,12 +19,46 @@ import {
   sourceHeight,
   sourceWidth,
   type DecodedPhoto,
+  type ExportFormat,
   type ImageAdjustment,
   type MediaFile,
   type PhotoExif,
   type PhotoMeta,
+  type PhotoSource,
   type PluginContext
 } from './shared'
+import {
+  DEFAULT_EDIT,
+  EditCache,
+  editFor,
+  editedDimensions,
+  hasImageEdit,
+  patchEdit,
+  renderEdited,
+  renderEditedCached,
+  type EditCrop,
+  type PhotoEdit
+} from './photo-edit'
+import {
+  EditPanel,
+  ExportDialog,
+  type EditTab,
+  type MaskBrush,
+  type MaskTool,
+  type RegionUi
+} from './edit-panel'
+import {
+  blurMask,
+  outputToSource,
+  rasterBrushMask,
+  rasterLocalMask,
+  rasterPolygonMask,
+  referenceSize,
+  sourceToOutput,
+  type HealPatch,
+  type MaskStroke
+} from './mask'
+import { encodeBase64, inpaintRegion, segmentSubject } from './photo-ai'
 import { buildCardData, cameraPartItems, renderCard, type CameraPart } from './infocard'
 import {
   matchTemplates,
@@ -37,6 +72,7 @@ import {
   videoAssetsReady,
   videoTemplateById
 } from './video-templates'
+import { gameCaptionDefaults, type GameCaption } from './game-templates'
 
 declare const MSM_HOST: {
   sdk: {
@@ -45,7 +81,16 @@ declare const MSM_HOST: {
   }
 }
 
-type StepId = 'collage' | 'watermark' | 'template' | 'video'
+type StepId = 'edit' | 'collage' | 'watermark' | 'template' | 'video'
+
+/** 编辑步骤预览最长边：兼顾流畅度与观察细节；拖动时先用低分辨率快速预览，停手后再补全 */
+const EDIT_PREVIEW_EDGE = 1280
+const EDIT_FAST_EDGE = 720
+const EDIT_COMPOSE_EDGE = 2400
+const MASK_ACCENT = '#ff3862'
+const PROTECT_ACCENT = '#74f2ce'
+const round4 = (value: number): number => Math.round(value * 10000) / 10000
+const clamp01 = (value: number): number => clamp(value, 0, 1)
 
 type LayoutId =
   | 'single'
@@ -59,26 +104,34 @@ type LayoutId =
   | 'cols3'
   | 'oneTwo'
   | 'oneTwoReverse'
+  | 'justified'
+  | 'contact'
+  | 'compare'
+  | 'compareY'
 
 const LAYOUTS: Array<{ id: LayoutId; label: string; cols: number; rows: number | null; max: number }> = [
   { id: 'single', label: '单图', cols: 1, rows: 1, max: 1 },
   { id: 'grid2', label: '四宫格', cols: 2, rows: null, max: 4 },
   { id: 'grid6', label: '六宫格', cols: 2, rows: 3, max: 6 },
   { id: 'grid3', label: '九宫格', cols: 3, rows: null, max: 9 },
-  { id: 'strip', label: '长图', cols: 1, rows: null, max: 9 },
+  { id: 'strip', label: '长图', cols: 1, rows: null, max: 36 },
   { id: 'stack2', label: '上下两格', cols: 1, rows: 2, max: 2 },
   { id: 'cols2', label: '左右两格', cols: 2, rows: 1, max: 2 },
   { id: 'rows3', label: '三行', cols: 1, rows: 3, max: 3 },
   { id: 'cols3', label: '三列', cols: 3, rows: 1, max: 3 },
   { id: 'oneTwo', label: '上一下二', cols: 2, rows: null, max: 3 },
-  { id: 'oneTwoReverse', label: '上二下一', cols: 2, rows: null, max: 3 }
+  { id: 'oneTwoReverse', label: '上二下一', cols: 2, rows: null, max: 3 },
+  { id: 'justified', label: '自适应排版', cols: 0, rows: null, max: 36 },
+  { id: 'contact', label: '接触印样', cols: 0, rows: null, max: 36 },
+  { id: 'compare', label: '左右对照', cols: 2, rows: 1, max: 2 },
+  { id: 'compareY', label: '上下对照', cols: 1, rows: 2, max: 2 }
 ]
 
-const MAX_IMAGES = 9
+const MAX_IMAGES = 36
 
 /** 同一张数下可选的版式；只有一项时界面不显示版式选择 */
 const LAYOUT_OPTIONS: Record<number, LayoutId[]> = {
-  2: ['cols2', 'stack2', 'strip'],
+  2: ['cols2', 'stack2', 'strip', 'compare', 'compareY'],
   3: ['oneTwo', 'oneTwoReverse', 'rows3', 'cols3', 'strip'],
   4: ['grid2', 'strip'],
   5: ['grid3', 'strip'],
@@ -89,7 +142,9 @@ const LAYOUT_OPTIONS: Record<number, LayoutId[]> = {
 }
 
 function layoutOptionsFor(count: number): LayoutId[] {
-  return LAYOUT_OPTIONS[count] ?? ['single']
+  if (count <= 1) return ['single']
+  if (count > 9) return ['justified', 'contact', 'strip']
+  return [...(LAYOUT_OPTIONS[count] ?? []), 'justified', 'contact']
 }
 
 const BACKGROUNDS = ['#ffffff', '#0f0f12', '#f5efe6', 'transparent']
@@ -153,6 +208,7 @@ function autoLayoutFor(count: number): LayoutId {
   if (count === 3) return 'oneTwo'
   if (count === 4) return 'grid2'
   if (count === 6) return 'grid6'
+  if (count > 9) return 'justified'
   return 'grid3'
 }
 
@@ -170,10 +226,26 @@ function collageCanvasSize(
     const height = padding * 2 + cell + gap + short
     return { width, height }
   }
+  if (layout.id === 'compare') {
+    return { width: cell * 2 + gap + padding * 2, height: cell + padding * 2 }
+  }
+  if (layout.id === 'compareY') {
+    return { width: cell + padding * 2, height: cell * 2 + gap + padding * 2 }
+  }
+  if (layout.id === 'justified' || layout.id === 'contact') {
+    const cols = Math.max(1, Math.ceil(Math.sqrt(count)))
+    const rows = Math.max(1, Math.ceil(count / cols))
+    const cellSize = layout.id === 'contact' ? Math.round(cell * 0.62) : cell
+    return {
+      width: cols * cellSize + gap * (cols - 1) + padding * 2,
+      height: rows * cellSize + gap * (rows - 1) + padding * 2
+    }
+  }
   const cellH = layout.id === 'rows3' ? Math.round((cell * 9) / 16) : cell
-  const rows = layout.rows ?? Math.max(1, Math.ceil(count / layout.cols))
+  const cols = Math.max(1, layout.cols)
+  const rows = layout.rows ?? Math.max(1, Math.ceil(count / cols))
   return {
-    width: layout.cols * cell + gap * (layout.cols - 1) + padding * 2,
+    width: cols * cell + gap * (cols - 1) + padding * 2,
     height: rows * cellH + gap * (rows - 1) + padding * 2
   }
 }
@@ -323,7 +395,7 @@ function FontSelect({
 
 /** 第 1 步：把照片排成拼图底图（关闭拼图时直接用原图） */
 function renderCollage(
-  images: HTMLImageElement[],
+  images: PhotoSource[],
   files: MediaFile[],
   settings: CollageSettings
 ): { canvas: HTMLCanvasElement; cells: CellRect[] } {
@@ -374,6 +446,135 @@ function renderCollage(
       cells.push({ x: 0, y: 0, w: width, h: height, id: file.id })
       return { canvas, cells }
     }
+  }
+
+  if (layout.id === 'compare' || layout.id === 'compareY') {
+    const baseWidth = 1440
+    const inner = baseWidth - padding * 2
+    const firstImage = images[0]
+    const ratio = firstImage ? sourceWidth(firstImage) / sourceHeight(firstImage) : 1
+    let width: number
+    let height: number
+    let rects: Array<{ x: number; y: number; w: number; h: number }>
+    if (layout.id === 'compare') {
+      const cellW = Math.floor((inner - gap) / 2)
+      const cellH = Math.max(1, Math.round(cellW / ratio))
+      width = padding * 2 + cellW * 2 + gap
+      height = padding * 2 + cellH
+      rects = [
+        { x: padding, y: padding, w: cellW, h: cellH },
+        { x: padding + cellW + gap, y: padding, w: cellW, h: cellH }
+      ]
+    } else {
+      const cellW = inner
+      const cellH = Math.max(1, Math.round(inner / ratio))
+      width = baseWidth
+      height = padding * 2 + cellH * 2 + gap
+      rects = [
+        { x: padding, y: padding, w: cellW, h: cellH },
+        { x: padding, y: padding + cellH + gap, w: cellW, h: cellH }
+      ]
+    }
+    canvas.width = width
+    canvas.height = height
+    if (background !== 'transparent') {
+      ctx.fillStyle = background
+      ctx.fillRect(0, 0, width, height)
+    }
+    images.forEach((image, index) => {
+      const rect = rects[index]
+      if (!rect) return
+      drawCover(ctx, image, rect.x, rect.y, rect.w, rect.h, radius, adjustFor(settings, used[index].id))
+      cells.push({ ...rect, id: used[index].id })
+    })
+    return { canvas, cells }
+  }
+
+  if (layout.id === 'justified') {
+    const baseWidth = 1440
+    const inner = baseWidth - padding * 2
+    const ratios = images.map((image, index) => {
+      const rotation = Math.abs(normalizeAngle(adjustFor(settings, used[index].id).rotation ?? 0))
+      const raw = sourceWidth(image) / sourceHeight(image)
+      return clamp(rotation % 180 === 90 ? 1 / raw : raw, 0.04, 25)
+    })
+    const targetCols = Math.max(1, Math.ceil(Math.sqrt(images.length)))
+    const targetH = inner / targetCols
+    const rows: number[][] = []
+    let current: number[] = []
+    let sum = 0
+    ratios.forEach((ratio, index) => {
+      current.push(index)
+      sum += ratio
+      if (sum * targetH >= inner) {
+        rows.push(current)
+        current = []
+        sum = 0
+      }
+    })
+    if (current.length > 0) rows.push(current)
+    const heightEstimate = rows.reduce((total, row) => {
+      const gaps = gap * (row.length - 1)
+      const ratioSum = row.reduce((acc, index) => acc + ratios[index], 0)
+      let rowHeight = (inner - gaps) / ratioSum
+      if (row === rows[rows.length - 1] && row.length < targetCols) {
+        rowHeight = Math.min(rowHeight, targetH * 1.6)
+      }
+      return total + rowHeight + gap
+    }, padding)
+    canvas.width = baseWidth
+    canvas.height = Math.max(1, Math.round(heightEstimate - gap + padding))
+    if (background !== 'transparent') {
+      ctx.fillStyle = background
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+    }
+    let y = padding
+    rows.forEach((row, rowIndex) => {
+      const gaps = gap * (row.length - 1)
+      const ratioSum = row.reduce((acc, index) => acc + ratios[index], 0)
+      let rowHeight = (inner - gaps) / ratioSum
+      let rowWidth = inner
+      if (rowIndex === rows.length - 1 && row.length < targetCols) {
+        rowHeight = Math.min(rowHeight, targetH * 1.6)
+        rowWidth = ratioSum * rowHeight + gaps
+      }
+      let x = padding + Math.max(0, (inner - rowWidth) / 2)
+      for (const index of row) {
+        const w = ratios[index] * rowHeight
+        const image = images[index]
+        const file = used[index]
+        if (image && file) {
+          drawCover(ctx, image, x, y, w, rowHeight, radius, adjustFor(settings, file.id))
+          cells.push({ x, y, w, h: rowHeight, id: file.id })
+        }
+        x += w + gap
+      }
+      y += rowHeight + gap
+    })
+    return { canvas, cells }
+  }
+
+  if (layout.id === 'contact') {
+    const cols = Math.max(1, Math.ceil(Math.sqrt(images.length)))
+    const rows = Math.max(1, Math.ceil(images.length / cols))
+    const baseWidth = 1440
+    const inner = baseWidth - padding * 2
+    const cellSize = Math.max(1, Math.floor((inner - gap * (cols - 1)) / cols))
+    canvas.width = Math.max(1, padding * 2 + cols * cellSize + gap * (cols - 1))
+    canvas.height = Math.max(1, padding * 2 + rows * cellSize + gap * (rows - 1))
+    if (background !== 'transparent') {
+      ctx.fillStyle = background
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+    }
+    images.forEach((image, index) => {
+      const col = index % cols
+      const row = Math.floor(index / cols)
+      const x = padding + col * (cellSize + gap)
+      const y = padding + row * (cellSize + gap)
+      drawCover(ctx, image, x, y, cellSize, cellSize, radius, adjustFor(settings, used[index].id))
+      cells.push({ x, y, w: cellSize, h: cellSize, id: used[index].id })
+    })
+    return { canvas, cells }
   }
 
   if (layout.id === 'oneTwoReverse') {
@@ -575,8 +776,11 @@ const STYLES = `
 .wb-body{display:flex;gap:16px;flex:1;min-height:0}
 .wb-left{display:flex;flex-direction:column;gap:10px;width:320px;min-width:280px;min-height:0}
 .wb-settings{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding-right:4px}
-.wb-preview{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:var(--radius-lg);background:transparent;overflow:hidden;padding:16px}
-.wb-canvas{max-width:100%;max-height:100%;border-radius:10px;object-fit:contain;cursor:grab;touch-action:none}
+.wb-preview{position:relative;flex:1;min-width:0;display:flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:var(--radius-lg);background:var(--bg-secondary);overflow:hidden;padding:16px 16px 64px;isolation:isolate}
+.wb-backdrop{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.wb-backdrop img{width:100%;height:100%;object-fit:cover;filter:blur(42px) saturate(.9) brightness(.98);transform:scale(1.18);opacity:.92}
+.wb-backdrop::after{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--bg-primary) 45%,transparent)}
+.wb-canvas{position:relative;z-index:1;max-width:100%;max-height:100%;border-radius:10px;object-fit:contain;cursor:grab;touch-action:none}
 .wb-canvas.dragging{cursor:grabbing}
 .wb-canvas.locked{cursor:default}
 .wb-floatbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:5px 6px;border:1px solid var(--divider);border-radius:999px;background:var(--bg-primary);box-shadow:0 10px 28px rgba(0,0,0,.22);z-index:5}
@@ -644,11 +848,16 @@ const STYLES = `
 .psc-mini:hover:not(:disabled){background:var(--hover-bg)}
 .psc-mini:disabled{opacity:.45;cursor:default}
 .psc-mini.on{border-color:transparent;background:var(--accent-soft);color:var(--accent-deep);font-weight:600}
+.wb-canvas.cropping{cursor:crosshair}
 .wb-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:6px}
 .wb-thumb{position:relative;padding:0;border:2px solid transparent;border-radius:8px;overflow:hidden;background:var(--bg-secondary);cursor:pointer;aspect-ratio:1}
 .wb-thumb img,.wb-thumb video{width:100%;height:100%;object-fit:cover;display:block}
 .wb-thumb.on{border-color:var(--accent)}
 .wb-thumb-no{position:absolute;left:4px;bottom:4px;padding:0 5px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:10px;line-height:1.6}
+.wb-thumb-wrap{position:relative;min-width:0}
+.wb-thumb-wrap .wb-thumb{width:100%}
+.wb-thumb-del{position:absolute;top:3px;right:3px;z-index:1;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;padding:0;border:none;border-radius:999px;background:rgba(0,0,0,.6);color:#fff;cursor:pointer}
+.wb-thumb-del:hover{background:rgba(0,0,0,.8)}
 .psc-tools{display:flex;flex-wrap:wrap;gap:6px}
 .psc-tools .psc-mini{flex:1 1 calc(25% - 6px);min-width:58px}
 .psc-hint{font-size:11px;line-height:1.6;color:var(--text-tertiary)}
@@ -669,11 +878,16 @@ const STYLES = `
 .wb-tpl:hover{background:var(--hover-bg)}
 .wb-tpl.on{border-color:transparent;background:var(--accent-soft)}
 .wb-tpl-head{display:flex;align-items:center;gap:8px}
-.wb-tpl-name{font-size:12px;font-weight:600}
+.wb-tpl-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:600}
 .wb-tpl.on .wb-tpl-name{color:var(--accent-deep)}
-.wb-tpl-tag{font-size:10px;line-height:1.5;color:var(--text-tertiary)}
-.wb-tpl-reasons{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
-.wb-tpl-reason{padding:0 6px;border-radius:999px;background:var(--bg-secondary);font-size:10px;line-height:1.7;color:var(--text-secondary)}
+.wb-tpl-group{flex:none;margin-left:auto;padding:0 6px;border-radius:999px;background:var(--bg-secondary);font-size:10px;line-height:1.7;color:var(--text-secondary);white-space:nowrap}
+.wb-tpl.on .wb-tpl-group{color:var(--accent-deep)}
+.psc-caption{display:flex;flex-direction:column;gap:6px}
+.psc-caption-row{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:8px;font-size:11px;color:var(--text-secondary)}
+.psc-caption-row .psc-input{width:100%;border-radius:8px;box-sizing:border-box}
+.wb-tpl-tag{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;line-height:1.5;color:var(--text-tertiary)}
+.wb-tpl-reasons{display:flex;flex-wrap:nowrap;gap:4px;margin-top:2px;min-height:17px;overflow:hidden}
+.wb-tpl-reason{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px;border-radius:999px;background:var(--bg-secondary);font-size:10px;line-height:1.7;color:var(--text-secondary)}
 @media (max-width:860px){.wb-root{flex-direction:column;overflow-y:auto}.wb-left{width:100%}.wb-settings{overflow:visible}.wb-preview{min-height:260px}}
 `
 
@@ -695,6 +909,7 @@ function formatTime(value: number): string {
 }
 
 const STEP_ITEMS: Array<{ key: StepId; label: string }> = [
+  { key: 'edit', label: '图片编辑' },
   { key: 'collage', label: '拼图排版' },
   { key: 'watermark', label: '水印' },
   { key: 'template', label: '模板' }
@@ -753,10 +968,12 @@ function StepSegmented({
 /** 图片水印选择：复用图库挑图弹层的样式，只列图片，点选即用 */
 function WatermarkPicker({
   ctx,
+  title = '选择图片水印',
   onClose,
   onPick
 }: {
   ctx: PluginContext
+  title?: string
   onClose: () => void
   onPick: (file: MediaFile) => void
 }) {
@@ -803,7 +1020,7 @@ function WatermarkPicker({
     <div className="ps-picker" onClick={onClose}>
       <div className="ps-picker-card" onClick={(event) => event.stopPropagation()}>
         <div className="ps-picker-head">
-          选择图片水印
+          {title}
           <span className="ps-picker-spacer" />
           <button type="button" className="ps-close" onClick={onClose}>
             取消
@@ -866,6 +1083,28 @@ export function Workbench({
   const [adjustments, setAdjustments] = useState<Record<number, ImageAdjustment>>({})
   const [selectedId, setSelectedId] = useState<number | null>(null)
 
+  const [edits, setEdits] = useState<Record<number, PhotoEdit>>({})
+  const [editTab, setEditTab] = useState<EditTab>('tone')
+  const editCacheRef = useRef(new EditCache())
+  const fastCacheRef = useRef(new EditCache(48 * 1024 * 1024))
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('png')
+  const [exportQuality, setExportQuality] = useState(92)
+  const [exportMaxEdge, setExportMaxEdge] = useState(0)
+  const [exportDialog, setExportDialog] = useState(false)
+  const refImageCache = useRef(new Map<number, HTMLImageElement>())
+  const [refFiles, setRefFiles] = useState<Record<number, MediaFile>>({})
+  const [refLabels, setRefLabels] = useState<Record<number, string>>({})
+  const [refVersion, setRefVersion] = useState(0)
+  const [refError, setRefError] = useState('')
+  const [refPicker, setRefPicker] = useState(false)
+  const [maskTool, setMaskTool] = useState<MaskTool>(null)
+  const [maskBrush, setMaskBrush] = useState<MaskBrush>({ size: 9, erase: false, show: true })
+  const [activeLocalId, setActiveLocalId] = useState<string | null>(null)
+  const [healBefore, setHealBefore] = useState(false)
+  const [aiBusy, setAiBusy] = useState(false)
+  const [aiError, setAiError] = useState('')
+  const aiBusyRef = useRef(false)
+
   const [watermarks, setWatermarks] = useState<WatermarkItem[]>([])
   const [activeWatermarkId, setActiveWatermarkId] = useState<number | null>(null)
   const [fonts, setFonts] = useState<string[]>([])
@@ -878,6 +1117,7 @@ export function Workbench({
 
   const [templateKind, setTemplateKind] = useState<'template' | 'info'>('template')
   const [templateId, setTemplateId] = useState('post')
+  const [gameText, setGameText] = useState<Partial<GameCaption>>({})
   const [infoStyle, setInfoStyle] = useState<'frame' | 'watermark'>('frame')
   const [infoTheme, setInfoTheme] = useState<'light' | 'dark'>('light')
   const [show, setShow] = useState({ date: true, location: true, camera: true, device: true })
@@ -923,7 +1163,38 @@ export function Workbench({
   const dragRef = useRef<
     | { kind: 'image'; id: number; startX: number; startY: number; dx: number; dy: number; limit: { x: number; y: number } }
     | { kind: 'watermark'; id: number; startX: number; startY: number; x: number; y: number }
+    | {
+        kind: 'crop'
+        id: number
+        handle: 'move' | 'nw' | 'ne' | 'sw' | 'se'
+        startX: number
+        startY: number
+        crop: EditCrop
+      }
+    | {
+        kind: 'brush'
+        id: number
+        target: 'local' | 'heal'
+        layerId?: string
+        size: number
+        erase: boolean
+        points: number[]
+        last: [number, number]
+      }
+    | {
+        kind: 'line'
+        id: number
+        layerId: string
+        startX: number
+        startY: number
+        startDisp: [number, number]
+        cur: [number, number]
+      }
     | null
+  >(null)
+  const [draft, setDraft] = useState<
+    | { kind: 'line'; type: 'linear' | 'radial'; x: number; y: number; u: number; v: number }
+      | null
   >(null)
   const [dragging, setDragging] = useState(false)
   const prevCount = useRef(files.length)
@@ -937,7 +1208,7 @@ export function Workbench({
         ? enabled.watermark
         : step === 'template'
           ? enabled.template
-          : false
+          : true
   const isVideo = first?.fileType === 'video'
   const layoutCount = Math.max(1, Math.min(files.length, MAX_IMAGES))
   const layout = LAYOUTS.find((item) => item.id === layoutId) ?? LAYOUTS[0]
@@ -950,6 +1221,86 @@ export function Workbench({
   const activeRotation = normalizeAngle(activeAdjust?.rotation ?? 0)
   const activeIndex = activeId === null ? -1 : usedFiles.findIndex((file) => file.id === activeId)
   const settings: CollageSettings = { layoutId, gap, padding, radius, background, adjustments }
+  const activeFile = usedFiles.find((file) => file.id === activeId)
+  const activeImage = activeIndex >= 0 ? images[activeIndex] : undefined
+  const activeEdit = activeId !== null ? editFor(edits, activeId) : DEFAULT_EDIT
+  const activeRefId = activeEdit.referenceId
+  const activeRef = activeRefId ? refImageCache.current.get(activeRefId) ?? null : null
+  const activeRefLabel = activeRefId ? refLabels[activeRefId] : undefined
+  const activeRefLoading = Boolean(activeRefId && !activeRef)
+  const region: RegionUi = useMemo(
+    () => ({
+      tool: maskTool,
+      setTool: setMaskTool,
+      brush: maskBrush,
+      setBrush: setMaskBrush,
+      activeLocalId,
+      setActiveLocalId,
+      healBefore,
+      setHealBefore
+    }),
+    [maskTool, maskBrush, activeLocalId, healBefore]
+  )
+
+  useEffect(() => {
+    setMaskTool(null)
+    setDraft(null)
+  }, [editTab])
+
+  useEffect(() => {
+    setActiveLocalId(null)
+    setMaskTool(null)
+    setHealBefore(false)
+    setDraft(null)
+    setAiError('')
+  }, [activeId])
+
+  useEffect(() => {
+    if (!activeRefId || refImageCache.current.has(activeRefId)) return
+    const file = refFiles[activeRefId]
+    if (!file) return
+    let cancelled = false
+    setRefError('')
+    loadImage(MSM_HOST.sdk.photoUrl(file.filePath))
+      .then((image) => {
+        if (cancelled) return
+        refImageCache.current.set(activeRefId, image)
+        setRefVersion((version) => version + 1)
+      })
+      .catch((err) => {
+        if (!cancelled) setRefError(err instanceof Error ? err.message : String(err))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [activeRefId, refFiles, refVersion])
+
+  // 编辑结果参与拼图、模板与水印合成；按需取用，编辑步骤拖动时不再整套重算
+  const editedAt = useCallback(
+    (index: number): PhotoSource => {
+      const image = images[index]
+      if (!image) return image
+      const file = usedFiles[index]
+      if (!file || file.fileType === 'video') return image
+      const edit = edits[file.id]
+      if (!edit || !hasImageEdit(edit)) return image
+      try {
+        const ref = edit.referenceId ? refImageCache.current.get(edit.referenceId) ?? null : null
+        const refState = ref ? 'ref' : edit.referenceId ? 'pending' : 'none'
+        return renderEditedCached(
+          editCacheRef.current,
+          image,
+          edit,
+          EDIT_COMPOSE_EDGE,
+          ref,
+          `c|${file.id}|${file.filePath}|${refState}`
+        )
+      } catch {
+        return image
+      }
+    },
+    [images, usedFiles, edits, refVersion]
+  )
 
   useEffect(() => {
     ensureStyle(STYLE_ID, STYLES)
@@ -1080,26 +1431,45 @@ export function Workbench({
     decodedFirst && (decodedFirst.location || decodedFirst.camera || decodedFirst.taken)
   )
 
+  const gameDefaults = useMemo(
+    () => gameCaptionDefaults(first, first ? exifFor(first.id) : null, first ? decoded[first.id] ?? null : null),
+    [first, decoded, metas, decoderExif]
+  )
+
+  useEffect(() => {
+    setGameText({})
+  }, [first?.id])
+
+  const activeTemplate = templateById(templateId)
+
   const templateCanvas = useMemo(() => {
     if (!enabled.collage || usedFiles.length <= 1) {
       const width = first?.width ?? 0
       const height = first?.height ?? 0
-      return width > 0 && height > 0 ? { width, height } : null
+      if (!(width > 0 && height > 0)) return null
+      if (!first) return { width, height }
+      const edited = editedDimensions(width, height, edits[first.id])
+      return { width: edited.width, height: edited.height }
     }
     return collageCanvasSize(layout, usedFiles.length, gap, padding)
-  }, [enabled.collage, usedFiles.length, first, layout, gap, padding])
+  }, [enabled.collage, usedFiles.length, first, layout, gap, padding, edits])
 
   const matches: TemplateMatch[] = useMemo(() => {
     if (!first) return matchTemplates(null, null, photoCount, null)
     const dto = dtos[first.id]
-    const media: MediaLike = dto ?? {
+    const base: MediaLike = dto ?? {
       width: first.width,
       height: first.height,
       createdAt: first.createdAt
     }
+    const edit = edits[first.id]
+    const media: MediaLike =
+      edit && base.width && base.height
+        ? { ...base, ...editedDimensions(base.width, base.height, edit) }
+        : base
     const hour = decoded[first.id]?.taken?.hour ?? null
     return matchTemplates(media, hour, photoCount, templateCanvas)
-  }, [first, dtos, decoded, photoCount, templateCanvas])
+  }, [first, dtos, decoded, photoCount, templateCanvas, edits])
 
   useEffect(() => {
     if (matches.some((match) => match.template.id === templateId)) return
@@ -1136,15 +1506,16 @@ export function Workbench({
       }
       let canvas: HTMLCanvasElement
       let cells: CellRect[] = []
+      const sources = images.map((_, index) => editedAt(index))
       if (enabled.collage) {
-        const result = renderCollage(images, usedFiles, settings)
+        const result = renderCollage(sources, usedFiles, settings)
         canvas = result.canvas
         cells = result.cells
       } else {
         canvas = document.createElement('canvas')
-        const image = images[0]
+        const image = sources[0] ?? images[0]
         const width = Math.min(2400, sourceWidth(image))
-        const height = Math.round((width * sourceHeight(image)) / sourceWidth(image))
+        const height = Math.max(1, Math.round((width * sourceHeight(image)) / sourceWidth(image)))
         canvas.width = width
         canvas.height = height
         canvas.getContext('2d')?.drawImage(image, 0, 0, width, height)
@@ -1158,10 +1529,22 @@ export function Workbench({
               .map((item) => item.key)
           })
           canvas = renderCard(canvas, first, data, infoStyle, infoTheme)
+        } else if (activeTemplate.game) {
+          const slots = activeTemplate.slots ?? 1
+          if (sources.length >= slots) {
+            canvas = renderTemplateCard(sources.slice(0, slots), usedFiles, activeTemplate, {
+              gameText,
+              exif: first ? exifFor(first.id) : null,
+              decoded: first ? decoded[first.id] ?? null : null
+            })
+          }
         } else {
-          const template = templateById(templateId)
-          const slots = template.slots ?? 1
-          canvas = renderTemplateCard(slots > 1 && images.length >= slots ? images : [canvas], files, template)
+          const slots = activeTemplate.slots ?? 1
+          canvas = renderTemplateCard(
+            slots > 1 && sources.length >= slots ? sources : [canvas],
+            files,
+            activeTemplate
+          )
         }
       }
       // 水印最后画：模板改变画布尺寸后，水印位置/拖动仍以最终画布为准
@@ -1171,6 +1554,7 @@ export function Workbench({
     },
     [
       images,
+      editedAt,
       usedFiles,
       first,
       enabled,
@@ -1183,6 +1567,7 @@ export function Workbench({
       watermarks,
       templateKind,
       templateId,
+      gameText,
       infoStyle,
       infoTheme,
       show,
@@ -1245,6 +1630,246 @@ export function Workbench({
       return () => frameWindow.cancelAnimationFrame(raf)
     }
     if (loading) return
+    if (step === 'edit') {
+      if (activeId === null || !activeImage) return
+      // 裁切工具需要在未裁切画面上拖框，其余子页按裁切后的实际结果预览
+      const previewEdit =
+        editTab === 'crop' ? { ...activeEdit, crop: null } : healBefore ? { ...activeEdit, erasures: [] } : activeEdit
+      const refState = activeRef ? 'ref' : activeEdit.referenceId ? 'pending' : 'none'
+      const paint = (rendered: HTMLCanvasElement): void => {
+        if (preview.width !== rendered.width || preview.height !== rendered.height) {
+          preview.width = rendered.width
+          preview.height = rendered.height
+        }
+        const context = preview.getContext('2d')
+        if (!context) return
+        context.clearRect(0, 0, preview.width, preview.height)
+        context.drawImage(rendered, 0, 0)
+        if (editTab === 'crop') {
+          const crop = activeEdit.crop ?? { x: 0, y: 0, w: 1, h: 1 }
+          const rx = crop.x * preview.width
+          const ry = crop.y * preview.height
+          const rw = crop.w * preview.width
+          const rh = crop.h * preview.height
+          context.save()
+          context.fillStyle = 'rgba(0,0,0,.45)'
+          context.fillRect(0, 0, preview.width, ry)
+          context.fillRect(0, ry + rh, preview.width, preview.height - ry - rh)
+          context.fillRect(0, ry, rx, rh)
+          context.fillRect(rx + rw, ry, preview.width - rx - rw, rh)
+          const line = Math.max(3, Math.round(preview.width / 300))
+          context.lineWidth = line * 2
+          context.strokeStyle = 'rgba(0,0,0,.35)'
+          context.strokeRect(rx, ry, rw, rh)
+          context.lineWidth = line
+          context.strokeStyle = '#ffffff'
+          context.strokeRect(rx, ry, rw, rh)
+          const hs = Math.max(9, Math.round(preview.width / 95))
+          for (const [hx, hy] of [
+            [rx, ry],
+            [rx + rw, ry],
+            [rx, ry + rh],
+            [rx + rw, ry + rh]
+          ]) {
+            context.fillStyle = '#ffffff'
+            context.strokeStyle = 'rgba(0,0,0,.4)'
+            context.lineWidth = Math.max(1, Math.round(line / 2))
+            context.beginPath()
+            context.arc(hx, hy, hs, 0, Math.PI * 2)
+            context.fill()
+            context.stroke()
+          }
+          context.restore()
+        }
+        const width = preview.width
+        const height = preview.height
+        const paintMask = (mask: Uint8Array, color: [number, number, number], opacity: number): void => {
+          const off = document.createElement('canvas')
+          off.width = width
+          off.height = height
+          const octx = off.getContext('2d')
+          if (!octx) return
+          const image = octx.createImageData(width, height)
+          const data = image.data
+          for (let i = 0, j = 0; i < mask.length; i++, j += 4) {
+            const alpha = Math.round(mask[i] * opacity)
+            if (!alpha) continue
+            data[j] = color[0]
+            data[j + 1] = color[1]
+            data[j + 2] = color[2]
+            data[j + 3] = alpha
+          }
+          octx.putImageData(image, 0, 0)
+          context.drawImage(off, 0, 0)
+        }
+        const projectPoint = (x: number, y: number): [number, number] => {
+          const [px, py] = sourceToOutput(previewEdit, x, y)
+          return [px * width, py * height]
+        }
+        if (editTab !== 'crop') {
+          const strokeWidth = Math.max(2, Math.round(Math.min(width, height) / 320))
+          if (editTab === 'mask') {
+            const protectOn = maskTool?.kind === 'protect'
+            if (activeEdit.protect.length >= 6) {
+              const mask = rasterPolygonMask(activeEdit.protect, previewEdit, width, height)
+              const softened = blurMask(mask, width, height, Math.max(1, Math.round((Math.min(width, height) / 500) * 2)))
+              paintMask(softened, [116, 242, 206], protectOn ? 0.42 : 0.26)
+            }
+            if (protectOn || activeEdit.protect.length >= 2) {
+              const pts: Array<[number, number]> = []
+              for (let i = 0; i + 1 < activeEdit.protect.length; i += 2) {
+                pts.push(projectPoint(activeEdit.protect[i], activeEdit.protect[i + 1]))
+              }
+              context.save()
+              context.lineWidth = strokeWidth
+              context.strokeStyle = PROTECT_ACCENT
+              context.fillStyle = '#ffffff'
+              context.setLineDash(protectOn ? [] : [7, 5])
+              context.beginPath()
+              pts.forEach(([px, py], index) => (index ? context.lineTo(px, py) : context.moveTo(px, py)))
+              if (!protectOn && pts.length >= 3) context.closePath()
+              context.stroke()
+              context.setLineDash([])
+              if (protectOn) {
+                const r = Math.max(4, Math.round(Math.min(width, height) / 160))
+                for (const [px, py] of pts) {
+                  context.beginPath()
+                  context.arc(px, py, r, 0, Math.PI * 2)
+                  context.fill()
+                  context.stroke()
+                }
+              }
+              context.restore()
+            }
+          }
+          if (editTab === 'local') {
+            const layer = activeEdit.local.find((item) => item.id === activeLocalId) ?? null
+            if (layer && !layer.hidden) {
+              paintMask(rasterLocalMask(layer, previewEdit, width, height), [255, 56, 98], 0.38)
+            }
+            if (layer?.type === 'polygon' && layer.points && layer.points.length >= 2) {
+              const pts: Array<[number, number]> = []
+              for (let i = 0; i + 1 < layer.points.length; i += 2) {
+                pts.push(projectPoint(layer.points[i], layer.points[i + 1]))
+              }
+              context.save()
+              context.lineWidth = strokeWidth
+              context.strokeStyle = MASK_ACCENT
+              context.fillStyle = '#ffffff'
+              context.beginPath()
+              pts.forEach(([px, py], index) => (index ? context.lineTo(px, py) : context.moveTo(px, py)))
+              if (pts.length >= 3) context.closePath()
+              context.stroke()
+              const r = Math.max(3, Math.round(Math.min(width, height) / 220))
+              for (const [px, py] of pts) {
+                context.beginPath()
+                context.arc(px, py, r, 0, Math.PI * 2)
+                context.fill()
+              }
+              context.restore()
+            }
+            if (
+              layer &&
+              (layer.type === 'linear' || layer.type === 'radial') &&
+              layer.line?.length === 4 &&
+              draft?.kind !== 'line'
+            ) {
+              const [sx, sy] = projectPoint(layer.line[0], layer.line[1])
+              const [ex, ey] = projectPoint(layer.line[2], layer.line[3])
+              context.save()
+              context.lineWidth = strokeWidth
+              context.strokeStyle = 'rgba(255,255,255,.9)'
+              context.beginPath()
+              context.moveTo(sx, sy)
+              context.lineTo(ex, ey)
+              context.stroke()
+              context.fillStyle = MASK_ACCENT
+              for (const [px, py] of [
+                [sx, sy],
+                [ex, ey]
+              ] as Array<[number, number]>) {
+                context.beginPath()
+                context.arc(px, py, Math.max(4, strokeWidth * 2), 0, Math.PI * 2)
+                context.fill()
+              }
+              context.restore()
+            }
+          }
+          if (editTab === 'heal') {
+            const strokes = activeEdit.healStrokes ?? []
+            if (strokes.length && maskBrush.show) {
+              paintMask(rasterBrushMask(strokes, previewEdit, width, height), [255, 56, 98], 0.45)
+            }
+          }
+          if (draft?.kind === 'line') {
+            const [sx, sy] = projectPoint(draft.x, draft.y)
+            const [ex, ey] = projectPoint(draft.u, draft.v)
+            context.save()
+            context.lineCap = 'round'
+            context.lineWidth = strokeWidth * 2
+            context.strokeStyle = 'rgba(0,0,0,.4)'
+            context.beginPath()
+            context.moveTo(sx, sy)
+            context.lineTo(ex, ey)
+            context.stroke()
+            context.lineWidth = strokeWidth
+            context.strokeStyle = '#ffffff'
+            context.beginPath()
+            context.moveTo(sx, sy)
+            context.lineTo(ex, ey)
+            context.stroke()
+            const r = Math.max(5, strokeWidth * 2.5)
+            for (const [px, py] of [
+              [sx, sy],
+              [ex, ey]
+            ] as Array<[number, number]>) {
+              context.beginPath()
+              context.arc(px, py, r, 0, Math.PI * 2)
+              context.fillStyle = '#ffffff'
+              context.fill()
+              context.strokeStyle = MASK_ACCENT
+              context.lineWidth = strokeWidth
+              context.stroke()
+            }
+            context.restore()
+          }
+        }
+      }
+      try {
+        const fast = renderEditedCached(
+          fastCacheRef.current,
+          activeImage,
+          previewEdit,
+          EDIT_FAST_EDGE,
+          activeRef,
+          `f|${activeId}|${activeFile?.filePath ?? ''}|${refState}|${refVersion}`
+        )
+        paint(fast)
+        cellRects.current = []
+        watermarkRects.current = []
+        setError('')
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err))
+        return
+      }
+      // 拖动中先用低分辨率预览保证跟手，停手后再补全到 EDIT_PREVIEW_EDGE
+      const timer = window.setTimeout(() => {
+        try {
+          const rendered = renderEditedCached(
+            editCacheRef.current,
+            activeImage,
+            previewEdit,
+            EDIT_PREVIEW_EDGE,
+            activeRef,
+            `p|${activeId}|${activeFile?.filePath ?? ''}|${refState}|${refVersion}`
+          )
+          paint(rendered)
+        } catch (err) {
+          setError(err instanceof Error ? err.message : String(err))
+        }
+      }, 160)
+      return () => window.clearTimeout(timer)
+    }
     try {
       const composed = compose(null)
       if (!composed) return
@@ -1279,8 +1904,53 @@ export function Workbench({
     isVideo,
     images,
     videoTemplateId,
-    videoAssetsVersion
+    videoAssetsVersion,
+    step,
+    editTab,
+    activeId,
+    activeImage,
+    activeFile,
+    activeEdit,
+    activeRef,
+    refVersion,
+    maskTool,
+    maskBrush,
+    activeLocalId,
+    healBefore,
+    draft
   ])
+
+  const prepareExportCanvas = (source: HTMLCanvasElement): HTMLCanvasElement => {
+    const longest = Math.max(source.width, source.height)
+    let canvas = source
+    if (exportMaxEdge > 0 && longest > exportMaxEdge) {
+      const scale = exportMaxEdge / longest
+      const scaled = document.createElement('canvas')
+      scaled.width = Math.max(1, Math.round(source.width * scale))
+      scaled.height = Math.max(1, Math.round(source.height * scale))
+      const context = scaled.getContext('2d')
+      if (!context) throw new Error('画布不可用')
+      context.imageSmoothingEnabled = true
+      context.imageSmoothingQuality = 'high'
+      if (exportFormat === 'jpeg') {
+        context.fillStyle = '#ffffff'
+        context.fillRect(0, 0, scaled.width, scaled.height)
+      }
+      context.drawImage(source, 0, 0, scaled.width, scaled.height)
+      canvas = scaled
+    } else if (exportFormat === 'jpeg') {
+      const flat = document.createElement('canvas')
+      flat.width = source.width
+      flat.height = source.height
+      const context = flat.getContext('2d')
+      if (!context) throw new Error('画布不可用')
+      context.fillStyle = '#ffffff'
+      context.fillRect(0, 0, flat.width, flat.height)
+      context.drawImage(source, 0, 0)
+      canvas = flat
+    }
+    return canvas
+  }
 
   const save = async (): Promise<void> => {
     if (busy || loading) return
@@ -1290,7 +1960,15 @@ export function Workbench({
     try {
       const composed = compose(null)
       if (!composed) return
-      const result = await exportPng(composed.canvas, ctx, `${timestampName()}.png`)
+      const canvas = prepareExportCanvas(composed.canvas)
+      const result = await exportPng(
+        canvas,
+        ctx,
+        `${timestampName()}.${EXPORT_EXT[exportFormat]}`,
+        undefined,
+        exportFormat,
+        exportQuality
+      )
       if (!result.cancelled) setStatus(result.path ?? '已保存')
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -1462,7 +2140,7 @@ export function Workbench({
     if (activeId === null) return
     const rect = cellRects.current.find((cell) => cell.id === activeId)
     const index = usedFiles.findIndex((file) => file.id === activeId)
-    const image = index >= 0 ? images[index] : undefined
+    const image = index >= 0 ? editedAt(index) : undefined
     const adjust = adjustments[activeId] ?? { zoom: 1, dx: 0, dy: 0 }
     if (!rect || !image) {
       updateAdjust(activeId, { zoom })
@@ -1510,10 +2188,165 @@ export function Workbench({
     })
   }
 
+  const patchActiveEdit = (patch: Partial<PhotoEdit>): void => {
+    if (activeId === null) return
+    setEdits((prev) => patchEdit(prev, activeId, patch))
+  }
+
+  const resetActiveEdit = (): void => {
+    if (activeId === null) return
+    setEdits((prev) => {
+      const next = { ...prev }
+      delete next[activeId]
+      return next
+    })
+  }
+
+  const runSegmentSubject = async (): Promise<string | null> => {
+    if (activeId === null || !activeImage || aiBusyRef.current) return null
+    aiBusyRef.current = true
+    setAiBusy(true)
+    setAiError('')
+    try {
+      const geometry = renderEdited(activeImage, activeEdit, 320, { geometryOnly: true })
+      return await segmentSubject(ctx, geometry)
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : String(err))
+      return null
+    } finally {
+      aiBusyRef.current = false
+      setAiBusy(false)
+    }
+  }
+
+  const runHeal = async (): Promise<boolean> => {
+    if (activeId === null || !activeImage || aiBusyRef.current) return false
+    const edit = editFor(edits, activeId)
+    const strokes = edit.healStrokes ?? []
+    if (!strokes.length) return false
+    aiBusyRef.current = true
+    setAiBusy(true)
+    setAiError('')
+    try {
+      if (edit.erasures.length >= 64) throw new Error('一张图片最多保留 64 次消除操作')
+      const healed = edit.erasures.length
+        ? renderEdited(activeImage, { ...DEFAULT_EDIT, erasures: edit.erasures }, 0, { geometryOnly: true })
+        : activeImage
+      const sw = sourceWidth(healed)
+      const sh = sourceHeight(healed)
+      const maskScale = Math.min(1, 2048 / Math.max(sw, sh))
+      const mw = Math.max(1, Math.round(sw * maskScale))
+      const mh = Math.max(1, Math.round(sh * maskScale))
+      const alpha = rasterBrushMask(strokes, { rotate: 0, flipX: false, flipY: false, crop: null }, mw, mh)
+      let minX = mw
+      let minY = mh
+      let maxX = -1
+      let maxY = -1
+      for (let y = 0; y < mh; y++) {
+        for (let x = 0; x < mw; x++) {
+          if (alpha[y * mw + x] <= 32) continue
+          if (x < minX) minX = x
+          if (x > maxX) maxX = x
+          if (y < minY) minY = y
+          if (y > maxY) maxY = y
+        }
+      }
+      if (maxX < 0) throw new Error('选区太小，请扩大画笔')
+      const bw = maxX - minX + 1
+      const bh = maxY - minY + 1
+      const pad = Math.max(Math.round(128 * maskScale), Math.round(Math.max(bw, bh) * 0.15))
+      const ax0 = Math.max(0, minX - pad)
+      const ay0 = Math.max(0, minY - pad)
+      const ax1 = Math.min(mw, maxX + 1 + pad)
+      const ay1 = Math.min(mh, maxY + 1 + pad)
+      const areaW = ax1 - ax0
+      const areaH = ay1 - ay0
+      if (areaW < 4 || areaH < 4) throw new Error('选区太小，请扩大画笔')
+      const inputScale = Math.min(1, 512 / Math.max(areaW, areaH))
+      const iw = Math.max(8, Math.round(areaW * inputScale))
+      const ih = Math.max(8, Math.round(areaH * inputScale))
+      const canvas = document.createElement('canvas')
+      canvas.width = iw
+      canvas.height = ih
+      const context = canvas.getContext('2d', { willReadFrequently: true })
+      if (!context) throw new Error('画布不可用')
+      context.drawImage(
+        healed,
+        ax0 / maskScale,
+        ay0 / maskScale,
+        areaW / maskScale,
+        areaH / maskScale,
+        0,
+        0,
+        iw,
+        ih
+      )
+      const pixels = context.getImageData(0, 0, iw, ih).data
+      const sizeRatio = (Math.min(mw, mh) / Math.min(iw, ih)) * (iw / areaW)
+      const shifted: MaskStroke[] = strokes.map((stroke) => {
+        const points: number[] = []
+        for (let i = 0; i + 1 < stroke.points.length; i += 2) {
+          points.push((stroke.points[i] * mw - ax0) / areaW, (stroke.points[i + 1] * mh - ay0) / areaH)
+        }
+        return { ...stroke, size: stroke.size * sizeRatio, points }
+      })
+      const mask = rasterBrushMask(shifted, { rotate: 0, flipX: false, flipY: false, crop: null }, iw, ih)
+      const result = await inpaintRegion(ctx, pixels, mask, iw, ih)
+      const px0 = Math.max(0, Math.floor(((minX - ax0) * iw) / areaW))
+      const py0 = Math.max(0, Math.floor(((minY - ay0) * ih) / areaH))
+      const px1 = Math.min(iw, Math.ceil(((maxX + 1 - ax0) * iw) / areaW))
+      const py1 = Math.min(ih, Math.ceil(((maxY + 1 - ay0) * ih) / areaH))
+      const pw = px1 - px0
+      const ph = py1 - py0
+      if (pw < 1 || ph < 1) throw new Error('选区太小，请扩大画笔')
+      const totalBytes =
+        edit.erasures.reduce((sum, item) => sum + Math.floor((item.rgba.length * 3) / 4), 0) + pw * ph * 4
+      if (totalBytes > 96 * 1024 * 1024) throw new Error('消除范围太大，请先导出副本再继续调整')
+      const patchCanvas = document.createElement('canvas')
+      patchCanvas.width = iw
+      patchCanvas.height = ih
+      const patchCtx = patchCanvas.getContext('2d', { willReadFrequently: true })
+      if (!patchCtx) throw new Error('画布不可用')
+      const full = new ImageData(iw, ih)
+      for (let i = 0, j = 0; i < iw * ih; i++, j += 3) {
+        const k = i * 4
+        full.data[k] = result[j]
+        full.data[k + 1] = result[j + 1]
+        full.data[k + 2] = result[j + 2]
+        full.data[k + 3] = mask[i]
+      }
+      patchCtx.putImageData(full, 0, 0)
+      const patchData = patchCtx.getImageData(px0, py0, pw, ph).data
+      const patch: HealPatch = {
+        x: Math.round((ax0 + (px0 / iw) * areaW) / maskScale),
+        y: Math.round((ay0 + (py0 / ih) * areaH) / maskScale),
+        w: Math.max(1, Math.round((pw / iw) * (areaW / maskScale))),
+        h: Math.max(1, Math.round((ph / ih) * (areaH / maskScale))),
+        pw,
+        ph,
+        rgba: encodeBase64(new Uint8Array(patchData.buffer, patchData.byteOffset, patchData.byteLength))
+      }
+      patchActiveEdit({ erasures: [...edit.erasures, patch], healStrokes: [] })
+      setHealBefore(false)
+      return true
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : String(err))
+      return false
+    } finally {
+      aiBusyRef.current = false
+      setAiBusy(false)
+    }
+  }
+
+  const removeFile = (id: number): void => {
+    if (files.length <= 1) return
+    if (selectedId === id) setSelectedId(null)
+    onChange(files.filter((file) => file.id !== id))
+  }
+
   const removeSelected = (): void => {
     if (activeId === null) return
-    setSelectedId(null)
-    onChange(files.filter((file) => file.id !== activeId))
+    removeFile(activeId)
   }
 
   const canvasPoint = (event: ReactPointerEvent<HTMLCanvasElement>): { x: number; y: number } => {
@@ -1525,7 +2358,133 @@ export function Workbench({
     }
   }
 
+  const drawBrushSegment = (
+    canvas: HTMLCanvasElement,
+    from: [number, number],
+    to: [number, number],
+    radius: number,
+    erase: boolean
+  ): void => {
+    const context = canvas.getContext('2d')
+    if (!context) return
+    context.save()
+    context.lineCap = 'round'
+    context.lineJoin = 'round'
+    context.lineWidth = Math.max(1, radius * 2)
+    context.strokeStyle = erase ? 'rgba(255,255,255,.55)' : 'rgba(255,56,98,.45)'
+    context.beginPath()
+    context.moveTo(from[0], from[1])
+    context.lineTo(to[0], to[1])
+    context.stroke()
+    context.restore()
+  }
+
+  const handleEditPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
+    if (activeId === null || !activeImage) return
+    const canvas = event.currentTarget
+    if (editTab !== 'crop' && maskTool) {
+      const point = canvasPoint(event)
+      const nx = clamp01(point.x / Math.max(1, canvas.width))
+      const ny = clamp01(point.y / Math.max(1, canvas.height))
+      const editNow = editFor(edits, activeId)
+      const [rawX, rawY] = outputToSource(editNow, nx, ny)
+      const sx = round4(clamp01(rawX))
+      const sy = round4(clamp01(rawY))
+      if (maskTool.kind === 'protect') {
+        if (editNow.protect.length >= 60) return
+        patchActiveEdit({ protect: [...editNow.protect, sx, sy] })
+        return
+      }
+      if (maskTool.kind === 'heal') {
+        const stroke: MaskStroke = { points: [sx, sy], size: maskBrush.size, ...(maskBrush.erase ? { erase: true } : {}) }
+        patchActiveEdit({ healStrokes: [...(editNow.healStrokes ?? []), stroke] })
+        dragRef.current = {
+          kind: 'brush',
+          id: activeId,
+          target: 'heal',
+          size: maskBrush.size,
+          erase: maskBrush.erase,
+          points: [sx, sy],
+          last: [point.x, point.y]
+        }
+        event.currentTarget.setPointerCapture(event.pointerId)
+        return
+      }
+      const layer = editNow.local.find((item) => item.id === activeLocalId)
+      if (!layer) return
+      if (layer.type === 'brush') {
+        const stroke: MaskStroke = { points: [sx, sy], size: maskBrush.size, ...(maskBrush.erase ? { erase: true } : {}) }
+        patchActiveEdit({
+          local: editNow.local.map((item) => (item.id === layer.id ? { ...item, strokes: [...item.strokes, stroke] } : item))
+        })
+        dragRef.current = {
+          kind: 'brush',
+          id: activeId,
+          target: 'local',
+          layerId: layer.id,
+          size: maskBrush.size,
+          erase: maskBrush.erase,
+          points: [sx, sy],
+          last: [point.x, point.y]
+        }
+        event.currentTarget.setPointerCapture(event.pointerId)
+      } else if (layer.type === 'polygon') {
+        const next = [...(layer.points ?? []), sx, sy]
+        if (next.length > 40000) return
+        patchActiveEdit({
+          local: editNow.local.map((item) => (item.id === layer.id ? { ...item, points: next } : item))
+        })
+      } else if (layer.type === 'linear' || layer.type === 'radial') {
+        dragRef.current = {
+          kind: 'line',
+          id: activeId,
+          layerId: layer.id,
+          startX: sx,
+          startY: sy,
+          startDisp: [point.x, point.y],
+          cur: [sx, sy]
+        }
+        setDraft({ kind: 'line', type: layer.type, x: sx, y: sy, u: sx, v: sy })
+        event.currentTarget.setPointerCapture(event.pointerId)
+      }
+      return
+    }
+    if (editTab !== 'crop') return
+    const rect = canvas.getBoundingClientRect()
+    const crop = editFor(edits, activeId).crop ?? { x: 0, y: 0, w: 1, h: 1 }
+    const cx = event.clientX - rect.left
+    const cy = event.clientY - rect.top
+    const corners: Array<['nw' | 'ne' | 'sw' | 'se', number, number]> = [
+      ['nw', crop.x, crop.y],
+      ['ne', crop.x + crop.w, crop.y],
+      ['sw', crop.x, crop.y + crop.h],
+      ['se', crop.x + crop.w, crop.y + crop.h]
+    ]
+    let best: { handle: 'nw' | 'ne' | 'sw' | 'se'; distance: number } | null = null
+    for (const [handle, nx, ny] of corners) {
+      const distance = Math.hypot(cx - nx * rect.width, cy - ny * rect.height)
+      if (distance <= 24 && (!best || distance < best.distance)) best = { handle, distance }
+    }
+    const nx = cx / Math.max(1, rect.width)
+    const ny = cy / Math.max(1, rect.height)
+    const inside = nx >= crop.x && nx <= crop.x + crop.w && ny >= crop.y && ny <= crop.y + crop.h
+    if (!best && !inside) return
+    dragRef.current = {
+      kind: 'crop',
+      id: activeId,
+      handle: best ? best.handle : 'move',
+      startX: event.clientX,
+      startY: event.clientY,
+      crop
+    }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>): void => {
+    if (step === 'edit') {
+      handleEditPointerDown(event)
+      return
+    }
     const point = canvasPoint(event)
     // 水印画在模板之上，命中/拖动始终以预览画布为准；模板开启时也允许调整水印
     const watermarkHit = [...watermarkRects.current]
@@ -1580,7 +2539,7 @@ export function Workbench({
     setActiveWatermarkId(null)
     setStep('collage')
     const index = usedFiles.findIndex((file) => file.id === cell.id)
-    const image = index >= 0 ? images[index] : undefined
+    const image = index >= 0 ? editedAt(index) : undefined
     const adjust = adjustments[cell.id] ?? { zoom: 1, dx: 0, dy: 0 }
     dragRef.current = {
       kind: 'image',
@@ -1602,6 +2561,66 @@ export function Workbench({
     const canvas = event.currentTarget
     const rect = canvas.getBoundingClientRect()
     const ratio = canvas.width / rect.width
+    if (drag.kind === 'brush') {
+      const point = canvasPoint(event)
+      const nx = clamp01(point.x / Math.max(1, canvas.width))
+      const ny = clamp01(point.y / Math.max(1, canvas.height))
+      const editNow = editFor(edits, drag.id)
+      const [rawX, rawY] = outputToSource(editNow, nx, ny)
+      const sx = round4(clamp01(rawX))
+      const sy = round4(clamp01(rawY))
+      const prevX = drag.points[drag.points.length - 2]
+      const prevY = drag.points[drag.points.length - 1]
+      if (Math.hypot(sx - prevX, sy - prevY) < 0.0008) return
+      drag.points.push(sx, sy)
+      const radius = (clamp(drag.size, 0.1, 100) * referenceSize(editNow, canvas.width, canvas.height)) / 200
+      drawBrushSegment(canvas, drag.last, [point.x, point.y], radius, drag.erase)
+      drag.last = [point.x, point.y]
+      return
+    }
+    if (drag.kind === 'line') {
+      const point = canvasPoint(event)
+      const nx = clamp01(point.x / Math.max(1, canvas.width))
+      const ny = clamp01(point.y / Math.max(1, canvas.height))
+      const editNow = editFor(edits, drag.id)
+      const layer = editNow.local.find((item) => item.id === drag.layerId)
+      if (!layer || (layer.type !== 'linear' && layer.type !== 'radial')) return
+      const [rawX, rawY] = outputToSource(editNow, nx, ny)
+      const sx = round4(clamp01(rawX))
+      const sy = round4(clamp01(rawY))
+      drag.cur = [sx, sy]
+      setDraft({ kind: 'line', type: layer.type, x: drag.startX, y: drag.startY, u: sx, v: sy })
+      return
+    }
+    if (drag.kind === 'crop') {
+      const dx = (event.clientX - drag.startX) / Math.max(1, rect.width)
+      const dy = (event.clientY - drag.startY) / Math.max(1, rect.height)
+      const start = drag.crop
+      const min = 0.05
+      let { x, y, w, h } = start
+      if (drag.handle === 'move') {
+        x = clamp(start.x + dx, 0, 1 - start.w)
+        y = clamp(start.y + dy, 0, 1 - start.h)
+      } else {
+        let left = start.x
+        let top = start.y
+        let right = start.x + start.w
+        let bottom = start.y + start.h
+        if (drag.handle.includes('w')) left = clamp(start.x + dx, 0, right - min)
+        if (drag.handle.includes('e')) right = clamp(right + dx, left + min, 1)
+        if (drag.handle.includes('n')) top = clamp(start.y + dy, 0, bottom - min)
+        if (drag.handle.includes('s')) bottom = clamp(bottom + dy, top + min, 1)
+        x = left
+        y = top
+        w = right - left
+        h = bottom - top
+      }
+      const round = (value: number): number => Math.round(value * 10000) / 10000
+      setEdits((prev) =>
+        patchEdit(prev, drag.id, { crop: { x: round(x), y: round(y), w: round(w), h: round(h) } })
+      )
+      return
+    }
     if (drag.kind === 'watermark') {
       const measured = watermarkRects.current.find((entry) => entry.id === drag.id)
       const minX = measured ? Math.min(0.86, (measured.w + 8) / canvas.width) : 0.05
@@ -1616,8 +2635,53 @@ export function Workbench({
   }
 
   const endDrag = (): void => {
+    const drag = dragRef.current
     dragRef.current = null
     setDragging(false)
+    if (!drag) return
+    if (drag.kind === 'brush') {
+      const { id, target, layerId, points } = drag
+      setEdits((prev) => {
+        const current = editFor(prev, id)
+        if (target === 'heal') {
+          const strokes = current.healStrokes ?? []
+          if (!strokes.length) return prev
+          return patchEdit(prev, id, {
+            healStrokes: strokes.map((stroke, index) =>
+              index === strokes.length - 1 ? { ...stroke, points: [...points] } : stroke
+            )
+          })
+        }
+        if (!layerId) return prev
+        return patchEdit(prev, id, {
+          local: current.local.map((item) =>
+            item.id === layerId
+              ? {
+                  ...item,
+                  strokes: item.strokes.map((stroke, index) =>
+                    index === item.strokes.length - 1 ? { ...stroke, points: [...points] } : stroke
+                  )
+                }
+              : item
+          )
+        })
+      })
+      return
+    }
+    if (drag.kind === 'line') {
+      const { id, layerId, startX, startY, cur } = drag
+      setDraft(null)
+      if (Math.hypot(cur[0] - startX, cur[1] - startY) < 0.004) return
+      setEdits((prev) => {
+        const current = editFor(prev, id)
+        return patchEdit(prev, id, {
+          local: current.local.map((item) =>
+            item.id === layerId ? { ...item, line: [startX, startY, cur[0], cur[1]] } : item
+          )
+        })
+      })
+      return
+    }
   }
 
   const addWatermark = (): void => {
@@ -1792,16 +2856,19 @@ export function Workbench({
           type="button"
           className="wb-action primary"
           disabled={busy || loading}
-          onClick={() => void saveRef.current()}
+          onClick={() => {
+            if (isVideo) void saveRef.current()
+            else setExportDialog(true)
+          }}
         >
-          {isVideo ? '导出视频' : '保存'}
+          {isVideo ? '导出视频' : '导出'}
         </button>
       </div>
 
       <div className="wb-body">
         <div className="wb-left">
           <div className="wb-settings">
-          {!isVideo && step !== 'video' && (
+          {!isVideo && step !== 'video' && step !== 'edit' && (
             <div className="wb-enable">
               <span>启用{stepLabel}</span>
               <button
@@ -1846,6 +2913,34 @@ export function Workbench({
             </>
           )}
 
+          {step === 'edit' && (
+            <>
+              <EditPanel
+                edit={activeEdit}
+                patch={patchActiveEdit}
+                reset={resetActiveEdit}
+                tab={editTab}
+                setTab={setEditTab}
+                source={activeImage}
+                files={usedFiles}
+                activeId={activeId}
+                onSelectFile={setSelectedId}
+                onRemoveFile={removeFile}
+                reference={activeRef}
+                referenceLabel={activeRefLabel}
+                referenceLoading={activeRefLoading}
+                onPickReference={() => setRefPicker(true)}
+                onClearReference={() => patchActiveEdit({ referenceId: null })}
+                region={region}
+                aiBusy={aiBusy}
+                aiError={aiError}
+                onSegmentSubject={runSegmentSubject}
+                onHeal={runHeal}
+              />
+              {refError && <p className="psc-error">参考图加载失败：{refError}</p>}
+            </>
+          )}
+
           {step === 'collage' && (
             <>
               {layoutOptions.length > 1 && (
@@ -1875,32 +2970,46 @@ export function Workbench({
                   <span className="psc-label">选中图片</span>
                   <div className="wb-thumbs">
                     {usedFiles.map((file, index) => (
-                      <button
-                        key={file.id}
-                        type="button"
-                        className={`wb-thumb${activeId === file.id ? ' on' : ''}`}
-                        title={file.fileName}
-                        onClick={() => setSelectedId(file.id)}
-                      >
-                        {file.fileType === 'video' ? (
-                          <video
-                            muted
-                            playsInline
-                            preload="metadata"
-                            src={MSM_HOST.sdk.photoUrl(file.filePath)}
-                            onLoadedMetadata={(event) => {
-                              event.currentTarget.currentTime = 0.1
-                            }}
-                          />
-                        ) : (
-                          <img
-                            loading="lazy"
-                            alt=""
-                            src={MSM_HOST.sdk.thumbnailUrl(file.thumbnailPath ?? file.filePath, 'low')}
-                          />
+                      <div className="wb-thumb-wrap" key={file.id}>
+                        <button
+                          type="button"
+                          className={`wb-thumb${activeId === file.id ? ' on' : ''}`}
+                          title={file.fileName}
+                          onClick={() => setSelectedId(file.id)}
+                        >
+                          {file.fileType === 'video' ? (
+                            <video
+                              muted
+                              playsInline
+                              preload="metadata"
+                              src={MSM_HOST.sdk.photoUrl(file.filePath)}
+                              onLoadedMetadata={(event) => {
+                                event.currentTarget.currentTime = 0.1
+                              }}
+                            />
+                          ) : (
+                            <img
+                              loading="lazy"
+                              alt=""
+                              src={MSM_HOST.sdk.thumbnailUrl(file.thumbnailPath ?? file.filePath, 'low')}
+                            />
+                          )}
+                          <span className="wb-thumb-no">{index + 1}</span>
+                        </button>
+                        {files.length > 1 && (
+                          <button
+                            type="button"
+                            className="wb-thumb-del"
+                            aria-label={`移除 ${file.fileName}`}
+                            title="移除这张图片"
+                            onClick={() => removeFile(file.id)}
+                          >
+                            <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+                              <path d="M6 6l12 12M18 6 6 18" />
+                            </svg>
+                          </button>
                         )}
-                        <span className="wb-thumb-no">{index + 1}</span>
-                      </button>
+                      </div>
                     ))}
                   </div>
                 </div>
@@ -2006,7 +3115,12 @@ export function Workbench({
                   <button className="psc-mini" type="button" disabled={activeId === null} onClick={resetSelected}>
                     重置
                   </button>
-                  <button className="psc-mini" type="button" disabled={activeId === null} onClick={removeSelected}>
+                  <button
+                    className="psc-mini"
+                    type="button"
+                    disabled={activeId === null || files.length <= 1}
+                    onClick={removeSelected}
+                  >
                     移除
                   </button>
                 </div>
@@ -2245,17 +3359,20 @@ export function Workbench({
                       >
                         <span className="wb-tpl-head">
                           <span className="wb-tpl-name">{match.template.name}</span>
+                          {match.template.group && (
+                            <span className="wb-tpl-group">{match.template.group}</span>
+                          )}
                         </span>
-                        <span className="wb-tpl-tag">{match.template.tagline}</span>
-                        {match.reasons.length > 0 && (
-                          <span className="wb-tpl-reasons">
-                            {match.reasons.map((reason) => (
-                              <span key={reason} className="wb-tpl-reason">
-                                {reason}
-                              </span>
-                            ))}
-                          </span>
-                        )}
+                        <span className="wb-tpl-tag" title={match.template.tagline}>
+                          {match.template.tagline}
+                        </span>
+                        <span className="wb-tpl-reasons">
+                          {match.reasons.map((reason) => (
+                            <span key={reason} className="wb-tpl-reason" title={reason}>
+                              {reason}
+                            </span>
+                          ))}
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -2264,6 +3381,44 @@ export function Workbench({
                       「{templateById(templateId).name}」将直接把所选照片的前 {templateById(templateId).slots} 张排进页面；
                       该模板仅在照片数量满足时推荐。
                     </p>
+                  )}
+                  {activeTemplate.game && activeTemplate.group !== '九宫格' && (
+                    <div className="psc-group psc-caption">
+                      <span className="psc-label">题字 · {activeTemplate.name}</span>
+                      {(
+                        [
+                          ['title', activeTemplate.group === '套装展示卡' ? '套装名称' : '标题'],
+                          ['subtitle', '副标题'],
+                          ['date', '拍摄时间'],
+                          ['place', '游戏地点']
+                        ] as Array<[keyof GameCaption, string]>
+                      ).map(([key, label]) => (
+                        <label key={key} className="psc-caption-row">
+                          <span>{label}</span>
+                          <input
+                            className="psc-input"
+                            type="text"
+                            maxLength={64}
+                            value={gameText[key] ?? gameDefaults[key] ?? ''}
+                            placeholder={key === 'subtitle' ? '选填' : '可手填'}
+                            onChange={(event) =>
+                              setGameText((prev) => ({ ...prev, [key]: event.target.value }))
+                            }
+                          />
+                        </label>
+                      ))}
+                      <div className="psc-inline">
+                        <button
+                          type="button"
+                          className="psc-mini"
+                          disabled={Object.keys(gameText).length === 0}
+                          onClick={() => setGameText({})}
+                        >
+                          恢复自动填写
+                        </button>
+                      </div>
+                      <p className="psc-hint">自动读取第一张的套装标注、拍摄时间与地点，手填内容会覆盖自动值。</p>
+                    </div>
                   )}
                 </>
               )}
@@ -2411,15 +3566,22 @@ export function Workbench({
           <span className="psc-hint">正在加载图片…</span>
         ) : (
           <>
+            {first && !isVideo && (
+              <div className="wb-backdrop" aria-hidden="true">
+                <img src={MSM_HOST.sdk.thumbnailUrl(first.filePath, 'high')} alt="" draggable={false} />
+              </div>
+            )}
             <canvas
               ref={canvasRef}
-              className={`wb-canvas${dragging ? ' dragging' : ''}${enabled.template ? ' locked' : ''}`}
+              className={`wb-canvas${dragging ? ' dragging' : ''}${enabled.template ? ' locked' : ''}${
+                step === 'edit' && (editTab === 'crop' || maskTool) ? ' cropping' : ''
+              }`}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={endDrag}
               onPointerCancel={endDrag}
             />
-            {selectedId !== null && (
+            {selectedId !== null && step !== 'edit' && (
               <div className="wb-floatbar">
                 <button
                   type="button"
@@ -2547,6 +3709,23 @@ export function Workbench({
       </div>
       </div>
 
+      {exportDialog && !isVideo && (
+        <ExportDialog
+          format={exportFormat}
+          quality={exportQuality}
+          maxEdge={exportMaxEdge}
+          busy={busy || loading}
+          onFormat={setExportFormat}
+          onQuality={setExportQuality}
+          onMaxEdge={setExportMaxEdge}
+          onClose={() => setExportDialog(false)}
+          onConfirm={() => {
+            setExportDialog(false)
+            void saveRef.current()
+          }}
+        />
+      )}
+
       {ffmpegPrompt && (
         <div className="wb-modal-mask" role="dialog" aria-modal="true" aria-label="导出视频">
           <div className="wb-modal">
@@ -2641,6 +3820,22 @@ export function Workbench({
           onPick={(file) => {
             setWmPicker(false)
             addImageWatermark(file)
+          }}
+        />
+      )}
+      {refPicker && (
+        <WatermarkPicker
+          ctx={ctx}
+          title="选择参考图"
+          onClose={() => setRefPicker(false)}
+          onPick={(file) => {
+            setRefPicker(false)
+            setRefFiles((prev) => ({ ...prev, [file.id]: file }))
+            setRefLabels((prev) => ({ ...prev, [file.id]: file.fileName }))
+            patchActiveEdit({
+              referenceId: file.id,
+              match: Math.max(55, activeEdit.match)
+            })
           }}
         />
       )}

@@ -9,6 +9,7 @@ export default tseslint.config(
       'release/',
       'node_modules/',
       'plugins/**/dist/',
+      'plugins/**/vendor/',
       'plugins/**/release/',
       'examples/**/dist/',
       'installer/dist/',
