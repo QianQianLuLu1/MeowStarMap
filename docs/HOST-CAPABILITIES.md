@@ -28,8 +28,8 @@
 | `page` | 注册页面，`menu` 元数据由宿主解析菜单树；`menu.icon` 可用内置图标名（`chart`/`map`/`store`/`shield` 等），声明了 `manifest.icon` 的插件也可用自己的图片 | 已支持 |
 | `sidebar.entry` | 旧侧边栏入口（兼容路径） | **@deprecated**：可用但弃用中，宿主输出警告 |
 | `gallery.view` | 图库布局切换（`{ id, label, component }`） | 已支持 |
-| `settings.section` | 设置分区，宿主聚合到设置页 | 已支持 |
-| `page.widget` | 嵌入指定宿主页面（`core:sync`、`core:settings.plugins`） | 已支持 |
+| `settings.section` | 旧设置分区（自绘组件） | **@deprecated**：自绘设置界面由宿主接管覆盖；设置项改用 manifest `settings` 声明，宿主内置 UI 统一渲染 |
+| `page.widget` | 嵌入指定宿主页面（`core:sync`、`core:settings.plugins`、`core:settings.diagnostics`）；同步页卡片流支持 `size: 'auto' \| 'full'` | 已支持 |
 | `media.actions` | 照片详情/媒体上下文动作 | 已支持（单图详情浮层 + 图库多选栏；批量动作需声明 `minFiles`/`maxFiles`，图库视图会收到 `selection`） |
 | `main.handlers` | 后台注册 handler 供渲染层 RPC | 已支持 |
 
@@ -38,7 +38,7 @@
 | API | 状态 | 说明 |
 | --- | --- | --- |
 | `manifest` / `invoke(channel, input)` | 已支持 | 契约调用，通道见第 6 节 |
-| `registerPage / registerGalleryView / registerSettingsSection / registerMediaAction / registerPageWidget / registerSidebarEntry / registerTheme` | 已支持 | 暂存后提交；id 不得使用 `core:` 前缀 |
+| `registerPage / registerGalleryView / registerSettingsSection / registerMediaAction / registerPageWidget / registerSidebarEntry / registerTheme` | 已支持（`registerSettingsSection` 与 `sidebar.entry` @deprecated） | 暂存后提交；id 不得使用 `core:` 前缀；`registerPageWidget` 支持 `size: 'auto' \| 'full'` 声明同步页卡片占用尺寸；设置项请用 manifest `settings` 声明，违规项（浮窗/更新检查/主题材质）运行时丢弃并告警、打包门禁失败 |
 | `storage.get/set/remove` | 已支持 | JSON，单值/单插件总量 ≤ 512KB，卸载清理 |
 | `ui.openOverlay / closeOverlay` | 已支持 | 单层浮层，ESC/遮罩关闭 |
 | `ui.openMediaDetail(mediaId)` | 已支持 | 打开宿主图库的全屏媒体详情页（与双击图库照片一致，含插件媒体动作） |

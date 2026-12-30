@@ -28,12 +28,12 @@
 - 局域网 TLS 身份：宿主在 `{userData}/sync/` 生成并持久化自签证书/私钥（损坏自动重建），通过后台 RPC 只暴露证书 PEM 与 SHA-256 指纹；私钥不出宿主。
 - 局域网监听：宿主托管 HTTPS + WebSocket（默认 27124，占用 +1 重试），插件经 `ctx.net.serve()` 处理请求/WS，并拿到局域网 IPv4 列表；插件须声明 `net.listen` 权限，首次监听弹窗授权（按插件版本持久化）。Windows 打包环境可在同一授权窗内经 UAC 添加防火墙放行规则（专用/私有网络）。媒体文件只允许已入库路径，宿主负责 Range/206；同一时间一个插件占用监听。存在启用的 `service` 类 hybrid / main-process 插件时宿主显示托盘，关闭窗口仅隐藏，托盘菜单可显示主窗口或退出；托盘驻留期间主窗口关闭渲染层后台节流，保证隐藏页面上仍在运行的插件 P2P/定时器可用，彻底退出时清理后台服务与连接。
 - 分享、备份/同步、共鸣不进入宿主核心：3.0 以扩展插件实现；网络、`net.request`/`net.listen`/`library.read` 权限校验、宿主托管密钥、插件存储、设置分区、媒体动作、宿主浮层、hybrid 后台运行时、TLS 身份、入站 HTTPS/WS、媒体流与只读媒体库 `ctx.library` 已提供；插件文件目录、job/scheduled/on-demand 调度、handler RPC、长任务进度/取消、插件签名校验与纯主进程插件已提供；每插件隔离不做（共享进程为既定设计）。
-- 工具型插件不占菜单：`media.actions` 提供上下文入口，`ui.openOverlay` 显示自带 UI，`settings.section` 把设置挂到设置页，`storage` 持久化参数；卸载统一清理。
+- 工具型插件不占菜单：`media.actions` 提供上下文入口，`ui.openOverlay` 显示自带 UI，设置项在 manifest `settings` 中声明（宿主内置 UI 统一渲染，旧 `settings.section` 自绘界面被宿主接管覆盖并告警；禁止声明浮窗/更新检查/主题材质），`storage` 持久化参数；卸载统一清理。
 - 插件网络统一走主进程 `net:request`：固定域名安装时授权，用户端点配置时探测保存；仅 https、公网 IP、DNS 固定解析、无重定向、限额与审计；密钥 safeStorage 只写不读。插件卸载同时清理网络授权与密钥。
 - 插件健康监测：加载超时 → ErrorBoundary → 就绪心跳 watchdog → 异常弹窗（超时默认异常）→ 默认 UI 回滚 / 扩展插件禁用。
 - 契约单源：zod schema 定义 IPC 与上报协议，通道注册表驱动主进程校验 / preload 桥 / 渲染类型三端；可导出语言中立 JSON Schema。
 - 客户端细节（插件生命周期、插槽规则、健康监测流程）见 [`meow-star-map/README.md`](../meow-star-map/README.md)。
-- 第三方插件包格式、构建约定与运行时 API 见 [`docs/PLUGIN-DEVELOPMENT.md`](PLUGIN-DEVELOPMENT.md)；可直接构建/打包/安装的示例工程见 [`meow-star-map/plugins/hello-plugin`](../meow-star-map/plugins/hello-plugin/)；hybrid 同步参考实现见 [`meow-star-map/plugins/nikkisync-plugin`](../meow-star-map/plugins/nikkisync-plugin/)；工具型 `media.actions` + 浮层示例见独立仓库 [`QianQianLuLu1/MeowStar-Map-Plugin`](https://github.com/QianQianLuLu1/MeowStar-Map-Plugin)。
+- 第三方插件包格式、构建约定与运行时 API 见 [`docs/PLUGIN-DEVELOPMENT.md`](PLUGIN-DEVELOPMENT.md)；可直接构建/打包/安装的示例工程见 [`meow-star-map/plugins/hello-plugin`](../meow-star-map/plugins/hello-plugin/)；工具型 `media.actions` + 浮层示例见独立仓库 [`QianQianLuLu1/MeowStar-Map-Plugin`](https://github.com/QianQianLuLu1/MeowStar-Map-Plugin)。
 
 ### 管理后台（独立仓库）
 
@@ -137,7 +137,7 @@ npm run build:payload # 只生成安装器载荷
 - 全局动效在「设置 → 外观」选择四档和五组开关，参阅[交互动效指南](UI-MOTION.md)、[集成清单](UI-MOTION-HANDOFF.md)和[兼容性报告](UI-MOTION-TEST.md)；第三方插件经只读 `ctx.ui.motion` 读取同一份偏好，约定见 [`PLUGIN-DEVELOPMENT.md`](PLUGIN-DEVELOPMENT.md)「动效适配约定」。自动模式跟随系统减少动态偏好，手动完整模式始终保留完整动效。玻璃材质由外观页三档偏好（`msm.ui.material.v1`，默认自然）控制，并可在同一页开关点触光感；系统减少透明度/强制色模式只负责不透明回退。硬件能力和慢帧只参与后台工作调度。首屏素材为用户自有游戏截图，随包内置（`plugins-builtin/core-ui/assets/hero/`）。
 - 主题令牌：`src/renderer/src/theme/tokens.css` 定义全部设计变量（颜色/圆角/阴影/间距/语义色），`tailwind.config.js` 将常用项映射到令牌；主题覆盖文件放 `src/renderer/src/theme/themes/*.css`，以 `html[data-theme="<id>"]` 选择器生效。内置两套：「日间 · 暖暖」（默认，画布为无限暖暖柔紫 `#f3eef8`）与「夜间 · 暖暖」（深紫夜色，壳层玻璃同步转深）。画布底纹是一幅自绘手写签名水印（`--canvas-signature`，日/夜各一版），铺在左下角、被浮起的玻璃菜单压住，用来凸显菜单材质。
 - 主题注册表与控制器在 `src/shared/theme`（`registry.ts` / `theme-controller.ts`）：`initTheme` 在渲染前应用 `data-theme`，切换写入 localStorage（`msm.ui.theme`）。外观页支持「跟随系统」：存储值 `system`，监听 `prefers-color-scheme`，系统切浅色/深色时自动在内置日间/夜间之间切换。主题插件通过 `ctx.registerTheme` 注册，注册后自动出现在「外观」的切换列表里；**用户从未显式选过主题时，启动后默认继承插件注册的第一套主题**（`adoptPluginTheme`，卸载插件后回落内置日间）。UI 插件必须同时适配日间与夜间（见 `docs/PLUGIN-DEVELOPMENT.md` 的主题适配约定）。
-- 内置页面（`meow-star-map.core-ui` 插件贡献；设置入口位于标题栏右上角最小化左侧，进入后顶部标签切换二级设置页，侧边栏不再显示设置分组）：图库（首屏轮播 + 来源/相册/分类/收藏/账号/套装/最低评分/排序筛选 + 详情浮层）、分类管理（树形父子）、游戏档案（一级入口）、同步（一级入口：按提供方分卡展示协议、监听地址/端口、证书指纹与重新授权；插件经 `page.widget` 在卡内嵌入配对/设备面板）、回收站、通用设置/导入/操作历史/诊断、外观与插件管理/关于。
+- 内置页面（`meow-star-map.core-ui` 插件贡献；设置入口位于标题栏右上角最小化左侧，进入后顶部标签切换二级设置页，侧边栏不再显示设置分组）：图库（首屏轮播 + 来源/相册/分类/收藏/账号/套装/最低评分/排序筛选 + 详情浮层）、分类管理（树形父子）、游戏档案（一级入口）、同步（一级入口：按提供方分卡以响应式卡片流展示协议、监听地址/端口、证书指纹与重新授权；插件经 `page.widget` 在卡内嵌入配对/设备面板，并可声明 `size: 'full'` 横向占满整行）、回收站、通用设置/导入/操作历史/诊断、外观与插件管理/关于。
 - 图库视图：瀑布流 `waterfall`（默认）、网格 `grid`、列表 `list`、时间线 `timeline`（按自然日分组）；插件仍可注册更多 `gallery.view`。
 - 详情浮层：全窗口大图（横图按宽、竖图按高占满，不拉伸；同图 85px 模糊背景 + 主题径向渐变），右上角沉浸光感操作排（插件媒体动作、旋转 90°、定位、导出、详情、关闭），左右箭头切图；点击空白不关闭，只有 × 或 ESC 关闭。详情默认收起为右侧 350px 浮动卡片，点「详情」展开时图片区让出 374px 重新居中；卡片内为评分、收藏/回收站、分类、标签（+ 添加胶囊）、备注、两列元数据、EXIF 与路径。点文件名原位重命名（溢出走马灯，末尾铅笔入口）。顶部 48px 空白条是窗口拖拽区，按钮容器显式 `no-drag`，后续加按钮不影响剩余空白拖拽。
 - 幻灯片：点击顶部「幻灯片」进入独立 `z-90` 无 UI 层（只显示图片、隐藏光标），每 3 秒切下一张；通过 `window:set-fullscreen` 进入原生全屏，ESC 由主进程退出全屏并广播结束播放，空格同样可停止；React StrictMode 下 effect 清理不会退出全屏，避免开发环境闪退。

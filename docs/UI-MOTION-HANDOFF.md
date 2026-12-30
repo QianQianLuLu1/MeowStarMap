@@ -62,8 +62,6 @@ npm run dev
 
 ```powershell
 npm --prefix plugins/hello-plugin run build
-npm --prefix plugins/nikkisync-plugin run typecheck
-npm --prefix plugins/nikkisync-plugin run smoke
 ```
 
 ## 连续交互核查
