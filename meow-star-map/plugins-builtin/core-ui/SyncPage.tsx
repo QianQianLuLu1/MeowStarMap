@@ -1,4 +1,4 @@
-// @core-change: 区分加载中与未启用同步插件的状态，让空面板也有明确反馈。
+// @core-change: 同步页改为响应式卡片流，支持协议方卡片声明整行占用并自动回流。
 import { useBriefNotice, Feedback, MotionPresence } from './motion'
 import { useEffect, useState } from 'react'
 import type { PluginBackgroundState, PluginInfo } from '@shared/contracts/domains/plugins'
@@ -126,10 +126,14 @@ export function SyncPage() {
           当前没有启用的同步提供方。可在「设置 → 插件管理」安装同步类插件。
         </div>
       ) : (
-        <div className="grid items-start gap-3 md:grid-cols-2">
+        <div
+          className="grid grid-cols-1 items-start gap-3 [grid-auto-flow:dense]"
+          style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))' }}
+        >
           {syncProviders.map((info) => {
             const state = states[info.name]
             const own = widgetsFor(info.name)
+            const fullWidth = own.some((widget) => widget.size === 'full')
             const listeners = state?.listeners?.length
               ? state.listeners
               : state?.listening
@@ -142,84 +146,108 @@ export function SyncPage() {
                     }
                   ]
                 : []
+            const splitColumns = fullWidth && own.length > 0
             return (
-              <section key={info.name} className="msm-panel space-y-3 p-4">
-                <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
-                  {info.name}
-                  {state?.protocol && (
-                    <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
-                      协议 {state.protocol}
-                    </span>
-                  )}
-                  {/* @core-change: 状态变化只更新内置徽标，保留扩展卡片与其焦点。 */}
-                  <span key={String(state?.running)} role="status" data-msm-motion="feedback"
-                    className="msm-feedback rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
-                    {state?.running ? '运行中' : '未运行'}
-                  </span>
-                  {state?.listenDeclared && (
-                    <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
-                      监听{PERMISSION_LABEL[state.listenPermission] ?? state.listenPermission}
-                    </span>
-                  )}
-                </div>
+              <section
+                key={info.name}
+                className="msm-panel min-w-0 p-4"
+                style={fullWidth ? { gridColumn: '1 / -1' } : undefined}
+              >
+                <div
+                  className={
+                    splitColumns
+                      ? 'grid items-start gap-3 lg:grid-cols-[minmax(250px,300px)_minmax(0,1fr)]'
+                      : 'space-y-3'
+                  }
+                >
+                  <div className="min-w-0 space-y-3">
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
+                      {info.name}
+                      {state?.protocol && (
+                        <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
+                          协议 {state.protocol}
+                        </span>
+                      )}
+                      {/* @core-change: 状态变化只更新内置徽标，保留扩展卡片与其焦点。 */}
+                      <span key={String(state?.running)} role="status" data-msm-motion="feedback"
+                        className="msm-feedback rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
+                        {state?.running ? '运行中' : '未运行'}
+                      </span>
+                      {state?.listenDeclared && (
+                        <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
+                          监听{PERMISSION_LABEL[state.listenPermission] ?? state.listenPermission}
+                        </span>
+                      )}
+                    </div>
 
-                {listeners.length > 0 ? (
-                  <div className="space-y-2 text-xs text-ink-3">
-                    {listeners.map((listener) => (
-                      <div key={listener.listenerId} className="space-y-1">
-                        <div className="font-medium text-ink-2">
-                          {listener.listenerId} · {listener.tls === 'browser' ? '浏览器证书' : '同步证书'}
-                        </div>
-                        {listener.addresses.length > 0 ? (
-                          listener.addresses.map((address) => (
-                            <div key={address} className="font-mono text-ink-2">
-                              https://{address}:{listener.port}
+                    {listeners.length > 0 ? (
+                      <div className="min-w-0 space-y-2 rounded-lg border border-line bg-[var(--hover-bg)] px-3 py-2.5 text-[11px] leading-relaxed text-ink-3">
+                        {listeners.map((listener) => (
+                          <div key={listener.listenerId} className="space-y-1">
+                            <div className="font-medium text-ink-2">
+                              {listener.listenerId} · {listener.tls === 'browser' ? '浏览器证书' : '同步证书'}
                             </div>
-                          ))
-                        ) : (
-                          <div>未检测到监听地址</div>
-                        )}
-                        <div className="break-all">
-                          指纹 <span className="font-mono">{listener.fingerprintSha256}</span>
-                        </div>
+                            {listener.addresses.length > 0 ? (
+                              <div className="space-y-0.5">
+                                {listener.addresses.map((address) => (
+                                  <div key={address} className="break-all font-mono text-ink-2">
+                                    https://{address}:{listener.port}
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <div>未检测到监听地址</div>
+                            )}
+                            <div className="break-all">
+                              指纹 <span className="font-mono">{listener.fingerprintSha256}</span>
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                ) : state?.listenDeclared ? (
-                  <div className="text-xs text-ink-3">尚未开始监听</div>
-                ) : null}
+                    ) : state?.listenDeclared ? (
+                      <div className="text-xs text-ink-3">尚未开始监听</div>
+                    ) : null}
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={busy !== null}
-                    aria-busy={busy === info.name}
-                    onClick={() => void refresh(info.name)}
-                  >
-                    刷新状态
-                  </Button>
-                  {state?.listenDeclared && state.listenPermission !== 'unknown' && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={busy !== null}
-                      onClick={() => setResetTarget(info)}
-                      className="text-danger hover:text-danger"
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy !== null}
+                        aria-busy={busy === info.name}
+                        onClick={() => void refresh(info.name)}
+                      >
+                        刷新状态
+                      </Button>
+                      {state?.listenDeclared && state.listenPermission !== 'unknown' && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={busy !== null}
+                          onClick={() => setResetTarget(info)}
+                          className="text-danger hover:text-danger"
+                        >
+                          重新授权
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  {own.length > 0 && (
+                    <div
+                      data-msm-extension=""
+                      className={
+                        splitColumns
+                          ? 'min-w-0 space-y-3 border-t border-line pt-3 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0'
+                          : 'space-y-3 border-t border-line pt-3'
+                      }
                     >
-                      重新授权
-                    </Button>
+                      {own.map((widget) => {
+                        const Widget = widget.component
+                        return <Widget key={widget.id} />
+                      })}
+                    </div>
                   )}
                 </div>
-
-                {own.length > 0 && (
-                  <div data-msm-extension="" className="space-y-3 border-t border-line pt-3">
-                    {own.map((widget) => {
-                      const Widget = widget.component
-                      return <Widget key={widget.id} />
-                    })}
-                  </div>
-                )}
               </section>
             )
           })}
@@ -227,7 +255,12 @@ export function SyncPage() {
           {orphans.map((widget) => {
             const Widget = widget.component
             return (
-              <section key={widget.id} data-msm-extension="" className="msm-panel space-y-3 p-4">
+              <section
+                key={widget.id}
+                data-msm-extension=""
+                className="msm-panel min-w-0 space-y-3 p-4"
+                style={widget.size === 'full' ? { gridColumn: '1 / -1' } : undefined}
+              >
                 <div className="text-xs font-medium text-ink-3">{widget.plugin}</div>
                 <Widget />
               </section>
