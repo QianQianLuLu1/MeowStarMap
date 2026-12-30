@@ -13,6 +13,7 @@
 | hybrid 插件 | `manifest.type = "hybrid"` + `background` | 已支持 | 渲染 UI + 共享 utilityProcess 后台 |
 | 纯主进程插件 | `manifest.type = "main-process"` + `background` | 已支持 | 无渲染入口，可暴露 handler/监听/定时任务 |
 | 后台进程类别 | `background.mode` | 已支持 | `job` 一次性 / `scheduled`（`intervalMinutes`）/ `service` 常驻 / `on-demand` 首次 handler 调用拉起、空闲回收（仅 `main.handlers`，不支持监听/protocol）；`background.afterScan` 声明扫描完成后的自动 handler（配 `ctx.notify` 轻提示，进度在任务页显示） |
+| 本机 AI | manifest `ai.tasks` + `permissions: ["ai.infer"]` | 已支持 | 安装包不携带模型；用户可在「设置 → AI 模型」下载/选择模型，插件只通过 `ctx.ai.run` 提交图片并获取结果，不能读取模型文件或直接运行推理引擎 |
 | 安装 / 卸载 / 启停 | 客户端「设置 → 插件管理」 | 已支持 | 注册制，不做目录扫描；启停需整窗重载 |
 | 健康监测 | 20s `ui-ready` + 心跳 | 已支持 | 超时/异常自动禁用扩展插件，默认 UI 回滚 |
 | 热卸载 | — | 不支持 | 采用整窗重载 |
@@ -51,6 +52,7 @@
 | `handlers.callOther(plugin, name, payload?)` | 已支持 | 跨插件调用；调用方需 `handlers.call` 权限 |
 | `events.on(name, listener)` | 已支持 | 订阅本插件后台 `ctx.events.emit` 推送（≤ 256KB） |
 | `plugin://<插件>/__files__/<路径>` | 已支持 | 渲染层直接展示插件私有目录中的图片（仅 webp/png/jpg/jpeg，`no-store`）；安装目录资源仍走 `plugin://<插件>/<路径>` |
+| `ai.run(task, input)` | 已支持 | 宿主统一端侧 AI：`task` 为 `segment` / `inpaint` / `upscale`，输入输出为图片/蒙版 data URL；需声明的 `ai.tasks` 与 `ai.infer` 权限，首次使用弹窗授权，模型由宿主下载校验并按任务选用；插件不接触模型与推理运行时 |
 
 ## 4. 后台插件 SDK（`ctx`）
 
@@ -102,20 +104,22 @@
 | --- | --- | --- |
 | app | `app:get-info` / `app:diagnostics` | 已支持；诊断含系统版本、Windows 激活、宿主签名与 app.asar 哈希 |
 | window | `window:get-state/minimize/toggle-maximize/close/set-fullscreen/raise-popups` | 已支持（raise-popups 置顶插件独立窗口） |
-| media | `media:list/get/get-metadata/facets/set-rating/set-tags/set-notes/set-favorite/set-category/set-account/rename/reveal/export/transfer/restore/permanent-delete`、`media:save-image`、`media:render-video` | 已支持；`media:render-video` 把插件生成的透明叠加图逐帧合进视频并另存 MP4（保留原声），依赖 FFmpeg |
+| media | `media:list/get/get-metadata/facets/set-rating/set-tags/set-notes/set-favorite/set-category/set-account/rename/reveal/export/transfer/restore/permanent-delete`、`media:save-image`（PNG/JPEG/WebP/GIF）、`media:render-video`、`media:render-timeline` | 已支持；`media:render-video` 把透明叠加图合进单个视频（可选 `startMs/endMs/outputHeight/crf/audio` 剪辑压缩）；`media:render-timeline` 由宿主 FFmpeg 合成主轨片段（照片/视频、裁切、倍速、8 种转场）、指定时段的透明 PNG 图层（字幕/水印）与配乐混音；均依赖 FFmpeg |
 | tools | `tools:ffmpeg:status` / `tools:ffmpeg:install` | 已支持；FFmpeg 不打进安装包，首次使用时下载到 `{userData}/tools/ffmpeg`（无管理员）；构建期 `MSM_FFMPEG_SOURCES` 注入多个候选源（`url#sha256`），运行时测速选最快、失败自动切换，运行期同名环境变量可覆盖 |
 | categories | 分类树增删改查与排序 | 已支持 |
 | profiles | 游戏档案列表/新增/删除 | 已支持 |
 | scanner | `scanner:status/start/stop/detect-roots/...` | 已支持 |
 | import | 导入根列表/添加/移除/启用；`import:pick-directory` | 已支持；后台触发时宿主先把主窗口带到前台，取消/完成/异常后恢复原隐藏、最小化、置顶与焦点状态 |
 | system | `system:fonts:list` / `system:fonts:install` / `system:fonts:read` | 已支持；字体族列表、当前用户字库安装（写 `%LOCALAPPDATA%\Microsoft\Windows\Fonts` + HKCU，无需管理员）、读取字体文件供 `FontFace` 预览 |
-| settings | 通用设置读写 | 已支持 |
+| settings | 通用设置读写（含首页样式 `homeMode`、大屏轮播来源 `heroSource` 与自定义轮播媒体 `heroCustomIds`） | 已支持 |
+| paper / map | `paper:status/login/logout`、`map:overview/sync` | 已支持；登录在独立弹窗打开叠纸账号授权页面（`myl.nuanpaper.com`），令牌只保存在主进程持久分区并由主进程调用 `myl-api.nuanpaper.com`；工作台读取登录后的账号信息（昵称/等级/头像）与收集进度，支持发起游戏数据同步 |
 | history | 操作历史与撤销 | 已支持 |
 | diagnostics | 日志/崩溃目录与清理 | 已支持 |
 | update | 更新源配置、检查、下载安装 | 已支持 |
 | health | `health:ui-ready` / `health:plugin-error` | 已支持 |
 | plugins | 插件列表/安装/卸载/启停/入口源码/安装包/网络与监听/存储/密钥/handler | 已支持 |
 | tasks | `tasks:list` / `tasks:cancel` / `tasks:dismiss` | 已支持；任务页统一展示宿主扫描任务与插件长任务，可取消运行中任务或关闭失败记录 |
+| ai | `ai:models` / `ai:model-select` / `ai:model-download` / `ai:model-remove` / `ai:grants` / `ai:grant-revoke` / `ai:run` | 已支持；模型目录下载管理、按任务选择、插件授权与统一推理 |
 | net | `net:request` | 已支持 |
 
 ## 7. 宿主事件（`contract:event`）
@@ -126,7 +130,9 @@
 | `media:updated` | `{ reason }` | 已支持 |
 | `plugins:task` | 插件长任务进度 | 已支持 |
 | `plugins:notice` | 插件瞬时通知 | 已支持 |
+| `ai:model-progress` | 本机 AI 模型下载进度 | 已支持 |
 | `plugins:event` | 插件后台推送事件 | 已支持 |
+| `settings:changed` | 通用设置更新后的完整设置对象 | 已支持 |
 | `window:state` / `window:resized` / `window:fullscreen` | 窗口状态 | 已支持 |
 
 ## 8. 限制与配额
@@ -141,8 +147,10 @@
 | 网络请求体/响应体 | 5MB / 20MB；超限直接失败，不自动重试或放大，插件应减少分页/批量 |
 | 入站 HTTP 请求体（`net.serve`） | 1MB；超限立即 413，插件应减少分页/批量 |
 | `ctx.files` 单文件读取/写入 | 16MB / 8MB |
-| `media:save-image` 单张图片 | 48MB（PNG/JPEG/WebP） |
-| `media:render-video` 叠加图 | 48MB（透明 PNG；输出 MP4 保留原声） |
+| `media:save-image` 单张图片 | 48MB（PNG/JPEG/WebP/GIF） |
+| `media:render-video` 叠加图 | 48MB（透明 PNG；输出 MP4 可选保留原声） |
+| `media:render-timeline` | 主轨最多 72 片段；定时图层最多 48 个、单个 PNG 12MB（base64 16MB）；配乐 base64 上限 180MB（约 128MB 音频）；输出 MP4 上限 2 GiB |
+| `ai:run` 输入输出 | 单个 data URL ≤ 24 MiB 字符；分割图片 ≤ 4096px / 1600 万像素；模型文件 ≤ 512MB |
 
 ## 9. 签名与来源
 
@@ -159,4 +167,5 @@
 - 浏览器本地服务提供证书信任、固定端口和可选 Origin/CORS/PNA 处理；服务发现、配对鉴权与 source 优先级仍由插件处理。
 - 任务页统一展示宿主扫描任务与插件后台 `ctx.task`；扫描状态契约仍走 `scanner:*`。
 - `permissions` 非安全沙箱；后台为共享 utilityProcess。
-- i18n 暂缓；2.x 进阶能力（pHash、编辑器、分享、备份/共鸣、水印/解密等）为独立插件规划，不在宿主核心；视频转码以 `media:render-video`（FFmpeg 叠加合成）提供最小载体。
+- 首页支持大屏模式（默认照片/随机/自定义轮播）与工作台模式（叠纸账号登录 + 收集进度）；叠纸账号密码不在本应用内处理，仅在官方页面登录后捕获会话令牌。
+- i18n 暂缓；2.x 进阶能力（pHash、编辑器、分享、备份/共鸣、水印/解密等）为独立插件规划，不在宿主核心；视频转码以 `media:render-video`（FFmpeg 叠加合成）与 `media:render-timeline`（主轨 + 定时图层 + 配乐）提供最小载体。

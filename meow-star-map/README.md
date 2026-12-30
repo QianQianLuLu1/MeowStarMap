@@ -143,16 +143,17 @@ src/main/telemetry/ 日志观察者 → 日活上报（有界队列、本地日�
 src/main/scanner/  路径分类、根发现、扫描 worker 与编排
 src/main/media/    缩略图服务、media:// 协议、删除生命周期（系统回收站/熔断）
 src/main/update/   更新源注册表（内置 AtomGit + 插件声明）与更新器（检查/下载/校验/安装）
+src/main/ai/       宿主统一本机 AI：模型目录/下载校验/授权/独立推理 worker
 src/preload/       预加载桥：window.msm.call / window.msm.on
 src/shared/        契约层、插件内核、插件 SDK、主题注册表、领域常量（三端共享类型）
 src/renderer/      Shell：插件装配、插槽注册表、错误边界、主题令牌
-plugins-builtin/   内置插件（core-ui 含四种图库视图、详情、设置/档案/历史/诊断、外观）
+plugins-builtin/   内置插件（core-ui 含四种图库视图、详情、设置/档案/历史/诊断/AI 模型、外观、任务页）
 plugins/           插件源码与第三方示例（nikki-decoder-plugin 内置解码器；hello-plugin renderer；custom-update-source 更新源）
 ```
 
 ## 当前阶段（3.0）
 
-- 3.0 架构：契约层 + 插件宿主 + Shell + 默认 UI 插件；`gallery.view`、声明式设置项（manifest `settings`，旧 `settings.section` 自绘界面已弃用）、`media.actions`、插件存储与宿主浮层已开放；`main.handlers` 后台 RPC、`ctx.task` 长任务与插件签名校验已开放。
+- 3.0 架构：契约层 + 插件宿主 + Shell + 默认 UI 插件；`gallery.view`、声明式设置项（manifest `settings`，旧 `settings.section` 自绘界面已弃用）、`media.actions`、插件存储与宿主浮层已开放；`main.handlers` 后台 RPC、`ctx.task` 长任务、统一任务页与插件签名校验已开放；本机 AI 由宿主统一入口管理（`ai.infer` + `manifest.ai.tasks` + `ctx.ai`，模型不随安装包分发，用户在「设置 → AI 模型」按需下载/选择，插件包禁止自带模型）。
 - 数据底座：`{userData}/database/meow_star_map.db` 加法式原地升级、媒体/分类/导入根仓储、写 worker；启动时自动合并旧版 wxnn 数据（源库快照 → 目标库备份 → ATTACH 合并 → 幂等标记，失败不阻塞启动）。
 - 扫描链路：游戏根发现 + 启用的导入目录、官方相册/次级通道、增量扫描与全量重扫、完整性校验、缩略图按需生成与 `media://` 读取。
 - 图库 UI：沉浸玻璃外壳（标题栏/可折叠侧边栏/状态栏）、首页与画廊同一滚动面两段、四种内置视图（瀑布流 `waterfall` 默认、网格 `grid`、列表 `list`、时间线 `timeline`）、搜索与账号/场景/套装/评分筛选、游标分页、详情（评分/标签/备注/EXIF）、分类赋值、收藏、日间/夜间主题切换。
@@ -163,5 +164,5 @@ plugins/           插件源码与第三方示例（nikki-decoder-plugin 内置�
 - 导入：入口在「设置 → 导入」，自动探测游戏图片目录作为默认源；引用式目录（登记/启停/移除整批软删、重加按前缀恢复）；复制式导入经决策不做。
 - 关于页与更新源：关于位于「设置 → 关于」二级；核心内置 AtomGit，插件可声明其他源；更新器（检查/下载/安装）已接入。
 - 埋点：仅上报**日活**一种事件（安装 / 卸载 / 安装异常由安装器负责）；打包态每个本地自然日一次（启动时触发，应用常驻跨天也会补报新一天），只含随机设备标识、版本与平台，不含账号与图库内容；安装异常额外带安装目录、错误摘要与日志末行。端点构建期注入（`MSM_TELEMETRY_URL`，发布构建若未注入客户端端点会直接失败），运行时 env 仅本机调试覆盖；dev 默认关闭，`MSM_TELEMETRY_FORCE=1` 强制开启，`MSM_TELEMETRY_DISABLED=1` 关闭。主进程日志为 JSON Lines，埋点由观察者从白名单事件抽取，经有界队列后台上报。
-- 插件化规划：分享、备份/同步、共鸣作为扩展插件提供，不内置核心；hybrid 后台运行时、TLS 身份、入站 HTTPS/WS、媒体流、Windows 防火墙授权、托盘驻留、只读媒体库与内置「同步」状态页已支持，配对/控制台由插件实现；仍需补任务调度。
+- 插件化规划：分享、备份/同步、共鸣作为扩展插件提供，不内置核心；hybrid 后台运行时、TLS 身份、入站 HTTPS/WS、媒体流、Windows 防火墙授权、托盘驻留、只读媒体库、内置「同步」状态页与「任务」页已支持，配对/控制台由插件实现；仍需补任务调度。
 - 待办：UI 与 2.x 布局逐页对齐（宿主完成后）。

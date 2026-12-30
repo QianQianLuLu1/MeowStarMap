@@ -24,7 +24,7 @@
 
 - 核心七能力（扫描 / 浏览 / 导入 / 删除 / 收藏 / 回收站 / 分类）留在内核并提供插槽；UI 由插件接管——内置一个默认 UI 插件包办核心界面（内置、不可卸载、可回滚），其余功能以扩展插件接入，支持运行时启停。
 - 内置插件由宿主静态装配（`src/main/plugins/builtin.ts`），随包发行、不可安装同名包、不可禁用/卸载；目前有默认 UI（`meow-star-map.core-ui`）与解码器（`nikki.decoder`，源码在 `plugins/nikki-decoder-plugin/`，打包副本由 `npm run build:builtin` 生成到 `resources/builtin-plugins/`；`service` 模式常驻，扫描完成后按 `background.afterScan` 自动解码高清游戏原图，用轻提示告知数量并在侧栏「任务」页显示进度）。
-- hybrid / 主进程插件：manifest `type: "hybrid"`（含渲染 UI）或 `type: "main-process"`（仅后台）+ `background` 入口；宿主按 `job/scheduled/service/on-demand` 四类共享 utilityProcess 加载后台代码（`on-demand` 首次 handler 调用拉起、空闲约 5 分钟回收），进程生命周期、崩溃重启与存储/网络/媒体库 RPC 归宿主，插件只提供 `activate/deactivate`。后台可用 `ctx.handlers` 暴露 handler 供渲染层 RPC，用 `ctx.task` 上报长任务进度并接收取消，用 `ctx.notify` 发送瞬时轻提示；宿主扫描任务与插件长任务统一由 `src/main/tasks/task-center.ts` 汇总到侧栏「任务」页，`background.afterScan` 可在扫描成功后自动调用插件 handler。
+- hybrid / 主进程插件：manifest `type: "hybrid"`（含渲染 UI）或 `type: "main-process"`（仅后台）+ `background` 入口；宿主按 `job/scheduled/service/on-demand` 四类共享 utilityProcess 加载后台代码（`on-demand` 首次 handler 调用拉起、空闲约 5 分钟回收），进程生命周期、崩溃重启与存储/网络/媒体库 RPC 归宿主，插件只提供 `activate/deactivate`。后台可用 `ctx.handlers` 暴露 handler 供渲染层 RPC，用 `ctx.task` 上报长任务进度并接收取消，用 `ctx.notify` 发送瞬时轻提示；宿主提供统一端侧 AI 入口（`ai.infer` + `manifest.ai.tasks` + `ctx.ai`，模型由用户在「设置 → AI 模型」下载/选择），插件包不得自带模型权重或推理运行时；宿主扫描任务与插件长任务统一由 `src/main/tasks/task-center.ts` 汇总到侧栏「任务」页，`background.afterScan` 可在扫描成功后自动调用插件 handler。
 - 局域网 TLS 身份：宿主在 `{userData}/sync/` 生成并持久化自签证书/私钥（损坏自动重建），通过后台 RPC 只暴露证书 PEM 与 SHA-256 指纹；私钥不出宿主。
 - 局域网监听：宿主托管 HTTPS + WebSocket（默认 27124，占用 +1 重试），插件经 `ctx.net.serve()` 处理请求/WS，并拿到局域网 IPv4 列表；插件须声明 `net.listen` 权限，首次监听弹窗授权（按插件版本持久化）。Windows 打包环境可在同一授权窗内经 UAC 添加防火墙放行规则（专用/私有网络）。媒体文件只允许已入库路径，宿主负责 Range/206；同一时间一个插件占用监听。存在启用的 `service` 类 hybrid / main-process 插件时宿主显示托盘，关闭窗口仅隐藏，托盘菜单可显示主窗口或退出；托盘驻留期间主窗口关闭渲染层后台节流，保证隐藏页面上仍在运行的插件 P2P/定时器可用，彻底退出时清理后台服务与连接。
 - 分享、备份/同步、共鸣不进入宿主核心：3.0 以扩展插件实现；网络、`net.request`/`net.listen`/`library.read` 权限校验、宿主托管密钥、插件存储、设置分区、媒体动作、宿主浮层、hybrid 后台运行时、TLS 身份、入站 HTTPS/WS、媒体流与只读媒体库 `ctx.library` 已提供；插件文件目录、job/scheduled/on-demand 调度、handler RPC、长任务进度/取消、插件签名校验与纯主进程插件已提供；每插件隔离不做（共享进程为既定设计）。
@@ -137,7 +137,7 @@ npm run build:payload # 只生成安装器载荷
 - 全局动效在「设置 → 外观」选择四档和五组开关，参阅[交互动效指南](UI-MOTION.md)、[集成清单](UI-MOTION-HANDOFF.md)和[兼容性报告](UI-MOTION-TEST.md)；第三方插件经只读 `ctx.ui.motion` 读取同一份偏好，约定见 [`PLUGIN-DEVELOPMENT.md`](PLUGIN-DEVELOPMENT.md)「动效适配约定」。自动模式跟随系统减少动态偏好，手动完整模式始终保留完整动效。玻璃材质由外观页三档偏好（`msm.ui.material.v1`，默认自然）控制，并可在同一页开关点触光感；系统减少透明度/强制色模式只负责不透明回退。硬件能力和慢帧只参与后台工作调度。首屏素材为用户自有游戏截图，随包内置（`plugins-builtin/core-ui/assets/hero/`）。
 - 主题令牌：`src/renderer/src/theme/tokens.css` 定义全部设计变量（颜色/圆角/阴影/间距/语义色），`tailwind.config.js` 将常用项映射到令牌；主题覆盖文件放 `src/renderer/src/theme/themes/*.css`，以 `html[data-theme="<id>"]` 选择器生效。内置两套：「日间 · 暖暖」（默认，画布为无限暖暖柔紫 `#f3eef8`）与「夜间 · 暖暖」（深紫夜色，壳层玻璃同步转深）。画布底纹是一幅自绘手写签名水印（`--canvas-signature`，日/夜各一版），铺在左下角、被浮起的玻璃菜单压住，用来凸显菜单材质。
 - 主题注册表与控制器在 `src/shared/theme`（`registry.ts` / `theme-controller.ts`）：`initTheme` 在渲染前应用 `data-theme`，切换写入 localStorage（`msm.ui.theme`）。外观页支持「跟随系统」：存储值 `system`，监听 `prefers-color-scheme`，系统切浅色/深色时自动在内置日间/夜间之间切换。主题插件通过 `ctx.registerTheme` 注册，注册后自动出现在「外观」的切换列表里；**用户从未显式选过主题时，启动后默认继承插件注册的第一套主题**（`adoptPluginTheme`，卸载插件后回落内置日间）。UI 插件必须同时适配日间与夜间（见 `docs/PLUGIN-DEVELOPMENT.md` 的主题适配约定）。
-- 内置页面（`meow-star-map.core-ui` 插件贡献；设置入口位于标题栏右上角最小化左侧，进入后顶部标签切换二级设置页，侧边栏不再显示设置分组）：图库（首屏轮播 + 来源/相册/分类/收藏/账号/套装/最低评分/排序筛选 + 详情浮层）、分类管理（树形父子）、游戏档案（一级入口）、同步（一级入口：按提供方分卡以响应式卡片流展示协议、监听地址/端口、证书指纹与重新授权；插件经 `page.widget` 在卡内嵌入配对/设备面板，并可声明 `size: 'full'` 横向占满整行）、回收站、通用设置/导入/操作历史/诊断、外观与插件管理/关于。
+- 内置页面（`meow-star-map.core-ui` 插件贡献；设置入口位于标题栏右上角最小化左侧，进入后顶部标签切换二级设置页，侧边栏不再显示设置分组）：图库/首页（首页支持大屏首屏轮播与工作台两种样式；轮播 + 来源/相册/分类/收藏/账号/套装/最低评分/排序筛选 + 详情浮层）、分类管理（树形父子）、游戏档案（一级入口）、同步（一级入口：按提供方分卡以响应式卡片流展示协议、监听地址/端口、证书指纹与重新授权；插件经 `page.widget` 在卡内嵌入配对/设备面板，并可声明 `size: 'full'` 横向占满整行）、回收站、通用设置/导入/操作历史/诊断、外观与插件管理/关于。
 - 图库视图：瀑布流 `waterfall`（默认）、网格 `grid`、列表 `list`、时间线 `timeline`（按自然日分组）；插件仍可注册更多 `gallery.view`。
 - 详情浮层：全窗口大图（横图按宽、竖图按高占满，不拉伸；同图 85px 模糊背景 + 主题径向渐变），右上角沉浸光感操作排（插件媒体动作、旋转 90°、定位、导出、详情、关闭），左右箭头切图；点击空白不关闭，只有 × 或 ESC 关闭。详情默认收起为右侧 350px 浮动卡片，点「详情」展开时图片区让出 374px 重新居中；卡片内为评分、收藏/回收站、分类、标签（+ 添加胶囊）、备注、两列元数据、EXIF 与路径。点文件名原位重命名（溢出走马灯，末尾铅笔入口）。顶部 48px 空白条是窗口拖拽区，按钮容器显式 `no-drag`，后续加按钮不影响剩余空白拖拽。
 - 幻灯片：点击顶部「幻灯片」进入独立 `z-90` 无 UI 层（只显示图片、隐藏光标），每 3 秒切下一张；通过 `window:set-fullscreen` 进入原生全屏，ESC 由主进程退出全屏并广播结束播放，空格同样可停止；React StrictMode 下 effect 清理不会退出全屏，避免开发环境闪退。
@@ -167,12 +167,13 @@ npm run build:payload # 只生成安装器载荷
 
 - `media:list` 的 `keyword` 同时匹配文件名、路径、标签、备注（大小写不敏感，`%`/`_` 按字面量）；工具栏输入 250ms 防抖。
 - 工具栏筛选项来自 `media:facets`（账号/场景/套装，只取未删除且非空值）；另有收藏、分类、最低评分、排序与四种视图（瀑布流/网格/列表/时间线）。
-- 文件操作（`MediaFileService`）：`media:reveal` 在系统文件管理器中定位；`media:rename` 重命名并同步库内路径（需保留扩展名、拒绝重名）；`media:export` 按模板导出（`{name}{ext}{date}{album}`，重名自动加序号）；`media:transfer` 批量复制/移动，移动后同步 `file_path/source_path`；`media:save-image` 保存插件生成的图片（可选 `targetDir` 跳过保存框批量写入，重名加序号）。
+- 文件操作（`MediaFileService`）：`media:reveal` 在系统文件管理器中定位；`media:rename` 重命名并同步库内路径（需保留扩展名、拒绝重名）；`media:export` 按模板导出（`{name}{ext}{date}{album}`，重名自动加序号）；`media:transfer` 批量复制/移动，移动后同步 `file_path/source_path`；`media:save-image` 保存插件生成的图片（PNG/JPEG/WebP/GIF，可选 `targetDir` 跳过保存框批量写入，重名加序号）；`media:render-timeline` 用 FFmpeg 合成多片段主轨、定时图层与配乐。
 - 重命名与移动写入 `operation_history`（`history:list/undo`）；撤销把文件与库内路径一起还原，原路径被占用或文件已不存在时拒绝。删除类操作不进入历史。
 
 ### 设置、游戏档案与诊断
 
-- 设置统一存 `app_settings`，契约 `settings:get/update`：启动自动扫描（默认开启，窗口就绪后延迟 2.5s 执行增量扫描）、开机自启（仅打包态写系统启动项）、扫描默认增量、导出默认目录/命名规则、界面字号（根字号 14/16/18/20px，Tailwind rem 整体缩放）。
+- 设置统一存 `app_settings`，契约 `settings:get/update`：启动自动扫描（默认开启，窗口就绪后延迟 2.5s 执行增量扫描）、开机自启（仅打包态写系统启动项）、扫描默认增量、导出默认目录/命名规则、界面字号（根字号 14/16/18/20px，Tailwind rem 整体缩放）、首页样式（大屏模式 / 工作台模式）、大屏轮播来源（默认 / 随机 / 自定义图库图片，最多 8 张）。
+- 首页样式：大屏模式复用原沉浸轮播与画廊共用滚动面；工作台模式展示叠纸账号、收集进度与最近照片；登录后账号 UID、昵称与等级会自动写入游戏档案，宿主主进程 `nuanpaper/paper-service.ts` 模块负责官方页面弹窗登录、会话令牌读取与 `myl-api.nuanpaper.com` 数据请求（`paper:*` / `map:*` 契约）。
 - 游戏档案（`profiles:*`）：`profiles` 表存 UID 昵称，账号列表与现存 `media.account_uid` 合并；批量「转移到档案」只改 `account_uid`，不移动文件；图库可按账号筛选。
 - 分类页按 `parent_id` 渲染树形并支持改父级；`categories:reorder` 同时接受同级排序与父级。
 - 诊断（`diagnostics:*`）：暴露日志目录、Crashpad 转储目录与用户数据目录，支持打开目录/清空转储；`crashReporter` 只本地保存，不上传。

@@ -22,6 +22,7 @@
 - **宿主架构只读**：除架构开发者本人（@Utaoki-henji）外，其他人 / AI 禁止直接修改客户端宿主架构代码（`meow-star-map/src/main`、`src/preload`、`src/renderer` Shell、`src/shared` 的契约 / 插件内核 / 插件 SDK / 主题注册表，以及 `plugins-builtin/core-ui` 内置 UI）。新功能一律按 `docs/PLUGIN-DEVELOPMENT.md` 以插件形式实现（参考 `plugins/hello-plugin`）；确需宿主改动（新增插槽、契约、内核能力等）时，先向@Utaoki-henji提 issue 说明动机与方案，由@Utaoki-henji本人进行实现。
 - 分享、备份/同步、共鸣一律按插件实现，不进入宿主核心；所需插件面扩展（hybrid/主进程插件、权限契约）先按上一条提 issue。
 - 插件联网必须走主进程 `net:request`，不得放开渲染层 CSP 或让插件直连外网；域名授权、密钥与卸载清理由宿主负责。
+- 本机 AI 统一走宿主入口：插件在 manifest 声明 `ai.tasks` 与 `permissions: ["ai.infer"]`，通过 `ctx.ai` 调用；不得在插件包内携带模型权重或推理引擎（门禁拦截），模型由用户在「设置 → AI 模型」下载/选择。
 - 插件读取媒体库必须走宿主 `ctx.library`（声明 `library.read`），不得直接打开 SQLite、读取数据库文件或自行扫描图库目录；插件私有文件读写走 `ctx.files`（声明 `files.read` / `files.write`），写入不得越出宿主分配的插件目录。
 - 菜单树由宿主解析：插件只声明页面 `menu` 元数据（parent/label/order/hidden），不得在 UI 插件里写死整棵侧边栏；旧 `sidebar.entry` 仅作兼容。
 - 工具型插件的 UI 用 `media.actions` + `ui.openOverlay` 接入，不占菜单、不得注入 DOM 伪造入口；需要嵌进宿主页面时用 `page.widget`（声明插槽并指定 `pageId`）；参数在 manifest `settings` 中声明设置项（宿主内置 UI 统一渲染，旧 `settings.section` 自绘界面已弃用并由宿主接管覆盖；禁止声明浮窗/自实现更新检查/主题材质设置），值存 `storage` 的 `settings` 键。
