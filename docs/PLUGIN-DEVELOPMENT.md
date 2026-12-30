@@ -100,7 +100,7 @@ hello-plugin.zip
 | `permissions` | 否 | 权限声明，默认 `[]`；声明 `net.request` 时必须同时提供 `network`，网络请求会校验该权限；hybrid 调用入站监听必须声明 `net.listen`，读取媒体库必须声明 `library.read`，软删除/恢复/重命名/移动必须声明 `library.write`，物理删除必须声明 `library.delete`，从插件暂存目录导入图库必须声明 `library.import`，插件文件能力必须声明 `files.read` / `files.write`；受管 WSS 必须声明 `net.ws` 且 `network.ws: true`，网络探测需 `net.probe`，点对点传输需 `net.p2p`；每插件 Ed25519 身份固定可用（无需权限） |
 | `listeners` | 否 | 声明入站 Listener：`{ id, transport:'https', bind?, port?, strictPort?, tls:'sync'\|'browser', origins?, discoverable? }`；最多 8 个，id/端口不能重复；声明后运行时必须用相同 id 调用 `ctx.net.serve` |
 | `network` | 否 | 网络能力声明：`hosts`（固定域名）、`methods`、`ws`（允许 `ctx.net.ws` 连接 `hosts` 内的 `wss://` 地址）、`userEndpoint`（用户配置端点）、`probe`（只读探测路径）；详见「网络权限」 |
-| `background` | hybrid / main-process 必填 | `{ entry, mode, protocol?, schedule? }`；`entry` 为包内后台入口（默认 `background.js`），`mode` 为 `job` / `scheduled` / `service` / `on-demand`，`protocol` 为对端互通协议标识（如 `NikkiSync v1`，展示在「同步」页卡片），`schedule.intervalMinutes` 仅供 `scheduled` 使用；`on-demand` 仅用于 handler RPC（必须声明 `main.handlers`，不支持 `listeners` / `net.listen` / `protocol`） |
+| `background` | hybrid / main-process 必填 | `{ entry, mode, protocol?, schedule?, afterScan? }`；`entry` 为包内后台入口（默认 `background.js`），`mode` 为 `job` / `scheduled` / `service` / `on-demand`，`protocol` 为对端互通协议标识（如 `NikkiSync v1`，展示在「同步」页卡片），`schedule.intervalMinutes` 仅供 `scheduled` 使用；`afterScan` 为扫描完成后宿主自动调用的 handler 名（需声明 `main.handlers`，传入 `{ success, found, saved }`；可在 handler 内用 `ctx.task.report` 在侧栏「任务」页展示进度）；`on-demand` 仅用于 handler RPC（必须声明 `main.handlers`，不支持 `listeners` / `net.listen` / `protocol`） |
 | `settings` | 否 | 声明式设置项：`{ title?, description?, order?, items }`，由宿主内置 UI 统一渲染到「设置 → 插件设置」。仅允许 `switch` / `select` / `text` / `number`；禁止声明浮窗、更新检查、主题材质等类型（运行时丢弃并告警，打包门禁直接失败）。详见「声明式设置项」 |
 | `updateProviders` | 否 | 更新源声明（最多 5 个）：`{ id, label, feedUrl?, configurable? }`；`id` 为小写字母/数字/`.`/`-`（2–32），不得占用内置 `atomgit`；`feedUrl` 必须为 `https://`，返回 electron-updater 兼容的 `latest.yml`（或等价 JSON：`version` + `files[0].url/sha512(base64)/size`）。`configurable: true` 允许不声明地址，由用户在「关于」页填写（https，持久化覆盖初始值） |
 | `signatures.author` | 否 | 作者 Ed25519 签名（`msm1:author:公钥:签名`）；安装时校验，公钥指纹按插件名固定 |
@@ -503,14 +503,17 @@ export async function deactivate() {}
 
 - 宿主按 `mode` 把插件加载进 **job / scheduled / service / on-demand** 四类共享后台进程；同一进程可承载多个插件，卸载/停用会调用 `deactivate`。
 - 生命周期：`service` 启动后常驻（会显示托盘并关闭窗口隐藏节流）；`job` 在 `activate` 完成后由宿主停用（一次性任务需在 `activate` 内 await 完成）；`scheduled` 在清单声明 `background.schedule.intervalMinutes`（1–1440），宿主按间隔停用/重启插件；`on-demand` 仅用于 handler 型插件，首次 `ctx.handlers.call` 时才拉起共享后台进程，无进行中的 handler 调用且无 `ctx.task.report({ state: 'running' })` 长任务约 5 分钟后回收进程，下次调用按需重启。
+- 扫描后任务：清单声明 `background.afterScan` 的已启用后台插件，会在每次自动/手动扫描成功完成后被宿主调用对应 handler（同一插件上一轮未结束时跳过）；宿主的 `ctx.task` 进度统一显示在侧栏「任务」页（不弹浮层），插件可用 `ctx.notify(message)` 发一条自动消失的轻提示告知开始（例如「开始解码 N 张照片」）。
 - 兼容说明：旧清单若使用 `scheduled` 但未声明 `schedule`，且仅声明 `main.handlers`（无 `listeners` / `protocol`），运行时会按 `on-demand` 处理并记录提示；新插件请直接声明 `mode: "on-demand"`，`scheduled` 必须提供 `schedule.intervalMinutes`。
-- 后台能力当前提供 `ctx.storage`、`ctx.log`、`ctx.handlers`、`ctx.events`、`ctx.task`、`ctx.tls.identity()`、`ctx.net.serve()`、`ctx.net.ws`、`ctx.net.probe`、`ctx.identity` 与 `ctx.files`；TLS 私钥由宿主持有，插件只拿到 `{ fingerprintSha256, certificatePem }`，用于配对二维码/证书固定。
+- 后台能力当前提供 `ctx.storage`、`ctx.log`、`ctx.handlers`、`ctx.events`、`ctx.task`、`ctx.notify`、`ctx.tls.identity()`、`ctx.net.serve()`、`ctx.net.ws`、`ctx.net.probe`、`ctx.identity` 与 `ctx.files`；TLS 私钥由宿主持有，插件只拿到 `{ fingerprintSha256, certificatePem }`，用于配对二维码/证书固定。
+- 只读媒体库（`ctx.library`，需 `library.read`）：`list` / `get` / `getMany` / `count`；其中 `getMany(ids)` 一次最多 500 个 id，适合批量任务减少逐条 RPC 开销。
 - **受管 WSS（`ctx.net.ws`）**：后台不能自行建 WebSocket，统一用 `ctx.net.ws.open(url)` 拿到连接 id，再 `send/close`，事件经 `onEvent` 订阅 `open/message/close/error`；地址必须落在 `network.hosts` 且 `network.ws: true`，并已获域名授权（与 `net.request` 共用授权记录，`net.ws` 插件无需声明 `net.request`），未授权时提示到插件管理页补授权（渲染层 CSP 不透传 `wss`）。宿主负责退避重连（1s×2ⁿ 至 30s）、单插件最多 2 条连接、单条消息 ≤ 1MB。
 - **网络探测（`ctx.net.probe({ force? })`）**：只读、带缓存，返回 NAT 映射类型、出口与网络路径、IPv6 可用性、UDP 可达性、置信度、上行预算与今日/本月用量；失败时返回降级结果而非抛错。
 - **插件身份（`ctx.identity`）**：`.summary()` 返回 `{ publicKey, fingerprint }`（32B Ed25519 公钥与 SHA-256 指纹，base64url）；`.sign(purpose, dataBase64)` 用不可导出的私钥签名，签名消息为 `purpose + "\0" + data`，`purpose` 限 `[A-Za-z0-9._-]{1,64}`、数据 ≤ 64KB。私钥按插件名持久化在 `{userData}/plugins/identities/`，卸载插件时由宿主清除。
 - **handler RPC（`main.handlers`）**：后台 `activate` 中调用 `ctx.handlers.register(name, fn)` 注册处理器（需在清单 `slots` 声明 `main.handlers`）；渲染层用 `ctx.handlers.call(name, payload)` 直接调用，`await` 得到返回值。handler 名限 `[a-zA-Z0-9._-]`，入参与返回值须可 JSON 序列化且不超过 1MB（大对象走 storage/files），宿主 30s 超时；插件停止/后台退出会让进行中的调用 reject。参考实现：`plugins/nikki-photostudio-plugin` 的后台 handler。
 - **后台→渲染层事件（`ctx.events`）**：后台 `ctx.events.emit(name, payload)` 推送给本插件的渲染层（同插件的多个窗口都会收到），渲染层用 `ctx.events.on(name, listener)` 订阅；事件名限 `[a-zA-Z0-9._-]`，payload 须可 JSON 序列化且不超过 256KB。跨插件不互通。
-- **长任务（`ctx.task`）**：后台调用 `ctx.task.report({ label, percent, message, state })` 上报进度，宿主在窗口右下角统一展示进度浮层与「取消」按钮；`state` 为 `running` 时更新，`done`/`cancelled` 自动收起，`error` 保留并显示关闭按钮。用户取消时宿主发送取消信号，插件用 `ctx.task.onCancel(fn)` 监听或 `ctx.task.isCancelled()` 轮询，自行停止并上报 `cancelled`。
+- **长任务（`ctx.task`）**：后台调用 `ctx.task.report({ label, percent, message, state })` 上报各自的长任务，宿主在侧栏「任务」页与宿主扫描任务一起展示进度与「取消」按钮；`state` 为 `running` 时更新，`done`/`cancelled` 移出列表，`error` 保留并显示「关闭」按钮。用户取消时宿主发送取消信号，插件用 `ctx.task.onCancel(fn)` 监听或 `ctx.task.isCancelled()` 轮询，自行停止并上报 `cancelled`。
+- **瞬时通知（`ctx.notify(message)`）**：后台向宿主发一条自动消失的轻提示（≤ 200 字），用于自动任务开始等告知；与 `ctx.task` 独立，不显示取消按钮。
 - **纯主进程插件（`type: main-process`）**：无渲染层入口，只需要 `background`（entry/mode 同 hybrid），适合只提供 handler/监听/定时任务的插件；可被其他插件通过 `callOther` 调用（调用方需 `handlers.call` 权限）。`service` 模式同样会驻留托盘。
 - 推荐在 manifest 先声明 Listener，运行时只绑定 handler：
 
@@ -617,7 +620,7 @@ await ctx.net.serve({
 - `GET /v1/media/:id` 返回 `{ file }`，Range、路径校验和实际文件读取由宿主完成；插件需给 `content-type`。
 - Phase 1 浏览/读取已可用；软删除/恢复、重命名、移动、物理删除/清空回收站与路径式导入已提供（`library.write` / `library.delete` / `library.import`）。批量改写已入库文件内容仍待宿主补齐。
   - Windows 打包环境若未找到放行规则，授权窗提供「允许并添加防火墙规则」（UAC 提权，仅放行专用/私有网络的入站）；用户取消 UAC 不影响监听，只是局域网设备可能无法连接。
-  - 内置 UI 的「同步」一级页面按提供方分卡，以响应式卡片流排列：每张卡展示运行状态、监听地址/端口与证书指纹，并可「重新授权」；插件可经 `page.widget` 在所属卡片内嵌入配对/设备等界面，并可用 `size: 'full'` 声明卡片横向占满整行（默认按内容自适应），便于同时接入多个同步平台。
+  - 内置 UI 的「同步」一级页面按提供方分卡，以响应式卡片流排列：每张卡展示运行状态、监听地址/端口与证书指纹，并可「重新授权」；插件可经 `page.widget` 在所属卡片内嵌入配对/设备等界面，并可用 `size: 'full'` 声明卡片横向占满整行（默认按内容自适应），便于同时接入多个同步平台。 未注册 `page.widget` 的提供方会在卡内展示清单 `description`，若提供方声明了可见菜单页面则附带「打开」直达按钮。
   - 请求体上限 1MB：超限立即返回 413 和明确错误，不自动重试/放大；插件应减少分页或批量参数。`onRequest` 返回 `{ status, headers?, body?, bodyEncoding?, file?, thumbnail? }`。
   - 缩略图由宿主托管：返回 `{ thumbnail: { mediaId, quality?: 'low'|'standard'|'high' } }`，宿主校验媒体后按“原生缩略图 → 内存映射 → 磁盘 hash 缓存 → 生成”查找，命中不调用 sharp；插件不需要也不应该返回缩略图路径。`file` 与 `thumbnail` 输出都要求清单声明 `library.read`。
   - `file` 必须是已入库媒体路径，宿主负责读取校验与 `Range`/206；JPEG 转码后续补。
@@ -767,7 +770,9 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | 媒体详情 `ui.openMediaDetail` | 已支持（复用图库全屏详情页，按媒体 id 打开） |
 | 插件存储 `ctx.storage` | 已支持（JSON、限额、卸载清理） |
 | `main.handlers` 插槽 | 已支持：后台注册 handler，渲染层 `ctx.handlers.call` 直调；跨插件 `callOther` 需 `handlers.call` 权限 |
-| 长任务进度/取消 `ctx.task` | 已支持：宿主右下角进度浮层、取消信号、取消监听 |
+| 长任务进度/取消 `ctx.task` | 已支持：侧栏「任务」页统一展示进度、取消信号、取消监听、失败关闭 |
+| 扫描后任务 `background.afterScan` | 已支持：扫描完成后自动调用指定 handler（需 `main.handlers`），可配合 `ctx.task`/`ctx.notify` |
+| 瞬时通知 `ctx.notify` | 已支持：≤ 200 字、自动消失，不显示取消按钮 |
 | 后台→渲染层事件 `ctx.events` | 已支持：同一插件内推送，256KB 上限，按事件名订阅 |
 | 纯主进程插件 `type: main-process` | 已支持：无渲染入口，后台常驻/定时/一次性运行，可暴露 handler |
 | `permissions` 声明与强制 | `net.request` / `net.listen` / `library.read` / `library.write` / `library.delete` / `library.import` / `files.read` / `files.write` / `handlers.call` 已强制；其余仅记录 |

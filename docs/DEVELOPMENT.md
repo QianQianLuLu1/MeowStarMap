@@ -23,8 +23,8 @@
 ### 客户端插件化
 
 - 核心七能力（扫描 / 浏览 / 导入 / 删除 / 收藏 / 回收站 / 分类）留在内核并提供插槽；UI 由插件接管——内置一个默认 UI 插件包办核心界面（内置、不可卸载、可回滚），其余功能以扩展插件接入，支持运行时启停。
-- 内置插件由宿主静态装配（`src/main/plugins/builtin.ts`），随包发行、不可安装同名包、不可禁用/卸载；目前有默认 UI（`meow-star-map.core-ui`）与解码器（`nikki.decoder`，源码在 `plugins/nikki-decoder-plugin/`，打包副本由 `npm run build:builtin` 生成到 `resources/builtin-plugins/`）。
-- hybrid / 主进程插件：manifest `type: "hybrid"`（含渲染 UI）或 `type: "main-process"`（仅后台）+ `background` 入口；宿主按 `job/scheduled/service/on-demand` 四类共享 utilityProcess 加载后台代码（`on-demand` 首次 handler 调用拉起、空闲约 5 分钟回收），进程生命周期、崩溃重启与存储/网络/媒体库 RPC 归宿主，插件只提供 `activate/deactivate`。后台可用 `ctx.handlers` 暴露 handler 供渲染层 RPC，用 `ctx.task` 上报长任务进度并接收取消。
+- 内置插件由宿主静态装配（`src/main/plugins/builtin.ts`），随包发行、不可安装同名包、不可禁用/卸载；目前有默认 UI（`meow-star-map.core-ui`）与解码器（`nikki.decoder`，源码在 `plugins/nikki-decoder-plugin/`，打包副本由 `npm run build:builtin` 生成到 `resources/builtin-plugins/`；`service` 模式常驻，扫描完成后按 `background.afterScan` 自动解码高清游戏原图，用轻提示告知数量并在侧栏「任务」页显示进度）。
+- hybrid / 主进程插件：manifest `type: "hybrid"`（含渲染 UI）或 `type: "main-process"`（仅后台）+ `background` 入口；宿主按 `job/scheduled/service/on-demand` 四类共享 utilityProcess 加载后台代码（`on-demand` 首次 handler 调用拉起、空闲约 5 分钟回收），进程生命周期、崩溃重启与存储/网络/媒体库 RPC 归宿主，插件只提供 `activate/deactivate`。后台可用 `ctx.handlers` 暴露 handler 供渲染层 RPC，用 `ctx.task` 上报长任务进度并接收取消，用 `ctx.notify` 发送瞬时轻提示；宿主扫描任务与插件长任务统一由 `src/main/tasks/task-center.ts` 汇总到侧栏「任务」页，`background.afterScan` 可在扫描成功后自动调用插件 handler。
 - 局域网 TLS 身份：宿主在 `{userData}/sync/` 生成并持久化自签证书/私钥（损坏自动重建），通过后台 RPC 只暴露证书 PEM 与 SHA-256 指纹；私钥不出宿主。
 - 局域网监听：宿主托管 HTTPS + WebSocket（默认 27124，占用 +1 重试），插件经 `ctx.net.serve()` 处理请求/WS，并拿到局域网 IPv4 列表；插件须声明 `net.listen` 权限，首次监听弹窗授权（按插件版本持久化）。Windows 打包环境可在同一授权窗内经 UAC 添加防火墙放行规则（专用/私有网络）。媒体文件只允许已入库路径，宿主负责 Range/206；同一时间一个插件占用监听。存在启用的 `service` 类 hybrid / main-process 插件时宿主显示托盘，关闭窗口仅隐藏，托盘菜单可显示主窗口或退出；托盘驻留期间主窗口关闭渲染层后台节流，保证隐藏页面上仍在运行的插件 P2P/定时器可用，彻底退出时清理后台服务与连接。
 - 分享、备份/同步、共鸣不进入宿主核心：3.0 以扩展插件实现；网络、`net.request`/`net.listen`/`library.read` 权限校验、宿主托管密钥、插件存储、设置分区、媒体动作、宿主浮层、hybrid 后台运行时、TLS 身份、入站 HTTPS/WS、媒体流与只读媒体库 `ctx.library` 已提供；插件文件目录、job/scheduled/on-demand 调度、handler RPC、长任务进度/取消、插件签名校验与纯主进程插件已提供；每插件隔离不做（共享进程为既定设计）。

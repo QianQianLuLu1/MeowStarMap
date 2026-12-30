@@ -12,7 +12,7 @@
 | 渲染层扩展插件 | `manifest.type = "renderer"` | 已支持 | IIFE + `MSM_PLUGIN`，React 由宿主注入 |
 | hybrid 插件 | `manifest.type = "hybrid"` + `background` | 已支持 | 渲染 UI + 共享 utilityProcess 后台 |
 | 纯主进程插件 | `manifest.type = "main-process"` + `background` | 已支持 | 无渲染入口，可暴露 handler/监听/定时任务 |
-| 后台进程类别 | `background.mode` | 已支持 | `job` 一次性 / `scheduled`（`intervalMinutes`）/ `service` 常驻 / `on-demand` 首次 handler 调用拉起、空闲回收（仅 `main.handlers`，不支持监听/protocol） |
+| 后台进程类别 | `background.mode` | 已支持 | `job` 一次性 / `scheduled`（`intervalMinutes`）/ `service` 常驻 / `on-demand` 首次 handler 调用拉起、空闲回收（仅 `main.handlers`，不支持监听/protocol）；`background.afterScan` 声明扫描完成后的自动 handler（配 `ctx.notify` 轻提示，进度在任务页显示） |
 | 安装 / 卸载 / 启停 | 客户端「设置 → 插件管理」 | 已支持 | 注册制，不做目录扫描；启停需整窗重载 |
 | 健康监测 | 20s `ui-ready` + 心跳 | 已支持 | 超时/异常自动禁用扩展插件，默认 UI 回滚 |
 | 热卸载 | — | 不支持 | 采用整窗重载 |
@@ -60,8 +60,9 @@
 | `storage.get/set/remove` | 已支持 | 同上 |
 | `handlers.register(name, fn)` | 已支持 | 需 `main.handlers` 插槽；返回值 JSON ≤ 1MB |
 | `events.emit(name, payload?)` | 已支持 | 推送给本插件渲染层，≤ 256KB |
-| `task.report({ label, percent, message, state })` | 已支持 | 宿主右下角进度浮层；`done/cancelled` 自动收起，`error` 保留 |
+| `task.report({ label, percent, message, state })` | 已支持 | 统一在侧栏「任务」页展示插件长任务进度与取消；`done`/`cancelled` 移出列表，`error` 保留待关闭 |
 | `task.onCancel(fn)` / `task.isCancelled()` | 已支持 | 用户取消信号 |
+| `notify(message)` | 已支持 | 瞬时轻提示（≤ 200 字，自动消失）；扫描后自动任务用轻提示告知开始，进度在任务页查看 |
 | `tls.identity()` | 已支持 | 返回 `{ fingerprintSha256, certificatePem }`，私钥宿主保管 |
 | `identity.summary()` / `identity.sign(purpose, dataBase64)` | 已支持 | 每插件 Ed25519 身份，私钥不可导出；签名消息 `purpose\0 + data`，卸载清除 |
 | `net.ws.open(url)` / `send` / `close` / `onEvent` | 已支持 | 宿主代连 WSS，地址限 `network.hosts` 且需 `net.ws`；退避重连、每插件 ≤ 2 条、单条 ≤ 1MB |
@@ -71,7 +72,7 @@
 | 插件 HTTP 缩略图响应 | 已支持 | `onRequest` 返回 `{ thumbnail: { mediaId, quality? } }`；宿主优先原生缩略图/内存映射/磁盘 hash 缓存，全部未命中才生成，插件不接触缩略图路径；`file`/`thumbnail` 均需 `library.read` |
 | 浏览器服务发现 | 已支持 | `GET https://127.0.0.1:27126/.well-known/meowstarmap/services`，仅在实际有浏览器服务时监听；只返回 endpoint 元数据，不含 token，鉴权仍由插件负责；27126 被占用时只提示，不切换端口 |
 | Listener 声明 | 已支持 | manifest `listeners` 声明 id/transport/bind/port/strictPort/tls/origins/discoverable；运行时 `ctx.net.serve({ id })` 绑定 handler，同一插件可多 Listener |
-| `library.list/get/count` | 已支持 | 只读媒体库分页/单条/计数，需 `library.read` |
+| `library.list/get/getMany/count` | 已支持 | 只读媒体库分页/单条/批量（最多 500 个 id）/计数，需 `library.read` |
 | `library.trash(ids)` / `restore(ids)` | 已支持 | 宿主软删除/恢复媒体记录（1–500 个），需 `library.write`；文件仍由宿主管理 |
 | `library.rename(id, fileName)` / `transfer(ids, mode, targetDir)` | 已支持 | 宿主重命名/复制/移动文件并维护库内路径与撤销历史，需 `library.write` |
 | `library.import({ items, removeSource? })` | 已支持 | 把 plugin-files 暂存文件迁入图库：宿主重算 sha256 去重、重名加序号、解析图片宽高、可写标签/相册/来源，默认移走暂存文件；单次 ≤ 50 项，需 `library.import` |
@@ -113,7 +114,8 @@
 | diagnostics | 日志/崩溃目录与清理 | 已支持 |
 | update | 更新源配置、检查、下载安装 | 已支持 |
 | health | `health:ui-ready` / `health:plugin-error` | 已支持 |
-| plugins | 插件列表/安装/卸载/启停/入口源码/安装包/网络与监听/存储/密钥/handler/长任务取消 | 已支持 |
+| plugins | 插件列表/安装/卸载/启停/入口源码/安装包/网络与监听/存储/密钥/handler | 已支持 |
+| tasks | `tasks:list` / `tasks:cancel` / `tasks:dismiss` | 已支持；任务页统一展示宿主扫描任务与插件长任务，可取消运行中任务或关闭失败记录 |
 | net | `net:request` | 已支持 |
 
 ## 7. 宿主事件（`contract:event`）
@@ -123,6 +125,7 @@
 | `scanner:progress` / `scanner:complete` | 扫描状态/结果 | 已支持 |
 | `media:updated` | `{ reason }` | 已支持 |
 | `plugins:task` | 插件长任务进度 | 已支持 |
+| `plugins:notice` | 插件瞬时通知 | 已支持 |
 | `plugins:event` | 插件后台推送事件 | 已支持 |
 | `window:state` / `window:resized` / `window:fullscreen` | 窗口状态 | 已支持 |
 
@@ -154,6 +157,6 @@
 
 - 运行时热卸载（需整窗重载）；自动更新未规划；插件市场由外部插件提供。
 - 浏览器本地服务提供证书信任、固定端口和可选 Origin/CORS/PNA 处理；服务发现、配对鉴权与 source 优先级仍由插件处理。
-- 通用长任务 UI 仅覆盖插件后台 `ctx.task`；扫描进度单独走 `scanner:*`。
+- 任务页统一展示宿主扫描任务与插件后台 `ctx.task`；扫描状态契约仍走 `scanner:*`。
 - `permissions` 非安全沙箱；后台为共享 utilityProcess。
 - i18n 暂缓；2.x 进阶能力（pHash、编辑器、分享、备份/共鸣、水印/解密等）为独立插件规划，不在宿主核心；视频转码以 `media:render-video`（FFmpeg 叠加合成）提供最小载体。
