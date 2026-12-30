@@ -334,11 +334,6 @@ export const pluginsChannels = {
     }),
     output: z.object({ value: z.unknown() })
   },
-  /** 取消插件后台任务（宿主转发给运行时） */
-  'plugins:task-cancel': {
-    input: pluginNameInput,
-    output: z.object({ ok: z.literal(true) })
-  },
   'net:request': {
     input: netRequestInputSchema,
     output: netResponseSchema

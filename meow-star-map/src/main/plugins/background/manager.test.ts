@@ -67,12 +67,12 @@ function manifest() {
   })
 }
 
-function createManager(idleMs = 30) {
+function createManager(idleMs = 30, onTask = vi.fn()) {
   return new PluginBackgroundManager({
     workerPath: 'runtime.js',
     resolveEntry: (_name: string, entry: string) => entry,
     getManifest: () => undefined,
-    onTask: vi.fn(),
+    onTask,
     onPluginEvent: vi.fn(),
     log: vi.fn(),
     onDemandIdleMs: idleMs,
@@ -149,6 +149,93 @@ describe('on-demand 后台', () => {
     })
     await sleep(80)
     expect(worker.messages.some((message) => message.type === 'dispose')).toBe(true)
+    manager.dispose()
+  })
+})
+
+describe('长任务列表与取消', () => {
+  it('列出运行中与失败任务，完成移出列表，失败可由宿主关闭', async () => {
+    const onTask = vi.fn()
+    const manager = createManager(500, onTask)
+    const target = manifest()
+    manager.start(target)
+    await manager.callHandler(target.name, 'start')
+    const worker = state.workers[0]!
+
+    worker.emit({
+      type: 'task-update',
+      task: {
+        plugin: target.name,
+        label: '解码',
+        percent: 25,
+        message: '1 / 4',
+        state: 'running'
+      }
+    })
+    expect(manager.listTasks()).toEqual([
+      { plugin: target.name, label: '解码', percent: 25, message: '1 / 4', state: 'running' }
+    ])
+    expect(onTask).toHaveBeenLastCalledWith(
+      expect.objectContaining({ plugin: target.name, state: 'running' })
+    )
+
+    worker.emit({
+      type: 'task-update',
+      task: {
+        plugin: target.name,
+        label: '解码',
+        percent: 100,
+        message: null,
+        state: 'done'
+      }
+    })
+    expect(manager.listTasks()).toEqual([])
+
+    worker.emit({
+      type: 'task-update',
+      task: {
+        plugin: target.name,
+        label: '解码',
+        percent: 40,
+        message: '失败',
+        state: 'error'
+      }
+    })
+    expect(manager.listTasks()).toEqual([
+      { plugin: target.name, label: '解码', percent: 40, message: '失败', state: 'error' }
+    ])
+    manager.dismissTask(target.name)
+    expect(manager.listTasks()).toEqual([])
+    manager.dispose()
+  })
+
+  it('取消运行中任务会发送取消信号并立即从列表移除', async () => {
+    const onTask = vi.fn()
+    const manager = createManager(500, onTask)
+    const target = manifest()
+    manager.start(target)
+    await manager.callHandler(target.name, 'start')
+    const worker = state.workers[0]!
+    worker.emit({
+      type: 'task-update',
+      task: {
+        plugin: target.name,
+        label: '解码',
+        percent: 10,
+        message: null,
+        state: 'running'
+      }
+    })
+    manager.cancelTask(target.name)
+    expect(worker.messages.some((message) => message.type === 'task-cancel')).toBe(true)
+    expect(manager.listTasks()).toEqual([])
+    expect(onTask).toHaveBeenLastCalledWith({
+      plugin: target.name,
+      label: '解码',
+      percent: 10,
+      message: '已取消',
+      state: 'cancelled'
+    })
     manager.dispose()
   })
 })

@@ -1,20 +1,19 @@
 import { z } from 'zod'
 import { scanCompleteSchema, scannerStatusSchema } from './domains/scanner'
+import { pluginTaskEventSchema, type PluginTaskEvent } from './domains/tasks'
 import { CONTRACT_EVENT, type ContractEventName } from './event-names'
 
-export { CONTRACT_EVENT }
-export type { ContractEventName }
+export { CONTRACT_EVENT, pluginTaskEventSchema }
+export type { ContractEventName, PluginTaskEvent }
 
 /** 所有主进程推送统一走这一个 IPC 通道，事件名在信封内传递 */
-export const pluginTaskEventSchema = z.object({
+
+export const pluginNoticeEventSchema = z.object({
   plugin: z.string(),
-  label: z.string(),
-  percent: z.number().min(0).max(100).nullable(),
-  message: z.string().nullable(),
-  state: z.enum(['running', 'done', 'error', 'cancelled'])
+  message: z.string()
 })
 
-export type PluginTaskEvent = z.infer<typeof pluginTaskEventSchema>
+export type PluginNoticeEvent = z.infer<typeof pluginNoticeEventSchema>
 
 export const pluginEventSchema = z.object({
   plugin: z.string(),
@@ -29,6 +28,7 @@ export const contractEvents = {
   'scanner:complete': scanCompleteSchema,
   'media:updated': z.object({ reason: z.string() }),
   'plugins:task': pluginTaskEventSchema,
+  'plugins:notice': pluginNoticeEventSchema,
   'plugins:event': pluginEventSchema,
   'window:state': z.object({ maximized: z.boolean() }),
   'window:fullscreen': z.object({ fullscreen: z.boolean() }),

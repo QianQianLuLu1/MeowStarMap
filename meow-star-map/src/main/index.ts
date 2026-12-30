@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process'
 import { app, BrowserWindow, crashReporter, dialog, Menu, nativeImage, safeStorage, shell, Tray, type NativeImage } from 'electron'
 import { CONTRACT_EVENT } from '../shared/contracts/events'
 import type { PluginManifest } from '../shared/plugin-kernel/manifest'
+import type { ScanComplete } from '../shared/contracts/domains/scanner'
 import { MAX_INSTALL_PACKAGE_BYTES } from '../shared/contracts/domains/plugins'
 import { DatabaseManager, resolveDatabasePath } from './database/connection'
 import { runLegacyImportOnStartup } from './database/legacy-import-runner'
@@ -16,6 +17,7 @@ import { SettingsRepository } from './database/repositories/settings-repository'
 import { ProfileRepository } from './database/repositories/profile-repository'
 import { HistoryRepository } from './database/repositories/history-repository'
 import { registerContractHandlers, type DataServices, type PluginServices } from './ipc'
+import { TaskCenter } from './tasks/task-center'
 import { MediaLifecycleService } from './media/media-lifecycle'
 import { MediaMetadataService } from './media/metadata-service'
 import { MediaFileService } from './media/file-operations'
@@ -327,10 +329,12 @@ if (primaryInstance) app.whenReady().then(async () => {
       if (!win.isDestroyed()) win.webContents.send(CONTRACT_EVENT, event, payload)
     }
   }
+  let runAfterScanTasks: ((result: ScanComplete) => void) | null = null
   scanner.on('progress', (status) => broadcast('scanner:progress', status))
   scanner.on('complete', (result) => {
     broadcast('scanner:complete', result)
     broadcast('media:updated', { reason: 'scan' })
+    if (result.success) runAfterScanTasks?.(result)
   })
 
   const media = new MediaRepository(database.db, writeBridge)
@@ -687,10 +691,41 @@ if (primaryInstance) app.whenReady().then(async () => {
       return true
     },
     onTask: (task) => broadcast('plugins:task', task),
+    onNotice: (notice) => broadcast('plugins:notice', notice),
     onPluginEvent: (event) => broadcast('plugins:event', event),
     log: (message) => logger.info('plugins', message)
   })
   backgroundRef = background
+  const taskCenter = new TaskCenter({
+    background,
+    scanner,
+    broadcast: (event, task) => broadcast(event, task)
+  })
+  scanner.on('progress', (status) => taskCenter.onScannerProgress(status))
+  scanner.on('complete', (result) => taskCenter.onScannerComplete(result))
+  const afterScanRunning = new Set<string>()
+  runAfterScanTasks = (result) => {
+    for (const info of host.list()) {
+      if (!info.enabled) continue
+      const handler = resolveManifest(info.name)?.background?.afterScan
+      if (!handler || afterScanRunning.has(info.name)) continue
+      afterScanRunning.add(info.name)
+      void background
+        .callHandler(
+          info.name,
+          handler,
+          { success: result.success, found: result.found, saved: result.saved },
+          { timeoutMs: 2 * 60 * 60_000 }
+        )
+        .then(() => logger.info('plugins', `[after-scan] ${info.name}:${handler} 完成`))
+        .catch((error: unknown) =>
+          logger.warn('plugins', `[after-scan] ${info.name}:${handler} 失败`, {
+            error: String(error)
+          })
+        )
+        .finally(() => afterScanRunning.delete(info.name))
+    }
+  }
 
   const network = new PluginNetworkService({
     approvals: networkApprovals,
@@ -985,6 +1020,7 @@ if (primaryInstance) app.whenReady().then(async () => {
     network,
     pluginStorage,
     background,
+    tasks: taskCenter,
     data,
     log,
     notify: broadcast,
@@ -1120,7 +1156,6 @@ if (primaryInstance) app.whenReady().then(async () => {
       }
       return background.callHandler(target, name, payload)
     },
-    cancelTask: (name) => background.cancelTask(name),
     p2pConfig: async (name) => {
       const manifest = resolveManifest(name)
       if (!manifest) throw new Error(`插件未注册：${name}`)

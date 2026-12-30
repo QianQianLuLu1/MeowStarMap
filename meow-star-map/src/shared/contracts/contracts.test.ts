@@ -28,6 +28,24 @@ describe('契约通道表', () => {
     ).toBe(false)
   })
 
+  it('tasks 通道校验任务列表与取消/关闭入参', () => {
+    const list = channels['tasks:list']
+    const sample = [
+      {
+        plugin: 'nikki.decoder',
+        label: '解码游戏照片',
+        percent: 50,
+        message: '1 / 2',
+        state: 'running'
+      }
+    ]
+    expect(list.output.safeParse(sample).success).toBe(true)
+    expect(list.output.safeParse([{ ...sample[0], state: 'paused' }]).success).toBe(false)
+    expect(channels['tasks:cancel'].input.safeParse({ plugin: 'nikki.decoder' }).success).toBe(true)
+    expect(channels['tasks:cancel'].input.safeParse({ name: 'nikki.decoder' }).success).toBe(false)
+    expect(channels['tasks:dismiss'].input.safeParse({ plugin: '' }).success).toBe(false)
+  })
+
   it('plugins:list 出参可校验插件信息', () => {
     const contract = channels['plugins:list']
     const sample = [

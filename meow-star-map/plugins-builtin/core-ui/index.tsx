@@ -14,6 +14,7 @@ import { PluginSettingsPage } from './PluginSettingsPage'
 import { PluginsPage } from './PluginsPage'
 import { ImportPage } from './ImportPage'
 import { SyncPage } from './SyncPage'
+import { TasksPage } from './TasksPage'
 import { ProfilesPage } from './ProfilesPage'
 import { RecycleBinPage } from './RecycleBinPage'
 import { SettingsPage } from './SettingsPage'
@@ -79,6 +80,12 @@ export const plugin: RendererPlugin = {
       title: '同步',
       component: SyncPage,
       menu: { order: 28 }
+    })
+    ctx.registerPage({
+      id: 'core:tasks',
+      title: '任务',
+      component: TasksPage,
+      menu: { order: 29 }
     })
     ctx.registerPage({
       id: 'core:settings.history',

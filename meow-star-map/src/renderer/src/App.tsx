@@ -56,6 +56,7 @@ import {
   IconSidebar,
   IconStar,
   IconTag,
+  IconTask,
   IconTrash,
   IconUndo
 } from '@shared/plugin-ui/icons'
@@ -69,7 +70,7 @@ import { PluginErrorBoundary } from './shell/PluginErrorBoundary'
 import { onPluginEvent } from './shell/plugin-events'
 import { motionMs, planNavIndicator, sampleMotion, useMotionSettings, type NavIndicatorRect } from '@plugins/core-ui/motion'
 import { ScrollIndicator } from './shell/ScrollIndicator'
-import { TaskOverlay } from './shell/TaskOverlay'
+import { NoticeOverlay } from './shell/NoticeOverlay'
 import { UpdateNotice } from './shell/UpdateNotice'
 import { useLiquidGlass } from '@shared/plugin-ui/liquid-glass'
 import { buildMenu } from './shell/menu'
@@ -351,6 +352,7 @@ function entryIcon(pageId: string): ReactNode {
   if (pageId === 'core:trash') return <IconTrash size={20} />
   if (pageId === 'core:settings.profiles') return <IconFolder size={20} />
   if (pageId === 'core:sync') return <IconRefresh size={20} />
+  if (pageId === 'core:tasks') return <IconTask size={20} />
   if (pageId === 'core:settings.general') return <IconSettings size={20} />
   if (pageId === 'core:settings.import') return <IconImport size={20} />
   if (pageId === 'core:settings.history') return <IconUndo size={20} />
@@ -1018,7 +1020,7 @@ export default function App() {
           {!chromeRevealed && <div className="app-drag fixed inset-x-0 top-0 z-40 h-12" />}
           {!chromeRevealed && <FloatingClose onClose={closeWindow} />}
           <ScrollIndicator />
-          <TaskOverlay />
+          <NoticeOverlay />
           <UpdateNotice />
           <OverlayHost />
           <MediaDetailHost />

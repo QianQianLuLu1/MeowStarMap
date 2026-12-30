@@ -12,6 +12,7 @@ export const CONTRACT_EVENT_NAMES = [
   'scanner:complete',
   'media:updated',
   'plugins:task',
+  'plugins:notice',
   'plugins:event',
   'window:state',
   'window:fullscreen',

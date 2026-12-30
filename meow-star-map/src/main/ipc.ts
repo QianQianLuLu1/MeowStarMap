@@ -29,6 +29,7 @@ import type { MediaMetadataService } from './media/metadata-service'
 import type { MediaFileService } from './media/file-operations'
 import type { HealthMonitor } from './plugins/health'
 import type { PluginBackgroundManager } from './plugins/background/manager'
+import type { TaskCenter } from './tasks/task-center'
 import type { PluginHost } from './plugins/host'
 import type { PluginNetworkService } from './plugins/network'
 import type { PluginStorageStore } from './plugins/plugin-storage'
@@ -99,6 +100,7 @@ export interface IpcDeps {
   network: PluginNetworkService
   pluginStorage: PluginStorageStore
   background: PluginBackgroundManager
+  tasks: TaskCenter
   data: DataServices
   /** 主进程日志（冒烟模式据此观察 ui-ready） */
   log: (message: string) => void
@@ -135,8 +137,6 @@ export interface IpcDeps {
     name: string
     payload?: unknown
   }): Promise<unknown>
-  /** 取消插件当前长任务 */
-  cancelTask: (name: string) => void
   /** P2P 首次使用授权 + STUN 配置 + 预算状态 */
   p2pConfig: (name: string) => Promise<{
     approved: boolean
@@ -280,9 +280,16 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
       }
       return { value: await deps.callHandler({ target: plugin, caller, name, payload }) }
     }
-    case 'plugins:task-cancel': {
-      const { name } = input as ParsedInput<'plugins:task-cancel'>
-      deps.cancelTask(name)
+    case 'tasks:list':
+      return deps.tasks.list()
+    case 'tasks:cancel': {
+      const { plugin } = input as ParsedInput<'tasks:cancel'>
+      deps.tasks.cancel(plugin)
+      return { ok: true as const }
+    }
+    case 'tasks:dismiss': {
+      const { plugin } = input as ParsedInput<'tasks:dismiss'>
+      deps.tasks.dismiss(plugin)
       return { ok: true as const }
     }
     case 'net:request':

@@ -54,6 +54,10 @@ export class PluginMediaService {
     return this.deps.library.get(id)
   }
 
+  getMany(ids: number[]): BackgroundLibraryItem[] {
+    return this.deps.library.getMany(ids)
+  }
+
   count(): BackgroundLibraryCount {
     return this.deps.library.count()
   }

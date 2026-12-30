@@ -277,6 +277,7 @@ export type RuntimeToHostMessage =
   | { type: 'handlers'; plugin: string; names: string[] }
   | { type: 'handler-result'; id: number; value?: unknown; error?: string }
   | { type: 'task-update'; task: BackgroundTaskUpdate }
+  | { type: 'notice'; plugin: string; message: string }
   | { type: 'plugin-event'; plugin: string; name: string; payload: unknown }
   | {
       type: 'storage-request'
@@ -305,6 +306,7 @@ export type RuntimeToHostMessage =
       op:
         | 'list'
         | 'get'
+        | 'get-many'
         | 'count'
         | 'trash'
         | 'restore'

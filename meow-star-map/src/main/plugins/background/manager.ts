@@ -50,8 +50,10 @@ interface ManagerOptions {
   approveListen(name: string, version: string): Promise<boolean>
   /** 浏览器服务需额外安装本地根证书，单独征求同意 */
   approveBrowserListen(name: string, version: string): Promise<boolean>
-  /** 插件长任务进度（宿主转发到渲染层进度浮层） */
+  /** 插件长任务进度（宿主转发到任务页） */
   onTask(task: BackgroundTaskUpdate): void
+  /** 插件瞬时通知（宿主渲染为自动消失的轻提示） */
+  onNotice?(notice: { plugin: string; message: string }): void
   /** 插件后台主动推送给自身渲染层的事件 */
   onPluginEvent(event: { plugin: string; name: string; payload: unknown }): void
   log(message: string): void
@@ -254,14 +256,15 @@ export class PluginBackgroundManager {
     mode: BackgroundClass,
     plugin: string,
     name: string,
-    payload?: unknown
+    payload?: unknown,
+    timeoutMs = HANDLER_TIMEOUT_MS
   ): Promise<unknown> {
     const id = ++this.handlerSeq
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pendingHandlers.delete(id)
-        reject(new Error(`handler 调用超时（${HANDLER_TIMEOUT_MS / 1000}s）：${name}`))
-      }, HANDLER_TIMEOUT_MS)
+        reject(new Error(`handler 调用超时（${timeoutMs / 1000}s）：${name}`))
+      }, timeoutMs)
       timer.unref()
       this.pendingHandlers.set(id, { plugin, resolve, reject, timer })
       this.send(mode, { type: 'handler-call', id, plugin, name, payload })
@@ -269,14 +272,22 @@ export class PluginBackgroundManager {
   }
 
   /** 调用后台插件注册的 handler；on-demand 首次调用按需拉起，超时或插件停止都会 reject */
-  callHandler(plugin: string, name: string, payload?: unknown): Promise<unknown> {
+  callHandler(
+    plugin: string,
+    name: string,
+    payload?: unknown,
+    options?: { timeoutMs?: number }
+  ): Promise<unknown> {
     const mode = this.pluginClass.get(plugin)
     if (!mode) return Promise.reject(new Error(`插件后台未运行：${plugin}`))
-    if (mode !== 'on-demand') return this.dispatchHandler(mode, plugin, name, payload)
+    const timeoutMs = options?.timeoutMs ?? HANDLER_TIMEOUT_MS
+    if (mode !== 'on-demand') {
+      return this.dispatchHandler(mode, plugin, name, payload, timeoutMs)
+    }
     this.clearOnDemandIdleTimer()
     this.onDemandInflight.set(plugin, (this.onDemandInflight.get(plugin) ?? 0) + 1)
     return this.ensureOnDemandStarted(plugin)
-      .then(() => this.dispatchHandler('on-demand', plugin, name, payload))
+      .then(() => this.dispatchHandler('on-demand', plugin, name, payload, timeoutMs))
       .finally(() => {
         const remaining = (this.onDemandInflight.get(plugin) ?? 1) - 1
         if (remaining > 0) this.onDemandInflight.set(plugin, remaining)
@@ -285,20 +296,35 @@ export class PluginBackgroundManager {
       })
   }
 
-  /** 请求插件取消当前长任务，并立即向 UI 标记为已取消 */
+  /** 当前运行中与失败待处理的插件长任务 */
+  listTasks(): BackgroundTaskUpdate[] {
+    return [...this.lastTasks.values()]
+      .filter((task) => task.state === 'running' || task.state === 'error')
+      .map((task) => ({ ...task }))
+  }
+
+  /** 请求插件取消当前长任务，并立即向任务页标记为已取消 */
   cancelTask(name: string): void {
     const mode = this.pluginClass.get(name)
     if (!mode) return
     if (mode === 'on-demand' && !this.isRunning(name)) return
     this.send(mode, { type: 'task-cancel', plugin: name })
     const last = this.lastTasks.get(name)
-    this.options.onTask({
-      plugin: name,
-      label: last?.label ?? '插件任务',
-      percent: last?.percent ?? null,
+    if (!last || last.state !== 'running') return
+    const cancelled: BackgroundTaskUpdate = {
+      ...last,
       message: '已取消',
       state: 'cancelled'
-    })
+    }
+    this.lastTasks.set(name, cancelled)
+    if (mode === 'on-demand') this.scheduleOnDemandIdleIfIdle()
+    this.options.onTask(cancelled)
+  }
+
+  /** 移除已结束（失败等）的任务记录；运行中任务不能关闭 */
+  dismissTask(name: string): void {
+    if (this.lastTasks.get(name)?.state === 'running') return
+    this.lastTasks.delete(name)
   }
 
   listenInfo(name: string): Array<{
@@ -562,6 +588,9 @@ export class PluginBackgroundManager {
         }
         this.options.onTask(message.task)
         return
+      case 'notice':
+        this.options.onNotice?.({ plugin: message.plugin, message: message.message })
+        return
       case 'plugin-event':
         this.options.onPluginEvent({
           plugin: message.plugin,
@@ -723,8 +752,8 @@ export class PluginBackgroundManager {
       const manifest = this.options.getManifest(message.plugin)
       if (!manifest) throw new Error(`插件未注册：${message.plugin}`)
       const destructive = message.op === 'permanent-delete' || message.op === 'empty-trash'
-      const write =
-        message.op !== 'list' && message.op !== 'get' && message.op !== 'count'
+      const readOnly = message.op === 'list' || message.op === 'get' || message.op === 'get-many' || message.op === 'count'
+      const write = !readOnly
       const permission =
         message.op === 'import'
           ? 'library.import'
@@ -743,6 +772,13 @@ export class PluginBackgroundManager {
       } else if (message.op === 'get') {
         if (typeof input.id !== 'number') throw new Error('无效的媒体 id')
         value = this.options.mediaService.get(input.id)
+      } else if (message.op === 'get-many') {
+        if (!Array.isArray(input.ids) || input.ids.length === 0 || input.ids.length > 500) {
+          throw new Error('媒体 id 列表不合法（1–500 个）')
+        }
+        value = this.options.mediaService.getMany(
+          input.ids.filter((id): id is number => typeof id === 'number')
+        )
       } else if (message.op === 'count') {
         value = this.options.mediaService.count()
       } else if (message.op === 'trash') {

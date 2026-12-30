@@ -100,6 +100,26 @@ export class PluginLibraryService {
     return row ? toItem(row) : null
   }
 
+  /** 批量取媒体（最多 500 个），一次查询减少后台插件逐条 RPC 开销 */
+  getMany(ids: number[]): BackgroundLibraryItem[] {
+    const valid = [...new Set(ids.filter((id) => Number.isSafeInteger(id) && id > 0))].slice(0, MAX_LIMIT)
+    if (valid.length === 0) return []
+    const placeholders = valid.map(() => '?').join(', ')
+    const rows = this.db
+      .prepare<MediaRow>(
+        `SELECT m.id, m.file_path, m.file_name, m.file_type, m.file_ext, m.file_size,
+                m.width, m.height, m.duration, m.created_at, m.modified_at, m.updated_at,
+                m.indexed_at, m.sha256, m.is_favorite, m.rating, m.tags, m.notes,
+                m.album_key, m.scene_category, m.account_uid, m.media_source,
+                m.is_duplicate, m.is_missing, m.is_corrupted, m.is_deleted, m.deleted_at,
+                m.editor_metadata, m.thumbnail, ${EFFECTIVE_UPDATED} AS effective_updated
+         FROM media_files m WHERE m.id IN (${placeholders})`
+      )
+      .all(...valid)
+    const byId = new Map(rows.map((row) => [row.id, toItem(row)]))
+    return valid.map((id) => byId.get(id)).filter((item): item is BackgroundLibraryItem => Boolean(item))
+  }
+
   count(): BackgroundLibraryCount {
     const row = this.db
       .prepare<{ total: number; deleted: number | null }>(

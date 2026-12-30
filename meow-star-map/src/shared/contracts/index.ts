@@ -11,6 +11,7 @@ import { profilesChannels } from './domains/profiles'
 import { scannerChannels } from './domains/scanner'
 import { settingsChannels } from './domains/settings'
 import { systemChannels } from './domains/system'
+import { tasksChannels } from './domains/tasks'
 import { updateChannels } from './domains/update'
 import { windowChannels } from './domains/window'
 import type { ChannelContract } from './registry'
@@ -18,6 +19,7 @@ import type { ChannelContract } from './registry'
 /** 契约通道总表（新增域时在此汇总；键即通道名） */
 export const channels = {
   ...pluginsChannels,
+  ...tasksChannels,
   ...healthChannels,
   ...diagnosticsChannels,
   ...historyChannels,

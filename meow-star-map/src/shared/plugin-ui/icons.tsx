@@ -145,6 +145,16 @@ export function IconList(props: IconProps) {
   )
 }
 
+export function IconTask(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="5" y="3.5" width="14" height="17" rx="2" />
+      <path d="m8.5 10 2 2 4-4" />
+      <path d="M8.5 15.5h7" />
+    </Icon>
+  )
+}
+
 export function IconSettings(props: IconProps) {
   return (
     <Icon {...props}>

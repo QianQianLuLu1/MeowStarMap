@@ -42,6 +42,11 @@ const pluginBackgroundSchema = z
         intervalMinutes: z.number().int().min(1).max(1440)
       })
       .strict()
+      .optional(),
+    /** 扫描完成后宿主自动调用的 handler；可在任务页上报进度 */
+    afterScan: z
+      .string()
+      .regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/, 'afterScan 必须是合法 handler 名')
       .optional()
   })
   .strict()
@@ -525,6 +530,13 @@ export const pluginManifestSchema = z
         code: 'custom',
         path: ['background', 'schedule'],
         message: '只有 scheduled 模式可以声明 schedule'
+      })
+    }
+    if (manifest.background?.afterScan && !manifest.slots.includes('main.handlers')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['background', 'afterScan'],
+        message: 'afterScan 需要声明 main.handlers 插槽'
       })
     }
     if (manifest.background?.mode === 'on-demand') {

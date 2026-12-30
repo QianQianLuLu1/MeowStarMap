@@ -202,6 +202,28 @@ describe('background', () => {
     expect(manifest.background?.mode).toBe('on-demand')
   })
 
+  it('afterScan 必须是合法 handler 且需要 main.handlers', () => {
+    const manifest = validateManifest({
+      ...base,
+      slots: ['main.handlers'],
+      background: { mode: 'service', afterScan: 'auto-decode' }
+    })
+    expect(manifest.background?.afterScan).toBe('auto-decode')
+    expect(() =>
+      validateManifest({
+        ...base,
+        background: { mode: 'service', afterScan: 'auto-decode' }
+      })
+    ).toThrow('main.handlers')
+    expect(() =>
+      validateManifest({
+        ...base,
+        slots: ['main.handlers'],
+        background: { mode: 'service', afterScan: 'bad name' }
+      })
+    ).toThrow('afterScan')
+  })
+
   it('on-demand 必须声明 main.handlers，且不支持监听与 protocol', () => {
     expect(() =>
       validateManifest({
