@@ -4,6 +4,7 @@ import { ImmersiveGlass } from '@shared/plugin-ui/immersive-glass'
 import { IconCheck, IconClose, IconTrash } from '@shared/plugin-ui/icons'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
 import type { RegisteredMediaAction } from '@shared/plugin-sdk'
+import { availableSelectionActions } from './selection-actions'
 
 interface SelectionBarProps {
   files: MediaFileDto[]
@@ -13,17 +14,6 @@ interface SelectionBarProps {
   onSelectAll(): void
   onTrash(): void
   onError(message: string): void
-}
-
-function appliesTo(action: RegisteredMediaAction, files: MediaFileDto[]): boolean {
-  const when = action.when
-  if (when?.fileTypes) {
-    const allowed = when.fileTypes
-    if (!files.every((file) => allowed.includes(file.fileType))) return false
-  }
-  const min = when?.minFiles ?? 1
-  const max = when?.maxFiles ?? 1
-  return files.length >= min && files.length <= max
 }
 
 export function SelectionBar({
@@ -36,9 +26,7 @@ export function SelectionBar({
   onError
 }: SelectionBarProps) {
   const [pending, setPending] = useState<string | null>(null)
-  const availableActions = actions
-    .filter((action) => appliesTo(action, files))
-    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+  const availableActions = availableSelectionActions(actions, files)
   const allSelected = loadedCount > 0 && files.length >= loadedCount
 
   const run = async (action: RegisteredMediaAction): Promise<void> => {
