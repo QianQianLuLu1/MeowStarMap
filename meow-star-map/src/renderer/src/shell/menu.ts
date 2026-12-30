@@ -29,14 +29,16 @@ function leafNode(
   label: string,
   pageId: string,
   order: number | undefined,
-  icon?: string
+  icon?: string,
+  plugin?: string
 ): MenuNode {
   return {
     id: key,
     label,
     pageId,
     order: order ?? DEFAULT_ORDER,
-    ...(icon ? { icon } : {})
+    ...(icon ? { icon } : {}),
+    ...(plugin ? { plugin } : {})
   }
 }
 
@@ -54,7 +56,9 @@ function legacyNode(
           `legacy:${plugin}:${entry.label}:${child.pageId}`,
           child.label,
           child.pageId,
-          child.order
+          child.order,
+          undefined,
+          plugin
         )
       )
     if (children.length === 0) return null
@@ -67,7 +71,14 @@ function legacyNode(
     }
   }
   if (pageIds.has(entry.pageId)) return null
-  return leafNode(`legacy:${plugin}:${entry.pageId}`, entry.label, entry.pageId, entry.order)
+  return leafNode(
+    `legacy:${plugin}:${entry.pageId}`,
+    entry.label,
+    entry.pageId,
+    entry.order,
+    undefined,
+    plugin
+  )
 }
 
 /** 宿主菜单解析：页面 menu 元数据 + 宿主分组 + 旧 sidebar.entry 兼容合并 */
@@ -100,7 +111,8 @@ export function buildMenu(
       meta.label ?? page.title,
       page.id,
       meta.order,
-      meta.icon
+      meta.icon,
+      page.plugin
     )
     const group = meta.parent ? groups.get(meta.parent) : undefined
     if (group) group.children?.push(node)

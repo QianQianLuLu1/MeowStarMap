@@ -40,6 +40,8 @@ export interface MenuNode {
   pageId?: string
   icon?: string
   order: number
+  /** 叶子页面由哪个插件贡献（宿主派生，只读） */
+  plugin?: string
   children?: MenuNode[]
 }
 

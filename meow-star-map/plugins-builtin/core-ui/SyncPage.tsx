@@ -2,7 +2,7 @@
 import { useBriefNotice, Feedback, MotionPresence } from './motion'
 import { useEffect, useState } from 'react'
 import type { PluginBackgroundState, PluginInfo } from '@shared/contracts/domains/plugins'
-import { invoke } from '@shared/plugin-sdk'
+import { invoke, type MenuNode } from '@shared/plugin-sdk'
 import { Button } from './components/ui'
 import { ConfirmDialog } from './gallery/ConfirmDialog'
 import { useShellChrome } from '@shared/plugin-ui/contexts'
@@ -13,8 +13,22 @@ const PERMISSION_LABEL: Record<string, string> = {
   unknown: '未询问'
 }
 
+function findPluginPage(
+  nodes: MenuNode[],
+  plugin: string
+): { pageId: string; label: string } | null {
+  for (const node of nodes) {
+    if (node.pageId && node.plugin === plugin) return { pageId: node.pageId, label: node.label }
+    if (node.children) {
+      const nested = findPluginPage(node.children, plugin)
+      if (nested) return nested
+    }
+  }
+  return null
+}
+
 export function SyncPage() {
-  const { pageWidgets } = useShellChrome()
+  const { pageWidgets, menu, openPage } = useShellChrome()
   const widgets = pageWidgets.filter((widget) => widget.pageId === 'core:sync')
   const [plugins, setPlugins] = useState<PluginInfo[] | null>(null)
   const [states, setStates] = useState<Record<string, PluginBackgroundState>>({})
@@ -147,6 +161,7 @@ export function SyncPage() {
                   ]
                 : []
             const splitColumns = fullWidth && own.length > 0
+            const pluginPage = findPluginPage(menu, info.name)
             return (
               <section
                 key={info.name}
@@ -180,6 +195,10 @@ export function SyncPage() {
                       )}
                     </div>
 
+                    {own.length === 0 && info.description && (
+                      <p className="text-xs leading-relaxed text-ink-2">{info.description}</p>
+                    )}
+
                     {listeners.length > 0 ? (
                       <div className="min-w-0 space-y-2 rounded-lg border border-line bg-[var(--hover-bg)] px-3 py-2.5 text-[11px] leading-relaxed text-ink-3">
                         {listeners.map((listener) => (
@@ -209,6 +228,15 @@ export function SyncPage() {
                     ) : null}
 
                     <div className="flex flex-wrap items-center gap-2">
+                      {pluginPage && (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => openPage(pluginPage.pageId)}
+                        >
+                          打开「{pluginPage.label}」
+                        </Button>
+                      )}
                       <Button
                         variant="outline"
                         size="sm"
