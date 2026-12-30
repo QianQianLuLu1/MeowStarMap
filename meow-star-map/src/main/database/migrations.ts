@@ -96,6 +96,7 @@ const CREATE_TABLES = `
   CREATE TABLE IF NOT EXISTS profiles (
     uid TEXT PRIMARY KEY,
     nickname TEXT NOT NULL DEFAULT '',
+    level INTEGER,
     created_at TEXT NOT NULL
   );
 
@@ -207,6 +208,7 @@ export function runMigrations(db: SqliteDatabase): void {
   try {
     db.exec(CREATE_TABLES)
     for (const column of MEDIA_FILE_COLUMNS) ensureColumn(db, 'media_files', column)
+    ensureColumn(db, 'profiles', 'level INTEGER')
     migrateOperationHistory(db)
     ensureColumn(db, 'schema_migrations', 'version INTEGER')
     for (const sql of INDEXES) db.exec(sql)

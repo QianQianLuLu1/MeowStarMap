@@ -93,6 +93,10 @@
       {
         "from": "build/builtin-plugins",
         "to": "builtin-plugins"
+      },
+      {
+        "from": "resources/ai",
+        "to": "ai"
       }
     ],
     "npmRebuild": true,

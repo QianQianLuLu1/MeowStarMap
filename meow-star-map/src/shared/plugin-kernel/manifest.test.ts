@@ -476,6 +476,38 @@ describe('settings 声明式设置项', () => {
   })
 })
 
+describe('本机 AI 声明', () => {
+  const base = {
+    name: 'com.example.ai',
+    version: '1.0.0',
+    kind: 'extension',
+    type: 'renderer',
+    engines: { meowStarMap: '^3.0.0' }
+  }
+
+  it('ai.tasks 必须与 ai.infer 权限配对且任务不能重复', () => {
+    const manifest = validateManifest({
+      ...base,
+      permissions: ['ai.infer'],
+      ai: { tasks: ['segment', 'inpaint'] }
+    })
+    expect(manifest.ai?.tasks).toEqual(['segment', 'inpaint'])
+    expect(() =>
+      validateManifest({ ...base, ai: { tasks: ['segment'] } })
+    ).toThrow('ai.infer')
+    expect(() =>
+      validateManifest({ ...base, permissions: ['ai.infer'] })
+    ).toThrow('ai.tasks')
+    expect(() =>
+      validateManifest({
+        ...base,
+        permissions: ['ai.infer'],
+        ai: { tasks: ['segment', 'segment'] }
+      })
+    ).toThrow('重复')
+  })
+})
+
 describe('插件开发示例工程', () => {
   it('hello-plugin 清单通过严格校验，且覆盖页面/图库视图', () => {
     const file = fileURLToPath(

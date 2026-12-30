@@ -1263,7 +1263,7 @@ export function renderTemplateCard(
     return renderPolaroid(
       first,
       file,
-      { date: formatDate(file.createdAt), location: '', camera: '', device: '' },
+      { date: formatDate(file.createdAt), location: '', camera: '', device: '', weather: '' },
       'light'
     )
   }

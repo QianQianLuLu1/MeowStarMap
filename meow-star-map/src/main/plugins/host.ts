@@ -112,6 +112,7 @@ export class PluginHost {
       ...(manifest.author ? { author: manifest.author } : {}),
       ...(icon ? { icon } : {}),
       ...(settings ? { settings } : {}),
+      ...(manifest.ai ? { ai: manifest.ai } : {}),
       ...(disabledReason ? { disabledReason } : {}),
       ...(signature ? { signature } : {})
     }

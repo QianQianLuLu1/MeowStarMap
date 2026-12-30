@@ -7,6 +7,7 @@ import type {
   NetworkState,
   PluginInfo
 } from '@shared/contracts/domains/plugins'
+import { AI_TASK_LABELS, type AiGrant } from '@shared/contracts/domains/ai'
 import { invoke } from '@shared/plugin-sdk'
 import { useShellChrome } from '@shared/plugin-ui/contexts'
 import { Button, TextInput } from './components/ui'
@@ -82,6 +83,7 @@ export function PluginsPage() {
   const [endpointInput, setEndpointInput] = useState<Record<string, string>>({})
   const [probes, setProbes] = useState<Record<string, NetworkProbeResult>>({})
   const [pendingUninstall, setPendingUninstall] = useState<PluginInfo | null>(null)
+  const [aiGrants, setAiGrants] = useState<Record<string, AiGrant>>({})
 
   useEffect(() => {
     let cancelled = false
@@ -92,6 +94,21 @@ export function PluginsPage() {
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err))
       })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    invoke('ai:grants', undefined)
+      .then((grants) => {
+        if (cancelled) return
+        const next: Record<string, AiGrant> = {}
+        for (const grant of grants) next[grant.plugin] = grant
+        setAiGrants(next)
+      })
+      .catch(() => {})
     return () => {
       cancelled = true
     }
@@ -207,6 +224,23 @@ export function PluginsPage() {
     }
   }
 
+  const revokeAi = async (info: PluginInfo): Promise<void> => {
+    setBusy(info.name)
+    setError(null)
+    try {
+      await invoke('ai:grant-revoke', { plugin: info.name })
+      setAiGrants((prev) => {
+        const next = { ...prev }
+        delete next[info.name]
+        return next
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const uninstall = async (info: PluginInfo): Promise<void> => {
     setBusy(info.name)
     setError(null)
@@ -300,6 +334,32 @@ export function PluginsPage() {
                 {info.description && (
                   <div className="mt-1 text-xs text-ink-2">{info.description}</div>
                 )}
+                {info.ai && info.ai.tasks.length > 0 && (() => {
+                  const grant = aiGrants[info.name]
+                  const effective = grant && grant.version === info.version ? grant : null
+                  return (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-3">
+                      <span>
+                        本机 AI：{info.ai.tasks.map((task) => AI_TASK_LABELS[task]).join(' / ')}
+                        {effective?.status === 'approved'
+                          ? ' · 已授权'
+                          : effective?.status === 'denied'
+                            ? ' · 已拒绝'
+                            : ' · 未授权（首次使用时询问）'}
+                      </span>
+                      {effective && (
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          disabled={busy !== null}
+                          onClick={() => void revokeAi(info)}
+                        >
+                          {effective.status === 'approved' ? '撤回 AI 授权' : '重置 AI 授权'}
+                        </Button>
+                      )}
+                    </div>
+                  )
+                })()}
                 <div className="mt-1 text-xs text-ink-3">
                   v{info.version}
                   {info.author ? ` · ${info.author}` : ''} · {info.slots.join(' / ')}

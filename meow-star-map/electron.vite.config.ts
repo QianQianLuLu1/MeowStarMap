@@ -49,7 +49,8 @@ export default defineConfig({
           'plugin-runtime-host': resolve(
             __dirname,
             'src/main/plugins/background/runtime-host.ts'
-          )
+          ),
+          'ai-worker': resolve(__dirname, 'src/main/ai/worker.ts')
         }
       }
     }

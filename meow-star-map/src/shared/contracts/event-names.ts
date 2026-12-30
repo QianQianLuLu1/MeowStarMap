@@ -13,6 +13,8 @@ export const CONTRACT_EVENT_NAMES = [
   'media:updated',
   'plugins:task',
   'plugins:notice',
+  'ai:model-progress',
+  'settings:changed',
   'plugins:event',
   'window:state',
   'window:fullscreen',

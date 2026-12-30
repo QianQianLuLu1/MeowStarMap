@@ -9,11 +9,14 @@ import {
 } from 'react'
 import {
   EXPORT_EXT,
+  EXPORT_MIME,
   clamp,
   coverOffsetLimit,
   drawCover,
   ensureStyle,
   exportPng,
+  formatClock,
+  formatDate,
   loadImage,
   loadVideoFrame,
   sourceHeight,
@@ -59,6 +62,21 @@ import {
   type MaskStroke
 } from './mask'
 import { encodeBase64, inpaintRegion, segmentSubject } from './photo-ai'
+import { BLENDS, DECORATIONS, decorationCanvas, decorationById } from './decorations'
+import type { CaptionField } from './photo-edit'
+import { detectFaces, newPortrait, clampBox, type FaceBox, type PortraitLayer, type PortraitPart } from './portrait'
+import { fitCanvas, type ShareOutput } from './share'
+import {
+  createTemplate,
+  loadFavoriteFilters,
+  loadTemplates,
+  parseTemplateText,
+  portableTemplate,
+  saveFavoriteFilters,
+  saveTemplates,
+  type LibraryTemplate,
+  type WorkbenchTemplateParams
+} from './library'
 import { buildCardData, cameraPartItems, renderCard, type CameraPart } from './infocard'
 import {
   matchTemplates,
@@ -73,6 +91,9 @@ import {
   videoTemplateById
 } from './video-templates'
 import { gameCaptionDefaults, type GameCaption } from './game-templates'
+import { VIDEO_STYLES, renderVideoStyle } from './video-styles'
+import { AnimationStudio } from './animation-studio'
+import { TimelineStudio } from './timeline-studio'
 
 declare const MSM_HOST: {
   sdk: {
@@ -81,7 +102,7 @@ declare const MSM_HOST: {
   }
 }
 
-type StepId = 'edit' | 'collage' | 'watermark' | 'template' | 'video'
+type StepId = 'edit' | 'collage' | 'watermark' | 'template' | 'animation' | 'video' | 'timeline'
 
 /** 编辑步骤预览最长边：兼顾流畅度与观察细节；拖动时先用低分辨率快速预览，停手后再补全 */
 const EDIT_PREVIEW_EDGE = 1280
@@ -149,25 +170,31 @@ function layoutOptionsFor(count: number): LayoutId[] {
 
 const BACKGROUNDS = ['#ffffff', '#0f0f12', '#f5efe6', 'transparent']
 const WATERMARK_COLORS = ['#ffffff', '#111111', '#f3d19c', '#8fd0ff', '#ff9ec4', '#b6f2c8']
-const WATERMARK_MAX = 5
+const WATERMARK_MAX = 12
 /** 开启水印时默认添加的喵星图文字水印 */
 const BRAND_WATERMARK_TEXT = 'INFINITY NIKKI · 喵星图'
 const DEFAULT_FONT_STACK = '"HarmonyOS Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif'
 
 interface WatermarkItem {
   id: number
-  /** image 为图库图片水印，text 为文字水印 */
-  kind: 'text' | 'image'
+  /** image 为图库图片水印，text 为文字水印，sticker/light 为装饰素材 */
+  kind: 'text' | 'image' | 'sticker' | 'light'
   text: string
   src?: string
   label?: string
-  /** 归一化位置：x 为水印右边缘，y 为水印中线 */
+  /** 归一化位置：文字/图片水印 x 为右边缘、y 为中线；装饰素材为图层中心 */
   x: number
   y: number
   rotation: number
   scale: number
   color: string
   fontFamily: string
+  opacity?: number
+  blend?: GlobalCompositeOperation
+  shadow?: boolean
+  locked?: boolean
+  hidden?: boolean
+  asset?: string
 }
 
 interface CellRect {
@@ -651,35 +678,41 @@ function renderCollage(
   return { canvas, cells }
 }
 
-/** 第 2 步：在底图上绘制水印（预览时描出当前选中项） */
+/** 第 2 步：在底图上绘制水印/装饰图层（预览时描出当前选中项） */
 function drawWatermarks(
   canvas: HTMLCanvasElement,
   watermarks: WatermarkItem[],
   activeId: number | null,
-  images: Map<number, HTMLImageElement>
+  images: Map<number, HTMLImageElement>,
+  decorCache: Map<string, HTMLCanvasElement>
 ): WatermarkRect[] {
   const ctx = canvas.getContext('2d')
   if (!ctx) return []
   const rects: WatermarkRect[] = []
-  const active = watermarks.filter((item) => item.kind !== 'text' || item.text.trim())
+  const active = watermarks.filter(
+    (item) => !item.hidden && (item.kind !== 'text' || item.text.trim())
+  )
   if (active.length === 0) return rects
-  // 基准字号取短边：竖图/横图上的观感一致，不会因为长边很长而显得过小
   const baseFontSize = Math.max(18, Math.round(Math.min(canvas.width, canvas.height) / 28))
   const line = Math.max(2, canvas.width / 500)
-  ctx.save()
-  ctx.textAlign = 'right'
-  ctx.textBaseline = 'middle'
   for (const item of active) {
     const x = clamp(item.x, 0, 1) * canvas.width
     const y = clamp(item.y, 0, 1) * canvas.height
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.rotate((item.rotation * Math.PI) / 180)
     let left = 0
     let right = 0
     let top = 0
     let bottom = 0
+    let drawn = true
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate((item.rotation * Math.PI) / 180)
+    const opacity = clamp((item.opacity ?? 100) / 100, 0, 1)
+    ctx.globalAlpha = opacity
+    ctx.globalCompositeOperation = item.blend || 'source-over'
     if (item.kind === 'text') {
+      ctx.save()
+      ctx.textAlign = 'right'
+      ctx.textBaseline = 'middle'
       const text = item.text.trim()
       const setFont = (size: number): number => {
         ctx.font = `700 ${size}px ${watermarkFont(item.fontFamily)}`
@@ -697,8 +730,10 @@ function drawWatermarks(
         fontSize = Math.max(8, Math.floor((fontSize * maxWidth) / width))
         width = setFont(fontSize)
       }
-      ctx.shadowColor = 'rgba(0,0,0,.45)'
-      ctx.shadowBlur = fontSize * 0.6
+      if (item.shadow !== false) {
+        ctx.shadowColor = 'rgba(0,0,0,.45)'
+        ctx.shadowBlur = fontSize * 0.6
+      }
       ctx.fillStyle = item.color
       ctx.fillText(text, 0, 0)
       const half = fontSize * 0.7
@@ -706,34 +741,68 @@ function drawWatermarks(
       right = 0
       top = -half
       bottom = half
-      ctx.shadowColor = 'transparent'
-      ctx.shadowBlur = 0
+      ctx.restore()
+    } else if (item.kind === 'sticker' || item.kind === 'light') {
+      const def = decorationById(item.asset)
+      if (!def) {
+        drawn = false
+      } else {
+        const edge = Math.max(24, Math.min(2048, Math.round(Math.min(canvas.width, canvas.height) * 0.26 * item.scale)))
+        const color = /^#[0-9a-f]{6}$/i.test(item.color || '') ? item.color : def.color
+        const key = `${def.id}|${color}|${edge}`
+        let image = decorCache.get(key)
+        if (!image) {
+          image = decorationCanvas(def.id, color, edge)
+          if (decorCache.size > 160) decorCache.clear()
+          decorCache.set(key, image)
+        }
+        if (item.shadow) {
+          ctx.shadowColor = 'rgba(0,0,0,.45)'
+          ctx.shadowBlur = edge * 0.06
+        }
+        if (item.blend === undefined && item.kind === 'light') ctx.globalCompositeOperation = 'screen'
+        ctx.drawImage(image, -edge / 2, -edge / 2, edge, edge)
+        left = -edge / 2
+        right = edge / 2
+        top = -edge / 2
+        bottom = edge / 2
+      }
     } else {
       const image = images.get(item.id)
       if (!image) {
+        drawn = false
+      } else {
+        ctx.save()
+        ctx.textAlign = 'right'
+        ctx.textBaseline = 'middle'
+        const ratio = image.naturalHeight / Math.max(1, image.naturalWidth)
+        let w = canvas.width * 0.18 * item.scale
+        let h = w * ratio
+        const maxH = canvas.height * 0.5
+        if (h > maxH) {
+          h = maxH
+          w = h / ratio
+        }
+        if (item.shadow !== false) {
+          ctx.shadowColor = 'rgba(0,0,0,.35)'
+          ctx.shadowBlur = w * 0.05
+        }
+        ctx.drawImage(image, -w, -h / 2, w, h)
+        left = -w
+        right = 0
+        top = -h / 2
+        bottom = h / 2
         ctx.restore()
-        continue
       }
-      const ratio = image.naturalHeight / Math.max(1, image.naturalWidth)
-      let w = canvas.width * 0.18 * item.scale
-      let h = w * ratio
-      const maxH = canvas.height * 0.5
-      if (h > maxH) {
-        h = maxH
-        w = h / ratio
-      }
-      ctx.shadowColor = 'rgba(0,0,0,.35)'
-      ctx.shadowBlur = w * 0.05
-      ctx.drawImage(image, -w, -h / 2, w, h)
-      ctx.shadowColor = 'transparent'
-      ctx.shadowBlur = 0
-      left = -w
-      right = 0
-      top = -h / 2
-      bottom = h / 2
+    }
+    if (!drawn) {
+      ctx.restore()
+      continue
     }
     if (item.id === activeId) {
       const pad = line * 4
+      ctx.globalCompositeOperation = 'source-over'
+      ctx.globalAlpha = 1
       ctx.setLineDash([line * 3, line * 2])
       ctx.lineWidth = line * 2
       ctx.strokeStyle = 'rgba(0,0,0,.32)'
@@ -747,7 +816,6 @@ function drawWatermarks(
     const bounds = rotatedBounds(x, y, left, right, top, bottom, item.rotation)
     rects.push({ id: item.id, x: bounds.x, y: bounds.y, w: bounds.w, h: bounds.h })
   }
-  ctx.restore()
   return rects
 }
 
@@ -912,7 +980,13 @@ const STEP_ITEMS: Array<{ key: StepId; label: string }> = [
   { key: 'edit', label: '图片编辑' },
   { key: 'collage', label: '拼图排版' },
   { key: 'watermark', label: '水印' },
-  { key: 'template', label: '模板' }
+  { key: 'template', label: '模板' },
+  { key: 'animation', label: '动图' }
+]
+
+const VIDEO_STEP_ITEMS: Array<{ key: StepId; label: string }> = [
+  { key: 'video', label: '视频模板' },
+  { key: 'timeline', label: '时间线' }
 ]
 
 /** 鸿蒙胶囊分段：选中态由轨道内的滑动指示器承载 */
@@ -1104,6 +1178,25 @@ export function Workbench({
   const [aiBusy, setAiBusy] = useState(false)
   const [aiError, setAiError] = useState('')
   const aiBusyRef = useRef(false)
+  const [portraitActiveId, setPortraitActiveId] = useState<string | null>(null)
+  const [portraitDrawPart, setPortraitDrawPart] = useState<PortraitPart | null>(null)
+  const [portraitDraft, setPortraitDraft] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
+  const [faces, setFaces] = useState<FaceBox[] | null>(null)
+  const [faceBusy, setFaceBusy] = useState(false)
+  const [exportOutput, setExportOutput] = useState<ShareOutput | null>(null)
+  const [exportTiles, setExportTiles] = useState(false)
+  const [exportEstimate, setExportEstimate] = useState<{ width: number; height: number; bytes: number } | null>(null)
+  const [templates, setTemplates] = useState<LibraryTemplate[]>([])
+  const [favoriteFilters, setFavoriteFilters] = useState<string[]>([])
+  const [batchGroups, setBatchGroups] = useState<string[]>(['tone', 'hsl'])
+  const [batchUndo, setBatchUndo] = useState<Record<number, PhotoEdit> | null>(null)
+  const [batchHint, setBatchHint] = useState('')
+  const [myTemplateName, setMyTemplateName] = useState('')
+  const [myMessage, setMyMessage] = useState('')
+  const [myRenamingId, setMyRenamingId] = useState<string | null>(null)
+  const [myRename, setMyRename] = useState('')
+  const [myDeleteConfirm, setMyDeleteConfirm] = useState<string | null>(null)
+  const myFileRef = useRef<HTMLInputElement | null>(null)
 
   const [watermarks, setWatermarks] = useState<WatermarkItem[]>([])
   const [activeWatermarkId, setActiveWatermarkId] = useState<number | null>(null)
@@ -1112,15 +1205,21 @@ export function Workbench({
   const [fontNotice, setFontNotice] = useState<{ ok: boolean; text: string } | null>(null)
   const watermarkSeq = useRef(1)
   const wmImageCache = useRef(new Map<number, HTMLImageElement>())
+  const decorCacheRef = useRef(new Map<string, HTMLCanvasElement>())
+  const [decorKind, setDecorKind] = useState<'sticker' | 'light'>('sticker')
+  const decorThumbs = useMemo(
+    () => Object.fromEntries(DECORATIONS.map((item) => [item.id, decorationCanvas(item.id, item.color, 72).toDataURL()])),
+    []
+  )
   const [wmImageVersion, setWmImageVersion] = useState(0)
   const [wmPicker, setWmPicker] = useState(false)
 
-  const [templateKind, setTemplateKind] = useState<'template' | 'info'>('template')
+  const [templateKind, setTemplateKind] = useState<'template' | 'info' | 'mine'>('template')
   const [templateId, setTemplateId] = useState('post')
   const [gameText, setGameText] = useState<Partial<GameCaption>>({})
-  const [infoStyle, setInfoStyle] = useState<'frame' | 'watermark'>('frame')
+  const [infoStyle, setInfoStyle] = useState<'frame' | 'watermark' | 'polaroid'>('frame')
   const [infoTheme, setInfoTheme] = useState<'light' | 'dark'>('light')
-  const [show, setShow] = useState({ date: true, location: true, camera: true, device: true })
+  const [show, setShow] = useState({ date: true, location: true, camera: true, device: true, weather: true })
   const [cameraParts, setCameraParts] = useState<Record<CameraPart, boolean>>({
     focal: true,
     zoom: true,
@@ -1135,6 +1234,12 @@ export function Workbench({
     iso: true
   })
   const [videoTemplateId, setVideoTemplateId] = useState(VIDEO_TEMPLATES[0].id)
+  const [videoStyle, setVideoStyle] = useState('plain')
+  const [trimStartSec, setTrimStartSec] = useState(0)
+  const [trimEndSec, setTrimEndSec] = useState(0)
+  const [videoOutputHeight, setVideoOutputHeight] = useState<0 | 720 | 1080 | 2160>(0)
+  const [videoCrf, setVideoCrf] = useState(23)
+  const [videoAudio, setVideoAudio] = useState(true)
   const [ffmpeg, setFfmpeg] = useState<FfmpegStatus | null>(null)
   const [ffmpegPrompt, setFfmpegPrompt] = useState(false)
   const [videoAssetsVersion, setVideoAssetsVersion] = useState(0)
@@ -1189,6 +1294,18 @@ export function Workbench({
         startY: number
         startDisp: [number, number]
         cur: [number, number]
+      }
+    | {
+        kind: 'portrait'
+        id: number
+        mode: 'draw' | 'move' | 'nw' | 'ne' | 'sw' | 'se'
+        part?: PortraitPart
+        startX: number
+        startY: number
+        startDisp?: [number, number]
+        box?: { x: number; y: number; w: number; h: number }
+        layerId?: string
+        draft?: { x: number; y: number; w: number; h: number }
       }
     | null
   >(null)
@@ -1245,6 +1362,10 @@ export function Workbench({
   useEffect(() => {
     setMaskTool(null)
     setDraft(null)
+    if (editTab !== 'portrait') {
+      setPortraitDrawPart(null)
+      setPortraitDraft(null)
+    }
   }, [editTab])
 
   useEffect(() => {
@@ -1253,6 +1374,10 @@ export function Workbench({
     setHealBefore(false)
     setDraft(null)
     setAiError('')
+    setPortraitActiveId(null)
+    setPortraitDrawPart(null)
+    setPortraitDraft(null)
+    setFaces(null)
   }, [activeId])
 
   useEffect(() => {
@@ -1438,9 +1563,18 @@ export function Workbench({
 
   useEffect(() => {
     setGameText({})
+    if (first?.fileType === 'video') {
+      setTrimStartSec(0)
+      setTrimEndSec(0)
+    }
   }, [first?.id])
 
   const activeTemplate = templateById(templateId)
+  const canTile = Boolean(activeTemplate.game && (activeTemplate.slots ?? 1) === 9)
+
+  useEffect(() => {
+    if (!canTile && exportTiles) setExportTiles(false)
+  }, [canTile, exportTiles])
 
   const templateCanvas = useMemo(() => {
     if (!enabled.collage || usedFiles.length <= 1) {
@@ -1520,7 +1654,7 @@ export function Workbench({
         canvas.height = height
         canvas.getContext('2d')?.drawImage(image, 0, 0, width, height)
       }
-      if (enabled.template) {
+      if (enabled.template && templateKind !== 'mine') {
         if (templateKind === 'info') {
           const data = buildCardData(first, exifFor(first.id), decoded[first.id] ?? null, {
             ...show,
@@ -1549,7 +1683,9 @@ export function Workbench({
       }
       // 水印最后画：模板改变画布尺寸后，水印位置/拖动仍以最终画布为准
       let wmRects: WatermarkRect[] = []
-      if (enabled.watermark) wmRects = drawWatermarks(canvas, watermarks, activeWm, wmImageCache.current)
+      if (enabled.watermark) {
+        wmRects = drawWatermarks(canvas, watermarks, activeWm, wmImageCache.current, decorCacheRef.current)
+      }
       return { canvas, cells, wmRects }
     },
     [
@@ -1590,7 +1726,7 @@ export function Workbench({
       cellRects.current = []
       watermarkRects.current = []
       const overlayFor = (width: number, height: number): HTMLCanvasElement | null => {
-        const key = `${videoTemplateId}:${width}x${height}:${videoAssetsVersion}`
+        const key = `${videoTemplateId}:${videoStyle}:${width}x${height}:${videoAssetsVersion}`
         if (overlayCacheRef.current?.key === key) return overlayCacheRef.current.canvas
         const canvas = document.createElement('canvas')
         canvas.width = width
@@ -1598,6 +1734,7 @@ export function Workbench({
         const context = canvas.getContext('2d')
         if (!context) return null
         videoTemplateById(videoTemplateId).render(context, width, height)
+        renderVideoStyle(context, videoStyle, width, height, first?.createdAt)
         overlayCacheRef.current = { key, canvas }
         return canvas
       }
@@ -1633,8 +1770,21 @@ export function Workbench({
     if (step === 'edit') {
       if (activeId === null || !activeImage) return
       // 裁切工具需要在未裁切画面上拖框，其余子页按裁切后的实际结果预览
-      const previewEdit =
+      const noFrame =
+        editTab === 'crop' || editTab === 'mask' || editTab === 'local' || editTab === 'heal' || editTab === 'portrait'
+      let previewEdit =
         editTab === 'crop' ? { ...activeEdit, crop: null } : healBefore ? { ...activeEdit, erasures: [] } : activeEdit
+      if (noFrame) {
+        previewEdit = {
+          ...previewEdit,
+          frame: 'none',
+          frameOptions: {},
+          caption: '',
+          cutout: false,
+          breakout: false,
+          outline: 0
+        }
+      }
       const refState = activeRef ? 'ref' : activeEdit.referenceId ? 'pending' : 'none'
       const paint = (rendered: HTMLCanvasElement): void => {
         if (preview.width !== rendered.width || preview.height !== rendered.height) {
@@ -1834,6 +1984,65 @@ export function Workbench({
             context.restore()
           }
         }
+        if (editTab === 'portrait') {
+          const strokeWidth = Math.max(2, Math.round(Math.min(width, height) / 320))
+          const partColor: Record<string, string> = { skin: '#ff6b8a', eye: '#67b7ff', lip: '#b04455' }
+          const drawBox = (
+            box: { x: number; y: number; w: number; h: number },
+            color: string,
+            activeBox: boolean,
+            label?: string
+          ): void => {
+            const [ax, ay] = sourceToOutput(previewEdit, box.x, box.y)
+            const [bx, by] = sourceToOutput(previewEdit, box.x + box.w, box.y + box.h)
+            const rx = Math.min(ax, bx) * width
+            const ry = Math.min(ay, by) * height
+            const rw = Math.abs(bx - ax) * width
+            const rh = Math.abs(by - ay) * height
+            context.save()
+            context.lineWidth = activeBox ? strokeWidth * 1.5 : strokeWidth
+            context.strokeStyle = color
+            context.setLineDash(activeBox ? [] : [strokeWidth * 4, strokeWidth * 3])
+            context.strokeRect(rx, ry, rw, rh)
+            if (activeBox) {
+              const hs = Math.max(6, Math.round(Math.min(width, height) / 110))
+              context.setLineDash([])
+              for (const [hx, hy] of [
+                [rx, ry],
+                [rx + rw, ry],
+                [rx, ry + rh],
+                [rx + rw, ry + rh]
+              ]) {
+                context.fillStyle = '#ffffff'
+                context.fillRect(hx - hs / 2, hy - hs / 2, hs, hs)
+                context.strokeRect(hx - hs / 2, hy - hs / 2, hs, hs)
+              }
+            }
+            if (label) {
+              context.setLineDash([])
+              context.font = `${Math.max(10, Math.round(strokeWidth * 5))}px "Microsoft YaHei", sans-serif`
+              const tw = context.measureText(label).width
+              context.fillStyle = 'rgba(0,0,0,.55)'
+              context.fillRect(rx, Math.max(0, ry - strokeWidth * 7), tw + strokeWidth * 3, strokeWidth * 6)
+              context.fillStyle = '#ffffff'
+              context.textBaseline = 'top'
+              context.fillText(label, rx + strokeWidth * 1.5, Math.max(0, ry - strokeWidth * 6.5))
+            }
+            context.restore()
+          }
+          ;(previewEdit.portraits ?? []).forEach((layer, index) => {
+            if (layer.hidden) return
+            drawBox(
+              layer,
+              partColor[layer.part] || '#ff6b8a',
+              layer.id === portraitActiveId && !portraitDrawPart,
+              `${index + 1} · ${layer.part === 'skin' ? '脸部' : layer.part === 'eye' ? '眼部' : '唇部'}`
+            )
+          })
+          if (portraitDraft) {
+            drawBox(portraitDraft, partColor[portraitDrawPart || 'skin'] || '#ff6b8a', true, '新区域')
+          }
+        }
       }
       try {
         const fast = renderEditedCached(
@@ -1917,10 +2126,17 @@ export function Workbench({
     maskBrush,
     activeLocalId,
     healBefore,
-    draft
+    draft,
+    portraitActiveId,
+    portraitDrawPart,
+    portraitDraft
   ])
 
-  const prepareExportCanvas = (source: HTMLCanvasElement): HTMLCanvasElement => {
+  function prepareExportCanvas(source: HTMLCanvasElement): HTMLCanvasElement {
+    if (exportOutput) {
+      const background = exportFormat === 'jpeg' ? '#ffffff' : null
+      return fitCanvas(source, exportOutput, background)
+    }
     const longest = Math.max(source.width, source.height)
     let canvas = source
     if (exportMaxEdge > 0 && longest > exportMaxEdge) {
@@ -1952,6 +2168,31 @@ export function Workbench({
     return canvas
   }
 
+  useEffect(() => {
+    if (!exportDialog) {
+      setExportEstimate(null)
+      return
+    }
+    const timer = window.setTimeout(() => {
+      try {
+        const composed = compose(null)
+        if (!composed) return
+        const canvas = prepareExportCanvas(composed.canvas)
+        const mime = exportFormat === 'png' ? 'image/png' : exportFormat === 'webp' ? 'image/webp' : 'image/jpeg'
+        const url = canvas.toDataURL(mime, exportQuality / 100)
+        const base64 = url.slice(url.indexOf(',') + 1)
+        setExportEstimate({
+          width: canvas.width,
+          height: canvas.height,
+          bytes: Math.floor((base64.length * 3) / 4)
+        })
+      } catch {
+        setExportEstimate(null)
+      }
+    }, 120)
+    return () => window.clearTimeout(timer)
+  }, [exportDialog, exportFormat, exportQuality, exportOutput, exportMaxEdge, compose])
+
   const save = async (): Promise<void> => {
     if (busy || loading) return
     setBusy(true)
@@ -1960,6 +2201,47 @@ export function Workbench({
     try {
       const composed = compose(null)
       if (!composed) return
+      if (exportTiles && canTile) {
+        const picked = (await ctx.invoke('import:pick-directory')) as { path?: string | null }
+        const dir = picked?.path
+        if (!dir) return
+        const source = composed.canvas
+        const square = Math.min(source.width, source.height)
+        const cell = Math.max(1, Math.floor(square / 3))
+        const sx = Math.floor((source.width - cell * 3) / 2)
+        const sy = Math.floor((source.height - cell * 3) / 2)
+        const base = timestampName()
+        const ext = EXPORT_EXT[exportFormat]
+        const mime = EXPORT_MIME[exportFormat]
+        for (let i = 0; i < 9; i++) {
+          const col = i % 3
+          const row = Math.floor(i / 3)
+          const tile = document.createElement('canvas')
+          tile.width = cell
+          tile.height = cell
+          const tctx = tile.getContext('2d')
+          if (!tctx) throw new Error('画布不可用')
+          if (exportFormat === 'jpeg') {
+            tctx.fillStyle = '#ffffff'
+            tctx.fillRect(0, 0, cell, cell)
+          }
+          tctx.drawImage(source, sx + col * cell, sy + row * cell, cell, cell, 0, 0, cell, cell)
+          const dataUrl =
+            exportFormat === 'png'
+              ? tile.toDataURL('image/png')
+              : tile.toDataURL(mime, exportQuality / 100)
+          const result = (await ctx.invoke('media:save-image', {
+            suggestedName: `${base}-${i + 1}.${ext}`,
+            mimeType: mime,
+            dataBase64: dataUrl.slice(dataUrl.indexOf(',') + 1),
+            targetDir: dir
+          })) as { cancelled: boolean }
+          if (result.cancelled) return
+          setStatus(`正在保存九宫格 ${i + 1} / 9`)
+        }
+        setStatus(`已保存 9 张九宫格切图到 ${dir}`)
+        return
+      }
       const canvas = prepareExportCanvas(composed.canvas)
       const result = await exportPng(
         canvas,
@@ -2007,14 +2289,23 @@ export function Workbench({
       const context = overlay.getContext('2d')
       if (!context) throw new Error('画布不可用')
       videoTemplateById(videoTemplateId).render(context, width, height)
+      renderVideoStyle(context, videoStyle, width, height, first.createdAt)
       const dataUrl = overlay.toDataURL('image/png')
+      const startMs = Math.max(0, Math.round(trimStartSec * 1000))
+      const endMs = trimEndSec > 0 ? Math.round(trimEndSec * 1000) : undefined
+      if (endMs !== undefined && endMs <= startMs) throw new Error('结束时间必须大于开始时间')
       setStatus('正在合成视频，请稍候…')
       const result = (await ctx.invoke('media:render-video', {
         id: first.id,
         overlayBase64: dataUrl.slice(dataUrl.indexOf(',') + 1),
         width,
         height,
-        suggestedName: `${timestampName()}.mp4`
+        suggestedName: `${timestampName()}.mp4`,
+        ...(startMs > 0 ? { startMs } : {}),
+        ...(endMs !== undefined ? { endMs } : {}),
+        ...(videoOutputHeight ? { outputHeight: videoOutputHeight } : {}),
+        crf: videoCrf,
+        audio: videoAudio
       })) as { cancelled: boolean; path?: string; message?: string }
       if (result.cancelled) {
         setStatus('')
@@ -2202,13 +2493,13 @@ export function Workbench({
     })
   }
 
-  const runSegmentSubject = async (): Promise<string | null> => {
+  const runSegmentSubject = async (): Promise<{ matte: string; size: number } | null> => {
     if (activeId === null || !activeImage || aiBusyRef.current) return null
     aiBusyRef.current = true
     setAiBusy(true)
     setAiError('')
     try {
-      const geometry = renderEdited(activeImage, activeEdit, 320, { geometryOnly: true })
+      const geometry = renderEdited(activeImage, activeEdit, 1024, { geometryOnly: true })
       return await segmentSubject(ctx, geometry)
     } catch (err) {
       setAiError(err instanceof Error ? err.message : String(err))
@@ -2449,6 +2740,72 @@ export function Workbench({
       }
       return
     }
+    if (editTab === 'portrait') {
+      const point = canvasPoint(event)
+      const nx = clamp01(point.x / Math.max(1, canvas.width))
+      const ny = clamp01(point.y / Math.max(1, canvas.height))
+      const editNow = editFor(edits, activeId)
+      const [rawX, rawY] = outputToSource(editNow, nx, ny)
+      const sx = round4(clamp01(rawX))
+      const sy = round4(clamp01(rawY))
+      if (portraitDrawPart) {
+        dragRef.current = {
+          kind: 'portrait',
+          id: activeId,
+          mode: 'draw',
+          part: portraitDrawPart,
+          startX: sx,
+          startY: sy
+        }
+        setPortraitDraft({ x: sx, y: sy, w: 0, h: 0 })
+        setDragging(true)
+        event.currentTarget.setPointerCapture(event.pointerId)
+        return
+      }
+      const layers = editNow.portraits ?? []
+      const outputBox = (layer: PortraitLayer): { x: number; y: number; w: number; h: number } => {
+        const [ax, ay] = sourceToOutput(editNow, layer.x, layer.y)
+        const [bx, by] = sourceToOutput(editNow, layer.x + layer.w, layer.y + layer.h)
+        return { x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay) }
+      }
+      let handleHit: { layer: PortraitLayer; mode: 'nw' | 'ne' | 'sw' | 'se'; dist: number } | null = null
+      let moveHit: PortraitLayer | null = null
+      for (let i = layers.length - 1; i >= 0; i--) {
+        const layer = layers[i]
+        if (layer.hidden) continue
+        const box = outputBox(layer)
+        const corners: Array<['nw' | 'ne' | 'sw' | 'se', number, number]> = [
+          ['nw', box.x, box.y],
+          ['ne', box.x + box.w, box.y],
+          ['sw', box.x, box.y + box.h],
+          ['se', box.x + box.w, box.y + box.h]
+        ]
+        for (const [mode, hx, hy] of corners) {
+          const dist = Math.hypot((nx - hx) * canvas.width, (ny - hy) * canvas.height)
+          if (dist <= 22 && (!handleHit || dist < handleHit.dist)) handleHit = { layer, mode, dist }
+        }
+        if (!moveHit && nx >= box.x && nx <= box.x + box.w && ny >= box.y && ny <= box.y + box.h) {
+          moveHit = layer
+        }
+      }
+      const hit = handleHit?.layer ?? moveHit
+      if (hit) {
+        setPortraitActiveId(hit.id)
+        dragRef.current = {
+          kind: 'portrait',
+          id: activeId,
+          mode: handleHit ? handleHit.mode : 'move',
+          startX: sx,
+          startY: sy,
+          startDisp: [nx, ny],
+          box: { x: hit.x, y: hit.y, w: hit.w, h: hit.h },
+          layerId: hit.id
+        }
+        setDragging(true)
+        event.currentTarget.setPointerCapture(event.pointerId)
+      }
+      return
+    }
     if (editTab !== 'crop') return
     const rect = canvas.getBoundingClientRect()
     const crop = editFor(edits, activeId).crop ?? { x: 0, y: 0, w: 1, h: 1 }
@@ -2502,6 +2859,7 @@ export function Workbench({
         setActiveWatermarkId(item.id)
         setSelectedId(null)
         setStep('watermark')
+        if (item.locked) return
         dragRef.current = {
           kind: 'watermark',
           id: item.id,
@@ -2561,6 +2919,50 @@ export function Workbench({
     const canvas = event.currentTarget
     const rect = canvas.getBoundingClientRect()
     const ratio = canvas.width / rect.width
+    if (drag.kind === 'portrait') {
+      const point = canvasPoint(event)
+      const nx = clamp01(point.x / Math.max(1, canvas.width))
+      const ny = clamp01(point.y / Math.max(1, canvas.height))
+      const editNow = editFor(edits, drag.id)
+      const [rawX, rawY] = outputToSource(editNow, nx, ny)
+      const sx = clamp01(rawX)
+      const sy = clamp01(rawY)
+      let next: { x: number; y: number; w: number; h: number }
+      if (drag.mode === 'draw') {
+        next = clampBox({
+          x: Math.min(drag.startX, sx),
+          y: Math.min(drag.startY, sy),
+          w: Math.abs(sx - drag.startX),
+          h: Math.abs(sy - drag.startY)
+        })
+      } else if (drag.box) {
+        const start = drag.box
+        if (drag.mode === 'move') {
+          next = {
+            x: clamp(start.x + sx - drag.startX, 0, 1 - start.w),
+            y: clamp(start.y + sy - drag.startY, 0, 1 - start.h),
+            w: start.w,
+            h: start.h
+          }
+        } else {
+          const min = 0.01
+          let left = start.x
+          let top = start.y
+          let right = start.x + start.w
+          let bottom = start.y + start.h
+          if (drag.mode.includes('w')) left = clamp(sx, 0, right - min)
+          if (drag.mode.includes('e')) right = clamp(sx, left + min, 1)
+          if (drag.mode.includes('n')) top = clamp(sy, 0, bottom - min)
+          if (drag.mode.includes('s')) bottom = clamp(sy, top + min, 1)
+          next = clampBox({ x: left, y: top, w: right - left, h: bottom - top })
+        }
+      } else {
+        return
+      }
+      drag.draft = next
+      setPortraitDraft(next)
+      return
+    }
     if (drag.kind === 'brush') {
       const point = canvasPoint(event)
       const nx = clamp01(point.x / Math.max(1, canvas.width))
@@ -2622,9 +3024,7 @@ export function Workbench({
       return
     }
     if (drag.kind === 'watermark') {
-      const measured = watermarkRects.current.find((entry) => entry.id === drag.id)
-      const minX = measured ? Math.min(0.86, (measured.w + 8) / canvas.width) : 0.05
-      const x = clamp(drag.x + ((event.clientX - drag.startX) * ratio) / canvas.width, minX, 0.985)
+      const x = clamp(drag.x + ((event.clientX - drag.startX) * ratio) / canvas.width, 0.02, 0.98)
       const y = clamp(drag.y + ((event.clientY - drag.startY) * ratio) / canvas.height, 0.02, 0.98)
       setWatermarks((prev) => prev.map((item) => (item.id === drag.id ? { ...item, x, y } : item)))
       return
@@ -2682,6 +3082,31 @@ export function Workbench({
       })
       return
     }
+    if (drag.kind === 'portrait') {
+      const draft = drag.draft
+      setPortraitDraft(null)
+      if (!draft || draft.w < 0.01 || draft.h < 0.01) return
+      if (drag.mode === 'draw' && drag.part) {
+        setEdits((prev) => {
+          const current = editFor(prev, drag.id)
+          const layers = current.portraits ?? []
+          if (layers.length >= 32) return prev
+          const layer = newPortrait(drag.part as PortraitPart, clampBox(draft), layers.length)
+          setPortraitActiveId(layer.id)
+          return patchEdit(prev, drag.id, { portraits: [...layers, layer] })
+        })
+      } else {
+        setEdits((prev) => {
+          const current = editFor(prev, drag.id)
+          return patchEdit(prev, drag.id, {
+            portraits: (current.portraits ?? []).map((layer) =>
+              layer.id === drag.layerId ? { ...layer, ...clampBox(draft) } : layer
+            )
+          })
+        })
+      }
+      return
+    }
   }
 
   const addWatermark = (): void => {
@@ -2697,6 +3122,9 @@ export function Workbench({
         y: 0.94 - prev.length * 0.07,
         rotation: 0,
         scale: 1,
+        opacity: 100,
+        blend: 'source-over',
+        shadow: true,
         color: WATERMARK_COLORS[0] ?? '#ffffff',
         fontFamily: ''
       }
@@ -2718,6 +3146,9 @@ export function Workbench({
         y: 0.93,
         rotation: 0,
         scale: 1,
+        opacity: 100,
+        blend: 'source-over',
+        shadow: true,
         color: '#f3d19c',
         fontFamily: ''
       }
@@ -2741,12 +3172,74 @@ export function Workbench({
         y: 0.94 - prev.length * 0.07,
         rotation: 0,
         scale: 1,
+        opacity: 100,
+        blend: 'source-over',
+        shadow: true,
         color: WATERMARK_COLORS[0] ?? '#ffffff',
         fontFamily: ''
       }
     ])
     setActiveWatermarkId(id)
     setEnabled((prev) => ({ ...prev, watermark: true }))
+  }
+
+  const addDecoration = (asset: string): void => {
+    if (watermarks.length >= WATERMARK_MAX) return
+    const def = decorationById(asset)
+    if (!def) return
+    const id = watermarkSeq.current++
+    setWatermarks((prev) => [
+      ...prev,
+      {
+        id,
+        kind: def.kind,
+        text: '',
+        asset: def.id,
+        x: 0.5,
+        y: 0.5,
+        rotation: 0,
+        scale: 1,
+        opacity: 100,
+        blend: def.kind === 'light' ? 'screen' : 'source-over',
+        shadow: false,
+        color: def.color,
+        fontFamily: ''
+      }
+    ])
+    setActiveWatermarkId(id)
+    setEnabled((prev) => ({ ...prev, watermark: true }))
+  }
+
+  const duplicateWatermark = (id: number): void => {
+    if (watermarks.length >= WATERMARK_MAX) return
+    const source = watermarks.find((item) => item.id === id)
+    if (!source) return
+    const nextId = watermarkSeq.current++
+    setWatermarks((prev) => {
+      const index = prev.findIndex((item) => item.id === id)
+      if (index < 0) return prev
+      const copy: WatermarkItem = {
+        ...source,
+        id: nextId,
+        locked: false,
+        hidden: false,
+        x: source.x > 0.9 ? source.x - 0.04 : source.x + 0.04,
+        y: source.y > 0.9 ? source.y - 0.04 : source.y + 0.04
+      }
+      return [...prev.slice(0, index + 1), copy, ...prev.slice(index + 1)]
+    })
+    setActiveWatermarkId(nextId)
+  }
+
+  const moveWatermark = (id: number, delta: number): void => {
+    setWatermarks((prev) => {
+      const index = prev.findIndex((item) => item.id === id)
+      const target = index + delta
+      if (index < 0 || target < 0 || target >= prev.length) return prev
+      const next = prev.slice()
+      ;[next[index], next[target]] = [next[target], next[index]]
+      return next
+    })
   }
 
   const updateWatermark = (id: number, patch: Partial<WatermarkItem>): void => {
@@ -2829,6 +3322,247 @@ export function Workbench({
     }
   }
 
+  useEffect(() => {
+    let alive = true
+    void loadTemplates(ctx).then((rows) => {
+      if (alive) setTemplates(rows)
+    }).catch(() => {})
+    void loadFavoriteFilters(ctx).then((rows) => {
+      if (alive) setFavoriteFilters(rows)
+    }).catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [ctx])
+
+  const detectFacesForActive = async (): Promise<void> => {
+    if (!activeImage || faceBusy) return
+    setFaceBusy(true)
+    try {
+      setFaces(await detectFaces(activeImage))
+      setEditTab('portrait')
+    } catch {
+      setFaces([])
+    } finally {
+      setFaceBusy(false)
+    }
+  }
+
+  const fillCaption = async (fields: CaptionField[]): Promise<string> => {
+    const file = activeFile ?? first
+    if (!file) return ''
+    const exif = exifFor(file.id)
+    const photo = decoded[file.id] ?? null
+    const parts: string[] = []
+    for (const field of fields) {
+      if (field === 'date') {
+        if (photo?.taken) {
+          const clock = formatClock(photo.taken.hour, photo.taken.minute)
+          const day = formatDate(file.createdAt).split(' ')[0]
+          if (clock) parts.push(day ? `${day} ${clock}` : clock)
+        } else if (exif?.takenAt) {
+          parts.push(formatDate(exif.takenAt))
+        }
+      } else if (field === 'place') {
+        const place = photo?.place || photo?.city
+        if (place) parts.push(place)
+        else if (photo?.location) parts.push(`${photo.location.x.toFixed(0)}, ${photo.location.y.toFixed(0)}`)
+      } else if (field === 'camera') {
+        const items = cameraPartItems(exif, photo).filter(
+          (item) => item.available && ['focal', 'zoom', 'aperture', 'vignette', 'rotation', 'exposure', 'iso'].includes(item.key)
+        )
+        if (items.length) parts.push(items.map((item) => item.text).join('  '))
+      } else if (field === 'device') {
+        const device = [exif?.model || exif?.make, exif?.lens].filter(Boolean).join('  ')
+        if (device) parts.push(device)
+      } else if (field === 'weather') {
+        if (photo?.weather != null && String(photo.weather).trim()) parts.push(`天气 ${String(photo.weather).trim()}`)
+      } else if (field === 'filter') {
+        const item = cameraPartItems(exif, photo).find((entry) => entry.key === 'filter')
+        if (item?.available) parts.push(item.text)
+      } else if (field === 'light') {
+        const item = cameraPartItems(exif, photo).find((entry) => entry.key === 'light')
+        if (item?.available) parts.push(item.text)
+      }
+    }
+    return parts.join('  ·  ').slice(0, 160)
+  }
+
+  const persistTemplates = (next: LibraryTemplate[]): void => {
+    setTemplates(next)
+    void saveTemplates(ctx, next).catch(() => {})
+  }
+
+  const saveNamedTemplate = (
+    kind: 'tone' | 'frame' | 'effects' | 'workbench',
+    name: string,
+    params: Record<string, unknown>
+  ): LibraryTemplate => {
+    const item = createTemplate(kind, name, params)
+    persistTemplates([item, ...templates])
+    return item
+  }
+
+  const deleteNamedTemplate = (id: string): void => {
+    persistTemplates(templates.filter((item) => item.id !== id))
+  }
+
+  const importNamedTemplates = (items: LibraryTemplate[]): void => {
+    persistTemplates([...items, ...templates])
+  }
+
+  const toggleFavoriteTemplate = (id: string): void => {
+    persistTemplates(templates.map((item) => (item.id === id ? { ...item, favorite: !item.favorite } : item)))
+  }
+
+  const renameNamedTemplate = (id: string, name: string): void => {
+    const title = name.trim().slice(0, 48)
+    if (!title) return
+    persistTemplates(templates.map((item) => (item.id === id ? { ...item, name: title } : item)))
+  }
+
+  const duplicateNamedTemplate = (id: string): void => {
+    const source = templates.find((item) => item.id === id)
+    if (!source) return
+    const copy = createTemplate(source.kind, `${source.name} 副本`, source.params)
+    const next = [...templates]
+    const index = next.findIndex((item) => item.id === id)
+    next.splice(index + 1, 0, copy)
+    persistTemplates(next)
+  }
+
+  const exportNamedTemplate = (item: LibraryTemplate): void => {
+    const blob = new Blob([JSON.stringify(portableTemplate(item), null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `${item.name.replace(/[\\/:*?"<>|]/g, '_')}.msm-photostudio.json`
+    anchor.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000)
+  }
+
+  const workbenchTemplateParams = (): WorkbenchTemplateParams => ({
+    layoutId,
+    gap,
+    padding,
+    radius,
+    background,
+    templateKind: templateKind === 'info' ? 'info' : 'template',
+    templateId,
+    infoStyle,
+    infoTheme,
+    show,
+    cameraParts: { ...cameraParts },
+    watermarks: watermarks.map((item) => ({
+      ...item
+    })) as Array<Record<string, unknown>>
+  })
+
+  const applyWorkbenchTemplate = (params: WorkbenchTemplateParams): void => {
+    if (params.layoutId && LAYOUTS.some((item) => item.id === params.layoutId)) {
+      setLayoutId(params.layoutId as LayoutId)
+    }
+    if (typeof params.gap === 'number') setGap(clamp(params.gap, 0, 200))
+    if (typeof params.padding === 'number') setPadding(clamp(params.padding, 0, 240))
+    if (typeof params.radius === 'number') setRadius(clamp(params.radius, 0, 240))
+    if (typeof params.background === 'string' && (BACKGROUNDS.includes(params.background) || params.background === 'transparent')) {
+      setBackground(params.background)
+    }
+    if (params.templateKind === 'template' || params.templateKind === 'info') setTemplateKind(params.templateKind)
+    if (typeof params.templateId === 'string' && templateById(params.templateId)) {
+      setTemplateId(params.templateId)
+      setEnabled((prev) => ({ ...prev, template: true }))
+    }
+    if (params.infoStyle === 'frame' || params.infoStyle === 'watermark' || params.infoStyle === 'polaroid') {
+      setInfoStyle(params.infoStyle)
+    }
+    if (params.infoTheme === 'light' || params.infoTheme === 'dark') setInfoTheme(params.infoTheme)
+    if (params.show) {
+      setShow((prev) => ({
+        date: params.show?.date ?? prev.date,
+        location: params.show?.location ?? prev.location,
+        camera: params.show?.camera ?? prev.camera,
+        device: params.show?.device ?? prev.device,
+        weather: params.show?.weather ?? prev.weather
+      }))
+    }
+    if (params.cameraParts) {
+      setCameraParts((prev) => ({ ...prev, ...params.cameraParts }))
+    }
+    if (Array.isArray(params.watermarks)) {
+      const restored = params.watermarks
+        .filter((raw) => raw && typeof raw === 'object' && ['text', 'image', 'sticker', 'light'].includes(String((raw as unknown as WatermarkItem).kind)))
+        .filter((raw) => (raw as unknown as WatermarkItem).kind !== 'image' || Boolean((raw as unknown as WatermarkItem).src))
+        .slice(0, WATERMARK_MAX)
+        .map((raw) => ({ ...(raw as unknown as WatermarkItem), id: watermarkSeq.current++, locked: false }))
+      setWatermarks(restored)
+      setActiveWatermarkId(restored[0]?.id ?? null)
+      setEnabled((prev) => ({ ...prev, watermark: restored.length > 0 }))
+    }
+  }
+
+  const toggleFavoriteFilter = (id: string): void => {
+    setFavoriteFilters((prev) => {
+      const next = prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      void saveFavoriteFilters(ctx, next).catch(() => {})
+      return next
+    })
+  }
+
+  const BATCH_FIELDS: Array<[string, string, Array<keyof PhotoEdit>]> = [
+    ['tone', '调色与滤镜', ['exposure', 'contrast', 'saturation', 'temperature', 'sharpen', 'denoise', 'preset', 'presetStrength']],
+    ['hsl', 'HSL 与曲线', ['hsl', 'curves']],
+    ['match', '参考仿色', ['match', 'targetColors', 'matchLight', 'matchSkin']],
+    ['crop', '裁切与方向', ['crop', 'rotate', 'flipX', 'flipY']],
+    ['frame', '边框与信息卡', ['frame', 'frameWidth', 'frameColor', 'frameOptions', 'outline', 'outlineColor', 'breakout', 'captionFields']],
+    ['effects', '特效', ['effects']],
+    ['portrait', '人像区域', ['portraits']]
+  ]
+
+  const applyBatchSync = (): void => {
+    if (activeId === null || batchGroups.length === 0) return
+    const source = editFor(edits, activeId)
+    const targets = files.filter((file) => file.id !== activeId && file.fileType !== 'video')
+    if (!targets.length) {
+      setBatchHint('没有其他可同步的图片')
+      return
+    }
+    const undo: Record<number, PhotoEdit> = {}
+    setEdits((prev) => {
+      const next = { ...prev }
+      for (const file of targets) {
+        const previous = editFor(prev, file.id)
+        undo[file.id] = structuredClone(previous)
+        const target: PhotoEdit = { ...previous }
+        for (const [key, , fields] of BATCH_FIELDS) {
+          if (!batchGroups.includes(key)) continue
+          for (const field of fields) {
+            ;(target as unknown as Record<string, unknown>)[field] = structuredClone(source[field])
+          }
+        }
+        if (batchGroups.includes('frame')) {
+          if (target.frame !== 'none' || target.breakout) target.cutout = false
+          if (!target.subject?.matte) target.breakout = false
+        }
+        next[file.id] = target
+      }
+      return next
+    })
+    setBatchUndo(undo)
+    setBatchHint(`已同步到 ${targets.length} 张图片的草稿`)
+  }
+
+  const undoBatchSync = (): void => {
+    if (!batchUndo) return
+    setEdits((prev) => {
+      const next = { ...prev }
+      for (const [id, value] of Object.entries(batchUndo)) next[Number(id)] = value
+      return next
+    })
+    setBatchUndo(null)
+    setBatchHint('已撤销上次批量同步')
+  }
+
   const pickTemplate = (id: string): void => {
     setEnabled((prev) => (prev.template ? prev : { ...prev, template: true }))
     setTemplateId(id)
@@ -2839,36 +3573,43 @@ export function Workbench({
       <div className="wb-head">
         <div className="wb-menu">
           {isVideo ? (
-            <StepSegmented
-              items={[{ key: 'video', label: '视频模板' }]}
-              value="video"
-              onSelect={() => {}}
-            />
+            <StepSegmented items={VIDEO_STEP_ITEMS} value={step} onSelect={setStep} />
           ) : (
             <StepSegmented items={STEP_ITEMS} value={step} onSelect={setStep} />
           )}
         </div>
         <span className="wb-spacer" />
         <button type="button" className="wb-action" onClick={onAddImage}>
-          添加图片
+          {isVideo ? '添加素材' : '添加图片'}
         </button>
-        <button
-          type="button"
-          className="wb-action primary"
-          disabled={busy || loading}
-          onClick={() => {
-            if (isVideo) void saveRef.current()
-            else setExportDialog(true)
-          }}
-        >
-          {isVideo ? '导出视频' : '导出'}
-        </button>
+        {step !== 'animation' && step !== 'timeline' && (
+          <button
+            type="button"
+            className="wb-action primary"
+            disabled={busy || loading}
+            onClick={() => {
+              if (isVideo) void saveRef.current()
+              else setExportDialog(true)
+            }}
+          >
+            {isVideo ? '导出视频' : '导出'}
+          </button>
+        )}
       </div>
 
+      {isVideo && step === 'timeline' ? (
+        <div className="wb-body">
+          <TimelineStudio ctx={ctx} files={files} onAddImage={onAddImage} embedded />
+        </div>
+      ) : !isVideo && step === 'animation' ? (
+        <div className="wb-body">
+          <AnimationStudio ctx={ctx} files={files} edits={edits} onAddImage={onAddImage} embedded />
+        </div>
+      ) : (
       <div className="wb-body">
         <div className="wb-left">
           <div className="wb-settings">
-          {!isVideo && step !== 'video' && step !== 'edit' && (
+          {!isVideo && step !== 'video' && step !== 'edit' && step !== 'animation' && step !== 'timeline' && (
             <div className="wb-enable">
               <span>启用{stepLabel}</span>
               <button
@@ -2910,6 +3651,86 @@ export function Workbench({
                   </button>
                 ))}
               </div>
+              <div className="psc-group">
+                <span className="psc-label">画面装饰</span>
+                <div className="ed-pills">
+                  {VIDEO_STYLES.map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`ed-pill${videoStyle === key ? ' on' : ''}`}
+                      onClick={() => setVideoStyle(key)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="psc-group">
+                <span className="psc-label">剪辑范围{videoDuration > 0 ? ` · 原片 ${videoDuration.toFixed(1)} 秒` : ''}</span>
+                <div className="psc-row psc-numrow">
+                  <span className="psc-tag">开始</span>
+                  <NumberInput
+                    value={trimStartSec}
+                    min={0}
+                    max={Math.max(0, videoDuration - 0.1)}
+                    suffix="s"
+                    onChange={setTrimStartSec}
+                  />
+                  <span className="psc-tag">结束</span>
+                  <NumberInput
+                    value={trimEndSec > 0 ? trimEndSec : Math.round(videoDuration * 10) / 10}
+                    min={Math.min(videoDuration, trimStartSec + 0.1)}
+                    max={Math.max(0.1, videoDuration)}
+                    suffix="s"
+                    onChange={setTrimEndSec}
+                  />
+                </div>
+                <p className="psc-hint">开始/结束时间单位为秒；结束时长为 0 表示截至原片末尾。导出按所选范围重新编码。</p>
+              </div>
+              <div className="psc-group">
+                <span className="psc-label">压缩与输出</span>
+                <div className="ed-pills">
+                  {(
+                    [
+                      [0, '跟随原片'],
+                      [720, '720p'],
+                      [1080, '1080p'],
+                      [2160, '4K']
+                    ] as Array<[0 | 720 | 1080 | 2160, string]>
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`ed-pill${videoOutputHeight === value ? ' on' : ''}`}
+                      onClick={() => setVideoOutputHeight(value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="psc-row psc-numrow">
+                  <span className="psc-tag">CRF {videoCrf}</span>
+                  <input
+                    type="range"
+                    min={18}
+                    max={35}
+                    step={1}
+                    value={videoCrf}
+                    onChange={(event) => setVideoCrf(Number(event.target.value))}
+                  />
+                </div>
+                <div className="psc-inline">
+                  <button
+                    type="button"
+                    className={`psc-mini${videoAudio ? ' on' : ''}`}
+                    onClick={() => setVideoAudio((prev) => !prev)}
+                  >
+                    {videoAudio ? '保留音轨' : '已静音'}
+                  </button>
+                </div>
+                <p className="psc-hint">输出 MP4（H.264）；4K 仅限制高度到 2160，不会放大小尺寸视频。</p>
+              </div>
             </>
           )}
 
@@ -2932,12 +3753,68 @@ export function Workbench({
                 onPickReference={() => setRefPicker(true)}
                 onClearReference={() => patchActiveEdit({ referenceId: null })}
                 region={region}
+                portrait={{
+                  activeId: portraitActiveId,
+                  drawPart: portraitDrawPart,
+                  setActiveId: setPortraitActiveId,
+                  setDrawPart: setPortraitDrawPart
+                }}
+                favoriteFilters={favoriteFilters}
+                onToggleFavoriteFilter={toggleFavoriteFilter}
+                templates={templates}
+                onSaveTemplate={saveNamedTemplate}
+                onDeleteTemplate={deleteNamedTemplate}
+                onImportTemplates={importNamedTemplates}
+                faces={faces}
+                faceBusy={faceBusy}
+                onDetectFaces={() => void detectFacesForActive()}
                 aiBusy={aiBusy}
                 aiError={aiError}
                 onSegmentSubject={runSegmentSubject}
                 onHeal={runHeal}
+                onFillCaption={fillCaption}
               />
               {refError && <p className="psc-error">参考图加载失败：{refError}</p>}
+              {files.filter((file) => file.fileType !== 'video').length > 1 && (
+                <div className="psc-group">
+                  <span className="psc-label">批量同步到其他 {files.filter((file) => file.fileType !== 'video').length - 1} 张草稿</span>
+                  <div className="ed-pills">
+                    {BATCH_FIELDS.map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        className={`ed-pill${batchGroups.includes(key) ? ' on' : ''}`}
+                        onClick={() =>
+                          setBatchGroups((prev) =>
+                            prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
+                          )
+                        }
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="ed-row-btns">
+                    <button
+                      type="button"
+                      className="psc-mini"
+                      disabled={!batchGroups.length}
+                      onClick={applyBatchSync}
+                    >
+                      写入其他图片草稿
+                    </button>
+                    {batchUndo && (
+                      <button type="button" className="psc-mini" onClick={undoBatchSync}>
+                        撤销上次批量同步
+                      </button>
+                    )}
+                  </div>
+                  {batchHint && <p className="psc-hint" role="status">{batchHint}</p>}
+                  <p className="psc-hint">
+                    仅同步勾选项目，保留各张照片的选区、局部调整、消除记录与已有信息卡文字；原图不变。
+                  </p>
+                </div>
+              )}
             </>
           )}
 
@@ -3180,9 +4057,9 @@ export function Workbench({
           {step === 'watermark' && (
             <>
               <div className="psc-group">
-                <span className="psc-label">水印（可在预览中拖动）</span>
-                {watermarks.map((item) => (
-                  <div className="psc-row" key={item.id} onClick={() => setActiveWatermarkId(item.id)}>
+                <span className="psc-label">水印与装饰图层 · {watermarks.length} / {WATERMARK_MAX}</span>
+                {watermarks.map((item, index) => (
+                  <div className={`psc-row${item.id === activeWatermarkId ? ' on' : ''}`} key={item.id} onClick={() => setActiveWatermarkId(item.id)}>
                     {item.kind === 'text' ? (
                       <input
                         className="psc-input psc-watermark-input"
@@ -3190,12 +4067,69 @@ export function Workbench({
                         placeholder="例如：@你的昵称"
                         value={item.text}
                         onFocus={() => setActiveWatermarkId(item.id)}
+                        onClick={(event) => event.stopPropagation()}
                         onChange={(event) => updateWatermark(item.id, { text: event.target.value })}
                       />
                     ) : (
-                      <span className="psc-watermark-label">{item.label || '图片水印'}</span>
+                      <span className="psc-watermark-label">
+                        {index + 1}. {item.kind === 'image' ? item.label || '图片水印' : decorationById(item.asset)?.name || '装饰'}
+                      </span>
                     )}
-                    <button className="psc-mini psc-watermark-remove" type="button" onClick={() => removeWatermark(item.id)}>
+                    <button
+                      className="psc-mini"
+                      type="button"
+                      title={item.hidden ? '显示图层' : '隐藏图层'}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        updateWatermark(item.id, { hidden: !item.hidden })
+                      }}
+                    >
+                      {item.hidden ? '显' : '隐'}
+                    </button>
+                    <button
+                      className="psc-mini"
+                      type="button"
+                      title={item.locked ? '解锁图层' : '锁定图层'}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        updateWatermark(item.id, { locked: !item.locked })
+                      }}
+                    >
+                      {item.locked ? '解' : '锁'}
+                    </button>
+                    <button
+                      className="psc-mini"
+                      type="button"
+                      title="上移图层"
+                      disabled={index === 0 || item.locked}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        moveWatermark(item.id, -1)
+                      }}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      className="psc-mini"
+                      type="button"
+                      title="下移图层"
+                      disabled={index === watermarks.length - 1 || item.locked}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        moveWatermark(item.id, 1)
+                      }}
+                    >
+                      ↓
+                    </button>
+                    <button
+                      className="psc-mini psc-watermark-remove"
+                      type="button"
+                      disabled={item.locked}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        removeWatermark(item.id)
+                      }}
+                    >
                       删除
                     </button>
                   </div>
@@ -3227,22 +4161,59 @@ export function Workbench({
                   </button>
                 </div>
                 {watermarks.length >= WATERMARK_MAX && (
-                  <p className="psc-hint">最多 {WATERMARK_MAX} 条水印</p>
+                  <p className="psc-hint">最多 {WATERMARK_MAX} 个水印或装饰图层</p>
                 )}
+              </div>
+
+              <div className="psc-group">
+                <div className="psc-seg">
+                  <button type="button" className={decorKind === 'sticker' ? 'on' : ''} onClick={() => setDecorKind('sticker')}>贴纸</button>
+                  <button type="button" className={decorKind === 'light' ? 'on' : ''} onClick={() => setDecorKind('light')}>光效</button>
+                </div>
+                <div className="ed-grid3">
+                  {DECORATIONS.filter((item) => item.kind === decorKind).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      title={`添加${item.name}`}
+                      disabled={watermarks.length >= WATERMARK_MAX}
+                      onClick={() => addDecoration(item.id)}
+                      style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}
+                    >
+                      <img
+                        alt=""
+                        src={decorThumbs[item.id]}
+                        style={{
+                          width: 36,
+                          height: 36,
+                          objectFit: 'contain',
+                          background: decorKind === 'light' ? '#342e43' : 'transparent',
+                          borderRadius: 8
+                        }}
+                      />
+                      <span>{item.name}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="psc-hint">贴纸与光效仅用于照片/拼图，作为独立图层自由摆放，可缩放到 6 倍并更换颜色。</p>
               </div>
 
               {(() => {
                 const active = watermarks.find((item) => item.id === activeWatermarkId) ?? null
                 if (!active) {
-                  return <p className="psc-hint">开启水印会自动添加一个喵星图水印；也可添加文字水印或从图库选图片水印。</p>
+                  return <p className="psc-hint">开启水印会自动添加一个喵星图水印；也可添加文字、图片水印或贴纸/光效装饰图层。</p>
                 }
+                const def = active.kind === 'sticker' || active.kind === 'light' ? decorationById(active.asset) : undefined
                 const label =
                   active.kind === 'text'
                     ? active.text.trim() || '未命名'
-                    : active.label || '图片'
+                    : active.kind === 'image'
+                      ? active.label || '图片'
+                      : def?.name || '装饰'
                 return (
                   <div className="psc-group">
-                    <span className="psc-label">水印样式 · {label}</span>
+                    <span className="psc-label">图层样式 · {label}</span>
+                    {active.hidden && <p className="psc-hint">该图层已隐藏，导出与预览都不会显示。</p>}
                     {active.kind === 'text' && (
                       <>
                         <FontSelect
@@ -3264,6 +4235,25 @@ export function Workbench({
                         </div>
                       </>
                     )}
+                    {(active.kind === 'sticker' || active.kind === 'light') && (
+                      <div className="ed-color-line">
+                        <span>装饰颜色</span>
+                        <input
+                          type="color"
+                          aria-label="装饰颜色"
+                          value={active.color || def?.color || '#ffffff'}
+                          onChange={(event) => updateWatermark(active.id, { color: event.target.value })}
+                        />
+                        <button
+                          type="button"
+                          className="psc-mini"
+                          style={{ flex: '0 0 auto' }}
+                          onClick={() => updateWatermark(active.id, { color: def?.color || '#ffffff' })}
+                        >
+                          默认色
+                        </button>
+                      </div>
+                    )}
                     <div className="psc-row psc-numrow">
                       <span className="psc-tag">旋转</span>
                       <NumberInput
@@ -3284,19 +4274,76 @@ export function Workbench({
                       <span className="psc-tag">缩放</span>
                       <NumberInput
                         value={Math.round(active.scale * 100)}
-                        min={50}
-                        max={300}
+                        min={20}
+                        max={600}
                         suffix="%"
                         onChange={(value) => updateWatermark(active.id, { scale: value / 100 })}
                       />
                       <input
                         type="range"
-                        min={50}
-                        max={300}
+                        min={20}
+                        max={600}
                         step={5}
                         value={Math.round(active.scale * 100)}
                         onChange={(event) => updateWatermark(active.id, { scale: Number(event.target.value) / 100 })}
                       />
+                    </div>
+                    <div className="psc-row psc-numrow">
+                      <span className="psc-tag">不透明</span>
+                      <NumberInput
+                        value={active.opacity ?? 100}
+                        min={0}
+                        max={100}
+                        suffix="%"
+                        onChange={(value) => updateWatermark(active.id, { opacity: value })}
+                      />
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={active.opacity ?? 100}
+                        onChange={(event) => updateWatermark(active.id, { opacity: Number(event.target.value) })}
+                      />
+                    </div>
+                    <div className="psc-group">
+                      <span className="psc-label">混合模式</span>
+                      <div className="ed-pills">
+                        {BLENDS.map(([value, name]) => (
+                          <button
+                            key={value}
+                            type="button"
+                            className={`ed-pill${(active.blend || 'source-over') === value ? ' on' : ''}`}
+                            onClick={() => updateWatermark(active.id, { blend: value })}
+                          >
+                            {name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="psc-inline">
+                      <button
+                        type="button"
+                        className={`psc-mini${active.shadow ? ' on' : ''}`}
+                        onClick={() => updateWatermark(active.id, { shadow: !active.shadow })}
+                      >
+                        {active.shadow ? '已加阴影' : '添加阴影'}
+                      </button>
+                      <button
+                        type="button"
+                        className={`psc-mini${active.locked ? ' on' : ''}`}
+                        onClick={() => updateWatermark(active.id, { locked: !active.locked })}
+                      >
+                        {active.locked ? '已锁定' : '锁定图层'}
+                      </button>
+                      <button
+                        type="button"
+                        className="psc-mini"
+                        disabled={watermarks.length >= WATERMARK_MAX}
+                        onClick={() => duplicateWatermark(active.id)}
+                      >
+                        复制图层
+                      </button>
                     </div>
                     {active.kind === 'text' && (
                       <>
@@ -3340,6 +4387,16 @@ export function Workbench({
                     }}
                   >
                     信息卡
+                  </button>
+                  <button
+                    type="button"
+                    className={templateKind === 'mine' ? 'on' : ''}
+                    onClick={() => {
+                      setEnabled((prev) => (prev.template ? prev : { ...prev, template: true }))
+                      setTemplateKind('mine')
+                    }}
+                  >
+                    我的模板
                   </button>
                 </div>
               </div>
@@ -3423,6 +4480,178 @@ export function Workbench({
                 </>
               )}
 
+              {templateKind === 'mine' && (
+                <>
+                  <div className="psc-group">
+                    <span className="psc-label">保存当前拼图 / 信息卡样式</span>
+                    <div className="ed-row-btns">
+                      <input
+                        className="psc-input"
+                        style={{ flex: 1, minWidth: 0 }}
+                        maxLength={48}
+                        placeholder="为当前样式命名"
+                        value={myTemplateName}
+                        onChange={(event) => setMyTemplateName(event.target.value)}
+                      />
+                      <button
+                        type="button"
+                        className="psc-mini"
+                        disabled={!myTemplateName.trim()}
+                        onClick={() => {
+                          const item = saveNamedTemplate('workbench', myTemplateName, workbenchTemplateParams() as unknown as Record<string, unknown>)
+                          setMyTemplateName('')
+                          setMyMessage(`已保存「${item.name}」`)
+                        }}
+                      >
+                        保存当前
+                      </button>
+                    </div>
+                    <p className="psc-hint">保存当前排版、背景、模板类型、信息卡选项与水印/装饰图层；应用后立即生效，可继续修改。</p>
+                  </div>
+                  <div className="psc-group">
+                    <div className="ed-hist-row">
+                      <span className="psc-label">我的模板 · {templates.filter((item) => item.kind === 'workbench').length}</span>
+                      <div className="ed-row-btns">
+                        <button type="button" className="psc-mini" onClick={() => myFileRef.current?.click()}>
+                          导入 JSON
+                        </button>
+                        <input
+                          ref={myFileRef}
+                          type="file"
+                          accept=".json,application/json"
+                          hidden
+                          onChange={(event) => {
+                            const file = event.target.files?.[0]
+                            event.target.value = ''
+                            if (!file) return
+                            void (async () => {
+                              try {
+                                const items = parseTemplateText(await file.text())
+                                importNamedTemplates(items)
+                                setMyMessage(`已导入 ${items.length} 个模板`)
+                              } catch (err) {
+                                setMyMessage(err instanceof Error ? err.message : String(err))
+                              }
+                            })()
+                          }}
+                        />
+                      </div>
+                    </div>
+                    {templates
+                      .filter((item) => item.kind === 'workbench')
+                      .sort((a, b) => Number(Boolean(b.favorite)) - Number(Boolean(a.favorite)))
+                      .map((item) => (
+                        <div key={item.id} className="psc-group" style={{ padding: 8 }}>
+                          <button
+                            type="button"
+                            className="wb-tpl"
+                            onClick={() => {
+                              applyWorkbenchTemplate(item.params as WorkbenchTemplateParams)
+                              setMyMessage(`已应用「${item.name}」`)
+                            }}
+                          >
+                            <span className="wb-tpl-head">
+                              <span className="wb-tpl-name">{item.name}</span>
+                              {item.favorite && <span className="wb-tpl-group">收藏</span>}
+                            </span>
+                            <span className="wb-tpl-tag">我的模板 · 点击立即应用</span>
+                          </button>
+                          <div className="ed-row-btns">
+                            <button
+                              type="button"
+                              className={`psc-mini${item.favorite ? ' on' : ''}`}
+                              onClick={() => toggleFavoriteTemplate(item.id)}
+                            >
+                              {item.favorite ? '已收藏' : '收藏'}
+                            </button>
+                            <button
+                              type="button"
+                              className="psc-mini"
+                              onClick={() => {
+                                setMyRenamingId(item.id)
+                                setMyRename(item.name)
+                                setMyDeleteConfirm(null)
+                              }}
+                            >
+                              重命名
+                            </button>
+                            <button type="button" className="psc-mini" onClick={() => duplicateNamedTemplate(item.id)}>
+                              复制
+                            </button>
+                            <button type="button" className="psc-mini" onClick={() => exportNamedTemplate(item)}>
+                              导出
+                            </button>
+                            {myDeleteConfirm === item.id ? (
+                              <>
+                                <button
+                                  type="button"
+                                  className="psc-mini"
+                                  onClick={() => {
+                                    deleteNamedTemplate(item.id)
+                                    setMyDeleteConfirm(null)
+                                    setMyMessage(`已删除「${item.name}」`)
+                                  }}
+                                >
+                                  确认删除
+                                </button>
+                                <button type="button" className="psc-mini" onClick={() => setMyDeleteConfirm(null)}>
+                                  取消
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                className="psc-mini"
+                                onClick={() => {
+                                  setMyDeleteConfirm(item.id)
+                                  setMyRenamingId(null)
+                                }}
+                              >
+                                删除
+                              </button>
+                            )}
+                          </div>
+                          {myRenamingId === item.id && (
+                            <div className="ed-row-btns">
+                              <input
+                                className="psc-input"
+                                style={{ flex: 1, minWidth: 0 }}
+                                maxLength={48}
+                                value={myRename}
+                                autoFocus
+                                onChange={(event) => setMyRename(event.target.value)}
+                              />
+                              <button
+                                type="button"
+                                className="psc-mini"
+                                disabled={!myRename.trim()}
+                                onClick={() => {
+                                  renameNamedTemplate(item.id, myRename)
+                                  setMyRenamingId(null)
+                                  setMyMessage(`已重命名为「${myRename.trim()}」`)
+                                }}
+                              >
+                                保存名称
+                              </button>
+                              <button type="button" className="psc-mini" onClick={() => setMyRenamingId(null)}>
+                                取消
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    {templates.filter((item) => item.kind === 'workbench').length === 0 && (
+                      <p className="psc-hint">还没有个人模板；调整好拼图/水印/信息卡后点上方「保存当前」。</p>
+                    )}
+                    {myMessage && (
+                      <p className="psc-hint" role="status">
+                        {myMessage}
+                      </p>
+                    )}
+                  </div>
+                </>
+              )}
+
               {templateKind === 'info' && (
                 <>
                   <div className="psc-group">
@@ -3437,6 +4666,13 @@ export function Workbench({
                         onClick={() => setInfoStyle('watermark')}
                       >
                         水印图
+                      </button>
+                      <button
+                        type="button"
+                        className={infoStyle === 'polaroid' ? 'on' : ''}
+                        onClick={() => setInfoStyle('polaroid')}
+                      >
+                        相纸卡
                       </button>
                     </div>
                   </div>
@@ -3495,6 +4731,14 @@ export function Workbench({
                           ))}
                         </div>
                       )}
+                      <label className="psi-check">
+                        <input
+                          type="checkbox"
+                          checked={show.weather}
+                          onChange={() => setShow((prev) => ({ ...prev, weather: !prev.weather }))}
+                        />{' '}
+                        天气
+                      </label>
                       <label className="psi-check">
                         <input
                           type="checkbox"
@@ -3574,7 +4818,7 @@ export function Workbench({
             <canvas
               ref={canvasRef}
               className={`wb-canvas${dragging ? ' dragging' : ''}${enabled.template ? ' locked' : ''}${
-                step === 'edit' && (editTab === 'crop' || maskTool) ? ' cropping' : ''
+                step === 'edit' && (editTab === 'crop' || maskTool || (editTab === 'portrait' && (portraitDrawPart || portraitActiveId))) ? ' cropping' : ''
               }`}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
@@ -3708,16 +4952,23 @@ export function Workbench({
         )}
       </div>
       </div>
+      )}
 
       {exportDialog && !isVideo && (
         <ExportDialog
           format={exportFormat}
           quality={exportQuality}
           maxEdge={exportMaxEdge}
+          output={exportOutput}
+          estimate={exportEstimate}
           busy={busy || loading}
+          tileAvailable={canTile}
+          tiles={exportTiles}
+          onTiles={setExportTiles}
           onFormat={setExportFormat}
           onQuality={setExportQuality}
           onMaxEdge={setExportMaxEdge}
+          onOutput={setExportOutput}
           onClose={() => setExportDialog(false)}
           onConfirm={() => {
             setExportDialog(false)

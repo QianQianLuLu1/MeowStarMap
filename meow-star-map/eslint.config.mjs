@@ -15,7 +15,8 @@ export default tseslint.config(
       'plugins/meow-editor/**',
       'examples/**/dist/',
       'installer/dist/',
-      'installer/src-tauri/target/'
+      'installer/src-tauri/target/',
+      'resources/ai/**'
     ]
   },
   ...tseslint.configs.recommended,

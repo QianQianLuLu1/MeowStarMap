@@ -2,11 +2,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { app, BrowserWindow, crashReporter, dialog, Menu, nativeImage, safeStorage, shell, Tray, type NativeImage } from 'electron'
+import { app, BrowserWindow, crashReporter, dialog, Menu, nativeImage, net, safeStorage, shell, Tray, type NativeImage } from 'electron'
 import { CONTRACT_EVENT } from '../shared/contracts/events'
 import type { PluginManifest } from '../shared/plugin-kernel/manifest'
 import type { ScanComplete } from '../shared/contracts/domains/scanner'
 import { MAX_INSTALL_PACKAGE_BYTES } from '../shared/contracts/domains/plugins'
+import { AI_TASK_LABELS } from '../shared/contracts/domains/ai'
 import { DatabaseManager, resolveDatabasePath } from './database/connection'
 import { runLegacyImportOnStartup } from './database/legacy-import-runner'
 import { CategoriesRepository } from './database/repositories/categories-repository'
@@ -18,6 +19,9 @@ import { ProfileRepository } from './database/repositories/profile-repository'
 import { HistoryRepository } from './database/repositories/history-repository'
 import { registerContractHandlers, type DataServices, type PluginServices } from './ipc'
 import { TaskCenter } from './tasks/task-center'
+import { AiApprovalStore } from './ai/approvals'
+import { AiModelManager } from './ai/model-manager'
+import { AiService, UtilityAiWorkerRunner } from './ai/ai-service'
 import { MediaLifecycleService } from './media/media-lifecycle'
 import { MediaMetadataService } from './media/metadata-service'
 import { MediaFileService } from './media/file-operations'
@@ -43,6 +47,7 @@ import { BrowserServiceRegistry } from './plugins/browser-services'
 import { SystemDiagnosticsService } from './diagnostics/system-diagnostics'
 import { runWithForegroundWindow } from './system/window-focus'
 import { FfmpegService } from './tools/ffmpeg'
+import { PaperService } from './nuanpaper/paper-service'
 import { configuredMarketplaceKeys, PluginAuthorKeyStore } from './plugins/signature'
 import { PluginNetworkService } from './plugins/network'
 import { NetworkApprovalStore, CORE_NETWORK_ALLOWLIST } from './plugins/network-store'
@@ -399,6 +404,8 @@ if (primaryInstance) app.whenReady().then(async () => {
       await telemetryReporter?.whenIdle().catch(() => {})
       background.dispose()
       pluginWs.dispose()
+      aiServiceRef?.dispose()
+      paperServiceRef?.dispose()
       await scanner.dispose().catch(() => {})
       await writeBridge.dispose().catch(() => {})
       database.close()
@@ -499,6 +506,7 @@ if (primaryInstance) app.whenReady().then(async () => {
   const listenApprovals = new ListenApprovalStore(
     path.join(app.getPath('userData'), 'plugins', 'listen-approvals.json')
   )
+  const aiApprovals = new AiApprovalStore(path.join(app.getPath('userData'), 'ai', 'approvals.json'))
   const browserListenApprovals = new ListenApprovalStore(
     path.join(app.getPath('userData'), 'plugins', 'browser-listen-approvals.json')
   )
@@ -522,6 +530,8 @@ if (primaryInstance) app.whenReady().then(async () => {
     path.join(app.getPath('userData'), 'plugins', 'network-approvals.json')
   )
   let backgroundRef: PluginBackgroundManager | null = null
+  let aiServiceRef: AiService | null = null
+  let paperServiceRef: PaperService | null = null
   const pluginWs = new PluginWsClientService({
     allowInsecureLocalhost: !app.isPackaged,
     isApprovedHost: (plugin, host) =>
@@ -703,6 +713,80 @@ if (primaryInstance) app.whenReady().then(async () => {
   })
   scanner.on('progress', (status) => taskCenter.onScannerProgress(status))
   scanner.on('complete', (result) => taskCenter.onScannerComplete(result))
+  const aiModels = new AiModelManager(
+    path.join(app.getPath('userData'), 'ai', 'models'),
+    path.join(app.getPath('userData'), 'ai', 'state.json'),
+    (url, init) => net.fetch(url, init),
+    (event) => broadcast('ai:model-progress', event),
+    (message) => logger.info('ai', message)
+  )
+  const aiService = new AiService({
+    models: aiModels,
+    approvals: aiApprovals,
+    getManifest: (name) => resolveManifest(name),
+    isPluginEnabled: (name) => host.get(name)?.enabled === true,
+    confirmApproval: async ({ plugin, version, label, tasks }) => {
+      if (SMOKE) return false
+      const options = {
+        type: 'question' as const,
+        title: '本机 AI 授权',
+        message: `插件「${plugin}」请求使用本机 AI`,
+        detail: [
+          `插件：${plugin}${label && label !== plugin ? `\n说明：${label}` : ''}`,
+          `请求能力：${tasks.map((task) => AI_TASK_LABELS[task]).join('、')}`,
+          '',
+          '模型由喵星图统一下载与运行，插件只能提交图片数据并接收处理结果，无法读取模型文件或直接调用推理引擎。',
+          '可在「设置 → AI 模型」中下载或切换模型，也可以在「设置 → 插件管理」撤回授权。'
+        ].join('\n'),
+        buttons: ['允许', '拒绝'],
+        defaultId: 1,
+        cancelId: 1
+      }
+      const { response } =
+        mainWindow && !mainWindow.isDestroyed()
+          ? await dialog.showMessageBox(mainWindow, options)
+          : await dialog.showMessageBox(options)
+      logger.info('ai', response === 0 ? '用户已授权插件使用本机 AI' : '用户已拒绝插件使用本机 AI', {
+        plugin,
+        version,
+        tasks
+      })
+      return response === 0
+    },
+    confirmDownload: async ({ plugin, model }) => {
+      if (SMOKE) return false
+      const sizeMb = (model.sizeBytes / (1024 * 1024)).toFixed(
+        model.sizeBytes >= 100 * 1024 * 1024 ? 0 : 1
+      )
+      const options = {
+        type: 'question' as const,
+        title: '下载本机 AI 模型',
+        message: `插件 ${plugin} 需要使用「${model.name}」`,
+        detail: [
+          model.description,
+          `下载大小：约 ${sizeMb} MB · 许可证：${model.license}`,
+          '模型仅保存在本机，下载完成后会校验 SHA-256。',
+          '也可以稍后在「设置 → AI 模型」中手动下载或切换其他模型。'
+        ].join('\n'),
+        buttons: ['下载并继续', '取消'],
+        defaultId: 1,
+        cancelId: 1
+      }
+      const { response } =
+        mainWindow && !mainWindow.isDestroyed()
+          ? await dialog.showMessageBox(mainWindow, options)
+          : await dialog.showMessageBox(options)
+      return response === 0
+    },
+    runner: new UtilityAiWorkerRunner(path.join(__dirname, 'ai-worker.js'), (message) =>
+      logger.info('ai', message)
+    ),
+    runtimeDir: app.isPackaged
+      ? path.join(process.resourcesPath, 'ai', 'runtime')
+      : path.join(app.getAppPath(), 'resources', 'ai', 'runtime'),
+    log: (message) => logger.info('ai', message)
+  })
+  aiServiceRef = aiService
   const afterScanRunning = new Set<string>()
   runAfterScanTasks = (result) => {
     for (const info of host.list()) {
@@ -980,6 +1064,7 @@ if (primaryInstance) app.whenReady().then(async () => {
       network.forget(name)
       listenApprovals.forget(name)
       browserListenApprovals.forget(name)
+      aiApprovals.forget(name)
       p2pApprovals.forget(name)
       pluginIdentity.remove(name)
       pluginStorage.forget(name)
@@ -1013,6 +1098,12 @@ if (primaryInstance) app.whenReady().then(async () => {
     }
   })
 
+  const paperService = new PaperService({
+    parentWindow: () => mainWindow,
+    log: (message) => logger.info('paper', message)
+  })
+  paperServiceRef = paperService
+
   registerContractHandlers({
     host,
     monitor,
@@ -1021,6 +1112,8 @@ if (primaryInstance) app.whenReady().then(async () => {
     pluginStorage,
     background,
     tasks: taskCenter,
+    ai: aiService,
+    paper: paperService,
     data,
     log,
     notify: broadcast,

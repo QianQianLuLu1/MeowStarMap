@@ -5,12 +5,32 @@ import {
   rasterLocalMask,
   rasterMatteMatte,
   rasterPolygonMask,
+  sourceToOutput,
   type GeometryBasis,
   type HealPatch,
   type LocalEdits,
   type LocalLayer,
   type MaskStroke
 } from './mask'
+import { retouchPortraits, type PortraitLayer, type PortraitPlacement } from './portrait'
+
+export type FrameStyle = 'none' | 'solid' | 'glass' | 'card'
+export type CaptionField = 'date' | 'place' | 'camera' | 'device' | 'weather' | 'filter' | 'light'
+
+export interface FrameOptions {
+  top?: number
+  bottom?: number
+  left?: number
+  right?: number
+  radius?: number
+  shadow?: number
+  gradient?: boolean
+  endColor?: string
+  align?: 'left' | 'center' | 'right'
+  fontSize?: number
+}
+
+export const DEFAULT_CAPTION_FIELDS: CaptionField[] = ['date', 'place', 'camera', 'device', 'weather']
 
 export const EDIT_BANDS = ['red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple', 'magenta'] as const
 export type EditBand = (typeof EDIT_BANDS)[number]
@@ -45,8 +65,8 @@ export interface PhotoEdit {
   matchLight: boolean
   matchSkin: boolean
   effects: EffectLayer[]
-  /** 主体 matte（320x320 alpha base64）与生成时几何 */
-  subject: { matte: string; basis: GeometryBasis } | null
+  /** 主体 matte（方形 alpha base64，旧草稿 320、新结果 1024）与生成时几何 */
+  subject: { matte: string; basis: GeometryBasis; size?: number } | null
   /** 局部调整选区 */
   local: LocalLayer[]
   /** 调色保护区（源图归一多边形） */
@@ -55,6 +75,18 @@ export interface PhotoEdit {
   erasures: HealPatch[]
   /** 待消除的涂抹笔画（源图归一） */
   healStrokes: MaskStroke[]
+  /** 人像修饰区域（源图归一坐标） */
+  portraits: PortraitLayer[]
+  cutout: boolean
+  outline: number
+  outlineColor: string
+  breakout: boolean
+  frame: FrameStyle
+  frameWidth: number
+  frameColor: string
+  frameOptions: FrameOptions
+  caption: string
+  captionFields: CaptionField[]
 }
 
 export const DEFAULT_EDIT: PhotoEdit = {
@@ -82,7 +114,18 @@ export const DEFAULT_EDIT: PhotoEdit = {
   local: [],
   protect: [],
   erasures: [],
-  healStrokes: []
+  healStrokes: [],
+  portraits: [],
+  cutout: false,
+  outline: 0,
+  outlineColor: '#ffffff',
+  breakout: false,
+  frame: 'none',
+  frameWidth: 6,
+  frameColor: '#ffffff',
+  frameOptions: {},
+  caption: '',
+  captionFields: DEFAULT_CAPTION_FIELDS
 }
 
 export function editFor(edits: Record<number, PhotoEdit>, id: number): PhotoEdit {
@@ -118,7 +161,18 @@ export function editKey(edit: PhotoEdit): string {
     edit.subject,
     edit.local,
     edit.protect,
-    edit.erasures
+    edit.erasures,
+    edit.portraits,
+    edit.cutout,
+    edit.outline,
+    edit.outlineColor,
+    edit.breakout,
+    edit.frame,
+    edit.frameWidth,
+    edit.frameColor,
+    edit.frameOptions,
+    edit.caption,
+    edit.captionFields
   ])
 }
 
@@ -126,18 +180,68 @@ export function hasImageEdit(edit: PhotoEdit): boolean {
   return editKey(edit) !== editKey(DEFAULT_EDIT)
 }
 
-/** 编辑裁切+旋转后的输出尺寸，供拼图/模板推荐判断画幅 */
+export interface FrameLayout {
+  frame: Exclude<FrameStyle, 'none'> | 'none'
+  short: number
+  top: number
+  bottom: number
+  left: number
+  right: number
+  footer: number
+  width: number
+  height: number
+}
+
+export function frameStyleOf(edit?: Pick<PhotoEdit, 'frame' | 'breakout' | 'subject'> | null): Exclude<FrameStyle, 'none'> | 'none' {
+  if (!edit) return 'none'
+  if (edit.frame === 'solid' || edit.frame === 'card' || edit.frame === 'glass') return edit.frame
+  return edit.breakout && edit.subject?.matte ? 'solid' : 'none'
+}
+
+export function frameLayoutFor(width: number, height: number, edit?: PhotoEdit | null): FrameLayout {
+  const w = Math.max(1, Math.round(width))
+  const h = Math.max(1, Math.round(height))
+  const short = Math.min(w, h)
+  const frame = frameStyleOf(edit)
+  const widthPct = num(edit?.frameWidth, 0, 30, 6)
+  const pad = frame === 'none' ? 0 : Math.round((short * widthPct) / 100)
+  const inset = (side: keyof Pick<FrameOptions, 'top' | 'bottom' | 'left' | 'right'>): number => {
+    const value = edit?.frameOptions?.[side]
+    return frame === 'none' || typeof value !== 'number' || !Number.isFinite(value)
+      ? pad
+      : Math.round((short * num(value, 0, 40)) / 100)
+  }
+  const top = inset('top')
+  const bottom = inset('bottom')
+  const left = inset('left')
+  const right = inset('right')
+  const footer = frame === 'card' ? Math.round(short * 0.125) : 0
+  return { frame, short, top, bottom, left, right, footer, width: w + left + right, height: h + top + bottom + footer }
+}
+
+/** 编辑裁切、旋转与画框后的输出尺寸，供拼图/模板推荐判断画幅 */
 export function editedDimensions(width: number, height: number, edit?: PhotoEdit): { width: number; height: number } {
   if (!edit) return { width, height }
   const swap = edit.rotate === 90 || edit.rotate === 270
   const ow = swap ? height : width
   const oh = swap ? width : height
   const crop = edit.crop
-  if (!crop) return { width: ow, height: oh }
-  return {
-    width: Math.max(1, Math.round(ow * clamp01(crop.w))),
-    height: Math.max(1, Math.round(oh * clamp01(crop.h)))
-  }
+  const croppedW = crop ? Math.max(1, Math.round(ow * clamp01(crop.w))) : ow
+  const croppedH = crop ? Math.max(1, Math.round(oh * clamp01(crop.h))) : oh
+  const layout = frameLayoutFor(croppedW, croppedH, edit)
+  return { width: layout.width, height: layout.height }
+}
+
+export function hasPortraitEdit(layers: PortraitLayer[]): boolean {
+  return layers.some((layer) => {
+    if (layer.hidden) return false
+    return Object.entries(layer).some(
+      ([key, value]) =>
+        !['id', 'part', 'x', 'y', 'w', 'h', 'hidden', 'color'].includes(key) &&
+        typeof value === 'number' &&
+        value !== (key === 'detail' ? 50 : 0)
+    )
+  })
 }
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value))
@@ -967,6 +1071,249 @@ export interface BuildEditOptions {
   geometryOnly?: boolean
 }
 
+function portraitPlacements(edit: PhotoEdit, w: number, h: number): PortraitPlacement[] {
+  const placements: PortraitPlacement[] = []
+  for (const layer of edit.portraits ?? []) {
+    if (layer.hidden) continue
+    const [ax, ay] = sourceToOutput(edit, layer.x, layer.y)
+    const [bx, by] = sourceToOutput(edit, layer.x + layer.w, layer.y + layer.h)
+    placements.push({
+      layer,
+      box: {
+        x: Math.min(ax, bx) * w,
+        y: Math.min(ay, by) * h,
+        w: Math.abs(bx - ax) * w,
+        h: Math.abs(by - ay) * h
+      }
+    })
+  }
+  return placements
+}
+
+function parseHex(color: string, fallback = '#ffffff'): [number, number, number] {
+  if (!/^#[0-9a-f]{6}$/i.test(color)) return parseHex(fallback)
+  return [parseInt(color.slice(1, 3), 16), parseInt(color.slice(3, 5), 16), parseInt(color.slice(5, 7), 16)]
+}
+
+function applyCutoutAlpha(canvas: HTMLCanvasElement, matte: Uint8Array): void {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height)
+  const data = image.data
+  for (let i = 0; i < matte.length && i * 4 + 3 < data.length; i++) {
+    data[i * 4 + 3] = Math.round((data[i * 4 + 3] * matte[i]) / 255)
+  }
+  ctx.putImageData(image, 0, 0)
+}
+
+function applyOutline(canvas: HTMLCanvasElement, matte: Uint8Array, strokePx: number, color: string): void {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const w = canvas.width
+  const h = canvas.height
+  const image = ctx.getImageData(0, 0, w, h)
+  const data = image.data
+  const dist = new Float32Array(w * h)
+  const INF = 1e6
+  let any = false
+  for (let i = 0; i < w * h; i++) {
+    if (matte[i] >= 128) {
+      dist[i] = 0
+      any = true
+    } else {
+      dist[i] = INF
+    }
+  }
+  if (!any) return
+  const d1 = 1
+  const d2 = 1.4142
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x
+      let d = dist[i]
+      if (x > 0 && dist[i - 1] + d1 < d) d = dist[i - 1] + d1
+      if (y > 0 && dist[i - w] + d1 < d) d = dist[i - w] + d1
+      if (x > 0 && y > 0 && dist[i - w - 1] + d2 < d) d = dist[i - w - 1] + d2
+      if (x + 1 < w && y > 0 && dist[i - w + 1] + d2 < d) d = dist[i - w + 1] + d2
+      dist[i] = d
+    }
+  }
+  for (let y = h - 1; y >= 0; y--) {
+    for (let x = w - 1; x >= 0; x--) {
+      const i = y * w + x
+      let d = dist[i]
+      if (x + 1 < w && dist[i + 1] + d1 < d) d = dist[i + 1] + d1
+      if (y + 1 < h && dist[i + w] + d1 < d) d = dist[i + w] + d1
+      if (x + 1 < w && y + 1 < h && dist[i + w + 1] + d2 < d) d = dist[i + w + 1] + d2
+      if (x > 0 && y + 1 < h && dist[i + w - 1] + d2 < d) d = dist[i + w - 1] + d2
+      dist[i] = d
+    }
+  }
+  const [r, g, b] = parseHex(color)
+  const reach = strokePx + 0.5
+  for (let i = 0; i < w * h; i++) {
+    if (matte[i] >= 128) continue
+    const d = dist[i]
+    if (d > reach) continue
+    const alpha = Math.max(0, Math.min(1, reach - d))
+    const k = i * 4
+    const a = Math.round(255 * alpha)
+    if (a > data[k + 3]) {
+      data[k] = r
+      data[k + 1] = g
+      data[k + 2] = b
+      data[k + 3] = a
+    }
+  }
+  ctx.putImageData(image, 0, 0)
+}
+
+function applyBreakoutAlpha(canvas: HTMLCanvasElement, matte: Uint8Array): void {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const w = canvas.width
+  const h = canvas.height
+  let minX = w
+  let minY = h
+  let maxX = -1
+  let maxY = -1
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (matte[y * w + x] < 128) continue
+      if (x < minX) minX = x
+      if (x > maxX) maxX = x
+      if (y < minY) minY = y
+      if (y > maxY) maxY = y
+    }
+  }
+  if (maxX < 0) return
+  const bx = minX / w
+  const by = minY / h
+  const bx2 = (maxX + 1) / w
+  const by2 = (maxY + 1) / h
+  const gaps = [by, 1 - bx2, 1 - by2, bx]
+  const side = gaps.indexOf(Math.min(...gaps))
+  const depth = side % 2 === 1 ? bx2 - bx : by2 - by
+  const bound = gaps[side] + Math.min(0.12, depth * 0.25)
+  let inStrip: (x: number, y: number) => boolean
+  if (side === 0) {
+    const cut = Math.round(bound * h)
+    inStrip = (_x, y) => y < cut
+  } else if (side === 1) {
+    const cut = Math.round(bound * w)
+    inStrip = (x) => x > w - cut
+  } else if (side === 2) {
+    const cut = Math.round(bound * h)
+    inStrip = (_x, y) => y > h - cut
+  } else {
+    const cut = Math.round(bound * w)
+    inStrip = (x) => x < cut
+  }
+  const image = ctx.getImageData(0, 0, w, h)
+  const data = image.data
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x
+      if (inStrip(x, y) && matte[i] < 128) data[i * 4 + 3] = 0
+    }
+  }
+  ctx.putImageData(image, 0, 0)
+}
+
+function decorateEditCanvas(
+  photo: HTMLCanvasElement,
+  edit: PhotoEdit,
+  matte: Uint8Array | null
+): HTMLCanvasElement {
+  const layout = frameLayoutFor(photo.width, photo.height, edit)
+  const subject = edit.subject?.matte && matte ? matte : null
+  const hasShape = Boolean(subject && (edit.outline > 0 || edit.breakout))
+  const needsLayer = edit.cutout || hasShape
+  let layer = photo
+  if (needsLayer) {
+    layer = document.createElement('canvas')
+    layer.width = photo.width
+    layer.height = photo.height
+    layer.getContext('2d')?.drawImage(photo, 0, 0)
+    if (edit.cutout && matte) applyCutoutAlpha(layer, matte)
+    if (subject && edit.breakout) applyBreakoutAlpha(layer, subject)
+    if (subject && edit.outline > 0) {
+      const strokePx = Math.max(1, Math.round((edit.outline * Math.min(photo.width, photo.height)) / 1000))
+      applyOutline(layer, subject, strokePx, edit.outlineColor || '#ffffff')
+    }
+  }
+  if (layout.frame === 'none') return layer
+  const canvas = document.createElement('canvas')
+  canvas.width = layout.width
+  canvas.height = layout.height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return layer
+  const opts = edit.frameOptions ?? {}
+  const frameColor = /^#[0-9a-f]{6}$/i.test(edit.frameColor) ? edit.frameColor : '#ffffff'
+  const endColor = /^#[0-9a-f]{6}$/i.test(opts.endColor ?? '') ? (opts.endColor as string) : '#debddc'
+  const fillFrame = (alpha = 1): void => {
+    ctx.save()
+    ctx.globalAlpha = alpha
+    if (opts.gradient) {
+      const gradient = ctx.createLinearGradient(0, 0, layout.width, layout.height)
+      gradient.addColorStop(0, frameColor)
+      gradient.addColorStop(1, endColor)
+      ctx.fillStyle = gradient
+    } else {
+      ctx.fillStyle = frameColor
+    }
+    ctx.fillRect(0, 0, layout.width, layout.height)
+    ctx.restore()
+  }
+  if (layout.frame === 'glass') {
+    const scale = Math.max(layout.width / photo.width, layout.height / photo.height)
+    const dw = photo.width * scale
+    const dh = photo.height * scale
+    ctx.save()
+    ctx.filter = `blur(${Math.max(1, layout.short / 32)}px)`
+    ctx.drawImage(photo, (layout.width - dw) / 2, (layout.height - dh) / 2, dw, dh)
+    ctx.restore()
+    fillFrame(0.25)
+  } else {
+    fillFrame(1)
+  }
+  const radius = Math.max(0, Math.round((num(opts.radius, 0, 30) * layout.short) / 100))
+  const depth = num(opts.shadow, 0, 30) * layout.short / 500
+  if (depth > 0) {
+    ctx.save()
+    ctx.shadowColor = 'rgba(7,13,28,.46)'
+    ctx.shadowBlur = Math.min(400, Math.max(0.5, depth))
+    ctx.fillStyle = 'rgba(7,13,28,.46)'
+    ctx.beginPath()
+    ctx.roundRect(layout.left, layout.top + depth * 0.6, photo.width, photo.height, radius)
+    ctx.fill()
+    ctx.restore()
+  }
+  ctx.save()
+  if (radius > 0) {
+    ctx.beginPath()
+    ctx.roundRect(layout.left, layout.top, photo.width, photo.height, radius)
+    ctx.clip()
+  }
+  ctx.drawImage(layer, layout.left, layout.top)
+  ctx.restore()
+  if (layout.footer && edit.caption.trim()) {
+    const caption = [...edit.caption.replace(/\p{Cc}/gu, ' ').trim()].slice(0, 160).join('')
+    const [fr, fg, fb] = parseHex(frameColor)
+    const luminance = (0.2126 * fr + 0.7152 * fg + 0.0722 * fb) / 255
+    const size = Math.max(10, Math.round((layout.short * num(opts.fontSize, 1,8, 4.2)) / 100))
+    ctx.fillStyle = luminance > 0.5 ? '#14181e' : '#ffffff'
+    ctx.textBaseline = 'alphabetic'
+    const align = opts.align === 'left' || opts.align === 'right' ? opts.align : 'center'
+    ctx.textAlign = align
+    const x = align === 'left' ? layout.left : align === 'right' ? layout.left + photo.width : layout.left + photo.width / 2
+    const y = layout.top + photo.height + (layout.bottom + layout.footer) / 2 + size * 0.35
+    ctx.font = `600 ${size}px "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif`
+    ctx.fillText(caption, x, y, photo.width * 0.92)
+  }
+  return canvas
+}
+
 /**
  * 把单张照片按编辑参数渲染为画布：几何 → 降噪 → 调色 LUT → 饱和度 → 锐化 → 光晕 → HSL → 仿色 → 特效
  */
@@ -1025,13 +1372,21 @@ export function renderEdited(
   const toneOn = settings.curve || settings.saturation !== 1
   const localOn = (edit.local?.length ?? 0) > 0
   const protectOn = (edit.protect?.length ?? 0) >= 6
-  if (!toneOn && !hslOn && !sharpen && !denoise && !glow && !matchOn && !effectsOn && !localOn && !protectOn) {
-    return canvas
+  const portraitsOn = hasPortraitEdit(edit.portraits ?? [])
+  const needsMatte = Boolean(edit.subject?.matte) && (effectsOn || edit.cutout || edit.outline > 0 || edit.breakout)
+  const subjectMatte = needsMatte
+    ? rasterMatteMatte(edit.subject!.matte, edit.subject!.basis, edit, w, h, edit.subject!.size)
+    : null
+  const decorate = (target: HTMLCanvasElement): HTMLCanvasElement =>
+    options.geometryOnly ? target : decorateEditCanvas(target, edit, subjectMatte)
+  if (!toneOn && !hslOn && !sharpen && !denoise && !glow && !matchOn && !effectsOn && !localOn && !protectOn && !portraitsOn) {
+    return decorate(canvas)
   }
 
   const imageData = ctx.getImageData(0, 0, w, h)
   const data = imageData.data
   const original = protectOn ? new Uint8ClampedArray(data) : null
+  if (portraitsOn) retouchPortraits(data, w, h, portraitPlacements(edit, w, h))
   if (denoise > 0) denoiseInPlace(data, w, h, denoise)
   if (toneOn) applyTone(data, settings)
   if (sharpen > 0) sharpenInPlace(data, w, h, sharpen)
@@ -1040,12 +1395,9 @@ export function renderEdited(
   if (matchOn) transferColor(data, w, h, edit, options.reference)
   if (localOn) applyLocalLayers(data, w, h, edit)
   if (original) applyProtect(data, original, w, h, edit)
-  if (effectsOn) {
-    const subject = edit.subject?.matte ? rasterMatteMatte(edit.subject.matte, edit.subject.basis, edit, w, h) : null
-    applyEffects(data, w, h, edit.effects, 0, { subject })
-  }
+  if (effectsOn) applyEffects(data, w, h, edit.effects, 0, { subject: subjectMatte })
   ctx.putImageData(imageData, 0, 0)
-  return canvas
+  return decorate(canvas)
 }
 
 export interface EditCacheEntry {

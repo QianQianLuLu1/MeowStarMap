@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { scanCompleteSchema, scannerStatusSchema } from './domains/scanner'
 import { pluginTaskEventSchema, type PluginTaskEvent } from './domains/tasks'
+import { aiModelProgressEventSchema } from './domains/ai'
+import { appSettingsSchema } from './domains/settings'
 import { CONTRACT_EVENT, type ContractEventName } from './event-names'
 
 export { CONTRACT_EVENT, pluginTaskEventSchema }
@@ -29,6 +31,8 @@ export const contractEvents = {
   'media:updated': z.object({ reason: z.string() }),
   'plugins:task': pluginTaskEventSchema,
   'plugins:notice': pluginNoticeEventSchema,
+  'ai:model-progress': aiModelProgressEventSchema,
+  'settings:changed': appSettingsSchema,
   'plugins:event': pluginEventSchema,
   'window:state': z.object({ maximized: z.boolean() }),
   'window:fullscreen': z.object({ fullscreen: z.boolean() }),

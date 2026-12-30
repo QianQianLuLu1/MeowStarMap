@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { isKnownChannel, type ChannelInput, type ChannelName, type ChannelOutput } from '../contracts/index'
+import type { AiTask } from '../contracts/domains/ai'
 import type { MediaFileDto } from '../contracts/domains/media'
 import type {
   NetRequestInput,
@@ -173,6 +174,20 @@ export async function invoke<K extends ChannelName>(
   return (await bridge.call(channel, input)) as ChannelOutput<K>
 }
 
+export interface PluginAiInput {
+  /** PNG/JPEG/WebP data URL */
+  image: string
+  /** 需要编辑的区域蒙版（白色为编辑区，PNG data URL） */
+  mask?: string
+  /** 超分倍率（仅 upscale） */
+  scale?: 2 | 4
+}
+
+/** 宿主统一端侧 AI 入口：插件只声明任务，不接触模型、下载或推理运行时 */
+export interface PluginAiApi {
+  run(task: AiTask, input: PluginAiInput): Promise<{ dataUrl: string }>
+}
+
 export type PluginNetRequest = Omit<NetRequestInput, 'plugin'>
 
 /** 宿主注入的 P2P 封装：只暴露 DataChannel；限速与预算由宿主执行 */
@@ -269,6 +284,8 @@ export interface RendererPluginContext {
     /** 宿主动效偏好：只读快照与变化订阅；自绘内容据此决定是否播放自身动效 */
     motion: PluginMotionApi
   }
+  /** 宿主内置端侧 AI：任务级接口，模型由用户在宿主入口选择/授权下载 */
+  ai: PluginAiApi
   /** 宿主代理网络：只允许 manifest 声明且用户批准的域名/端点 */
   net: {
     request(input: PluginNetRequest): Promise<NetResponse>

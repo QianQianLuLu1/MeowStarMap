@@ -3,7 +3,7 @@
   "version": "1.0.3",
   "private": true,
   "type": "module",
-  "description": "喵星图照片工坊：拼图/长图/九宫格与信息卡/水印",
+  "description": "喵星图大喵相机工坊：图片编辑、人像、边框、装饰贴图、拼图/信息卡、个人模板、动图与视频时间线",
   "engines": {
     "node": ">=20"
   },

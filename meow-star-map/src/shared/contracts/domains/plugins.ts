@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   NETWORK_METHODS,
   PLUGIN_BACKGROUND_MODES,
+  pluginAiDeclarationSchema,
   pluginManifestSchema,
   pluginSettingsDeclarationSchema
 } from '../../plugin-kernel/manifest'
@@ -33,6 +34,8 @@ export const pluginInfoSchema = z.object({
   icon: z.string().optional(),
   /** 清单声明的设置项（已过滤违规项）；渲染层据此生成宿主设置界面 */
   settings: pluginSettingsDeclarationSchema.optional(),
+  /** 清单声明的本机 AI 任务 */
+  ai: pluginAiDeclarationSchema.optional(),
   disabledReason: z.string().optional(),
   /** 安装时的签名校验结果（内置插件无此项） */
   signature: pluginSignatureInfoSchema.optional()

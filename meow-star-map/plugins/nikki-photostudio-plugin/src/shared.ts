@@ -38,6 +38,8 @@ export interface DecodedPhoto {
   place?: string | null
   /** 解码器给出的城市名（世界名） */
   city?: string | null
+  /** 解码器给出的天气 */
+  weather?: string | number | null
   camera: {
     focalLength: number
     aperture: string | null
@@ -68,6 +70,18 @@ export interface PluginContext {
       props?: Record<string, unknown>
     }): string
     closeOverlay(id?: string): void
+  }
+  ai: {
+    run(
+      task: 'segment' | 'inpaint' | 'upscale',
+      input: { image: string; mask?: string; scale?: 2 | 4 }
+    ): Promise<{ dataUrl: string }>
+  }
+  /** 插件命名空间存储（宿主持久化） */
+  storage: {
+    get<T = unknown>(key: string): Promise<T | null>
+    set(key: string, value: unknown): Promise<void>
+    remove(key: string): Promise<void>
   }
 }
 

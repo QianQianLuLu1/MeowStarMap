@@ -1,8 +1,4 @@
-import type { PluginContext, PhotoSource } from './shared'
-
-const CHUNK = 480 * 1024
-
-const newId = (): string => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+import { loadImage, type PhotoSource, type PluginContext } from './shared'
 
 export function encodeBase64(bytes: Uint8Array): string {
   let binary = ''
@@ -12,82 +8,95 @@ export function encodeBase64(bytes: Uint8Array): string {
   return btoa(binary)
 }
 
-export function decodeBase64(text: string): Uint8Array {
-  const binary = atob(text)
-  const out = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i)
-  return out
+/** 主体 matte 网格边长；旧草稿固定为 320，新结果由宿主模型输出后再解码到这里 */
+export const MATTE_SIZE = 1024
+
+function canvasImageData(canvas: HTMLCanvasElement): ImageData {
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+  if (!context) throw new Error('画布不可用')
+  return context.getImageData(0, 0, canvas.width, canvas.height)
 }
 
-async function upload(ctx: PluginContext, id: string, bytes: Uint8Array): Promise<void> {
-  const encoded = encodeBase64(bytes)
-  for (let offset = 0; offset < encoded.length; offset += CHUNK) {
-    await ctx.handlers.call('ai-upload', { id, offset, data: encoded.slice(offset, offset + CHUNK) })
-  }
-}
-
-/** 主体分割：把几何处理后的画面压到 320x320 送 U²-NetP，返回 320x320 alpha base64 */
-export async function segmentSubject(ctx: PluginContext, source: PhotoSource): Promise<string> {
+async function dataUrlToCanvas(
+  dataUrl: string,
+  width: number,
+  height: number
+): Promise<HTMLCanvasElement> {
+  const image = await loadImage(dataUrl)
   const canvas = document.createElement('canvas')
-  canvas.width = 320
-  canvas.height = 320
+  canvas.width = width
+  canvas.height = height
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+  if (!context) throw new Error('画布不可用')
+  context.drawImage(image, 0, 0, width, height)
+  return canvas
+}
+
+/** 主体分割：把几何处理后的画面交给宿主统一 AI 入口，返回与请求网格同尺寸的 alpha base64 */
+export async function segmentSubject(
+  ctx: PluginContext,
+  source: PhotoSource
+): Promise<{ matte: string; size: number }> {
+  const canvas = document.createElement('canvas')
+  canvas.width = MATTE_SIZE
+  canvas.height = MATTE_SIZE
   const context = canvas.getContext('2d', { willReadFrequently: true })
   if (!context) throw new Error('画布不可用')
   context.fillStyle = '#000'
-  context.fillRect(0, 0, 320, 320)
+  context.fillRect(0, 0, MATTE_SIZE, MATTE_SIZE)
   context.imageSmoothingEnabled = true
   context.imageSmoothingQuality = 'high'
-  context.drawImage(source, 0, 0, 320, 320)
-  const pixels = new Uint8Array(context.getImageData(0, 0, 320, 320).data)
-  const id = newId()
-  try {
-    await upload(ctx, id, pixels)
-    const result = (await ctx.handlers.call('ai-segment', { id, width: 320, height: 320 })) as { matte?: string }
-    if (typeof result?.matte !== 'string' || result.matte.length < 1024) throw new Error('主体分割结果无效')
-    return result.matte
-  } catch (err) {
-    void ctx.handlers.call('ai-discard', { id }).catch(() => {})
-    throw err
-  }
+  context.drawImage(source, 0, 0, MATTE_SIZE, MATTE_SIZE)
+  const result = await ctx.ai.run('segment', { image: canvas.toDataURL('image/jpeg', 0.92) })
+  const mask = canvasImageData(await dataUrlToCanvas(result.dataUrl, MATTE_SIZE, MATTE_SIZE))
+  const alpha = new Uint8Array(MATTE_SIZE * MATTE_SIZE)
+  for (let i = 0; i < alpha.length; i += 1) alpha[i] = mask.data[i * 4] ?? 0
+  return { matte: encodeBase64(alpha), size: MATTE_SIZE }
 }
 
-/** AI 消除：送裁区 RGBA + 单通道蒙版给 MI-GAN，返回与输入同尺寸的 RGB 结果 */
+/** AI 消除：把裁区画面与白色编辑区蒙版交给宿主统一 AI 入口，返回与输入同尺寸的 RGB 结果 */
 export async function inpaintRegion(
   ctx: PluginContext,
-  rgba: Uint8ClampedArray | Uint8Array,
+  pixels: Uint8ClampedArray | Uint8Array,
   mask: Uint8Array,
   w: number,
   h: number
 ): Promise<Uint8Array> {
   const n = w * h
-  const packed = new Uint8Array(5 * n)
-  packed.set(rgba.subarray(0, 4 * n), 0)
-  packed.set(mask.subarray(0, n), 4 * n)
-  const id = newId()
-  try {
-    await upload(ctx, id, packed)
-    const meta = (await ctx.handlers.call('ai-inpaint', { id, width: w, height: h })) as { total?: number }
-    const total = Number(meta?.total)
-    if (!Number.isFinite(total) || total <= 0) throw new Error('消除结果无效')
-    const out = new Uint8Array(total)
-    let offset = 0
-    while (offset < total) {
-      const chunk = (await ctx.handlers.call('ai-result', { id, offset })) as {
-        data?: string
-        next?: number
-        done?: boolean
-      }
-      if (typeof chunk?.data !== 'string') throw new Error('消除结果读取失败')
-      const bytes = decodeBase64(chunk.data)
-      if (offset + bytes.length > total) throw new Error('消除结果长度异常')
-      out.set(bytes, offset)
-      offset = typeof chunk.next === 'number' ? chunk.next : offset + bytes.length
-      if (chunk.done) break
-    }
-    if (offset < total) throw new Error('消除结果不完整，请重试')
-    return out
-  } catch (err) {
-    void ctx.handlers.call('ai-discard', { id }).catch(() => {})
-    throw err
+  if (pixels.length < 4 * n || mask.length !== n) throw new Error('选区数据无效')
+  const imageCanvas = document.createElement('canvas')
+  imageCanvas.width = w
+  imageCanvas.height = h
+  const imageContext = imageCanvas.getContext('2d', { willReadFrequently: true })
+  if (!imageContext) throw new Error('画布不可用')
+  const source = new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, 4 * n)
+  imageContext.putImageData(new ImageData(new Uint8ClampedArray(source), w, h), 0, 0)
+
+  const maskCanvas = document.createElement('canvas')
+  maskCanvas.width = w
+  maskCanvas.height = h
+  const maskContext = maskCanvas.getContext('2d', { willReadFrequently: true })
+  if (!maskContext) throw new Error('画布不可用')
+  const maskImage = maskContext.createImageData(w, h)
+  for (let i = 0; i < n; i += 1) {
+    const value = mask[i] >= 128 ? 255 : 0
+    maskImage.data[i * 4] = value
+    maskImage.data[i * 4 + 1] = value
+    maskImage.data[i * 4 + 2] = value
+    maskImage.data[i * 4 + 3] = 255
   }
+  maskContext.putImageData(maskImage, 0, 0)
+
+  const result = await ctx.ai.run('inpaint', {
+    image: imageCanvas.toDataURL('image/png'),
+    mask: maskCanvas.toDataURL('image/png')
+  })
+  const output = canvasImageData(await dataUrlToCanvas(result.dataUrl, w, h))
+  const rgb = new Uint8Array(3 * n)
+  for (let i = 0; i < n; i += 1) {
+    rgb[i * 3] = output.data[i * 4] ?? 0
+    rgb[i * 3 + 1] = output.data[i * 4 + 1] ?? 0
+    rgb[i * 3 + 2] = output.data[i * 4 + 2] ?? 0
+  }
+  return rgb
 }

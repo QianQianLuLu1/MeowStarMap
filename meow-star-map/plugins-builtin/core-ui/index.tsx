@@ -1,6 +1,7 @@
 import { validateManifest } from '@shared/plugin-kernel/manifest'
 import type { RendererPlugin } from '@shared/plugin-sdk'
 import { AboutPage } from './AboutPage'
+import { AiModelsPage } from './AiModelsPage'
 import { AppearancePage } from './AppearancePage'
 import { CategoriesPage } from './CategoriesPage'
 import { DiagnosticsPage } from './DiagnosticsPage'
@@ -98,6 +99,12 @@ export const plugin: RendererPlugin = {
       title: '诊断',
       component: DiagnosticsPage,
       menu: { parent: 'settings', order: 40 }
+    })
+    ctx.registerPage({
+      id: 'core:settings.ai',
+      title: 'AI 模型',
+      component: AiModelsPage,
+      menu: { parent: 'settings', order: 45 }
     })
     ctx.registerPage({
       id: 'core:settings.appearance',

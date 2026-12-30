@@ -16,6 +16,7 @@ export interface CardData {
   location: string
   camera: string
   device: string
+  weather: string
 }
 
 export type CameraPart =
@@ -129,7 +130,14 @@ export function buildCardData(
   file: MediaFile,
   exif: PhotoExif | null,
   decoded: DecodedPhoto | null,
-  options: { date: boolean; location: boolean; camera: boolean; device: boolean; cameraParts?: CameraPart[] }
+  options: {
+    date: boolean
+    location: boolean
+    camera: boolean
+    device: boolean
+    weather?: boolean
+    cameraParts?: CameraPart[]
+  }
 ): CardData {
   let date = ''
   if (decoded?.taken) {
@@ -161,12 +169,17 @@ export function buildCardData(
     .map((item) => item.text)
 
   const device = [exif?.make, exif?.model].filter(Boolean).join(' ')
+  const weather =
+    options.weather && decoded?.weather != null && String(decoded.weather).trim()
+      ? `天气 ${String(decoded.weather).trim()}`
+      : ''
 
   return {
     date: options.date ? date : '',
     location: options.location ? location : '',
     camera: options.camera ? cameraParts.join('  ') : '',
-    device: options.device ? device : ''
+    device: options.device ? device : '',
+    weather
   }
 }
 
@@ -345,7 +358,7 @@ export function renderPolaroid(
     capLeft,
     capTop + bottomPad * 0.42
   )
-  const meta = [data.location, data.camera, data.device].filter(Boolean).join('   ·   ')
+  const meta = [data.location, data.weather, data.camera, data.device].filter(Boolean).join('   ·   ')
   if (meta) {
     ctx.fillStyle = subInk
     ctx.font = `400 ${Math.round(photoW * 0.021)}px "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif`
@@ -378,7 +391,7 @@ export function renderCard(
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('画布不可用')
   const light = theme === 'light'
-  const metaText = [data.location, data.camera, data.device].filter(Boolean).join('  ·  ')
+  const metaText = [data.location, data.weather, data.camera, data.device].filter(Boolean).join('  ·  ')
   const brand = 'INFINITY NIKKI  ·  喵星图'
 
   if (style === 'frame') {

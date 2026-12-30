@@ -3,6 +3,7 @@ import { z } from 'zod'
 export const profileSchema = z.object({
   uid: z.string().min(1).max(64),
   nickname: z.string().max(32),
+  level: z.number().int().nonnegative().nullable(),
   mediaCount: z.number().int().nonnegative()
 })
 
@@ -16,7 +17,8 @@ export const profilesChannels = {
   'profiles:upsert': {
     input: z.object({
       uid: z.string().trim().min(1).max(64),
-      nickname: z.string().trim().max(32)
+      nickname: z.string().trim().max(32),
+      level: z.number().int().nonnegative().nullable().optional()
     }),
     output: z.object({ updated: z.literal(true) })
   },

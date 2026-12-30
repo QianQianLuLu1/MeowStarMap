@@ -5,6 +5,7 @@ import type { WriteExecutor } from '../write-executor'
 export interface ProfileDto {
   uid: string
   nickname: string
+  level: number | null
   mediaCount: number
 }
 
@@ -26,22 +27,42 @@ export class ProfileRepository {
     )
     const named = new Map(
       this.db
-        .prepare<{ uid: string; nickname: string }>('SELECT uid, nickname FROM profiles')
+        .prepare<{ uid: string; nickname: string; level: number | null }>(
+          'SELECT uid, nickname, level FROM profiles'
+        )
         .all()
-        .map((row) => [row.uid, row.nickname])
+        .map((row) => [row.uid, row])
     )
     const uids = new Set([...counts.keys(), ...named.keys()])
     if (uids.size === 0) uids.add('default')
     return [...uids]
       .sort((a, b) => a.localeCompare(b))
-      .map((uid) => ({ uid, nickname: named.get(uid) ?? '', mediaCount: counts.get(uid) ?? 0 }))
+      .map((uid) => {
+        const saved = named.get(uid)
+        return {
+          uid,
+          nickname: saved?.nickname ?? '',
+          level: saved?.level ?? null,
+          mediaCount: counts.get(uid) ?? 0
+        }
+      })
   }
 
-  async upsert(uid: string, nickname: string): Promise<void> {
+  async upsert(uid: string, nickname: string, level?: number | null): Promise<void> {
+    if (level === undefined) {
+      await this.writer.execute(
+        `INSERT INTO profiles(uid, nickname, created_at) VALUES (?, ?, ?)
+         ON CONFLICT(uid) DO UPDATE SET nickname = excluded.nickname
+         WHERE profiles.nickname <> excluded.nickname`,
+        [uid, nickname, nowIso()]
+      )
+      return
+    }
     await this.writer.execute(
-      `INSERT INTO profiles(uid, nickname, created_at) VALUES (?, ?, ?)
-       ON CONFLICT(uid) DO UPDATE SET nickname = excluded.nickname`,
-      [uid, nickname, nowIso()]
+      `INSERT INTO profiles(uid, nickname, level, created_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT(uid) DO UPDATE SET nickname = excluded.nickname, level = excluded.level
+       WHERE profiles.nickname <> excluded.nickname OR profiles.level IS NOT excluded.level`,
+      [uid, nickname, level, nowIso()]
     )
   }
 

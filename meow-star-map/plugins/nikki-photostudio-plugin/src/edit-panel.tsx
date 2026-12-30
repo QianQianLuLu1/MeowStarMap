@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import {
+  DEFAULT_CAPTION_FIELDS,
   DEFAULT_EDIT,
   EDIT_BANDS,
   EDIT_CHANNELS,
@@ -11,10 +12,40 @@ import {
   hasHsl,
   presetName,
   renderEdited,
+  type CaptionField,
   type CurveChannel,
   type EditBand,
+  type FrameOptions,
+  type FrameStyle,
   type PhotoEdit
 } from './photo-edit'
+import {
+  DEFAULT_LIP_COLOR,
+  MAX_PORTRAITS,
+  PORTRAIT_CONTROLS,
+  PORTRAIT_PARTS,
+  newPortrait,
+  portraitDefaults,
+  type FaceBox,
+  type PortraitLayer,
+  type PortraitPart
+} from './portrait'
+import {
+  applyEffectsParams,
+  applyFrameParams,
+  applyToneParams,
+  makeEffectsParams,
+  makeFrameParams,
+  makeToneParams,
+  parseTemplateText,
+  portableTemplate,
+  type LibraryTemplate
+} from './library'
+import {
+  SHARE_SIZES,
+  validOutput,
+  type ShareOutput
+} from './share'
 import {
   EFFECT_GROUPS,
   EFFECT_TYPES,
@@ -50,7 +81,18 @@ declare const MSM_HOST: {
   }
 }
 
-export type EditTab = 'tone' | 'filters' | 'color' | 'curves' | 'crop' | 'mask' | 'local' | 'heal' | 'effects'
+export type EditTab =
+  | 'tone'
+  | 'filters'
+  | 'color'
+  | 'curves'
+  | 'crop'
+  | 'mask'
+  | 'local'
+  | 'heal'
+  | 'portrait'
+  | 'effects'
+  | 'frame'
 
 export const EDIT_TABS: Array<{ key: EditTab; label: string }> = [
   { key: 'tone', label: '基础' },
@@ -61,8 +103,17 @@ export const EDIT_TABS: Array<{ key: EditTab; label: string }> = [
   { key: 'mask', label: '选区' },
   { key: 'local', label: '局部' },
   { key: 'heal', label: '消除' },
-  { key: 'effects', label: '特效' }
+  { key: 'portrait', label: '人像' },
+  { key: 'effects', label: '特效' },
+  { key: 'frame', label: '边框' }
 ]
+
+export interface PortraitUi {
+  activeId: string | null
+  drawPart: PortraitPart | null
+  setActiveId(id: string | null): void
+  setDrawPart(part: PortraitPart | null): void
+}
 
 export type MaskTool =
   | { kind: 'protect' }
@@ -90,7 +141,7 @@ export interface RegionUi {
 export interface EditPanelAiProps {
   aiBusy: boolean
   aiError: string
-  onSegmentSubject(): Promise<string | null>
+  onSegmentSubject(): Promise<{ matte: string; size: number } | null>
   onHeal(): Promise<boolean>
 }
 
@@ -122,7 +173,15 @@ const EDIT_STYLES = `
 .ed-auto-btn:disabled{opacity:.45;cursor:default}
 .ed-face-error{color:var(--danger)}
 .ed-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.ed-filter-wrap{position:relative;display:flex}
+.ed-filter-wrap>.ed-filter{flex:1;min-width:0}
+.ed-filter-star{position:absolute;top:6px;right:6px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;padding:0;border:none;border-radius:999px;background:rgba(0,0,0,.38);color:#fff;font-size:12px;line-height:1;cursor:pointer;z-index:1}
+.ed-filter-star.on{background:var(--accent);color:#fff}
 .ed-filter{position:relative;display:flex;flex-direction:column;gap:3px;padding:4px;border:1px solid var(--divider);border-radius:9px;background:transparent;color:var(--text-primary);font:inherit;font-size:11px;cursor:pointer;text-align:left;transition:border-color .15s,background-color .15s}
+.ed-saved-item{display:inline-flex;align-items:center;gap:2px;padding-right:2px;border:1px solid var(--divider);border-radius:999px}
+.ed-saved-item .ed-pill{border-color:transparent}
+.ed-saved-x{width:18px;height:18px;padding:0;border:none;border-radius:999px;background:transparent;color:var(--text-secondary);font:inherit;font-size:12px;line-height:1;cursor:pointer}
+.ed-saved-x:hover{background:var(--hover-bg);color:var(--danger,#e5484d)}
 .ed-filter:hover{background:var(--hover-bg)}
 .ed-filter.on{border-color:var(--accent);background:var(--accent-soft)}
 .ed-filter img,.ed-filter .ed-filter-blank{width:100%;height:58px;object-fit:cover;border-radius:6px;display:block;background:var(--bg-secondary)}
@@ -455,24 +514,154 @@ function TonePanel({
 
 const EXPORT_EDGES = [0, 1080, 1600, 2048, 2560, 3840, 4096, 8192]
 
+export function ShareSizeEditor({
+  value,
+  onChange,
+  video = false
+}: {
+  value: ShareOutput | null
+  onChange(value: ShareOutput | null): void
+  video?: boolean
+}) {
+  const max = video ? 3840 : 6144
+  const select = (id: string): void => {
+    if (!id) {
+      onChange(null)
+      return
+    }
+    if (id === 'custom') {
+      onChange({ id, width: value?.width ?? 1080, height: value?.height ?? 1080, fit: value?.fit ?? 'contain' })
+      return
+    }
+    const hit = SHARE_SIZES.find(([key]) => key === id)
+    if (!hit) return
+    onChange({ id, width: hit[2], height: hit[3], fit: value?.fit ?? 'contain' })
+  }
+  const commit = (field: 'width' | 'height', raw: string): void => {
+    if (!value) return
+    const min = 64
+    const step = video ? 2 : 1
+    let n = Math.round(Number(raw) / step) * step
+    if (!Number.isFinite(n)) return
+    n = Math.max(min, Math.min(max, n))
+    const next: ShareOutput = { ...value, [field]: n }
+    if (!validOutput(next, video)) {
+      const other = field === 'width' ? 'height' : 'width'
+      const limit = video ? 3840 * 2160 : 6144 * 6144
+      if (n * next[other] > limit) {
+        const maxOther = Math.floor(limit / n / step) * step
+        next[other] = Math.max(min, Math.min(max, maxOther))
+      }
+    }
+    onChange(next)
+  }
+  return (
+    <div className="psc-group">
+      <span className="psc-label">分享尺寸</span>
+      <div className="ed-pills">
+        <button type="button" className={`ed-pill${!value ? ' on' : ''}`} onClick={() => select('')}>
+          跟随原设置
+        </button>
+        {SHARE_SIZES.map(([id, name]) => (
+          <button
+            key={id}
+            type="button"
+            className={`ed-pill${value?.id === id ? ' on' : ''}`}
+            onClick={() => select(id)}
+          >
+            {name}
+          </button>
+        ))}
+        <button type="button" className={`ed-pill${value?.id === 'custom' ? ' on' : ''}`} onClick={() => select('custom')}>
+          自定义
+        </button>
+      </div>
+      {value && (
+        <>
+          {value.id === 'custom' && (
+            <div className="ed-row-btns" style={{ alignItems: 'center' }}>
+              <input
+                className="psc-input"
+                type="number"
+                aria-label="分享宽度"
+                min={64}
+                max={max}
+                step={video ? 2 : 1}
+                defaultValue={value.width}
+                key={`w-${value.id}`}
+                style={{ width: 90 }}
+                onBlur={(event) => commit('width', event.target.value)}
+              />
+              <span>×</span>
+              <input
+                className="psc-input"
+                type="number"
+                aria-label="分享高度"
+                min={64}
+                max={max}
+                step={video ? 2 : 1}
+                defaultValue={value.height}
+                key={`h-${value.id}`}
+                style={{ width: 90 }}
+                onBlur={(event) => commit('height', event.target.value)}
+              />
+            </div>
+          )}
+          <div className="ed-row-btns">
+            <button
+              type="button"
+              className={`psc-mini${value.fit === 'contain' ? ' on' : ''}`}
+              onClick={() => onChange({ ...value, fit: 'contain' })}
+            >
+              完整留边
+            </button>
+            <button
+              type="button"
+              className={`psc-mini${value.fit === 'cover' ? ' on' : ''}`}
+              onClick={() => onChange({ ...value, fit: 'cover' })}
+            >
+              铺满裁切
+            </button>
+            <span className="psc-hint">
+              {value.width} × {value.height}
+            </span>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
 export function ExportDialog({
   format,
   quality,
   maxEdge,
+  output,
+  estimate,
   busy,
+  tileAvailable,
+  tiles,
+  onTiles,
   onFormat,
   onQuality,
   onMaxEdge,
+  onOutput,
   onClose,
   onConfirm
 }: {
   format: ExportFormat
   quality: number
   maxEdge: number
+  output: ShareOutput | null
+  estimate?: { width: number; height: number; bytes: number } | null
   busy: boolean
+  tileAvailable?: boolean
+  tiles?: boolean
+  onTiles?(value: boolean): void
   onFormat(format: ExportFormat): void
   onQuality(value: number): void
   onMaxEdge(value: number): void
+  onOutput(output: ShareOutput | null): void
   onClose(): void
   onConfirm(): void
 }) {
@@ -519,7 +708,7 @@ export function ExportDialog({
               <button
                 key={edge}
                 type="button"
-                className={`ed-pill${maxEdge === edge ? ' on' : ''}`}
+                className={`ed-pill${maxEdge === edge && !output ? ' on' : ''}`}
                 onClick={() => onMaxEdge(edge)}
               >
                 {edge === 0 ? '原始' : edge}
@@ -527,8 +716,28 @@ export function ExportDialog({
             ))}
           </div>
         </div>
+        {tileAvailable && onTiles && (
+          <div className="psc-group">
+            <span className="psc-label">保存方式</span>
+            <div className="ed-row-btns">
+              <button type="button" className={`psc-mini${!tiles ? ' on' : ''}`} onClick={() => onTiles(false)}>
+                整张合图
+              </button>
+              <button type="button" className={`psc-mini${tiles ? ' on' : ''}`} onClick={() => onTiles(true)}>
+                九宫格切图（9 张）
+              </button>
+            </div>
+            {tiles && <p className="psc-hint">成品居中取正方形，按从左到右、从上到下保存 9 张方图，保存到所选文件夹；切图期间不应用分享尺寸。</p>}
+          </div>
+        )}
+        {!tiles && <ShareSizeEditor value={output} onChange={onOutput} video={false} />}
+        {estimate && !tiles && (
+          <p className="psc-hint">
+            预计成图：{estimate.width} × {estimate.height} px · {(estimate.bytes / 1024).toFixed(0)} KB
+          </p>
+        )}
         <p className="psc-hint">
-          导出设置作用于最终保存的成图（含拼图、模板与水印）；JPEG 会自动铺白底，PNG/WebP 保留透明区域。
+          导出设置作用于最终保存的成图（含拼图、模板、边框与水印）；JPEG 会自动铺白底，PNG/WebP 保留透明区域。分享尺寸优先于最长边。
         </p>
         <div className="wb-modal-actions">
           <button type="button" className="wb-btn" onClick={onClose}>
@@ -590,20 +799,200 @@ function filterThumb(source: PhotoSource, id: string): string {
   return url
 }
 
+function SavedTemplates({
+  kind,
+  label,
+  templates,
+  currentParams,
+  onApply,
+  onSave,
+  onDelete,
+  onImport
+}: {
+  kind: 'tone' | 'frame' | 'effects'
+  label: string
+  templates: LibraryTemplate[]
+  currentParams(): Record<string, unknown>
+  onApply(params: Record<string, unknown>): void
+  onSave(kind: 'tone' | 'frame' | 'effects', name: string, params: Record<string, unknown>): void
+  onDelete(id: string): void
+  onImport(items: LibraryTemplate[]): void
+}) {
+  const [naming, setNaming] = useState(false)
+  const [name, setName] = useState('')
+  const [confirmId, setConfirmId] = useState<string | null>(null)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  const fileRef = useRef<HTMLInputElement | null>(null)
+  const rows = templates.filter((item) => item.kind === kind)
+  const save = (): void => {
+    const title = name.trim()
+    if (!title) {
+      setMessage({ ok: false, text: '请填写预设名称' })
+      return
+    }
+    onSave(kind, title, currentParams())
+    setMessage({ ok: true, text: `已保存「${title}」` })
+    setName('')
+    setNaming(false)
+  }
+  const importFile = async (file: File): Promise<void> => {
+    try {
+      const items = parseTemplateText(await file.text())
+      onImport(items)
+      setMessage({ ok: true, text: `已导入 ${items.length} 个模板` })
+    } catch (err) {
+      setMessage({ ok: false, text: err instanceof Error ? err.message : String(err) })
+    }
+  }
+  const exportAll = (): void => {
+    if (!rows.length) return
+    const blob = new Blob([JSON.stringify(rows.map(portableTemplate), null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `我的${label}.json`
+    anchor.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000)
+  }
+  return (
+    <div className="psc-group">
+      <div className="ed-hist-row">
+        <span className="psc-label">我的{label}{rows.length ? ` · ${rows.length}` : ''}</span>
+        <div className="ed-row-btns">
+          <button type="button" className={`psc-mini${naming ? ' on' : ''}`} onClick={() => setNaming((value) => !value)}>
+            {naming ? '取消' : '保存当前'}
+          </button>
+          <button type="button" className="psc-mini" onClick={() => fileRef.current?.click()}>
+            导入
+          </button>
+          {rows.length > 0 && (
+            <button type="button" className="psc-mini" onClick={exportAll}>
+              导出
+            </button>
+          )}
+        </div>
+      </div>
+      {naming && (
+        <div className="ed-row-btns">
+          <input
+            className="psc-input"
+            style={{ flex: 1, minWidth: 0 }}
+            maxLength={48}
+            placeholder={`为当前${label}命名`}
+            value={name}
+            autoFocus
+            onChange={(event) => setName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') save()
+            }}
+          />
+          <button type="button" className="psc-mini" disabled={!name.trim()} onClick={save}>
+            保存
+          </button>
+        </div>
+      )}
+      {rows.length > 0 ? (
+        <div className="ed-pills">
+          {rows.map((item) => (
+            <span className="ed-saved-item" key={item.id}>
+              {confirmId === item.id ? (
+                <>
+                  <button
+                    type="button"
+                    className="psc-mini"
+                    onClick={() => {
+                      onDelete(item.id)
+                      setConfirmId(null)
+                      setMessage({ ok: true, text: `已删除「${item.name}」` })
+                    }}
+                  >
+                    确认删除
+                  </button>
+                  <button type="button" className="psc-mini" onClick={() => setConfirmId(null)}>
+                    取消
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="ed-pill"
+                    title={`应用「${item.name}」`}
+                    onClick={() => {
+                      onApply(item.params)
+                      setMessage(null)
+                    }}
+                  >
+                    {item.name}
+                  </button>
+                  <button
+                    type="button"
+                    className="ed-saved-x"
+                    aria-label={`删除${item.name}`}
+                    title="删除预设"
+                    onClick={() => setConfirmId(item.id)}
+                  >
+                    ×
+                  </button>
+                </>
+              )}
+            </span>
+          ))}
+        </div>
+      ) : (
+        !naming && <p className="psc-hint">暂无{label}；调好效果后点「保存当前」即可复用。</p>
+      )}
+      {message && (
+        <p className={message.ok ? 'psc-hint' : 'psc-hint ed-face-error'} role={message.ok ? 'status' : 'alert'}>
+          {message.text}
+        </p>
+      )}
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (file) void importFile(file)
+        }}
+      />
+    </div>
+  )
+}
+
 function FiltersPanel({
   edit,
   patch,
-  source
+  source,
+  favorites,
+  onToggleFavorite,
+  templates,
+  onSaveTemplate,
+  onDeleteTemplate,
+  onImportTemplates
 }: {
   edit: PhotoEdit
   patch(patch: Partial<PhotoEdit>): void
   source?: PhotoSource
+  favorites: string[]
+  onToggleFavorite(id: string): void
+  templates: LibraryTemplate[]
+  onSaveTemplate(kind: 'tone' | 'frame' | 'effects', name: string, params: Record<string, unknown>): void
+  onDeleteTemplate(id: string): void
+  onImportTemplates(items: LibraryTemplate[]): void
 }) {
+  const allItems = useMemo(() => PRESET_ROWS.flatMap((row) => row.items), [])
   const [category, setCategory] = useState(() => {
     const found = PRESET_ROWS.find((row) => row.items.some(([id]) => id === edit.preset))
     return found?.category ?? '经典'
   })
-  const rows = PRESET_ROWS.find((row) => row.category === category)?.items ?? []
+  const favoriteRows = useMemo(
+    () => allItems.filter(([id]) => favorites.includes(id)),
+    [allItems, favorites]
+  )
+  const rows = category === '收藏' ? favoriteRows : (PRESET_ROWS.find((row) => row.category === category)?.items ?? [])
   const thumbs = useMemo(() => {
     const result: Record<string, string> = {}
     if (!source) return result
@@ -620,8 +1009,19 @@ function FiltersPanel({
   return (
     <>
       <div className="psc-group">
-        <span className="psc-label">滤镜系列</span>
+        <div className="ed-hist-row">
+          <span className="psc-label">滤镜系列</span>
+        </div>
         <div className="ed-pills">
+          {favorites.length > 0 && (
+            <button
+              type="button"
+              className={`ed-pill${category === '收藏' ? ' on' : ''}`}
+              onClick={() => setCategory('收藏')}
+            >
+              我的收藏 · {favorites.length}
+            </button>
+          )}
           {PRESET_ROWS.map((row) => (
             <button
               key={row.category}
@@ -636,16 +1036,30 @@ function FiltersPanel({
       </div>
       <div className="ed-filters">
         {rows.map(([id, name]) => (
-          <button
-            key={id}
-            type="button"
-            className={`ed-filter${id === edit.preset ? ' on' : ''}`}
-            onClick={() => patch({ preset: id, presetStrength: 100 })}
-          >
-            {thumbs[id] ? <img alt="" src={thumbs[id]} /> : <span className="ed-filter-blank" />}
-            <span>{name}</span>
-          </button>
+          <div className="ed-filter-wrap" key={id}>
+            <button
+              type="button"
+              className={`ed-filter${id === edit.preset ? ' on' : ''}`}
+              onClick={() => patch({ preset: id, presetStrength: 100 })}
+            >
+              {thumbs[id] ? <img alt="" src={thumbs[id]} /> : <span className="ed-filter-blank" />}
+              <span>{name}</span>
+            </button>
+            <button
+              type="button"
+              className={`ed-filter-star${favorites.includes(id) ? ' on' : ''}`}
+              aria-label={favorites.includes(id) ? `取消收藏${name}` : `收藏${name}`}
+              title={favorites.includes(id) ? '取消收藏' : '收藏滤镜'}
+              onClick={(event) => {
+                event.stopPropagation()
+                onToggleFavorite(id)
+              }}
+            >
+              {favorites.includes(id) ? '★' : '☆'}
+            </button>
+          </div>
         ))}
+        {rows.length === 0 && <p className="psc-hint">还没有收藏滤镜，点击滤镜卡片右上角星标即可收藏。</p>}
       </div>
       {edit.preset !== 'none' && (
         <>
@@ -669,6 +1083,16 @@ function FiltersPanel({
           </div>
         </>
       )}
+      <SavedTemplates
+        kind="tone"
+        label="调色预设"
+        templates={templates}
+        currentParams={() => makeToneParams(edit)}
+        onApply={(params) => patch(applyToneParams(edit, params))}
+        onSave={onSaveTemplate}
+        onDelete={onDeleteTemplate}
+        onImport={onImportTemplates}
+      />
     </>
   )
 }
@@ -1183,10 +1607,18 @@ function CropPanel({
 
 function EffectsPanel({
   edit,
-  patch
+  patch,
+  templates,
+  onSaveTemplate,
+  onDeleteTemplate,
+  onImportTemplates
 }: {
   edit: PhotoEdit
   patch(patch: Partial<PhotoEdit>): void
+  templates: LibraryTemplate[]
+  onSaveTemplate(kind: 'tone' | 'frame' | 'effects', name: string, params: Record<string, unknown>): void
+  onDeleteTemplate(id: string): void
+  onImportTemplates(items: LibraryTemplate[]): void
 }) {
   const [activeIndex, setActiveIndex] = useState(0)
   const index = Math.min(activeIndex, Math.max(0, edit.effects.length - 1))
@@ -1357,6 +1789,16 @@ function EffectsPanel({
         </div>
       )}
       <p className="psc-hint">特效在调色之后叠加，支持最多 {MAX_EFFECTS} 层；导出的成图会按完整分辨率重新渲染。</p>
+      <SavedTemplates
+        kind="effects"
+        label="特效预设"
+        templates={templates}
+        currentParams={() => makeEffectsParams(edit)}
+        onApply={(params) => patch(applyEffectsParams(params))}
+        onSave={onSaveTemplate}
+        onDelete={onDeleteTemplate}
+        onImport={onImportTemplates}
+      />
     </>
   )
 }
@@ -1381,7 +1823,7 @@ function MaskPanel({
   region: RegionUi
   aiBusy: boolean
   aiError: string
-  onSegmentSubject(): Promise<string | null>
+  onSegmentSubject(): Promise<{ matte: string; size: number } | null>
 }) {
   const protectOn = region.tool?.kind === 'protect'
   const points = edit.protect.length / 2
@@ -1396,8 +1838,10 @@ function MaskPanel({
             disabled={aiBusy}
             onClick={() => {
               void (async () => {
-                const matte = await onSegmentSubject()
-                if (matte) patch({ subject: { matte, basis: basisOf(edit) } })
+                const result = await onSegmentSubject()
+                if (result) {
+                  patch({ subject: { matte: result.matte, basis: basisOf(edit), size: result.size } })
+                }
               })()
             }}
           >
@@ -1419,7 +1863,7 @@ function MaskPanel({
             </div>
           </>
         ) : (
-          <p className="psc-hint">本机离线识别画面主体；旋转、翻转、裁切后蒙版会自动跟随。</p>
+          <p className="psc-hint">使用宿主本机 AI 识别画面主体；旋转、翻转、裁切后蒙版会自动跟随。模型可在「设置 → AI 模型」下载或切换。</p>
         )}
       </div>
       <div className="psc-group">
@@ -1494,7 +1938,7 @@ function LocalPanel({
   region: RegionUi
   aiBusy: boolean
   aiError: string
-  onSegmentSubject(): Promise<string | null>
+  onSegmentSubject(): Promise<{ matte: string; size: number } | null>
 }) {
   const [newType, setNewType] = useState<LocalLayer['type']>('brush')
   const active = edit.local.find((layer) => layer.id === region.activeLocalId) ?? null
@@ -1509,12 +1953,20 @@ function LocalPanel({
   const create = async (): Promise<void> => {
     if (edit.local.length >= 32) return
     let matte: string | undefined
+    let matteSize: number | undefined
     let basis = basisOf(edit)
     if (needsAi) {
-      const result = edit.subject?.matte ?? (await onSegmentSubject())
-      if (!result) return
-      matte = result
-      basis = edit.subject?.basis ?? basisOf(edit)
+      if (edit.subject?.matte) {
+        matte = edit.subject.matte
+        matteSize = edit.subject.size ?? 320
+        basis = edit.subject.basis
+      } else {
+        const result = await onSegmentSubject()
+        if (!result) return
+        matte = result.matte
+        matteSize = result.size
+        basis = basisOf(edit)
+      }
     }
     const label = LOCAL_TYPES.find(([key]) => key === newType)?.[1] ?? newType
     const count = edit.local.filter((layer) => layer.type === newType).length + 1
@@ -1528,11 +1980,13 @@ function LocalPanel({
       strokes: [],
       ...(newType === 'polygon' ? { points: [] } : {}),
       ...(newType === 'linear' || newType === 'radial' ? { line: null } : {}),
-      ...(matte ? { matte, basis } : {})
+      ...(matte ? { matte, basis, ...(matteSize ? { matteSize } : {}) } : {})
     }
     patch({
       local: [...edit.local, layer],
-      ...(needsAi && !edit.subject && matte ? { subject: { matte, basis } } : {})
+      ...(needsAi && !edit.subject && matte
+        ? { subject: { matte, basis, ...(matteSize ? { size: matteSize } : {}) } }
+        : {})
     })
     region.setActiveLocalId(layer.id)
     region.setTool(newType === 'subject' || newType === 'background' ? null : { kind: 'local' })
@@ -1771,7 +2225,7 @@ function HealPanel({
           </p>
         )}
         <p className="psc-hint">
-          {healOn ? '在预览中涂抹要消除的物体 / 路人，涂完后点「开始消除」。' : '本机离线修复：涂抹后点「开始消除」，会用周围画面补全。'}
+          {healOn ? '在预览中涂抹要消除的物体 / 路人，涂完后点「开始消除」。' : '使用宿主本机 AI 修复：涂抹后点「开始消除」，会用周围画面补全。模型可在「设置 → AI 模型」下载或切换。'}
         </p>
         <div className="ed-row-btns">
           <button
@@ -1864,6 +2318,524 @@ function HealPanel({
   )
 }
 
+/* ------------------------------ 人像 ------------------------------ */
+
+function PortraitPanel({
+  edit,
+  patch,
+  portrait,
+  faces,
+  faceBusy,
+  onDetectFaces
+}: {
+  edit: PhotoEdit
+  patch(patch: Partial<PhotoEdit>): void
+  portrait: PortraitUi
+  faces: FaceBox[] | null
+  faceBusy: boolean
+  onDetectFaces(): void
+}) {
+  const layers = edit.portraits ?? []
+  const active = layers.find((layer) => layer.id === portrait.activeId) ?? null
+  const update = (partial: Partial<PortraitLayer>): void => {
+    if (!active) return
+    patch({ portraits: layers.map((layer) => (layer.id === active.id ? { ...layer, ...partial } : layer)) })
+  }
+  const addAt = (part: PortraitPart, box: { x: number; y: number; w: number; h: number }): void => {
+    if (layers.length >= MAX_PORTRAITS) return
+    const layer = newPortrait(part, box, layers.length)
+    patch({ portraits: [...layers, layer] })
+    portrait.setActiveId(layer.id)
+    portrait.setDrawPart(null)
+  }
+  const remove = (): void => {
+    if (!active) return
+    patch({ portraits: layers.filter((layer) => layer.id !== active.id) })
+    portrait.setActiveId(null)
+  }
+  const resetRegion = (): void => {
+    if (!active) return
+    update(portraitDefaults(active.part))
+  }
+  return (
+    <>
+      <div className="psc-group">
+        <div className="ed-hist-row">
+          <span className="psc-label">定位修饰区域</span>
+          <button type="button" className="psc-mini" disabled={faceBusy} onClick={onDetectFaces}>
+            {faceBusy ? '检测中…' : '检测人脸'}
+          </button>
+        </div>
+        <p className="psc-hint">
+          选一个部位后在预览中框选；每只眼睛可单独调整。检测到的人脸可直接选用，也可以手动框选。
+        </p>
+        <div className="ed-row-btns">
+          {(Object.keys(PORTRAIT_PARTS) as PortraitPart[]).map((part) => (
+            <button
+              key={part}
+              type="button"
+              className={`psc-mini${portrait.drawPart === part ? ' on' : ''}`}
+              disabled={layers.length >= MAX_PORTRAITS}
+              onClick={() => {
+                portrait.setActiveId(null)
+                portrait.setDrawPart(portrait.drawPart === part ? null : part)
+              }}
+            >
+              框选{part === 'skin' ? '脸部' : PORTRAIT_PARTS[part]}
+            </button>
+          ))}
+          {portrait.drawPart && (
+            <button type="button" className="psc-mini" onClick={() => portrait.setDrawPart(null)}>
+              结束框选
+            </button>
+          )}
+        </div>
+        {faces && (
+          <>
+            {!faces.length && <p className="psc-hint">未检测到人脸，可手动框选。</p>}
+            {faces.length > 0 && (
+              <div className="ed-row-btns">
+                {faces.map((face, index) => (
+                  <button
+                    key={index}
+                    type="button"
+                    className="psc-mini"
+                    disabled={layers.length >= MAX_PORTRAITS}
+                    onClick={() => addAt('skin', face)}
+                  >
+                    脸部 {index + 1} · {Math.round(face.score * 100)}%
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+      {layers.length > 0 && (
+        <div className="psc-group">
+          <span className="psc-label">修饰区域 · {layers.length} / {MAX_PORTRAITS}</span>
+          <div className="ed-fx-list">
+            {layers.map((layer, index) => (
+              <button
+                key={layer.id}
+                type="button"
+                className={`ed-fx-item${layer.id === portrait.activeId ? ' on' : ''}`}
+                onClick={() => {
+                  portrait.setActiveId(layer.id)
+                  portrait.setDrawPart(null)
+                }}
+              >
+                {index + 1}. {PORTRAIT_PARTS[layer.part]}
+                <span className="ed-fx-tag">{layer.hidden ? '已隐藏' : ''}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {active && (
+        <div className="psc-group">
+          <div className="ed-hist-row">
+            <span className="psc-label">修饰区域 · {PORTRAIT_PARTS[active.part]}</span>
+            <div className="ed-row-btns">
+              <button type="button" className="psc-mini" onClick={() => update({ hidden: !active.hidden })}>
+                {active.hidden ? '显示' : '隐藏'}
+              </button>
+              <button type="button" className="psc-mini" onClick={remove}>
+                删除
+              </button>
+            </div>
+          </div>
+          <div className="ed-row-btns">
+            <button
+              type="button"
+              className={`psc-mini${portrait.activeId === active.id && !portrait.drawPart ? ' on' : ''}`}
+              onClick={() => {
+                portrait.setActiveId(active.id)
+                portrait.setDrawPart(null)
+              }}
+            >
+              在预览中移动 / 缩放选框
+            </button>
+          </div>
+          {active.part === 'lip' && (
+            <div className="ed-color-line">
+              <span>唇色</span>
+              <input
+                type="color"
+                aria-label="唇色"
+                value={active.color || DEFAULT_LIP_COLOR}
+                onChange={(event) => update({ color: event.target.value })}
+              />
+              <button type="button" className="psc-mini" style={{ flex: '0 0 auto' }} onClick={() => update({ color: DEFAULT_LIP_COLOR })}>
+                默认色
+              </button>
+            </div>
+          )}
+          {PORTRAIT_CONTROLS[active.part].map(([key, label, min = 0]) => {
+            const reset = key === 'detail' ? 50 : 0
+            const value = (active[key as keyof PortraitLayer] as number | undefined) ?? reset
+            return (
+              <Level
+                key={key}
+                label={label}
+                value={value}
+                min={min}
+                max={100}
+                unit="%"
+                reset={reset}
+                disabled={active.hidden}
+                onChange={(next) => update({ [key]: next } as Partial<PortraitLayer>)}
+              />
+            )
+          })}
+          <div className="ed-row-btns">
+            <button type="button" className="psc-mini" onClick={resetRegion}>
+              重置本区域
+            </button>
+          </div>
+          <p className="psc-hint">边缘自动羽化；调整仅作用于当前照片，批量迁移时保留各自区域。</p>
+        </div>
+      )}
+    </>
+  )
+}
+
+/* ------------------------------ 边框与信息卡 ------------------------------ */
+
+const CAPTION_FIELD_LABELS: Array<[CaptionField, string]> = [
+  ['date', '日期时间'],
+  ['place', '地点'],
+  ['camera', '拍摄参数'],
+  ['device', '设备'],
+  ['weather', '天气'],
+  ['filter', '游戏滤镜'],
+  ['light', '游戏灯光']
+]
+
+function FramePanel({
+  edit,
+  patch,
+  aiBusy,
+  onSegmentSubject,
+  onFillCaption,
+  templates,
+  onSaveTemplate,
+  onDeleteTemplate,
+  onImportTemplates
+}: {
+  edit: PhotoEdit
+  patch(patch: Partial<PhotoEdit>): void
+  aiBusy: boolean
+  onSegmentSubject(): Promise<{ matte: string; size: number } | null>
+  onFillCaption(fields: CaptionField[]): Promise<string>
+  templates: LibraryTemplate[]
+  onSaveTemplate(kind: 'tone' | 'frame' | 'effects', name: string, params: Record<string, unknown>): void
+  onDeleteTemplate(id: string): void
+  onImportTemplates(items: LibraryTemplate[]): void
+}) {
+  const [suggestion, setSuggestion] = useState('')
+  const [captionHint, setCaptionHint] = useState('')
+  const opts = edit.frameOptions ?? {}
+  const bySide = Number.isFinite(opts.left)
+  const fields = edit.captionFields ?? DEFAULT_CAPTION_FIELDS
+  const setOpt = (changes: Partial<FrameOptions>): void => {
+    patch({ frameOptions: { ...opts, ...changes } })
+  }
+  const ensureMatte = async (): Promise<boolean> => {
+    if (edit.subject?.matte) return true
+    const result = await onSegmentSubject()
+    if (!result) return false
+    patch({ subject: { matte: result.matte, basis: { rotate: edit.rotate, flipX: edit.flipX, flipY: edit.flipY, crop: edit.crop ? { ...edit.crop } : null }, size: result.size } })
+    return true
+  }
+  const fillCaption = async (): Promise<void> => {
+    setCaptionHint('')
+    const text = await onFillCaption(fields)
+    if (!text) {
+      setCaptionHint('这张照片没有可用的拍摄参数，可直接手填。')
+      return
+    }
+    if (!edit.caption.trim()) {
+      patch({ caption: text })
+      setSuggestion('')
+    } else {
+      setSuggestion(text)
+    }
+  }
+  return (
+    <>
+      <div className="psc-group">
+        <div className="ed-hist-row">
+          <span className="psc-label">画框</span>
+        </div>
+        <div className="ed-grid3">
+          {(
+            [
+              ['none', '无'],
+              ['solid', '纯色'],
+              ['glass', '玻璃'],
+              ['card', '信息卡']
+            ] as Array<[FrameStyle, string]>
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={edit.frame === key ? 'on' : ''}
+              onClick={() => patch({ frame: key, ...(key === 'none' && edit.cutout ? { cutout: true } : {}) })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {(edit.frame !== 'none' || edit.breakout) && (
+          <>
+            <div className="ed-row-btns">
+              <button
+                type="button"
+                className={`psc-mini${bySide ? ' on' : ''}`}
+                onClick={() => {
+                  const next: FrameOptions = { ...opts }
+                  for (const side of ['left', 'right', 'top', 'bottom'] as const) {
+                    if (bySide) delete next[side]
+                    else next[side] = edit.frameWidth
+                  }
+                  patch({ frameOptions: next })
+                }}
+              >
+                分别调整四边
+              </button>
+            </div>
+            {bySide ? (
+              (
+                [
+                  ['top', '上'],
+                  ['right', '右'],
+                  ['bottom', '下'],
+                  ['left', '左']
+                ] as Array<['top' | 'right' | 'bottom' | 'left', string]>
+              ).map(([side, label]) => (
+                <Level
+                  key={side}
+                  label={`${label}留白`}
+                  value={opts[side] ?? edit.frameWidth}
+                  min={0}
+                  max={40}
+                  unit="%"
+                  reset={6}
+                  onChange={(value) => setOpt({ [side]: value })}
+                />
+              ))
+            ) : (
+              <Level
+                label="留白宽度"
+                value={edit.frameWidth}
+                min={0}
+                max={30}
+                unit="%"
+                reset={6}
+                onChange={(frameWidth) => patch({ frameWidth })}
+              />
+            )}
+            <Level label="圆角" value={opts.radius ?? 0} min={0} max={30} unit="%" onChange={(radius) => setOpt({ radius })} />
+            <Level label="阴影" value={opts.shadow ?? 0} min={0} max={30} onChange={(shadow) => setOpt({ shadow })} />
+            <div className="ed-row-btns">
+              <button
+                type="button"
+                className={`psc-mini${opts.gradient ? ' on' : ''}`}
+                onClick={() => setOpt({ gradient: !opts.gradient })}
+              >
+                渐变背景
+              </button>
+              {opts.gradient && (
+                <>
+                  <span className="psc-hint">渐变终点</span>
+                  <input
+                    type="color"
+                    aria-label="渐变终点"
+                    value={opts.endColor || '#debddc'}
+                    onChange={(event) => setOpt({ endColor: event.target.value })}
+                  />
+                </>
+              )}
+              <span className="psc-hint">{edit.frame === 'glass' ? '玻璃底色' : '边框颜色'}</span>
+              <input
+                type="color"
+                aria-label={edit.frame === 'glass' ? '玻璃底色' : '边框颜色'}
+                value={edit.frameColor}
+                onChange={(event) => patch({ frameColor: event.target.value })}
+              />
+            </div>
+          </>
+        )}
+      </div>
+      {edit.frame === 'card' && (
+        <div className="psc-group">
+          <span className="psc-label">信息卡文字</span>
+          <div className="ed-row-btns">
+            {(['left', 'center', 'right'] as const).map((align) => (
+              <button
+                key={align}
+                type="button"
+                className={`psc-mini${(opts.align || 'center') === align ? ' on' : ''}`}
+                onClick={() => setOpt({ align })}
+              >
+                {align === 'left' ? '左' : align === 'center' ? '居中' : '右'}
+              </button>
+            ))}
+          </div>
+          <Level
+            label="信息字号"
+            value={opts.fontSize ?? 4.2}
+            min={1}
+            max={8}
+            step={0.1}
+            unit="%"
+            reset={4.2}
+            onChange={(fontSize) => setOpt({ fontSize })}
+          />
+          <div className="ed-pills">
+            {CAPTION_FIELD_LABELS.map(([name, label]) => (
+              <button
+                key={name}
+                type="button"
+                className={`ed-pill${fields.includes(name) ? ' on' : ''}`}
+                onClick={() =>
+                  patch({
+                    captionFields: fields.includes(name)
+                      ? fields.filter((field) => field !== name)
+                      : [...fields, name]
+                  })
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="ed-row-btns">
+            <button type="button" className="psc-mini" onClick={() => void fillCaption()}>
+              填入拍摄参数
+            </button>
+            {edit.caption && (
+              <button type="button" className="psc-mini" onClick={() => patch({ caption: '' })}>
+                清空文字
+              </button>
+            )}
+          </div>
+          {captionHint && <p className="psc-hint">{captionHint}</p>}
+          {suggestion && suggestion !== edit.caption && (
+            <>
+              <p className="psc-hint">{suggestion}</p>
+              <button
+                type="button"
+                className="psc-mini"
+                onClick={() => {
+                  patch({ caption: suggestion })
+                  setSuggestion('')
+                }}
+              >
+                用读取结果替换文字
+              </button>
+            </>
+          )}
+          <textarea
+            className="psc-input"
+            aria-label="信息卡文字"
+            maxLength={160}
+            rows={3}
+            placeholder="相机、地点与日期…"
+            value={edit.caption}
+            onChange={(event) => patch({ caption: event.target.value })}
+          />
+          <p className="psc-hint">文字会绘入信息卡底部；模板或批量同步只为文字为空的信息卡自动填入。</p>
+        </div>
+      )}
+      <div className="psc-group">
+        <span className="psc-label">选区与轮廓</span>
+        <div className="ed-row-btns">
+          <button
+            type="button"
+            className={`psc-mini${edit.cutout ? ' on' : ''}`}
+            disabled={aiBusy}
+            onClick={() => {
+              if (edit.cutout) {
+                patch({ cutout: false })
+                return
+              }
+              void (async () => {
+                if (!(await ensureMatte())) return
+                patch({ cutout: true, frame: 'none', breakout: false })
+              })()
+            }}
+          >
+            {aiBusy ? '识别主体中…' : '透明背景'}
+          </button>
+          <button
+            type="button"
+            className={`psc-mini${edit.breakout ? ' on' : ''}`}
+            disabled={aiBusy}
+            onClick={() => {
+              if (edit.breakout) {
+                patch({ breakout: false })
+                return
+              }
+              void (async () => {
+                if (!(await ensureMatte())) return
+                patch({ breakout: true, cutout: false })
+              })()
+            }}
+          >
+            主体突破边框
+          </button>
+        </div>
+        <Level
+          label="描边宽度"
+          value={edit.outline}
+          min={0}
+          max={30}
+          unit="‰"
+          onChange={(value) => {
+            if (value <= 0 || edit.subject?.matte) {
+              patch({ outline: value })
+              return
+            }
+            void (async () => {
+              if (!(await ensureMatte())) return
+              patch({ outline: value })
+            })()
+          }}
+        />
+        <div className="ed-color-line">
+          <span>描边颜色</span>
+          <input
+            type="color"
+            aria-label="描边颜色"
+            value={edit.outlineColor}
+            onChange={(event) => patch({ outlineColor: event.target.value })}
+          />
+          <button type="button" className="psc-mini" style={{ flex: '0 0 auto' }} onClick={() => patch({ outlineColor: '#ffffff' })}>
+            默认色
+          </button>
+        </div>
+        <p className="psc-hint">
+          {edit.subject?.matte
+            ? '已生成主体蒙版，透明背景、外描边与突破边框共用同一轮廓；透明背景与突破边框互斥。'
+            : '透明背景、外描边与突破边框需要先识别主体（首次开启会自动调用宿主本机 AI）。模型可在「设置 → AI 模型」下载或切换。'}
+        </p>
+      </div>
+      <SavedTemplates
+        kind="frame"
+        label="边框模板"
+        templates={templates}
+        currentParams={() => makeFrameParams(edit)}
+        onApply={(params) => patch(applyFrameParams(params))}
+        onSave={onSaveTemplate}
+        onDelete={onDeleteTemplate}
+        onImport={onImportTemplates}
+      />
+    </>
+  )
+}
+
 /* ------------------------------ 主面板 ------------------------------ */
 
 export function EditPanel({
@@ -1883,10 +2855,21 @@ export function EditPanel({
   onPickReference,
   onClearReference,
   region,
+  portrait,
+  faces,
+  faceBusy,
+  onDetectFaces,
   aiBusy,
   aiError,
   onSegmentSubject,
-  onHeal
+  onHeal,
+  onFillCaption,
+  favoriteFilters,
+  onToggleFavoriteFilter,
+  templates,
+  onSaveTemplate,
+  onDeleteTemplate,
+  onImportTemplates
 }: {
   edit: PhotoEdit
   patch(patch: Partial<PhotoEdit>): void
@@ -1904,10 +2887,21 @@ export function EditPanel({
   onPickReference(): void
   onClearReference(): void
   region: RegionUi
+  portrait: PortraitUi
+  faces: FaceBox[] | null
+  faceBusy: boolean
+  onDetectFaces(): void
   aiBusy: boolean
   aiError: string
-  onSegmentSubject(): Promise<string | null>
+  onSegmentSubject(): Promise<{ matte: string; size: number } | null>
   onHeal(): Promise<boolean>
+  onFillCaption(fields: CaptionField[]): Promise<string>
+  favoriteFilters: string[]
+  onToggleFavoriteFilter(id: string): void
+  templates: LibraryTemplate[]
+  onSaveTemplate(kind: 'tone' | 'frame' | 'effects', name: string, params: Record<string, unknown>): void
+  onDeleteTemplate(id: string): void
+  onImportTemplates(items: LibraryTemplate[]): void
 }) {
   useEffect(() => {
     ensureStyle(STYLE_ID, EDIT_STYLES)
@@ -1967,7 +2961,19 @@ export function EditPanel({
       {tab === 'tone' && (
         <TonePanel key={activeId ?? 'none'} edit={edit} patch={patch} source={source} />
       )}
-      {tab === 'filters' && <FiltersPanel edit={edit} patch={patch} source={source} />}
+      {tab === 'filters' && (
+        <FiltersPanel
+          edit={edit}
+          patch={patch}
+          source={source}
+          favorites={favoriteFilters}
+          onToggleFavorite={onToggleFavoriteFilter}
+          templates={templates}
+          onSaveTemplate={onSaveTemplate}
+          onDeleteTemplate={onDeleteTemplate}
+          onImportTemplates={onImportTemplates}
+        />
+      )}
       {tab === 'color' && (
         <ColorPanel
           edit={edit}
@@ -2005,7 +3011,39 @@ export function EditPanel({
       {tab === 'heal' && (
         <HealPanel edit={edit} patch={patch} region={region} aiBusy={aiBusy} aiError={aiError} onHeal={onHeal} />
       )}
-      {tab === 'effects' && <EffectsPanel edit={edit} patch={patch} />}
+      {tab === 'portrait' && (
+        <PortraitPanel
+          edit={edit}
+          patch={patch}
+          portrait={portrait}
+          faces={faces}
+          faceBusy={faceBusy}
+          onDetectFaces={onDetectFaces}
+        />
+      )}
+      {tab === 'effects' && (
+        <EffectsPanel
+          edit={edit}
+          patch={patch}
+          templates={templates}
+          onSaveTemplate={onSaveTemplate}
+          onDeleteTemplate={onDeleteTemplate}
+          onImportTemplates={onImportTemplates}
+        />
+      )}
+      {tab === 'frame' && (
+        <FramePanel
+          edit={edit}
+          patch={patch}
+          aiBusy={aiBusy}
+          onSegmentSubject={onSegmentSubject}
+          onFillCaption={onFillCaption}
+          templates={templates}
+          onSaveTemplate={onSaveTemplate}
+          onDeleteTemplate={onDeleteTemplate}
+          onImportTemplates={onImportTemplates}
+        />
+      )}
     </>
   )
 }

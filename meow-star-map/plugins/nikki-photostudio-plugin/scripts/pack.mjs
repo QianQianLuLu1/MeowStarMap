@@ -7,16 +7,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'u
 const outDir = path.join(root, 'release')
 const stage = path.join(outDir, '.stage')
 const zipPath = path.join(outDir, `${manifest.name}-${manifest.version}.zip`)
-const required = [
-  'manifest.json',
-  'dist/index.js',
-  'dist/background.js',
-  'dist/NOTICE.txt',
-  'dist/vendor/ai/ort.wasm.bundle.min.mjs',
-  'dist/vendor/ai/ort-wasm-simd-threaded.wasm',
-  'dist/vendor/ai/u2netp.onnx',
-  'dist/vendor/ai/migan_pipeline_v2.onnx'
-]
+const required = ['manifest.json', 'dist/index.js']
 for (const file of required) {
   if (!fs.existsSync(path.join(root, file))) throw new Error(`缺少构建产物：${file}`)
 }
@@ -46,11 +37,7 @@ if (process.platform === 'win32') {
     stdio: 'inherit'
   })
 } else {
-  execFileSync(
-    'zip',
-    ['-q', '-r', zipPath, '.'],
-    { stdio: 'inherit', cwd: stage }
-  )
+  execFileSync('zip', ['-q', '-r', zipPath, '.'], { stdio: 'inherit', cwd: stage })
 }
 
 fs.rmSync(stage, { recursive: true, force: true })

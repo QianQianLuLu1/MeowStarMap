@@ -142,13 +142,14 @@ function decodeBase64(data: string): Uint8Array {
   return out
 }
 
-/** 320x320 主体 matte 从生成时的几何 basis 映射到当前显示几何 */
+/** 方形主体 matte 从生成时的几何 basis 映射到当前显示几何；旧草稿固定 320 网格 */
 export function rasterMatteMatte(
   matte: string,
   basis: GeometryBasis | undefined,
   geometry: MaskGeometry,
   w: number,
-  h: number
+  h: number,
+  gridSize = 320
 ): Uint8Array {
   const out = new Uint8Array(w * h)
   let data: Uint8Array
@@ -157,9 +158,10 @@ export function rasterMatteMatte(
   } catch {
     return out
   }
-  if (data.length !== 320 * 320) return out
+  const grid = Number.isSafeInteger(gridSize) && gridSize > 0 ? gridSize : 320
+  if (data.length !== grid * grid) return out
   const toBasis = mul(sourceToOutputMat(basis ?? { rotate: 0, flipX: false, flipY: false, crop: null }), invertMat(sourceToOutputMat(geometry)))
-  // 每个输出像素中心 → basis 归一坐标 → 320 网格双线性采样
+  // 每个输出像素中心 → basis 归一坐标 → 方形网格双线性采样
   const [ax, bx, ex, ay, by, ey] = toBasis
   const sx = 1 / w
   const sy = 1 / h
@@ -169,14 +171,14 @@ export function rasterMatteMatte(
     const rowV = Math.fround(by * ny + ey)
     for (let i = 0; i < w; i++) {
       const nx = (i + 0.5) * sx
-      const u = (ax * nx + rowU) * 320
-      const v = (ay * nx + rowV) * 320
-      if (u < 0 || v < 0 || u >= 320 || v >= 320) continue
-      const a = clamp(u - 0.5, 0, 319)
-      const b = clamp(v - 0.5, 0, 319)
-      const k = (b | 0) * 320 + (a | 0)
-      const rightStep = a >= 319 ? 0 : 1
-      const downStep = b >= 319 ? 0 : 320
+      const u = (ax * nx + rowU) * grid
+      const v = (ay * nx + rowV) * grid
+      if (u < 0 || v < 0 || u >= grid || v >= grid) continue
+      const a = clamp(u - 0.5, 0, grid - 1)
+      const b = clamp(v - 0.5, 0, grid - 1)
+      const k = (b | 0) * grid + (a | 0)
+      const rightStep = a >= grid - 1 ? 0 : 1
+      const downStep = b >= grid - 1 ? 0 : grid
       const fx = a % 1
       const fy = b % 1
       out[j * w + i] = Math.round(
@@ -215,6 +217,7 @@ export interface LocalLayer {
   points?: number[]
   line?: number[] | null
   matte?: string
+  matteSize?: number
   basis?: GeometryBasis
 }
 
@@ -290,7 +293,7 @@ export function rasterLocalMask(layer: LocalLayer, geometry: MaskGeometry, w: nu
   if (layer.type === 'polygon' && layer.points && layer.points.length >= 6) {
     mask = rasterPolygonMask(layer.points, geometry, w, h)
   } else if ((layer.type === 'subject' || layer.type === 'background') && layer.matte) {
-    mask = rasterMatteMatte(layer.matte, layer.basis, geometry, w, h)
+    mask = rasterMatteMatte(layer.matte, layer.basis, geometry, w, h, layer.matteSize)
   } else if ((layer.type === 'linear' || layer.type === 'radial') && layer.line && layer.line.length === 4) {
     mask = new Uint8Array(w * h)
     const m = sourceToOutputMat(geometry)

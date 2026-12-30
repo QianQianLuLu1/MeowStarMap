@@ -22,6 +22,21 @@ export const PLUGIN_TYPES = ['renderer', 'main-process', 'hybrid'] as const
 export type PluginType = (typeof PLUGIN_TYPES)[number]
 
 export const PLUGIN_BACKGROUND_MODES = ['job', 'scheduled', 'service', 'on-demand'] as const
+export const PLUGIN_AI_TASKS = ['segment', 'inpaint', 'upscale'] as const
+export type PluginAiTask = (typeof PLUGIN_AI_TASKS)[number]
+
+export const pluginAiDeclarationSchema = z
+  .object({
+    tasks: z.array(z.enum(PLUGIN_AI_TASKS)).min(1).max(PLUGIN_AI_TASKS.length)
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (new Set(value.tasks).size !== value.tasks.length) {
+      ctx.addIssue({ code: 'custom', path: ['tasks'], message: 'AI 任务不能重复声明' })
+    }
+  })
+export type PluginAiDeclaration = z.infer<typeof pluginAiDeclarationSchema>
+
 export type PluginBackgroundMode = (typeof PLUGIN_BACKGROUND_MODES)[number]
 
 const pluginBackgroundSchema = z
@@ -451,6 +466,8 @@ export const pluginManifestSchema = z
     background: pluginBackgroundSchema.optional(),
     /** 声明式设置项：宿主内置 UI 统一渲染；不允许自绘设置界面（旧注册路径仅保留兼容并告警） */
     settings: pluginSettingsManifestSchema.optional(),
+    /** 本机 AI 任务声明（可选）：需同时声明 ai.infer 权限，首次使用由用户授权 */
+    ai: pluginAiDeclarationSchema.optional(),
     /** 更新源插件声明（可选）：核心只内置 AtomGit，其余源由插件接入 */
     updateProviders: z
       .array(updateProviderSchema)
@@ -469,6 +486,21 @@ export const pluginManifestSchema = z
   .superRefine((manifest, ctx) => {
     const hasHttp = manifest.permissions.includes('net.request')
     const hasWs = manifest.permissions.includes('net.ws')
+    const hasAi = manifest.permissions.includes('ai.infer')
+    if (manifest.ai && !hasAi) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['permissions'],
+        message: '声明 ai 时必须包含 ai.infer 权限'
+      })
+    }
+    if (hasAi && !manifest.ai) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ai'],
+        message: '声明 ai.infer 权限时必须提供 ai.tasks 声明'
+      })
+    }
     if (manifest.network && !hasHttp && !hasWs) {
       ctx.addIssue({
         code: 'custom',
