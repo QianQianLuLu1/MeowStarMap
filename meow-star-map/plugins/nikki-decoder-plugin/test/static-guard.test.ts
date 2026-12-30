@@ -38,7 +38,7 @@ describe('离线与隐私静态守卫', () => {
       permissions: string[]
       entry?: string
     }
-    expect(manifest.permissions).toEqual(['library.read'])
+    expect(manifest.permissions).toEqual(['library.read', 'files.read', 'files.write'])
     const background = readFileSync(path.join(root, 'src', 'background.ts'), 'utf8')
     expect(background).not.toMatch(/\bnet\b/)
     expect(background).not.toMatch(/koffi/)

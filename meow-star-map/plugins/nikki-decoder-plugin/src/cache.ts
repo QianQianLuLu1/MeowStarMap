@@ -39,17 +39,28 @@ export class BoundedCache<K, V> {
     this.map.clear()
     return count
   }
+
+  entries(): IterableIterator<[K, V]> {
+    return this.map.entries()
+  }
 }
 
 interface MediaEntry<V> {
   modifiedAt: string
   versionKey: string
   value: V
+  persistable: boolean
+}
+
+export interface MediaCacheSnapshot {
+  version: 1
+  versionKey: string
+  entries: Array<{ key: string; modifiedAt: string; value: unknown }>
 }
 
 export type CacheScope = 'all' | 'media' | 'share-code'
 
-/** 解码结果缓存：仅内存，键包含解码器/契约版本与媒体修改时间，不存敏感原文 */
+/** 解码结果缓存：键含解码器/契约版本与媒体修改时间，不存敏感原文；基础结果可持久化 */
 export class DecoderCache {
   private readonly media = new BoundedCache<string, MediaEntry<unknown>>(LIMITS.mediaCacheSize)
   private readonly shareCodes = new BoundedCache<string, unknown>(LIMITS.shareCodeCacheSize)
@@ -69,8 +80,63 @@ export class DecoderCache {
     return entry.value as T
   }
 
-  setMedia(id: number, modifiedAt: string, value: unknown, variant = 'basic'): void {
-    this.media.set(id + ':' + variant, { modifiedAt, versionKey: DecoderCache.versionKey(), value })
+  setMedia(
+    id: number,
+    modifiedAt: string,
+    value: unknown,
+    variant = 'basic',
+    persistable = false
+  ): void {
+    this.media.set(id + ':' + variant, {
+      modifiedAt,
+      versionKey: DecoderCache.versionKey(),
+      value,
+      persistable
+    })
+  }
+
+  snapshot(): MediaCacheSnapshot {
+    const entries: MediaCacheSnapshot['entries'] = []
+    for (const [key, entry] of this.media.entries()) {
+      if (!entry.persistable || entry.versionKey !== DecoderCache.versionKey()) continue
+      entries.push({ key, modifiedAt: entry.modifiedAt, value: entry.value })
+    }
+    return { version: 1, versionKey: DecoderCache.versionKey(), entries }
+  }
+
+  restore(raw: unknown): number {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return 0
+    const snapshot = raw as Partial<MediaCacheSnapshot>
+    if (
+      snapshot.version !== 1 ||
+      snapshot.versionKey !== DecoderCache.versionKey() ||
+      !Array.isArray(snapshot.entries)
+    ) {
+      return 0
+    }
+    let restored = 0
+    for (const item of snapshot.entries.slice(0, LIMITS.mediaCacheSize)) {
+      if (typeof item !== 'object' || item === null) continue
+      const entry = item as { key?: unknown; modifiedAt?: unknown; value?: unknown }
+      if (
+        typeof entry.key !== 'string' ||
+        typeof entry.modifiedAt !== 'string' ||
+        typeof entry.value !== 'object' ||
+        entry.value === null ||
+        typeof (entry.value as { ok?: unknown }).ok !== 'boolean' ||
+        typeof (entry.value as { status?: unknown }).status !== 'string'
+      ) {
+        continue
+      }
+      this.media.set(entry.key, {
+        modifiedAt: entry.modifiedAt,
+        versionKey: DecoderCache.versionKey(),
+        value: entry.value,
+        persistable: true
+      })
+      restored += 1
+    }
+    return restored
   }
 
   getShareCode<T>(fingerprintHex: string): T | undefined {

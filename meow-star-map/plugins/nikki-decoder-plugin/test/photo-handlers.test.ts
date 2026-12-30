@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { DecoderCache } from '../src/cache'
 import { CODES, STATUS } from '../src/contract'
 import type { BackgroundContext, LibraryItem } from '../src/context'
@@ -18,8 +18,8 @@ const photoTextWithParams = JSON.stringify({ ...photo, CameraParams: cameraParam
 
 type TaskUpdate = {
   label?: string
-  percent?: number
-  message?: string
+  percent?: number | null
+  message?: string | null
   state?: 'running' | 'done' | 'error' | 'cancelled'
 }
 
@@ -465,53 +465,7 @@ describe('decode-many', () => {
     expect(await handlers.decodeMany(null)).toMatchObject({ ok: true, results: [] })
   })
 
-  it('任务上报：统一标签、逐项进度，并以 done 收尾（正常）', async () => {
-    const updates: TaskUpdate[] = []
-    const { handlers } = makeSetup({
-      task: {
-        report: (update) => {
-          updates.push(update)
-        }
-      }
-    })
-    await handlers.decodeMany({ ids: [1, 2] })
-    expect(updates.every((update) => update.label === '照片解码')).toBe(true)
-    expect(updates[0]).toMatchObject({ state: 'running', percent: 0 })
-    expect(
-      updates.filter((update) => update.state === 'running').map((update) => update.percent)
-    ).toEqual([0, 50, 100])
-    expect(updates.filter((update) => update.state === 'done')).toHaveLength(1)
-    expect(updates[updates.length - 1]).toMatchObject({
-      label: '照片解码',
-      percent: 100,
-      state: 'done',
-      message: expect.stringContaining('解码完成 2/2')
-    })
-  })
-
-  it('任务上报：预算耗尽仍以 done 收尾，不残留 running（异常）', async () => {
-    const updates: TaskUpdate[] = []
-    let calls = 0
-    const { handlers } = makeSetup({
-      task: {
-        report: (update) => {
-          updates.push(update)
-        }
-      },
-      deps: {
-        now: () => (calls++ === 0 ? 0 : calls * 30_000)
-      }
-    })
-    await handlers.decodeMany({ ids: [1, 2] })
-    expect(updates[updates.length - 1]).toMatchObject({
-      label: '照片解码',
-      percent: 50,
-      state: 'done',
-      message: expect.stringContaining('其余待续')
-    })
-  })
-
-  it('任务取消：onCancel 后不再报 running，下一次任务仍可完成（异常）', async () => {
+  it('任务取消：onCancel 停止后续条目且不产生任务浮层事件', async () => {
     const updates: TaskUpdate[] = []
     const listeners: Array<() => void> = []
     let decoded = 0
@@ -533,35 +487,20 @@ describe('decode-many', () => {
         onCancel: (listener) => {
           listeners.push(listener)
         },
-        // 模拟宿主在上一次取消后仍保留 true 的取消标志
         isCancelled: () => true
       }
     })
-
     const first = (await handlers.decodeMany({ ids: [1, 2] })) as Record<string, unknown>
     expect(first.status).toBe('cancelled')
     expect((first.results as unknown[]).length).toBe(1)
     expect(first.pendingIds).toEqual([2])
-    expect(updates.map((update) => update.state)).toEqual(['running', 'cancelled'])
-    expect(updates[updates.length - 1]).toMatchObject({
-      label: '照片解码',
-      percent: 50,
-      state: 'cancelled'
-    })
-
-    const firstCount = updates.length
     const second = (await handlers.decodeMany({ ids: [1, 2] })) as Record<string, unknown>
-    const secondUpdates = updates.slice(firstCount)
     expect(second.ok).toBe(true)
     expect((second.results as unknown[]).length).toBe(2)
-    expect(secondUpdates.some((update) => update.state === 'cancelled')).toBe(false)
-    expect(secondUpdates[secondUpdates.length - 1]).toMatchObject({
-      label: '照片解码',
-      state: 'done'
-    })
+    expect(updates).toEqual([])
   })
 
-  it('任务上报：空批次不产生任务事件（边界）', async () => {
+  it('批量解码与空批次均不上报任务浮层事件，异常直接抛出', async () => {
     const updates: TaskUpdate[] = []
     const { handlers } = makeSetup({
       task: {
@@ -570,30 +509,49 @@ describe('decode-many', () => {
         }
       }
     })
+    await handlers.decodeMany({ ids: [1, 2] })
     await handlers.decodeMany({ ids: [] })
     await handlers.decodeMany(null)
     expect(updates).toEqual([])
-  })
-
-  it('任务上报：未预期异常以 error 收尾，不残留 running（异常）', async () => {
-    const updates: TaskUpdate[] = []
-    const { handlers } = makeSetup({
-      task: {
-        report: (update) => {
-          updates.push(update)
-        }
-      },
+    const failing = makeSetup({
       deps: {
         yieldTurn: async () => {
           throw new Error('yield failed')
         }
       }
     })
-    await expect(handlers.decodeMany({ ids: [1] })).rejects.toThrow('yield failed')
-    expect(updates[updates.length - 1]).toMatchObject({
-      label: '照片解码',
-      message: '解码失败',
-      state: 'error'
+    await expect(failing.handlers.decodeMany({ ids: [1] })).rejects.toThrow('yield failed')
+  })
+
+  it('批量解码优先 getMany 一次取项，可跳过 EXIF 与逐项进度上报', async () => {
+    const updates: TaskUpdate[] = []
+    const get = vi.fn(async () => null)
+    const getMany = vi.fn(async (ids: number[]) =>
+      ids.map((id) => ({
+        id,
+        filePath: 'D:/Photos/100234567/photo.jpg',
+        fileType: 'image',
+        modifiedAt: 't1'
+      }))
+    )
+    const readExif = vi.fn(async () => null)
+    const { handlers } = makeSetup({
+      library: { get, getMany },
+      deps: { readExif },
+      task: {
+        report: (update) => {
+          updates.push(update)
+        }
+      }
     })
+    const result = (await handlers.decodeMany({
+      ids: [1],
+      includeExif: false
+    })) as { results: unknown[]; summary: Record<string, unknown> }
+    expect(result.results).toHaveLength(1)
+    expect(getMany).toHaveBeenCalledWith([1])
+    expect(get).not.toHaveBeenCalled()
+    expect(readExif).not.toHaveBeenCalled()
+    expect(updates).toEqual([])
   })
 })

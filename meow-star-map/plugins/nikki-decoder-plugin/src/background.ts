@@ -1,4 +1,5 @@
 import { DecoderCache, type CacheScope } from './cache'
+import { clearMediaCacheStore, persistMediaCache, restoreMediaCache } from './cache-store'
 import { CODES, LIMITS, STATUS } from './contract'
 import { failureEnvelope, PluginError } from './errors'
 import { parseCameraInput } from './image/camera'
@@ -8,6 +9,7 @@ import { ResultPages } from './io/results'
 import { isObject } from './document'
 import type { BackgroundContext } from './context'
 import { createImageHandlers } from './image/handlers'
+import { runAutoDecode } from './image/auto-decode'
 import { createArchiveHandlers } from './io/handlers'
 import { createSafeLogger } from './log'
 import { createShareHandlers } from './share/handlers'
@@ -15,7 +17,7 @@ import { createShareHandlers } from './share/handlers'
 export type { BackgroundContext } from './context'
 
 /**
- * nikki.decoder 主进程后台入口：只做轻量注册，不在 activate 中加载 DLL 或读文件。
+ * nikki.decoder 主进程后台入口：轻量注册并异步恢复基础解码缓存，不在 activate 中加载 DLL。
  * 所有 handler 永远返回结构化结果，不向宿主抛错。
  */
 export function activate(ctx: BackgroundContext): void {
@@ -31,6 +33,10 @@ export function activate(ctx: BackgroundContext): void {
   const image = createImageHandlers(ctx, cache, logger)
   const share = createShareHandlers(ctx, cache, logger)
   const archive = createArchiveHandlers(cache, logger)
+  const cacheReady = restoreMediaCache(ctx, cache).then((count) => {
+    if (count > 0) logger.info({ event: 'cache', handler: 'restore', status: 'ok', count })
+    return count
+  })
 
   const pages = new ResultPages()
   const register = (
@@ -40,6 +46,7 @@ export function activate(ctx: BackgroundContext): void {
   ) => {
     ctx.handlers.register(name, async (payload) => {
       try {
+        await cacheReady
         if (
           payload !== undefined &&
           Buffer.byteLength(JSON.stringify(payload)) > LIMITS.maxRpcBytes
@@ -59,6 +66,35 @@ export function activate(ctx: BackgroundContext): void {
   register('info', image.info)
   register('decode', image.decode, 'media')
   register('decode-many', image.decodeMany, 'media')
+  register('decode-cached', image.decodeCachedMany, 'media')
+  register(
+    'auto-decode',
+    async () => {
+      const result = await runAutoDecode(
+        ctx,
+        image.decodeMany,
+        logger.info,
+        (item) => image.isCached(item, false, false)
+      )
+      if (result.processed > 0) {
+        try {
+          const saved = await persistMediaCache(ctx, cache)
+          if (saved.entries > 0) {
+            logger.info({
+              event: 'cache',
+              handler: 'persist',
+              status: 'ok',
+              count: saved.entries
+            })
+          }
+        } catch {
+          logger.warn({ event: 'cache', handler: 'persist', status: 'error' })
+        }
+      }
+      return result
+    },
+    'media'
+  )
   register('camera-params-parse', parseCameraInput, 'media')
   register('share-code-parse', share.shareCodeParse, 'share-code')
   register('share-payload-parse', parsePayloadInput, 'share-code')
@@ -69,9 +105,12 @@ export function activate(ctx: BackgroundContext): void {
   register('parambox-import', importParamBox)
   register('parambox-export', exportParamBox)
   register('result-read', (payload) => pages.read(payload))
-  register('cache-clear', (payload) => {
+  register('cache-clear', async (payload) => {
     const result = archive.cacheClear(payload)
-    if (isObject(result) && result.ok === true) pages.clear(result.scope as CacheScope)
+    if (isObject(result) && result.ok === true) {
+      pages.clear(result.scope as CacheScope)
+      if (result.scope !== 'share-code') await clearMediaCacheStore(ctx)
+    }
     return result
   })
 }

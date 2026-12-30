@@ -7,6 +7,6 @@
   "author": "纤璐不会玩摄影",
   "engines": { "meowStarMap": "^3.0.0" },
   "slots": ["main.handlers"],
-  "permissions": ["library.read"],
-  "background": { "entry": "background.js", "mode": "scheduled" }
+  "permissions": ["library.read", "files.read", "files.write"],
+  "background": { "entry": "background.js", "mode": "service", "afterScan": "auto-decode" }
 }

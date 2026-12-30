@@ -514,7 +514,7 @@ function ReportPage({ ctx }: { ctx: PluginContext }) {
         if (cancelled) return
         const batch = targets.slice(index, index + 200)
         try {
-          const result = (await ctx.handlers.callOther('nikki.decoder', 'decode-many', {
+          const result = (await ctx.handlers.callOther('nikki.decoder', 'decode-cached', {
             ids: batch.map((file) => file.id)
           })) as {
             results?: Array<{

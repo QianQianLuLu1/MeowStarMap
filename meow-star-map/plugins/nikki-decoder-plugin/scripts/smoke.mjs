@@ -44,6 +44,8 @@ try {
     'info',
     'decode',
     'decode-many',
+    'decode-cached',
+    'auto-decode',
     'camera-params-parse',
     'share-code-parse',
     'share-payload-parse',

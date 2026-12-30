@@ -109,8 +109,6 @@ async function defaultReadFile(filePath: string): Promise<Buffer | null> {
   return fsp.readFile(filePath).catch(() => null)
 }
 
-const TASK_LABEL = '照片解码'
-
 export interface ImageHandlerDeps {
   getDll?: () => DllAccess
   withMutex?: <T>(task: () => T | Promise<T>) => Promise<T>
@@ -199,25 +197,40 @@ async function decodeOne(
   findCopy: CopyFinder,
   uidOverride: string | undefined,
   complete: boolean,
-  item: LibraryItem | null
+  item: LibraryItem | null,
+  includeExif = true,
+  preloaded?: Buffer | null
 ): Promise<DecodeResult> {
   if (!item) return fail(CODES.mediaNotFound, STATUS.notFound, '媒体不存在', null)
   if (item.fileType !== 'image') {
     return fail(CODES.unsupportedMediaType, STATUS.unsupportedType, '仅支持图片', null)
   }
-  const stat = await deps.stat(item.filePath)
-  if (!stat?.isFile()) return fail(CODES.fileUnreadable, STATUS.decoderError, '文件不可读', null)
-  if (stat.size > LIMITS.maxFileSize) {
-    return fail(CODES.fileTooLarge, STATUS.limitExceeded, '文件超过 10MB 上限', null)
+  let fileData: Buffer
+  if (preloaded !== undefined) {
+    if (!preloaded) return fail(CODES.fileUnreadable, STATUS.decoderError, '文件不可读', null)
+    if (preloaded.length > LIMITS.maxFileSize) {
+      return fail(CODES.fileTooLarge, STATUS.limitExceeded, '文件超过 10MB 上限', null)
+    }
+    if (preloaded.length < LIMITS.minFileSize) {
+      return fail(CODES.fileTooSmall, STATUS.corruptedFormat, '文件过小', null)
+    }
+    fileData = preloaded
+  } else {
+    const stat = await deps.stat(item.filePath)
+    if (!stat?.isFile()) return fail(CODES.fileUnreadable, STATUS.decoderError, '文件不可读', null)
+    if (stat.size > LIMITS.maxFileSize) {
+      return fail(CODES.fileTooLarge, STATUS.limitExceeded, '文件超过 10MB 上限', null)
+    }
+    if (stat.size < LIMITS.minFileSize) {
+      return fail(CODES.fileTooSmall, STATUS.corruptedFormat, '文件过小', null)
+    }
+    const readData = await deps.readFile(item.filePath)
+    if (!readData) return fail(CODES.fileUnreadable, STATUS.decoderError, '文件不可读', null)
+    if (readData.length > LIMITS.maxFileSize)
+      return fail(CODES.fileTooLarge, STATUS.limitExceeded, '文件超过 10MB 上限', null)
+    fileData = readData
   }
-  if (stat.size < LIMITS.minFileSize) {
-    return fail(CODES.fileTooSmall, STATUS.corruptedFormat, '文件过小', null)
-  }
-  const fileData = await deps.readFile(item.filePath)
-  if (!fileData) return fail(CODES.fileUnreadable, STATUS.decoderError, '文件不可读', null)
-  if (fileData.length > LIMITS.maxFileSize)
-    return fail(CODES.fileTooLarge, STATUS.limitExceeded, '文件超过 10MB 上限', null)
-  const exif = await deps.readExif(fileData)
+  const exif = includeExif ? await deps.readExif(fileData) : null
 
   const warnings: Warning[] = []
   let uidOverrideValid: string | null = null
@@ -354,6 +367,8 @@ export function createImageHandlers(
   info: () => unknown
   decode: (payload: unknown) => Promise<unknown>
   decodeMany: (payload: unknown) => Promise<unknown>
+  decodeCachedMany: (payload: unknown) => Promise<unknown>
+  isCached: (item: LibraryItem, complete?: boolean, includeExif?: boolean) => boolean
 } {
   const resolved = resolveDeps(deps)
   const activeCancels = new Set<() => void>()
@@ -367,18 +382,6 @@ export function createImageHandlers(
       hasOnCancel = true
     } catch {
       hasOnCancel = false
-    }
-  }
-
-  const reportTask = (update: {
-    percent: number
-    message: string
-    state: 'running' | 'done' | 'cancelled' | 'error'
-  }): void => {
-    try {
-      ctx.task?.report?.({ label: TASK_LABEL, ...update })
-    } catch {
-      // 进度上报失败不影响解码结果
     }
   }
 
@@ -414,28 +417,46 @@ export function createImageHandlers(
   }
 
   const copies = () => deps.findHighQualityCopy ?? createCopyFinder(ctx.library)
+  const variantFor = (
+    complete: boolean,
+    includeExif: boolean,
+    uid: string | undefined,
+    item: LibraryItem | null
+  ): string => JSON.stringify([complete, includeExif, uid, item?.accountUid, item?.filePath])
   const read = async (
     id: number,
     uid: string | undefined,
     complete: boolean,
-    findCopy: CopyFinder
+    findCopy: CopyFinder,
+    includeExif = true,
+    prefetched?: LibraryItem | null,
+    preloaded?: Buffer | null
   ): Promise<DecodeResult> => {
-    const item = await ctx.library.get(id).catch(() => null)
-    const variant = JSON.stringify([complete, uid, item?.accountUid, item?.filePath])
+    const item = prefetched !== undefined ? prefetched : await ctx.library.get(id).catch(() => null)
+    const variant = variantFor(complete, includeExif, uid, item)
     const valid = uid === undefined || /^\d{9,16}$/.test(uid)
     if (item && valid) {
       const cached = cache.getMedia<DecodeSuccess>(id, item.modifiedAt, variant)
       if (cached) return cached
     }
-    const result = await decodeOne(resolved, findCopy, uid, complete, item)
-    if (
-      result.ok &&
-      item &&
-      valid &&
-      !result.warnings?.some((w) => w.code === CODES.bridgeUnavailable) &&
-      (!complete || Buffer.byteLength(JSON.stringify(result)) <= 128 * 1024)
-    ) {
-      cache.setMedia(id, item.modifiedAt, result, variant)
+    const result = await decodeOne(resolved, findCopy, uid, complete, item, includeExif, preloaded)
+    if (item && valid) {
+      const transientFailure =
+        !result.ok &&
+        (result.status === STATUS.decoderUnavailable ||
+          result.code === CODES.dllMissing ||
+          result.code === CODES.dllLoadFailed ||
+          result.code === CODES.abiMismatch ||
+          result.code === CODES.cameraKeyFailed ||
+          result.code === CODES.internalError)
+      const cacheSuccess =
+        result.ok &&
+        !result.warnings?.some((w) => w.code === CODES.bridgeUnavailable) &&
+        (!complete || Buffer.byteLength(JSON.stringify(result)) <= 128 * 1024)
+      const cacheFailure = !result.ok && !complete && !transientFailure
+      if (cacheSuccess || cacheFailure) {
+        cache.setMedia(id, item.modifiedAt, result, variant, !complete)
+      }
     }
     return result
   }
@@ -487,7 +508,12 @@ export function createImageHandlers(
 
   const decodeMany = async (payload: unknown): Promise<unknown> => {
     const started = resolved.now()
-    const input = (payload ?? {}) as { ids?: unknown; includeDetails?: boolean }
+    const input = (payload ?? {}) as {
+      ids?: unknown
+      includeDetails?: boolean
+      includeExif?: boolean
+    }
+    const includeExif = input.includeExif !== false
     const rawIds = Array.isArray(input.ids)
       ? input.ids.map((value) => Number(value)).filter((id) => Number.isSafeInteger(id) && id > 0)
       : []
@@ -527,14 +553,47 @@ export function createImageHandlers(
     }
 
     const findCopy = copies()
+    let prefetched: Map<number, LibraryItem | null> | null = null
+    if (ctx.library.getMany) {
+      try {
+        const items = await ctx.library.getMany(ids)
+        prefetched = new Map(items.map((item) => [item.id, item]))
+      } catch {
+        prefetched = null
+      }
+    }
     const results: Array<Record<string, unknown>> = []
+    const preloads = new Map<number, Promise<Buffer | null>>()
+    const PREFETCH_WINDOW = 12
+    const preloadItem = (item: LibraryItem): void => {
+      if (item.fileType !== 'image') return
+      if (
+        item.fileSize !== undefined &&
+        (item.fileSize > LIMITS.maxFileSize || item.fileSize < LIMITS.minFileSize)
+      ) {
+        return
+      }
+      if (preloads.has(item.id)) return
+      const variant = variantFor(input.includeDetails === true, includeExif, undefined, item)
+      if (cache.getMedia<DecodeSuccess>(item.id, item.modifiedAt, variant)) return
+      preloads.set(
+        item.id,
+        resolved.readFile(item.filePath).catch(() => null)
+      )
+    }
+    const preloadWindow = (index: number): void => {
+      if (!prefetched) return
+      const end = Math.min(ids.length, index + PREFETCH_WINDOW)
+      for (let cursorIndex = index; cursorIndex < end; cursorIndex += 1) {
+        const item = prefetched.get(ids[cursorIndex]!)
+        if (item) preloadItem(item)
+      }
+    }
     let bytesUsed = 0
     let sizeLimited = false
     let cancelled = false
     let timedOut = false
-    let terminalPercent = 0
     let failedCount = 0
-    let unexpectedError = false
     const markCancelled = (): void => {
       cancelled = true
     }
@@ -549,7 +608,6 @@ export function createImageHandlers(
     }
     activeCancels.add(markCancelled)
     try {
-      reportTask({ percent: 0, message: `准备解码 0/${ids.length}`, state: 'running' })
       for (let index = 0; index < ids.length; index += 1) {
         if (isCancelled()) {
           cancelled = true
@@ -559,10 +617,23 @@ export function createImageHandlers(
           timedOut = true
           break
         }
-        const id = ids[index]
+        const id = ids[index]!
+        preloadWindow(index)
         let result: DecodeResult
         try {
-          result = await read(id, undefined, input.includeDetails === true, findCopy)
+          const prefetchedItem = prefetched ? (prefetched.get(id) ?? null) : undefined
+          const pending = preloads.get(id)
+          preloads.delete(id)
+          const preloaded = pending ? await pending : undefined
+          result = await read(
+            id,
+            undefined,
+            input.includeDetails === true,
+            findCopy,
+            includeExif,
+            prefetchedItem,
+            preloaded
+          )
         } catch {
           result = fail(CODES.internalError, STATUS.decoderError, '解码器内部错误', null)
         }
@@ -578,12 +649,6 @@ export function createImageHandlers(
           cancelled = true
           break
         }
-        terminalPercent = Math.round(((index + 1) / ids.length) * 100)
-        reportTask({
-          percent: terminalPercent,
-          message: `解码 ${index + 1}/${ids.length}`,
-          state: 'running'
-        })
         await resolved.yieldTurn()
       }
 
@@ -634,32 +699,54 @@ export function createImageHandlers(
         ...(pendingIds.length > 0 ? { pendingIds } : {}),
         ...baseFields({ warnings: batchWarnings })
       }
-    } catch (error) {
-      unexpectedError = true
-      throw error
     } finally {
       activeCancels.delete(markCancelled)
-      if (unexpectedError) {
-        reportTask({ percent: terminalPercent, message: '解码失败', state: 'error' })
-      } else if (cancelled) {
-        reportTask({
-          percent: Math.round((results.length / ids.length) * 100),
-          message: `已取消 ${results.length}/${ids.length}`,
-          state: 'cancelled'
-        })
-      } else {
-        const base =
-          timedOut || sizeLimited || truncatedInput
-            ? `已解码 ${results.length}/${ids.length}，其余待续`
-            : `解码完成 ${results.length}/${ids.length}`
-        reportTask({
-          percent: Math.round((results.length / ids.length) * 100),
-          message: failedCount > 0 ? `${base}（失败 ${failedCount}）` : base,
-          state: 'done'
-        })
-      }
     }
   }
 
-  return { info, decode, decodeMany }
+  const decodeCachedMany = async (payload: unknown): Promise<unknown> => {
+    const input = (payload ?? {}) as { ids?: unknown }
+    const rawIds = Array.isArray(input.ids)
+      ? input.ids.map((value) => Number(value)).filter((id) => Number.isSafeInteger(id) && id > 0)
+      : []
+    const uniqueIds = [...new Set(rawIds)].slice(0, LIMITS.maxBatchIds)
+    const results: Array<Record<string, unknown>> = []
+    const missingIds: number[] = []
+    if (uniqueIds.length === 0) {
+      return { ok: true, status: STATUS.ok, results, missingIds, ...baseFields() }
+    }
+    let prefetched: Map<number, LibraryItem | null> | null = null
+    if (ctx.library.getMany) {
+      try {
+        const items = await ctx.library.getMany(uniqueIds)
+        prefetched = new Map(items.map((item) => [item.id, item]))
+      } catch {
+        prefetched = null
+      }
+    }
+    for (const id of uniqueIds) {
+      const item = prefetched ? (prefetched.get(id) ?? null) : await ctx.library.get(id).catch(() => null)
+      if (!item || item.fileType !== 'image') {
+        missingIds.push(id)
+        continue
+      }
+      const variant = variantFor(false, false, undefined, item)
+      const cached = cache.getMedia<DecodeSuccess>(id, item.modifiedAt, variant)
+      if (cached) results.push({ id, ...cached })
+      else missingIds.push(id)
+    }
+    return { ok: true, status: STATUS.ok, results, missingIds, ...baseFields() }
+  }
+
+  const isCached = (
+    item: LibraryItem,
+    complete = false,
+    includeExif = false
+  ): boolean => {
+    if (item.fileType !== 'image') return false
+    const variant = variantFor(complete, includeExif, undefined, item)
+    return Boolean(cache.getMedia<DecodeSuccess>(item.id, item.modifiedAt, variant))
+  }
+
+  return { info, decode, decodeMany, decodeCachedMany, isCached }
 }

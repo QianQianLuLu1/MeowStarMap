@@ -49,7 +49,7 @@ const native = process.platform === 'win32' && process.arch === 'x64'
 describe.runIf(native)('v1.2 后台契约', () => {
   it('离线信息、公开相机码和 ParamBox 清单可通过注册入口调用', async () => {
     const { call, logs, handlers } = mockHost()
-    expect(handlers.size).toBe(14)
+    expect(handlers.size).toBe(16)
     expect(await call('info')).toMatchObject({
       ok: true,
       offline: true,
