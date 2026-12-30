@@ -2,7 +2,6 @@
 import { useBriefNotice, Feedback } from './motion'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { invoke } from '@shared/plugin-sdk'
-import { useShellChrome } from '@shared/plugin-ui/contexts'
 import { Button, SelectField, Switch, TextInput } from './components/ui'
 
 type FontSize = 'small' | 'normal' | 'large' | 'xlarge'
@@ -44,7 +43,6 @@ function Row({
 }
 
 export function SettingsPage() {
-  const { settingsSections } = useShellChrome()
   const [settings, setSettings] = useState<Settings | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useBriefNotice()
@@ -206,30 +204,6 @@ export function SettingsPage() {
           </SelectField>
         </Row>
       </div>
-
-      {settingsSections.length > 0 && (
-        <div className="space-y-3">
-          <h2 className="text-xs font-medium text-ink-2">插件设置</h2>
-          {settingsSections.map((section) => {
-            const SectionComponent = section.component
-            return (
-              <section
-                data-msm-extension=""
-                key={section.id}
-                className="rounded-xl border border-line bg-surface px-4 py-3"
-              >
-                <div className="mb-2">
-                  <h3 className="text-xs font-medium text-ink">{section.title}</h3>
-                  {section.description && (
-                    <p className="mt-0.5 text-[11px] text-ink-3">{section.description}</p>
-                  )}
-                </div>
-                <SectionComponent />
-              </section>
-            )
-          })}
-        </div>
-      )}
     </section>
   )
 }

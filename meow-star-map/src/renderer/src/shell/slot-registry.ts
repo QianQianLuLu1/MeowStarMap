@@ -1,5 +1,6 @@
 import type { PluginInfo } from '@shared/contracts/domains/plugins'
 import { CORE_SLOT_PREFIX, isCoreSlotId } from '@shared/plugin-kernel/manifest'
+import { isMenuBlocked } from './menu-policy'
 import {
   isSidebarGroup,
   type GalleryViewContribution,
@@ -112,23 +113,33 @@ export class SlotRegistry {
       }
     }
 
+    const menuBlocked = isMenuBlocked(plugin.name)
     for (const page of pages) {
-      this.pages.set(page.id, { ...page, plugin: plugin.name })
+      const registered: RegisteredPage = { ...page, plugin: plugin.name }
+      if (menuBlocked) delete registered.menu
+      this.pages.set(registered.id, registered)
     }
-    for (const entry of entries) {
-      this.sidebar.push({ ...entry, plugin: plugin.name })
+    if (!menuBlocked) {
+      for (const entry of entries) {
+        this.sidebar.push({ ...entry, plugin: plugin.name })
+      }
     }
     for (const view of views) {
       this.galleryViews.set(view.id, { ...view, plugin: plugin.name })
     }
     for (const section of settingsSections) {
-      this.settingsSections.set(section.id, { ...section, plugin: plugin.name })
+      // 过渡期宿主接管：丢弃自绘组件，只保留标题/描述元信息用于占位展示
+      const registered: RegisteredSettingsSection = { ...section, plugin: plugin.name }
+      delete registered.component
+      this.settingsSections.set(section.id, registered)
     }
     for (const action of mediaActions) {
       this.mediaActions.set(action.id, { ...action, plugin: plugin.name })
     }
     for (const widget of widgets) {
-      this.pageWidgets.set(widget.id, { ...widget, plugin: plugin.name })
+      const registered: RegisteredPageWidget = { ...widget, plugin: plugin.name }
+      if (registered.size !== 'full') delete registered.size
+      this.pageWidgets.set(widget.id, registered)
     }
   }
 

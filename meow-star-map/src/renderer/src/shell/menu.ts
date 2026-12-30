@@ -3,6 +3,7 @@ import {
   type MenuNode,
   type SidebarEntryContribution
 } from '@shared/plugin-sdk'
+import { isMenuBlocked } from './menu-policy'
 import type { RegisteredPage, RegisteredSidebarEntry } from './slot-registry'
 
 const DEFAULT_ORDER = 100
@@ -90,6 +91,7 @@ export function buildMenu(
 
   const pageIds = new Set<string>()
   for (const page of pages) {
+    if (isMenuBlocked(page.plugin)) continue
     const meta = page.menu
     if (meta) pageIds.add(page.id)
     if (!meta || meta.hidden) continue
@@ -106,6 +108,7 @@ export function buildMenu(
   }
 
   legacy.forEach((entry, index) => {
+    if (isMenuBlocked(entry.plugin)) return
     const node = legacyNode(entry.plugin, entry, index, pageIds)
     if (!node) return
     if (node.label === '设置' && node.children) {

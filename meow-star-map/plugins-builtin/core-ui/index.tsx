@@ -10,6 +10,7 @@ import { HistoryPage } from './HistoryPage'
 import { ListGalleryView } from './gallery/ListGalleryView'
 import { MasonryGalleryView } from './gallery/MasonryGalleryView'
 import { TimelineGalleryView } from './gallery/TimelineGalleryView'
+import { PluginSettingsPage } from './PluginSettingsPage'
 import { PluginsPage } from './PluginsPage'
 import { ImportPage } from './ImportPage'
 import { SyncPage } from './SyncPage'
@@ -96,6 +97,12 @@ export const plugin: RendererPlugin = {
       title: '外观',
       component: AppearancePage,
       menu: { parent: 'settings', order: 50 }
+    })
+    ctx.registerPage({
+      id: 'core:settings.plugin-settings',
+      title: '插件设置',
+      component: PluginSettingsPage,
+      menu: { parent: 'settings', order: 55 }
     })
     ctx.registerPage({
       id: 'core:settings.plugins',

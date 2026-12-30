@@ -2,7 +2,8 @@ import { z } from 'zod'
 import {
   NETWORK_METHODS,
   PLUGIN_BACKGROUND_MODES,
-  pluginManifestSchema
+  pluginManifestSchema,
+  pluginSettingsDeclarationSchema
 } from '../../plugin-kernel/manifest'
 
 export const PLUGIN_KINDS = ['core-ui', 'extension'] as const
@@ -30,6 +31,8 @@ export const pluginInfoSchema = z.object({
   author: z.string().optional(),
   /** 插件图标 data URL；未携带图标时界面显示默认图标 */
   icon: z.string().optional(),
+  /** 清单声明的设置项（已过滤违规项）；渲染层据此生成宿主设置界面 */
+  settings: pluginSettingsDeclarationSchema.optional(),
   disabledReason: z.string().optional(),
   /** 安装时的签名校验结果（内置插件无此项） */
   signature: pluginSignatureInfoSchema.optional()

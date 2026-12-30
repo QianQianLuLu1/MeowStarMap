@@ -3,9 +3,11 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   isCoreSlotId,
+  parsePluginSettings,
   pluginManifestSchema,
   satisfiesEngine,
-  validateManifest
+  validateManifest,
+  validatePluginSettingsDeclaration
 } from './manifest'
 
 describe('validateManifest', () => {
@@ -342,6 +344,113 @@ describe('isCoreSlotId', () => {
   it('识别 core: 前缀', () => {
     expect(isCoreSlotId('core:gallery')).toBe(true)
     expect(isCoreSlotId('extension:demo')).toBe(false)
+  })
+})
+
+describe('settings 声明式设置项', () => {
+  const baseManifest = {
+    name: 'com.example.settings',
+    version: '1.0.0',
+    kind: 'extension',
+    type: 'renderer',
+    engines: { meowStarMap: '^3.0.0' }
+  }
+
+  const items = [
+    { type: 'switch', key: 'autoStart', label: '自动开始', default: true },
+    {
+      type: 'select',
+      key: 'mode',
+      label: '模式',
+      options: [
+        { value: 'fast', label: '快速' },
+        { value: 'full', label: '完整' }
+      ],
+      default: 'fast'
+    },
+    { type: 'text', key: 'prefix', label: '前缀', maxLength: 20 },
+    { type: 'number', key: 'limit', label: '上限', default: 10, min: 1, max: 100, step: 1, unit: '张' }
+  ]
+
+  it('清单接受 settings 声明并保留原始项供解析', () => {
+    const manifest = validateManifest({ ...baseManifest, settings: { title: '示例设置', items } })
+    expect(manifest.settings?.title).toBe('示例设置')
+    expect(manifest.settings?.items).toHaveLength(4)
+  })
+
+  it('解析合法设置项并填充默认值', () => {
+    const { declaration, issues } = parsePluginSettings({ items })
+    expect(issues).toEqual([])
+    expect(declaration?.items).toHaveLength(4)
+    expect(declaration?.items[0]).toMatchObject({ type: 'switch', default: true })
+    expect(declaration?.items[2]).toMatchObject({ type: 'text', default: '' })
+  })
+
+  it('禁止浮窗、更新检查与主题材质类型，丢弃违规项并报告问题', () => {
+    const { declaration, issues } = parsePluginSettings({
+      items: [
+        ...items,
+        { type: 'overlay', key: 'popup', label: '浮窗' },
+        { type: 'update', key: 'checkUpdate', label: '更新检查' },
+        { type: 'theme', key: 'material', label: '材质' },
+        { type: 'unknown', key: 'x', label: '未知' }
+      ]
+    })
+    expect(declaration?.items.map((item) => item.key)).toEqual(['autoStart', 'mode', 'prefix', 'limit'])
+    expect(issues).toHaveLength(4)
+    expect(issues[0]?.message).toContain('不允许声明「overlay」')
+    expect(issues[1]?.message).toContain('不允许声明「update」')
+    expect(issues[2]?.message).toContain('不允许声明「theme」')
+    expect(issues[3]?.message).toContain('类型不受支持')
+  })
+
+  it('违规项全部被丢弃时声明为空但仍返回问题', () => {
+    const { declaration, issues } = parsePluginSettings({
+      items: [{ type: 'appearance', key: 'look', label: '外观' }]
+    })
+    expect(declaration).toBeNull()
+    expect(issues).toHaveLength(1)
+  })
+
+  it('拒绝重复 key、非法选项与越界默认值', () => {
+    const { declaration, issues } = parsePluginSettings({
+      items: [
+        { type: 'switch', key: 'dup', label: 'A' },
+        { type: 'switch', key: 'dup', label: 'B' },
+        {
+          type: 'select',
+          key: 'mode',
+          label: '模式',
+          options: [
+            { value: 'a', label: 'A' },
+            { value: 'a', label: 'A2' }
+          ]
+        },
+        { type: 'select', key: 'pick', label: '选择', options: [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }], default: 'c' },
+        { type: 'number', key: 'n', label: '数字', default: 5, min: 10, max: 1 }
+      ]
+    })
+    expect(declaration?.items.map((item) => item.key)).toEqual(['dup'])
+    expect(issues.map((issue) => issue.message).join('；')).toContain('key 重复')
+    expect(issues.map((issue) => issue.message).join('；')).toContain('value 不能重复')
+    expect(issues.map((issue) => issue.message).join('；')).toContain('默认值必须是选项之一')
+    expect(issues.map((issue) => issue.message).join('；')).toContain('min 不能大于 max')
+  })
+
+  it('打包前严格校验：存在违规项直接报错，合法声明通过', () => {
+    expect(() => validatePluginSettingsDeclaration(undefined)).not.toThrow()
+    expect(validatePluginSettingsDeclaration({ items })?.items).toHaveLength(4)
+    expect(() =>
+      validatePluginSettingsDeclaration({
+        items: [...items, { type: 'updater', key: 'check', label: '更新' }]
+      })
+    ).toThrow('settings 声明校验失败')
+  })
+
+  it('settings 外壳字段 strict 拒绝未知属性', () => {
+    expect(() =>
+      validateManifest({ ...baseManifest, settings: { items, position: 'float' } })
+    ).toThrow()
   })
 })
 

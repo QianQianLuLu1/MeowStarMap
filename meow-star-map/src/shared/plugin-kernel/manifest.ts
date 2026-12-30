@@ -164,6 +164,234 @@ export const updateProviderSchema = z
 
 export type UpdateProviderDeclaration = z.infer<typeof updateProviderSchema>
 
+/** 插件设置值在插件命名空间 storage 中的存储 key（值为 { [settingKey]: value }） */
+export const PLUGIN_SETTINGS_STORAGE_KEY = 'settings'
+
+/** 插件设置允许声明的控件类型：只声明参数，界面统一由宿主内置 UI 渲染 */
+export const PLUGIN_SETTING_TYPES = ['switch', 'select', 'text', 'number'] as const
+export type PluginSettingType = (typeof PLUGIN_SETTING_TYPES)[number]
+
+/** 禁止在插件设置中出现的类别：浮窗、自实现更新检查、主题材质等只能跟随宿主内置 UI */
+export const FORBIDDEN_SETTING_TYPES: ReadonlySet<string> = new Set([
+  'overlay',
+  'float',
+  'floating',
+  'floating-window',
+  'window',
+  'update',
+  'update-check',
+  'updater',
+  'check-update',
+  'theme',
+  'material',
+  'appearance',
+  'motion',
+  'style'
+])
+
+const settingKeySchema = z
+  .string()
+  .regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/, '设置项 key 只允许字母/数字/._-，长度 1-64')
+
+export const pluginSettingOptionSchema = z
+  .object({
+    value: z.string().min(1).max(64),
+    label: z.string().min(1).max(40)
+  })
+  .strict()
+
+const switchSettingSchema = z
+  .object({
+    type: z.literal('switch'),
+    key: settingKeySchema,
+    label: z.string().min(1).max(40),
+    description: z.string().max(200).optional(),
+    default: z.boolean().default(false)
+  })
+  .strict()
+
+const selectSettingSchema = z
+  .object({
+    type: z.literal('select'),
+    key: settingKeySchema,
+    label: z.string().min(1).max(40),
+    description: z.string().max(200).optional(),
+    options: z.array(pluginSettingOptionSchema).min(2).max(20),
+    default: z.string().min(1).max(64).optional()
+  })
+  .strict()
+  .superRefine((item, ctx) => {
+    if (new Set(item.options.map((option) => option.value)).size !== item.options.length) {
+      ctx.addIssue({ code: 'custom', path: ['options'], message: 'select 选项 value 不能重复' })
+    }
+    if (item.default !== undefined && !item.options.some((option) => option.value === item.default)) {
+      ctx.addIssue({ code: 'custom', path: ['default'], message: 'select 默认值必须是选项之一' })
+    }
+  })
+
+const textSettingSchema = z
+  .object({
+    type: z.literal('text'),
+    key: settingKeySchema,
+    label: z.string().min(1).max(40),
+    description: z.string().max(200).optional(),
+    default: z.string().max(2000).default(''),
+    placeholder: z.string().max(80).optional(),
+    maxLength: z.number().int().min(1).max(2000).optional()
+  })
+  .strict()
+
+const numberSettingSchema = z
+  .object({
+    type: z.literal('number'),
+    key: settingKeySchema,
+    label: z.string().min(1).max(40),
+    description: z.string().max(200).optional(),
+    default: z.number().optional(),
+    min: z.number().optional(),
+    max: z.number().optional(),
+    step: z.number().positive().optional(),
+    unit: z.string().max(8).optional()
+  })
+  .strict()
+  .superRefine((item, ctx) => {
+    if (item.min !== undefined && item.max !== undefined && item.min > item.max) {
+      ctx.addIssue({ code: 'custom', path: ['min'], message: 'number 的 min 不能大于 max' })
+    }
+    if (
+      item.default !== undefined &&
+      ((item.min !== undefined && item.default < item.min) ||
+        (item.max !== undefined && item.default > item.max))
+    ) {
+      ctx.addIssue({ code: 'custom', path: ['default'], message: 'number 默认值超出 min/max 范围' })
+    }
+  })
+
+export const pluginSettingItemSchema = z.discriminatedUnion('type', [
+  switchSettingSchema,
+  selectSettingSchema,
+  textSettingSchema,
+  numberSettingSchema
+])
+export type PluginSettingItem = z.infer<typeof pluginSettingItemSchema>
+
+export const pluginSettingsDeclarationSchema = z
+  .object({
+    title: z.string().min(1).max(40).optional(),
+    description: z.string().max(200).optional(),
+    order: z.number().int().min(-1000).max(1000).optional(),
+    items: z.array(pluginSettingItemSchema).min(1).max(64)
+  })
+  .strict()
+export type PluginSettingsDeclaration = z.infer<typeof pluginSettingsDeclarationSchema>
+
+/** 清单原始 settings 只校验外壳结构，逐项违规在解析时丢弃并记录问题 */
+const pluginSettingsManifestSchema = z
+  .object({
+    title: z.string().min(1).max(40).optional(),
+    description: z.string().max(200).optional(),
+    order: z.number().int().min(-1000).max(1000).optional(),
+    items: z.array(z.unknown()).max(64).default([])
+  })
+  .strict()
+
+export interface PluginSettingsIssue {
+  index?: number
+  key?: string
+  type?: string
+  message: string
+}
+
+export interface ParsedPluginSettings {
+  declaration: PluginSettingsDeclaration | null
+  issues: PluginSettingsIssue[]
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * 解析清单 settings：违规项（浮窗/更新检查/主题材质等禁止类型、结构错误、重复 key）丢弃并收集问题。
+ * 运行时据 issues 记录弃用警告；打包门禁使用 validatePluginSettingsDeclaration 让问题直接失败。
+ */
+export function parsePluginSettings(raw: unknown): ParsedPluginSettings {
+  if (raw === undefined || raw === null) return { declaration: null, issues: [] }
+  const meta = pluginSettingsManifestSchema.safeParse(raw)
+  if (!meta.success) {
+    return {
+      declaration: null,
+      issues: [{ message: `settings 声明结构不合法：${meta.error.issues.map((issue) => issue.message).join('；')}` }]
+    }
+  }
+  const items: PluginSettingItem[] = []
+  const issues: PluginSettingsIssue[] = []
+  const seen = new Set<string>()
+  meta.data.items.forEach((rawItem, index) => {
+    const record = isPlainRecord(rawItem) ? rawItem : null
+    const type = record && typeof record.type === 'string' ? record.type : undefined
+    const key = record && typeof record.key === 'string' ? record.key : undefined
+    if (type && FORBIDDEN_SETTING_TYPES.has(type.toLowerCase())) {
+      issues.push({
+        index,
+        key,
+        type,
+        message: `设置项 ${key ?? `${index + 1}`} 不允许声明「${type}」：浮窗、更新检查与主题材质设置只能跟随宿主内置 UI`
+      })
+      return
+    }
+    if (type && !(PLUGIN_SETTING_TYPES as readonly string[]).includes(type)) {
+      issues.push({
+        index,
+        key,
+        type,
+        message: `设置项 ${key ?? `${index + 1}`} 类型不受支持「${type}」：仅允许 ${PLUGIN_SETTING_TYPES.join(' / ')}`
+      })
+      return
+    }
+    const parsed = pluginSettingItemSchema.safeParse(rawItem)
+    if (!parsed.success) {
+      issues.push({
+        index,
+        key,
+        type,
+        message: `设置项 ${key ?? `${index + 1}`} 不合法：${parsed.error.issues.map((issue) => issue.message).join('；')}`
+      })
+      return
+    }
+    if (seen.has(parsed.data.key)) {
+      issues.push({
+        index,
+        key: parsed.data.key,
+        type,
+        message: `设置项 key 重复：${parsed.data.key}`
+      })
+      return
+    }
+    seen.add(parsed.data.key)
+    items.push(parsed.data)
+  })
+  if (items.length === 0) return { declaration: null, issues }
+  return {
+    declaration: pluginSettingsDeclarationSchema.parse({
+      ...(meta.data.title ? { title: meta.data.title } : {}),
+      ...(meta.data.description ? { description: meta.data.description } : {}),
+      ...(meta.data.order !== undefined ? { order: meta.data.order } : {}),
+      items
+    }),
+    issues
+  }
+}
+
+/** 打包/发布前严格校验：任何被丢弃项都视为错误 */
+export function validatePluginSettingsDeclaration(raw: unknown): PluginSettingsDeclaration | null {
+  const { declaration, issues } = parsePluginSettings(raw)
+  if (issues.length > 0) {
+    throw new Error(`settings 声明校验失败：${issues.map((issue) => issue.message).join('；')}`)
+  }
+  return declaration
+}
+
 export const pluginManifestSchema = z
   .object({
     name: z
@@ -216,6 +444,8 @@ export const pluginManifestSchema = z
     listeners: z.array(pluginListenerSchema).max(8).default([]),
     /** hybrid 插件的后台入口与进程类别 */
     background: pluginBackgroundSchema.optional(),
+    /** 声明式设置项：宿主内置 UI 统一渲染；不允许自绘设置界面（旧注册路径仅保留兼容并告警） */
+    settings: pluginSettingsManifestSchema.optional(),
     /** 更新源插件声明（可选）：核心只内置 AtomGit，其余源由插件接入 */
     updateProviders: z
       .array(updateProviderSchema)

@@ -77,6 +77,36 @@ describe('PluginHost', () => {
     expect(rebuilt.get(THIRD)?.enabled).toBe(false)
   })
 
+  it('清单设置项：合法项进入 PluginInfo，违规项丢弃并告警', () => {
+    const external: ExternalRegistry = {
+      list: () => [
+        thirdPartyManifest({
+          settings: {
+            title: '示例设置',
+            items: [
+              { type: 'switch', key: 'enabled', label: '启用', default: true },
+              { type: 'theme', key: 'style', label: '主题材质' }
+            ]
+          }
+        })
+      ],
+      get: (name) => (name === THIRD ? thirdPartyManifest() : undefined)
+    }
+    const store = new MemoryStore()
+    const onWarn = vi.fn()
+    const host = new PluginHost(
+      store as unknown as PluginStateStore,
+      { appVersion: '3.0.0', onCoreUiRollback: vi.fn(), onWarn },
+      external
+    )
+    const info = host.get(THIRD)
+    expect(info?.settings?.title).toBe('示例设置')
+    expect(info?.settings?.items.map((item) => item.key)).toEqual(['enabled'])
+    expect(host.droppedSettings(THIRD)).toHaveLength(1)
+    expect(onWarn).toHaveBeenCalledWith(expect.stringContaining('设置项声明被忽略'))
+    expect(onWarn).toHaveBeenCalledWith(expect.stringContaining('theme'))
+  })
+
   it('默认 UI 插件不可禁用', () => {
     const { host } = createHost()
     expect(() => host.setEnabled(CORE, false)).toThrow('默认 UI 插件不可禁用')

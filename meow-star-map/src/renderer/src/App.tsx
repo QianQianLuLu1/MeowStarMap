@@ -154,7 +154,14 @@ async function activatePlugins(): Promise<ActivatedShell> {
           stagedEntries.push(entry)
         },
         registerGalleryView: (view) => stagedViews.push(view),
-        registerSettingsSection: (section) => stagedSettings.push(section),
+        registerSettingsSection: (section) => {
+          warnDeprecated(
+            plugin.manifest.name,
+            'ctx.registerSettingsSection',
+            '请在 manifest.json 的 settings 中声明设置项；自绘设置界面已被宿主接管覆盖'
+          )
+          stagedSettings.push(section)
+        },
         registerMediaAction: (action) => stagedActions.push(action),
         registerPageWidget: (widget) => stagedWidgets.push(widget),
         registerTheme: (theme) => stagedThemes.push(theme),

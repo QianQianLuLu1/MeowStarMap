@@ -47,7 +47,11 @@ export interface MenuNode {
 export interface SettingsSectionContribution {
   id: string
   title: string
-  component: ComponentType<Record<string, unknown>>
+  /**
+   * @deprecated 插件设置改为在 manifest.json 的 settings 中声明设置项，由宿主内置 UI 渲染；
+   * 自绘设置界面已被宿主接管覆盖，此字段仅保留兼容。
+   */
+  component?: ComponentType<Record<string, unknown>>
   order?: number
   description?: string
 }
@@ -73,6 +77,8 @@ export interface MediaActionContribution {
 
 export type RegisteredMediaAction = MediaActionContribution & { plugin: string }
 
+export type PageWidgetSize = 'auto' | 'full'
+
 /** 页面内小组件：挂到宿主公开页面（如 core:sync），由该页面决定渲染位置 */
 export interface PageWidgetContribution {
   id: string
@@ -80,6 +86,8 @@ export interface PageWidgetContribution {
   pageId: string
   component: ComponentType<Record<string, unknown>>
   order?: number
+  /** 卡片占用尺寸：默认 auto 按内容适配，full 横向占满整行（当前由 core:sync 卡片流消费） */
+  size?: PageWidgetSize
 }
 
 export type RegisteredPageWidget = PageWidgetContribution & { plugin: string }
@@ -232,7 +240,10 @@ export interface RendererPluginContext {
    */
   registerSidebarEntry(entry: SidebarEntryContribution): void
   registerGalleryView(view: GalleryViewContribution): void
-  /** 设置分区：由宿主聚合到设置页，不占主菜单 */
+  /**
+   * @deprecated 设置项请在 manifest.json 的 settings 字段声明，由宿主内置 UI 渲染；
+   * 自绘设置界面将被宿主接管覆盖并记录弃用警告。
+   */
   registerSettingsSection(section: SettingsSectionContribution): void
   /** 媒体上下文动作：由宿主注入详情/批量操作区 */
   registerMediaAction(action: MediaActionContribution): void

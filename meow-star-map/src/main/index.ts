@@ -432,7 +432,8 @@ if (primaryInstance) app.whenReady().then(async () => {
       onCoreUiRollback: (reason) => {
         logger.warn('plugins', '默认 UI 已回滚', { reason })
         if (mainWindow && !mainWindow.isDestroyed()) mainWindow.reload()
-      }
+      },
+      onWarn: (message) => logger.warn('plugins', message)
     },
     externalStore
   )
