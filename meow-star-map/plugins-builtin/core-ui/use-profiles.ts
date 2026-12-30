@@ -4,6 +4,7 @@ import { invoke } from '@shared/plugin-sdk'
 export interface Profile {
   uid: string
   nickname: string
+  level: number | null
   mediaCount: number
 }
 

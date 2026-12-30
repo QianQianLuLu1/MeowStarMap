@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CODES, STATUS } from '../src/contract'
+import { CODES, LIMITS, STATUS } from '../src/contract'
 import { DecoderCache } from '../src/cache'
 import { failureEnvelope, mapDllStatus, PluginError } from '../src/errors'
 import { formatLogLine } from '../src/log'
@@ -102,14 +102,15 @@ describe('DecoderCache', () => {
 
   it('容量上限淘汰最旧条目，按作用域清理（边界）', () => {
     const cache = new DecoderCache()
-    for (let i = 0; i < 305; i += 1) cache.setMedia(i, 't', i)
+    const total = LIMITS.mediaCacheSize + 5
+    for (let i = 0; i < total; i += 1) cache.setMedia(i, 't', i)
     expect(cache.getMedia(0, 't')).toBeUndefined()
-    expect(cache.getMedia(304, 't')).toBe(304)
+    expect(cache.getMedia(total - 1, 't')).toBe(total - 1)
     cache.setShareCode('abc', { type: 'cloth-diy' })
     expect(cache.getShareCode('abc')).toEqual({ type: 'cloth-diy' })
     expect(cache.clear('share-code')).toBe(1)
     expect(cache.getShareCode('abc')).toBeUndefined()
-    expect(cache.getMedia(304, 't')).toBe(304)
+    expect(cache.getMedia(total - 1, 't')).toBe(total - 1)
     expect(cache.clear('all')).toBeGreaterThan(0)
   })
 })

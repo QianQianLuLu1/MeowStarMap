@@ -1,0 +1,31 @@
+{
+  "name": "meow.editor",
+  "version": "1.4.0",
+  "kind": "extension",
+  "type": "hybrid",
+  "engines": {
+    "meowStarMap": "^3.0.0"
+  },
+  "description": "影像编辑器 · 本机整理与修图，支持逐张自动调色、人像修饰、模板、拼图、动图、多轨视频、字幕、特效和工坊暂存。适用于支持 200 MiB 插件的 Windows x64 宿主。",
+  "entry": "dist/index.js",
+  "background": {
+    "entry": "dist/activate.mjs",
+    "mode": "scheduled"
+  },
+  "slots": [
+    "page",
+    "media.actions",
+    "main.handlers"
+  ],
+  "permissions": [
+    "handlers.call",
+    "library.read",
+    "library.import",
+    "files.read",
+    "files.write"
+  ],
+  "icon": "dist/icon.svg",
+  "signatures": {
+    "author": "msm1:author:moClaY1QoAg3QUW1P3rTs3ruPjxCEOILRSxthIFr4AA:UjqHJduZbyc8IMNUNFgogRgaWzjzletKGcp9Kh_Cu6CH8fTwNLlG6bfBljILM00h_zyDa42csV34pWT8eQZ2CQ"
+  }
+}

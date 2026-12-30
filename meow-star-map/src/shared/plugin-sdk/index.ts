@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import { isKnownChannel, type ChannelInput, type ChannelName, type ChannelOutput } from '../contracts/index'
+import type { AiTask } from '../contracts/domains/ai'
 import type { MediaFileDto } from '../contracts/domains/media'
 import type {
   NetRequestInput,
@@ -40,6 +41,8 @@ export interface MenuNode {
   pageId?: string
   icon?: string
   order: number
+  /** 叶子页面由哪个插件贡献（宿主派生，只读） */
+  plugin?: string
   children?: MenuNode[]
 }
 
@@ -47,7 +50,11 @@ export interface MenuNode {
 export interface SettingsSectionContribution {
   id: string
   title: string
-  component: ComponentType<Record<string, unknown>>
+  /**
+   * @deprecated 插件设置改为在 manifest.json 的 settings 中声明设置项，由宿主内置 UI 渲染；
+   * 自绘设置界面已被宿主接管覆盖，此字段仅保留兼容。
+   */
+  component?: ComponentType<Record<string, unknown>>
   order?: number
   description?: string
 }
@@ -73,6 +80,8 @@ export interface MediaActionContribution {
 
 export type RegisteredMediaAction = MediaActionContribution & { plugin: string }
 
+export type PageWidgetSize = 'auto' | 'full'
+
 /** 页面内小组件：挂到宿主公开页面（如 core:sync），由该页面决定渲染位置 */
 export interface PageWidgetContribution {
   id: string
@@ -80,6 +89,8 @@ export interface PageWidgetContribution {
   pageId: string
   component: ComponentType<Record<string, unknown>>
   order?: number
+  /** 卡片占用尺寸：默认 auto 按内容适配，full 横向占满整行（当前由 core:sync 卡片流消费） */
+  size?: PageWidgetSize
 }
 
 export type RegisteredPageWidget = PageWidgetContribution & { plugin: string }
@@ -163,6 +174,20 @@ export async function invoke<K extends ChannelName>(
   return (await bridge.call(channel, input)) as ChannelOutput<K>
 }
 
+export interface PluginAiInput {
+  /** PNG/JPEG/WebP data URL */
+  image: string
+  /** 需要编辑的区域蒙版（白色为编辑区，PNG data URL） */
+  mask?: string
+  /** 超分倍率（仅 upscale） */
+  scale?: 2 | 4
+}
+
+/** 宿主统一端侧 AI 入口：插件只声明任务，不接触模型、下载或推理运行时 */
+export interface PluginAiApi {
+  run(task: AiTask, input: PluginAiInput): Promise<{ dataUrl: string }>
+}
+
 export type PluginNetRequest = Omit<NetRequestInput, 'plugin'>
 
 /** 宿主注入的 P2P 封装：只暴露 DataChannel；限速与预算由宿主执行 */
@@ -232,7 +257,10 @@ export interface RendererPluginContext {
    */
   registerSidebarEntry(entry: SidebarEntryContribution): void
   registerGalleryView(view: GalleryViewContribution): void
-  /** 设置分区：由宿主聚合到设置页，不占主菜单 */
+  /**
+   * @deprecated 设置项请在 manifest.json 的 settings 字段声明，由宿主内置 UI 渲染；
+   * 自绘设置界面将被宿主接管覆盖并记录弃用警告。
+   */
   registerSettingsSection(section: SettingsSectionContribution): void
   /** 媒体上下文动作：由宿主注入详情/批量操作区 */
   registerMediaAction(action: MediaActionContribution): void
@@ -256,6 +284,8 @@ export interface RendererPluginContext {
     /** 宿主动效偏好：只读快照与变化订阅；自绘内容据此决定是否播放自身动效 */
     motion: PluginMotionApi
   }
+  /** 宿主内置端侧 AI：任务级接口，模型由用户在宿主入口选择/授权下载 */
+  ai: PluginAiApi
   /** 宿主代理网络：只允许 manifest 声明且用户批准的域名/端点 */
   net: {
     request(input: PluginNetRequest): Promise<NetResponse>

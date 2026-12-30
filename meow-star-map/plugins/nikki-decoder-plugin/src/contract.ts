@@ -102,7 +102,7 @@ export const LIMITS = {
   maxManifestBytes: 16 * 1024 * 1024,
   maxQrBytes: 10 * 1024 * 1024,
   timeBudgetMs: 25_000,
-  mediaCacheSize: 300,
+  mediaCacheSize: 6000,
   shareCodeCacheSize: 200
 } as const
 

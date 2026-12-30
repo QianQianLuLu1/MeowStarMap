@@ -1,6 +1,7 @@
 import { validateManifest } from '@shared/plugin-kernel/manifest'
 import type { RendererPlugin } from '@shared/plugin-sdk'
 import { AboutPage } from './AboutPage'
+import { AiModelsPage } from './AiModelsPage'
 import { AppearancePage } from './AppearancePage'
 import { CategoriesPage } from './CategoriesPage'
 import { DiagnosticsPage } from './DiagnosticsPage'
@@ -10,9 +11,11 @@ import { HistoryPage } from './HistoryPage'
 import { ListGalleryView } from './gallery/ListGalleryView'
 import { MasonryGalleryView } from './gallery/MasonryGalleryView'
 import { TimelineGalleryView } from './gallery/TimelineGalleryView'
+import { PluginSettingsPage } from './PluginSettingsPage'
 import { PluginsPage } from './PluginsPage'
 import { ImportPage } from './ImportPage'
 import { SyncPage } from './SyncPage'
+import { TasksPage } from './TasksPage'
 import { ProfilesPage } from './ProfilesPage'
 import { RecycleBinPage } from './RecycleBinPage'
 import { SettingsPage } from './SettingsPage'
@@ -80,6 +83,12 @@ export const plugin: RendererPlugin = {
       menu: { order: 28 }
     })
     ctx.registerPage({
+      id: 'core:tasks',
+      title: '任务',
+      component: TasksPage,
+      menu: { order: 29 }
+    })
+    ctx.registerPage({
       id: 'core:settings.history',
       title: '操作历史',
       component: HistoryPage,
@@ -92,10 +101,22 @@ export const plugin: RendererPlugin = {
       menu: { parent: 'settings', order: 40 }
     })
     ctx.registerPage({
+      id: 'core:settings.ai',
+      title: 'AI 模型',
+      component: AiModelsPage,
+      menu: { parent: 'settings', order: 45 }
+    })
+    ctx.registerPage({
       id: 'core:settings.appearance',
       title: '外观',
       component: AppearancePage,
       menu: { parent: 'settings', order: 50 }
+    })
+    ctx.registerPage({
+      id: 'core:settings.plugin-settings',
+      title: '插件设置',
+      component: PluginSettingsPage,
+      menu: { parent: 'settings', order: 55 }
     })
     ctx.registerPage({
       id: 'core:settings.plugins',

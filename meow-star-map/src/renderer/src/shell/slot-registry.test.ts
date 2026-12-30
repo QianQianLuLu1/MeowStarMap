@@ -102,6 +102,32 @@ describe('SlotRegistry', () => {
     expect(registry.getSidebar()).toHaveLength(1)
   })
 
+  it('菜单黑名单中的插件不落地 menu 与旧侧边栏入口，页面本身仍可用', () => {
+    const registry = new SlotRegistry()
+    registry.commit(
+      ext({ name: 'flashgaze' }),
+      [{ ...page('flashgaze:results'), menu: { label: 'FlashGaze', order: 180 } }],
+      [{ pageId: 'flashgaze:results', label: 'FlashGaze' }]
+    )
+    expect(registry.getPage('flashgaze:results')?.menu).toBeUndefined()
+    expect(registry.getSidebar()).toHaveLength(0)
+  })
+
+  it('设置分区被宿主接管：丢弃自绘 component，仅保留元信息', () => {
+    const registry = new SlotRegistry()
+    registry.commit(
+      ext({ name: 'com.example.legacy-settings', slots: ['settings.section'] }),
+      [],
+      [],
+      [],
+      [{ id: 'legacy:settings', title: '旧设置', description: '旧版自绘', component: Page }]
+    )
+    const sections = registry.getSettingsSections()
+    expect(sections).toHaveLength(1)
+    expect(sections[0]).toMatchObject({ id: 'legacy:settings', title: '旧设置', plugin: 'com.example.legacy-settings' })
+    expect(sections[0]?.component).toBeUndefined()
+  })
+
   it('空分组被拒绝', () => {
     const registry = new SlotRegistry()
     expect(() =>
@@ -153,6 +179,19 @@ describe('SlotRegistry', () => {
     expect(() =>
       registry.commit(ext({ slots: ['page.widget'] }), [], [], [], [], [], [widget])
     ).toThrow('页面小组件 id 冲突')
+  })
+
+  it('页面小组件可声明整行占用尺寸，未声明不携带 size', () => {
+    const registry = new SlotRegistry()
+    registry.commit(plugin(), [page('core:sync')], [])
+    registry.commit(ext({ slots: ['page.widget'] }), [], [], [], [], [], [
+      { id: 'ext:full', pageId: 'core:sync', component: Page, size: 'full' },
+      { id: 'ext:auto', pageId: 'core:sync', component: Page }
+    ])
+    expect(registry.getPageWidgets().map((widget) => ({ id: widget.id, size: widget.size }))).toEqual([
+      { id: 'ext:full', size: 'full' },
+      { id: 'ext:auto', size: undefined }
+    ])
   })
 
   it('core: 前缀视图 id 对扩展插件保留', () => {

@@ -3,7 +3,7 @@
   "version": "1.0.3",
   "kind": "extension",
   "type": "renderer",
-  "description": "大喵相机工坊：照片工坊（拼图/长图/九宫格、信息卡/水印与模板推荐）与视频工坊（视频模板逐帧合成导出）",
+  "description": "大喵相机工坊：照片工坊（图片编辑/人像/边框/主体抠图/拼图模板/信息卡/装饰贴图/个人模板/批量同步/动图）与视频工坊（模板装饰、裁剪压缩、多片段时间线与字幕配乐）；本机 AI 由宿主统一提供",
   "author": "本兮味的紫诏",
   "engines": {
     "meowStarMap": "^3.0.0"
@@ -13,6 +13,13 @@
     "media.actions"
   ],
   "permissions": [
-    "handlers.call"
-  ]
+    "handlers.call",
+    "ai.infer"
+  ],
+  "ai": {
+    "tasks": [
+      "segment",
+      "inpaint"
+    ]
+  }
 }

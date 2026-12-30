@@ -1,16 +1,16 @@
 {
   "name": "meow-star-map.host-doctor",
-  "version": "3.0.1",
+  "version": "3.0.5",
   "kind": "extension",
   "type": "renderer",
-  "description": "宿主故障诊断：检查 UI 渲染、布局、插件状态与官方网络连通性",
+  "description": "增强「设置 → 诊断」：检查系统、宿主完整性、UI 渲染、插件状态与官方网络连通性",
   "author": "喵星图",
   "engines": {
     "meowStarMap": "^3.0.0"
   },
   "entry": "dist/index.js",
   "slots": [
-    "page"
+    "page.widget"
   ],
   "permissions": [
     "net.request"
@@ -21,6 +21,49 @@
     ],
     "methods": [
       "GET"
+    ]
+  },
+  "settings": {
+    "title": "宿主检查",
+    "description": "诊断范围与网络检查参数",
+    "order": 100,
+    "items": [
+      {
+        "type": "switch",
+        "key": "autoRun",
+        "label": "打开时自动检查",
+        "description": "进入「设置 → 诊断」后立即执行全部检查。",
+        "default": true
+      },
+      {
+        "type": "switch",
+        "key": "checkNetwork",
+        "label": "检查官方网络",
+        "description": "向 api.qianqianlulu.cn 发起只读 GET 请求测试可达性；首次需在插件管理授权该域名。",
+        "default": true
+      },
+      {
+        "type": "number",
+        "key": "networkTimeout",
+        "label": "网络检查超时",
+        "description": "官方网络检查的最长等待时间。",
+        "default": 8,
+        "min": 2,
+        "max": 30,
+        "step": 1,
+        "unit": "秒"
+      },
+      {
+        "type": "number",
+        "key": "slowThreshold",
+        "label": "网络偏慢阈值",
+        "description": "响应耗时超过该值时给出警告。",
+        "default": 4,
+        "min": 1,
+        "max": 30,
+        "step": 1,
+        "unit": "秒"
+      }
     ]
   }
 }

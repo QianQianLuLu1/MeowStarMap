@@ -220,6 +220,12 @@ function DetailContent({
     const max = when?.maxFiles ?? 1
     return 1 >= min && 1 <= max
   })
+  const isRatingAction = (action: RegisteredMediaAction): boolean => action.id === 'flashgaze:score'
+  // 相册查重已收进图库悬浮工具条，不再占用详情页右上角操作栏
+  const isDedupeAction = (action: RegisteredMediaAction): boolean =>
+    action.plugin === 'meow.album-dedupe' || action.id === 'meow.album-dedupe.compare'
+  const barActions = applicableActions.filter((action) => !isRatingAction(action) && !isDedupeAction(action))
+  const ratingActions = applicableActions.filter(isRatingAction)
   const [renameDraft, setRenameDraft] = useState(file.fileName)
   const [fileBusy, setFileBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -755,7 +761,7 @@ function DetailContent({
         </div>
 
         <div className="app-no-drag absolute right-4 top-4 flex items-center gap-2">
-            {applicableActions.map((action) => (
+            {barActions.map((action) => (
               <GlassButton
                 key={action.id}
                 title={action.label}
@@ -856,6 +862,7 @@ function DetailContent({
         className="absolute right-4 top-[60px] bottom-4 flex w-[350px] flex-col overflow-y-auto rounded-[22px] border border-[var(--border-subtle)] bg-surface p-4"
         onClick={(event) => event.stopPropagation()}
       >
+        <section className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-tertiary)] p-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 flex-1 items-center gap-1">
             {renaming ? (
@@ -931,8 +938,23 @@ function DetailContent({
               </button>
             )
           })}
-          <span className="ml-1 text-[11px] text-ink-3">{file.rating > 0 ? `${file.rating}/5` : '未评分'}</span>
+          {file.rating > 0 && <span className="ml-1 text-[11px] text-ink-3">{file.rating}/5</span>}
+          {ratingActions.map((action) => (
+            <button
+              key={action.id}
+              type="button"
+              title={action.label}
+              onClick={(event) => {
+                event.stopPropagation()
+                void runAction(action)
+              }}
+              className="ml-auto h-7 shrink-0 whitespace-nowrap rounded-full border border-line px-2.5 text-[11px] text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+            >
+              {action.label}
+            </button>
+          ))}
         </div>
+        </section>
 
         {(onToggleFavorite || onDelete) && (
           <div className="mt-3 flex gap-2">

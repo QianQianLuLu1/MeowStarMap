@@ -2,9 +2,10 @@
 import { cancelFrame, frame } from 'motion'
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useGalleryViews, useShellChrome, useShellStatus } from '@shared/plugin-ui/contexts'
-import type { GalleryDensity } from '@shared/plugin-sdk'
+import { invoke, type GalleryDensity } from '@shared/plugin-sdk'
 import { IconClose, IconList, IconScan } from '@shared/plugin-ui/icons'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
+import type { AppSettings } from '@shared/contracts/domains/settings'
 import { Feedback, MotionPresence, MotionSurface } from '@plugins/core-ui/motion'
 import { DetailOverlay } from './gallery/DetailOverlay'
 import { SelectionBar } from './gallery/SelectionBar'
@@ -12,6 +13,7 @@ import { DockSection, FloatingDock } from './gallery/FloatingDock'
 import { GalleryToolbar, GalleryViewCapsule } from './gallery/GalleryToolbar'
 import { isHeroAtTop, reanchorGalleryScroll, resolveScrollPage } from './gallery/gallery-scroll'
 import { HeroCarousel } from './gallery/HeroCarousel'
+import { HomeWorkspace } from './HomeWorkspace'
 import { useCategories } from './gallery/use-categories'
 import {
   DEFAULT_GALLERY_QUERY,
@@ -54,7 +56,49 @@ function GridSkeleton() {
 }
 
 // 侧栏只改变可用宽度，视口观察器独立更新布局，避免重建整页。
-export const GalleryPage = memo(function GalleryPage() {
+export function GalleryPage() {
+  const { activePageId } = useShellChrome()
+  const [settings, setSettings] = useState<AppSettings | null>(null)
+  const [settingsLoaded, setSettingsLoaded] = useState(false)
+
+  useEffect(() => {
+    if (activePageId !== 'core:home') return
+    let cancelled = false
+    setSettingsLoaded(false)
+    invoke('settings:get', undefined)
+      .then((value) => {
+        if (!cancelled) setSettings(value)
+      })
+      .catch(() => {
+        /* 读取失败时保持大屏模式 */
+      })
+      .finally(() => {
+        if (!cancelled) setSettingsLoaded(true)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [activePageId])
+
+  if (activePageId === 'core:home') {
+    if (!settingsLoaded) return <section className="h-full" aria-busy="true" />
+    if (settings?.homeMode === 'workspace') return <HomeWorkspace />
+  }
+  return (
+    <GalleryContent
+      heroSource={settings?.heroSource ?? 'default'}
+      heroCustomIds={settings?.heroCustomIds ?? []}
+    />
+  )
+}
+
+const GalleryContent = memo(function GalleryContent({
+  heroSource,
+  heroCustomIds
+}: {
+  heroSource: 'default' | 'random' | 'custom'
+  heroCustomIds: number[]
+}) {
   const [query, setQuery] = useState<GalleryQuery>(DEFAULT_GALLERY_QUERY)
   const [detailId, setDetailId] = useState<number | null>(null)
   const [density, setDensity] = useState<GalleryDensity>(readDensity)
@@ -295,11 +339,19 @@ export const GalleryPage = memo(function GalleryPage() {
     onToggleSelecting: toggleSelecting
   }
 
+  // 相册查重页面不在侧栏菜单里，直接从已注册页面切换；仅插件已加载时显示入口
+  const dedupeAction = mediaActions.find(
+    (action) => action.plugin === 'meow.album-dedupe' && action.id === 'meow.album-dedupe.compare'
+  )
+  const dedupeEntry = dedupeAction
+    ? { label: dedupeAction.label, onOpen: () => openPage('meow.album-dedupe.page') }
+    : undefined
+
   return (
     <section className="relative h-full">
       <div ref={scrollRef} data-gallery-scroll className="h-full overflow-y-auto [overflow-anchor:none]">
         <div className="h-full">
-          <HeroCarousel files={media.files} scrollRef={scrollRef} />
+          <HeroCarousel files={media.files} scrollRef={scrollRef} source={heroSource} customIds={heroCustomIds} />
         </div>
         <div
           data-msm-inset=""
@@ -382,6 +434,7 @@ export const GalleryPage = memo(function GalleryPage() {
                     onRefresh={media.reload}
                     density={density}
                     onDensityChange={changeDensity}
+                    dedupe={dedupeEntry}
                   />
                 </DockSection>
               </>

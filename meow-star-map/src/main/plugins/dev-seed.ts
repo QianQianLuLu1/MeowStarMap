@@ -52,6 +52,11 @@ function copyIfExists(from: string, to: string): void {
   fs.cpSync(from, to, { recursive: true })
 }
 
+function isInside(parent: string, child: string): boolean {
+  const rel = path.relative(parent, child)
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel)
+}
+
 /**
  * 开发环境默认装载仓库内所有已构建插件：把 plugins/<工程>/ 按安装后的目录结构
  * 同步进 userData/plugins 并写入注册表，避免每次手动拷贝 dist。
@@ -104,6 +109,15 @@ export function seedDevPlugins(
         fs.mkdirSync(path.dirname(dest), { recursive: true })
         fs.copyFileSync(resolved.from, dest)
       }
+      const distDir = path.join(pluginDir, 'dist')
+      const entryUsesDist = [entry, background].some(
+        (resolved) =>
+          resolved !== null &&
+          (resolved.to === 'dist' ||
+            resolved.to.startsWith('dist/') ||
+            isInside(distDir, resolved.from))
+      )
+      if (entryUsesDist) copyIfExists(distDir, path.join(target, 'dist'))
       for (const extra of EXTRA_COPIES) copyIfExists(path.join(pluginDir, extra), path.join(target, extra))
       if (manifest.icon) copyIfExists(path.join(pluginDir, ...manifest.icon.split('/')), path.join(target, ...manifest.icon.split('/')))
       const copied = new Set<string>()

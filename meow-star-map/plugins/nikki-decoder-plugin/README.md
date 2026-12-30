@@ -1,8 +1,10 @@
 # Nikki 解码器插件（nikki.decoder）
 
-喵星图 3.0 的内置主进程插件，供图库详情、足迹地图、数据报告、相机工坊等通过 `ctx.handlers.callOther` 调用。插件没有页面或菜单，仅声明 `library.read`。调用方需要 `handlers.call` 权限。
+喵星图 3.0 的内置主进程插件，供图库详情、足迹地图、数据报告、相机工坊等通过 `ctx.handlers.callOther` 调用。插件没有页面或菜单，声明 `library.read`、`files.read`、`files.write`（持久化解码缓存）。调用方需要 `handlers.call` 权限。
 
 1.2.0 对照 [RanAxro/nikki_albums 的 0abcca1](https://github.com/RanAxro/nikki_albums/tree/0abcca1136a104a5134313be5d8f15ddbdd0b4c1) 实现本地解析。保留原有 7 个处理器和结果契约 v1，新增 7 个处理器。高级功能依赖插件自建的 Windows x64 参数桥。运行时不下载文件，不访问游戏服务器。
+
+宿主启动自动扫描完成后，会按清单 `background.afterScan` 调用 `auto-decode`：扫描图库中高清游戏原图（跳过 LowQuality 与截图），通过 `ctx.notify` 提示「开始解码 N 张照片」，随后按批增量解码（只处理无缓存或文件修改时间变化项）并写入基础结果缓存；该自动任务在侧栏「任务」页显示解码进度并支持取消，不弹常驻进度浮层。解码器以 `service` 模式启动，缓存上限 6000 张，基础结果压缩持久化到插件私有目录 `cache/media-cache.v1.json.gz`，下次启动自动恢复；地图/报告等消费方通过 `decode-cached` 统一读取缓存，不再各自触发解码任务；详情/工坊等按需调用解码。
 
 **短码和完整参数的区别**　搭配码本身可读出时间戳与账号字节，家园码本身可读出服务器。解析完整服饰、配饰和家园摘要需要用户提供相应的本地缓存原文或备份。上游从网络补齐缓存的步骤没有接入。相机参数码可以直接离线解析。
 
@@ -21,7 +23,9 @@ const outfit = await call('share-payload-parse', { type: 'cloth-diy', text: cach
 | --- | --- | --- |
 | `info` | 无 | 原 DLL 的 `ok/abi`、参数桥的 `bridge.ok/abi`、`upstreamCommit`、`capabilities`、`supportedFormats`、`offline` |
 | `decode` | `{ id, uid?, includeDetails? }` | `photo`、`exif` 与默认开启的 `details` |
-| `decode-many` | `{ ids, includeDetails? }` | `results[]`、`summary`、`pendingIds?`。默认只返回基础字段，按需开启详情 |
+| `decode-many` | `{ ids, includeDetails?, includeExif? }` | `results[]`、`summary`、`pendingIds?`。静默批量解码，本身不上报任务；默认只返回基础字段并读取 EXIF，自动解码在后台批量调用并自行上报任务进度，地图/报告只读缓存 |
+| `decode-cached` | `{ ids }` | 只读统一缓存查询：返回已有基础解码结果 `results[]` 与未命中 `missingIds`，不触发文件读取、DLL 解码或任务 |
+| `auto-decode` | `{ success, found, saved }`（宿主扫描完成后自动调用） | 自动枚举并批量解码高清游戏原图，返回 `total/processed/failed` |
 | `camera-params-parse` | `{ text }` | 独立相机码、JSON 数组、`{"camera":[…]}`、`{"CameraParams":"…"}` 或 CSV → `cameraVersion`、`camera` |
 | `share-code-parse` | `{ text, hint?, payload? }` | `type`、`normalized`、`candidates`、`result`。可附带对应搭配或家园缓存 |
 | `share-payload-parse` | `{ type, text }` | 直接解析搭配或家园原文，无需先提供短码 |
@@ -32,7 +36,7 @@ const outfit = await call('share-payload-parse', { type: 'cloth-diy', text: cach
 | `parambox-import` | `{ manifestBase64, includeSensitive? }` | 上游 MessagePack 清单 → `box: {sets,tags,items}` |
 | `parambox-export` | `{ box, includeSensitive? }` | `manifestBase64`，使用上游数字键和类型编号 |
 | `result-read` | `{ token, index }` | 按零基序号读取 `dataBase64`，用法见下文 |
-| `cache-clear` | `{ scope? }` | 清理 `all`（默认）、`media` 或 `share-code` 内存缓存及相应分段结果 |
+| `cache-clear` | `{ scope? }` | 清理 `all`（默认）、`media` 或 `share-code` 缓存及相应分段结果；清理 `media`/`all` 时同时删除持久化缓存文件 |
 
 各处理器统一返回 `ok/status/contractVersion/decoderVersion`。部分成功用 `status: 'partial'` 和 `warnings[]` 标明缺失项，失败附带 `code/error`。日志只记录处理器名、状态、错误码、数量、耗时和版本等固定字段，不写路径、UID、坐标、原码、原文或异常堆栈。
 
@@ -63,19 +67,21 @@ const outfit = await call('share-payload-parse', { type: 'cloth-diy', text: cach
 | v1（默认） | `photo-params` 的 `data`，`cloth-diy/home-build` 的 `code/local` | 省略照片 UID 与 `uidBytesHex`。保持旧行为，调用方传入的搭配 `payload` 原文仍会保留 |
 | v2 | 以上三类可附带 `details`，另支持 `{kind:'camera-params', cameraVersion, data: camera}` 和小数秒 | 递归去除 UID、角色 ID、账号字节、原始路径及 `payload`。需要保留上述字段时显式传 `includeSensitive: true` |
 
-分享码、位置、名称等业务数据仍可能识别个人，公开归档前请自行确认。处理器的本地解码结果本身可能含账号。照片和码缓存仅驻留内存，分别最多 300 与 200 项，分段结果另计。
+分享码、位置、名称等业务数据仍可能识别个人，公开归档前请自行确认。处理器的本地解码结果本身可能含账号。分享码缓存仅驻留内存（最多 200 项）；基础照片解码结果（最多 6000 项）会压缩持久化到插件私有目录 `cache/media-cache.v1.json.gz`，仅保存在本机，`cache-clear({ scope: 'media' | 'all' })` 会删除该文件，卸载时由宿主清理插件私有目录；分段结果仅驻留内存。
 
 上游 ParamBox 是独立格式，`manifest` 存集合、标签及相机、搭配、家园条目。处理器只转换清单，默认省略 `originImagePath`。清单参考上游的数字键与 0/1/2 类型编号。重复 UUID、越界文件名、未知编号会导致拒绝转换。目录备份使用下方本地工具，会保留原始路径及封面字节，适合私有备份。
 
 ## 限额和续读
 
-宿主调用的单次 JSON 入参和返回值各不超过 1 MiB。图片和二维码文件上限 10 MiB。分享文本、参数原文和历史文本各限 256 KiB。归档导出最多 200 项，导入最多 500 项，文件不超过 512 KiB。批量解码每次最多 200 个不同 ID，25 秒软预算，支持 `ctx.task` 进度与取消。调用方可将 `pendingIds` 作为下一批的 `ids`，取消后由用户决定是否继续。
+宿主调用的单次 JSON 入参和返回值各不超过 1 MiB。图片和二维码文件上限 10 MiB。分享文本、参数原文和历史文本各限 256 KiB。归档导出最多 200 项，导入最多 500 项，文件不超过 512 KiB。批量解码每次最多 200 个不同 ID，25 秒软预算，静默执行；自动解码用 `ctx.notify` 告知开始数量，并在侧栏「任务」页显示进度、支持取消；`decode-cached` 每次同样最多 200 个 ID，仅读取缓存。调用方可将 `pendingIds` 作为下一批的 `ids`。
 
 超过 1 MiB 的结果可能返回 `RESULT_CHUNKED` 和 `resultRef`。依次读取 `0..chunks-1`，将各段 Base64 分别还原成字节后拼接，再统一解码 UTF-8 和 JSON，避免多字节字符断开。令牌有效期为 120 秒，每段 512 KiB 原始字节，单份结果上限 32 MiB，同时最多 8 份、合计 48 MiB。缓存清理或淘汰后需重新解析。大于调用限额的输入请用本地工具。
 
 ## 构建和验证
 
-使用 Node.js 22.12+ 与 Windows x64。构建参数桥需要稳定版 Rust MSVC 工具链、Visual Studio C++ 构建工具与 Windows SDK。运行时仅加载插件目录里的 DLL。Rust 源码及锁文件在 `native/`，生成的 `lib/nikki_params_bridge.dll` 不纳入版本管理。
+使用 Node.js 22.12+ 与 Windows x64。构建参数桥需要稳定版 Rust MSVC 工具链、Visual Studio C++ 构建工具与 Windows SDK（开发机上 `cargo` 位于 `%USERPROFILE%\.cargo\bin`，未写入默认 PATH，构建前需在会话中临时前置）。运行时仅加载插件目录里的 DLL。Rust 源码及锁文件在 `native/`，生成的 `lib/nikki_params_bridge.dll` 不纳入版本管理。
+
+面向最终用户：客户端目标平台为 Windows x64，发布包已包含编译好的 `lib/nikki_params_bridge.dll` 与 `lib/nuan5_decryption.dll`，无需安装 Rust、MSVC 或 Windows SDK。两个原生 DLL 运行时依赖 `VCRUNTIME140.dll`，即 Microsoft Visual C++ 2015–2022 Redistributable (x64)；UCRT 由 Windows 10/11 系统自带。缺少运行库时插件按设计降级（`info.bridge.ok=false`，基础照片/EXIF 仍可用，参数桥功能不可用），需要完整功能请安装 VC++ 2015–2022 x64 运行库。
 
 ```powershell
 # 在插件目录运行

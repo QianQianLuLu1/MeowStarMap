@@ -1,5 +1,11 @@
 import type { PluginInfo } from '../../shared/contracts/domains/plugins'
-import { satisfiesEngine, type PluginManifest } from '../../shared/plugin-kernel/manifest'
+import {
+  parsePluginSettings,
+  satisfiesEngine,
+  type PluginManifest,
+  type PluginSettingsDeclaration,
+  type PluginSettingsIssue
+} from '../../shared/plugin-kernel/manifest'
 import { BUILTIN_PLUGINS } from './builtin'
 import type { ExternalRegistry } from './external-store'
 import type { PluginStateFile, PluginStateStore } from './registry-store'
@@ -8,6 +14,8 @@ export interface PluginHostOptions {
   appVersion: string
   /** core-ui 判定异常后的回滚动作（第一批：重载窗口并以默认 UI 启动） */
   onCoreUiRollback: (reason: string) => void
+  /** 清单声明告警（如设置项违规被忽略）；缺省静默 */
+  onWarn?: (message: string) => void
 }
 
 export type AbnormalAction = 'disabled' | 'rollback' | 'none'
@@ -21,6 +29,8 @@ export type AbnormalAction = 'disabled' | 'rollback' | 'none'
 export class PluginHost {
   private readonly manifests = new Map<string, PluginManifest>()
   private readonly builtinNames = new Set<string>()
+  private readonly settingsDeclarations = new Map<string, PluginSettingsDeclaration | null>()
+  private readonly settingsIssues = new Map<string, PluginSettingsIssue[]>()
   private state: PluginStateFile
 
   constructor(
@@ -40,6 +50,8 @@ export class PluginHost {
   private rebuild(): void {
     this.manifests.clear()
     this.builtinNames.clear()
+    this.settingsDeclarations.clear()
+    this.settingsIssues.clear()
     for (const manifest of BUILTIN_PLUGINS) {
       this.manifests.set(manifest.name, manifest)
       this.builtinNames.add(manifest.name)
@@ -48,6 +60,21 @@ export class PluginHost {
       if (this.builtinNames.has(manifest.name) || manifest.kind === 'core-ui') continue
       this.manifests.set(manifest.name, manifest)
     }
+    for (const manifest of this.manifests.values()) {
+      const parsed = parsePluginSettings(manifest.settings)
+      this.settingsDeclarations.set(manifest.name, parsed.declaration)
+      if (parsed.issues.length > 0) {
+        this.settingsIssues.set(manifest.name, parsed.issues)
+        this.options.onWarn?.(
+          `插件 ${manifest.name} 的 ${parsed.issues.length} 个设置项声明被忽略：${parsed.issues.map((issue) => issue.message).join('；')}`
+        )
+      }
+    }
+  }
+
+  /** 插件声明中因违规被丢弃的设置项（供测试与诊断查询） */
+  droppedSettings(name: string): PluginSettingsIssue[] {
+    return this.settingsIssues.get(name) ?? []
   }
 
   private engineOk(manifest: PluginManifest): boolean {
@@ -72,6 +99,7 @@ export class PluginHost {
     const icon = this.builtinNames.has(manifest.name)
       ? undefined
       : this.external?.iconOf?.(manifest.name)
+    const settings = this.settingsDeclarations.get(manifest.name)
     return {
       name: manifest.name,
       version: manifest.version,
@@ -83,6 +111,8 @@ export class PluginHost {
       ...(manifest.description ? { description: manifest.description } : {}),
       ...(manifest.author ? { author: manifest.author } : {}),
       ...(icon ? { icon } : {}),
+      ...(settings ? { settings } : {}),
+      ...(manifest.ai ? { ai: manifest.ai } : {}),
       ...(disabledReason ? { disabledReason } : {}),
       ...(signature ? { signature } : {})
     }

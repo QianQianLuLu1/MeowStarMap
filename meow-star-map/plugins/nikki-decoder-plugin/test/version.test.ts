@@ -23,13 +23,13 @@ describe('version', () => {
     expect(CONTRACT_VERSION).toBe(1)
   })
 
-  it('权限最小化：只声明 library.read，不声明任何网络权限（边界）', () => {
+  it('权限最小化：只声明媒体只读与插件缓存文件权限，不声明任何网络权限（边界）', () => {
     const manifest = JSON.parse(readFileSync(path.join(root, 'manifest.json'), 'utf8')) as {
       permissions: string[]
       slots: string[]
       type: string
     }
-    expect(manifest.permissions).toEqual(['library.read'])
+    expect(manifest.permissions).toEqual(['library.read', 'files.read', 'files.write'])
     expect(manifest.permissions.some((p) => p.startsWith('net'))).toBe(false)
     expect(manifest.slots).toEqual(['main.handlers'])
     expect(manifest.type).toBe('main-process')

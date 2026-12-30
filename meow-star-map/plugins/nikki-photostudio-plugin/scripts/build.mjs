@@ -24,7 +24,7 @@ const hostRuntimePlugin = {
   }
 }
 
-const options = {
+const renderer = {
   entryPoints: ['src/index.tsx'],
   outfile: 'dist/index.js',
   bundle: true,
@@ -43,10 +43,10 @@ const options = {
 rmSync('dist', { recursive: true, force: true })
 
 if (watch) {
-  const ctx = await context(options)
-  await ctx.watch()
-  console.log('[build] 监听中：src/index.tsx → dist/index.js')
+  const rendererContext = await context(renderer)
+  await rendererContext.watch()
+  console.log('[build] 监听中：src/index.tsx')
 } else {
-  await build(options)
+  await build(renderer)
   console.log('[build] 完成：dist/index.js')
 }

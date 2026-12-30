@@ -3,12 +3,17 @@ import type { PageContribution } from '@shared/plugin-sdk'
 import { buildMenu, firstPageId } from './menu'
 import type { RegisteredPage } from './slot-registry'
 
-function page(id: string, title: string, menu?: PageContribution['menu']): RegisteredPage {
+function page(
+  id: string,
+  title: string,
+  menu?: PageContribution['menu'],
+  plugin = 'test'
+): RegisteredPage {
   return {
     id,
     title,
     component: () => null,
-    plugin: 'test',
+    plugin,
     ...(menu ? { menu } : {})
   }
 }
@@ -44,6 +49,17 @@ describe('buildMenu', () => {
       []
     )
     expect(menu.map((node) => node.label)).toEqual(['插件页'])
+  })
+
+  it('菜单黑名单中的插件即使声明 menu 或 sidebar.entry 也不进入菜单', () => {
+    const menu = buildMenu(
+      [
+        page('core:home', '首页', { order: 10 }),
+        page('flashgaze:results', 'FlashGaze', { label: 'FlashGaze', order: 180 }, 'flashgaze')
+      ],
+      [{ plugin: 'meow.editor', pageId: 'editor:page', label: '编辑器', order: 40 }]
+    )
+    expect(menu.map((node) => node.label)).toEqual(['首页'])
   })
 
   it('兼容旧 sidebar.entry，并避免与页面 menu 重复', () => {

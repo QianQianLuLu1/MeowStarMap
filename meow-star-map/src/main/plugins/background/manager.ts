@@ -12,6 +12,7 @@ import type { NetworkProbeService } from '../probe/probe-service'
 import type { PluginFilesService } from './files-service'
 import type { PluginLibraryImportService } from './library-import-service'
 import type { PluginMediaService } from './media-service'
+import { effectiveBackgroundMode } from './protocol'
 import type {
   BackgroundClass,
   BackgroundLibraryImportInput,
@@ -49,11 +50,15 @@ interface ManagerOptions {
   approveListen(name: string, version: string): Promise<boolean>
   /** 浏览器服务需额外安装本地根证书，单独征求同意 */
   approveBrowserListen(name: string, version: string): Promise<boolean>
-  /** 插件长任务进度（宿主转发到渲染层进度浮层） */
+  /** 插件长任务进度（宿主转发到任务页） */
   onTask(task: BackgroundTaskUpdate): void
+  /** 插件瞬时通知（宿主渲染为自动消失的轻提示） */
+  onNotice?(notice: { plugin: string; message: string }): void
   /** 插件后台主动推送给自身渲染层的事件 */
   onPluginEvent(event: { plugin: string; name: string; payload: unknown }): void
   log(message: string): void
+  /** on-demand 后台空闲回收时间（测试用） */
+  onDemandIdleMs?: number
 }
 
 function normalizeOrigins(values: string[] | undefined): string[] {
@@ -90,22 +95,38 @@ function normalizeLibraryIds(value: unknown): number[] {
   return [...ids]
 }
 
-const CLASSES: BackgroundClass[] = ['job', 'scheduled', 'service']
+const CLASSES: BackgroundClass[] = ['job', 'scheduled', 'service', 'on-demand']
 const RESTART_DELAY_MS = 1000
 const HANDLER_TIMEOUT_MS = 30_000
+const ON_DEMAND_START_TIMEOUT_MS = 30_000
+const ON_DEMAND_IDLE_MS = 5 * 60_000
+
 
 /**
- * hybrid 插件后台进程管理：按 job / scheduled / service 三类共享进程，
+ * hybrid 插件后台进程管理：按 job / scheduled / service / on-demand 四类共享进程，
  * 每个进程可加载多个插件；storage 走宿主 RPC，进程退出自动重启。
+ * on-demand 仅在调用 handler 时拉起，无进行中调用/任务时空闲回收进程。
  */
 export class PluginBackgroundManager {
   private states: Record<BackgroundClass, ClassState> = {
     job: emptyState(),
     scheduled: emptyState(),
-    service: emptyState()
+    service: emptyState(),
+    'on-demand': emptyState()
   }
   private pluginClass = new Map<string, BackgroundClass>()
   private scheduleTimers = new Map<string, NodeJS.Timeout>()
+  private readonly onDemandIdleMs: number
+  /** 已启用的 on-demand 插件描述（未拉起也保留，供首次调用时启动） */
+  private readonly onDemandPlugins = new Map<string, BackgroundPluginDescriptor>()
+  private readonly onDemandActivated = new Set<string>()
+  private readonly onDemandStarting = new Map<string, Promise<void>>()
+  private readonly onDemandPending = new Map<
+    string,
+    { resolve: () => void; reject: (error: Error) => void; timer: NodeJS.Timeout }
+  >()
+  private readonly onDemandInflight = new Map<string, number>()
+  private onDemandIdleTimer: NodeJS.Timeout | null = null
   private readonly listeners = new Map<
     string,
     {
@@ -129,7 +150,9 @@ export class PluginBackgroundManager {
   >()
   private readonly lastTasks = new Map<string, BackgroundTaskUpdate>()
 
-  constructor(private readonly options: ManagerOptions) {}
+  constructor(private readonly options: ManagerOptions) {
+    this.onDemandIdleMs = options.onDemandIdleMs ?? ON_DEMAND_IDLE_MS
+  }
 
   start(manifest: PluginManifest): void {
     if (
@@ -139,16 +162,26 @@ export class PluginBackgroundManager {
       return
     }
     if (this.pluginClass.has(manifest.name)) return
-    const mode = manifest.background.mode
+    const resolved = effectiveBackgroundMode(manifest)
+    const mode = resolved.mode
+    if (resolved.legacyScheduled) {
+      this.options.log(
+        `[plugin-bg] ${manifest.name} 的 background.mode=scheduled 未声明 schedule，已按 on-demand 处理；请更新清单为 mode: on-demand`
+      )
+    }
     const entry = manifest.background.entry
     const descriptor: BackgroundPluginDescriptor = {
       name: manifest.name,
       entry: this.options.resolveEntry(manifest.name, entry),
       manifest
     }
+    this.pluginClass.set(manifest.name, mode)
+    if (mode === 'on-demand') {
+      this.onDemandPlugins.set(manifest.name, descriptor)
+      return
+    }
     const state = this.states[mode]
     state.plugins.set(manifest.name, descriptor)
-    this.pluginClass.set(manifest.name, mode)
     this.ensureProcess(mode)
     this.send(mode, { type: 'start', plugin: descriptor })
     const schedule = manifest.background.schedule
@@ -174,6 +207,27 @@ export class PluginBackgroundManager {
       this.scheduleTimers.delete(name)
     }
     const state = this.states[mode]
+    if (mode === 'on-demand') {
+      this.onDemandPlugins.delete(name)
+      this.onDemandActivated.delete(name)
+      this.onDemandInflight.delete(name)
+      this.onDemandStarting.delete(name)
+      const pending = this.onDemandPending.get(name)
+      if (pending) {
+        clearTimeout(pending.timer)
+        this.onDemandPending.delete(name)
+        pending.reject(new Error('插件已停止'))
+      }
+      state.plugins.delete(name)
+      this.closePluginListeners(name)
+      this.options.ws.forget(name)
+      if (state.worker) this.send(mode, { type: 'stop', name })
+      if (state.plugins.size === 0) {
+        this.clearOnDemandIdleTimer()
+        this.disposeClass(mode)
+      }
+      return
+    }
     state.plugins.delete(name)
     this.closePluginListeners(name)
     this.options.ws.forget(name)
@@ -183,45 +237,94 @@ export class PluginBackgroundManager {
 
   isRunning(name: string): boolean {
     const mode = this.pluginClass.get(name)
-    return mode ? this.states[mode].plugins.has(name) : false
+    if (!mode) return false
+    if (mode === 'on-demand') {
+      return this.onDemandActivated.has(name) && this.states[mode].plugins.has(name)
+    }
+    return this.states[mode].plugins.has(name)
   }
 
   /** 宿主主动向后台插件推送消息（WebSocket 事件等）；插件未运行时丢弃 */
   sendToPlugin(plugin: string, message: HostToRuntimeMessage): void {
     const mode = this.pluginClass.get(plugin)
     if (!mode) return
+    if (mode === 'on-demand' && !this.isRunning(plugin)) return
     this.send(mode, message)
   }
 
-  /** 调用后台插件注册的 handler；超时或插件停止都会 reject */
-  callHandler(plugin: string, name: string, payload?: unknown): Promise<unknown> {
-    const mode = this.pluginClass.get(plugin)
-    if (!mode) return Promise.reject(new Error(`插件后台未运行：${plugin}`))
+  private dispatchHandler(
+    mode: BackgroundClass,
+    plugin: string,
+    name: string,
+    payload?: unknown,
+    timeoutMs = HANDLER_TIMEOUT_MS
+  ): Promise<unknown> {
     const id = ++this.handlerSeq
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pendingHandlers.delete(id)
-        reject(new Error(`handler 调用超时（${HANDLER_TIMEOUT_MS / 1000}s）：${name}`))
-      }, HANDLER_TIMEOUT_MS)
+        reject(new Error(`handler 调用超时（${timeoutMs / 1000}s）：${name}`))
+      }, timeoutMs)
       timer.unref()
       this.pendingHandlers.set(id, { plugin, resolve, reject, timer })
       this.send(mode, { type: 'handler-call', id, plugin, name, payload })
     })
   }
 
-  /** 请求插件取消当前长任务，并立即向 UI 标记为已取消 */
+  /** 调用后台插件注册的 handler；on-demand 首次调用按需拉起，超时或插件停止都会 reject */
+  callHandler(
+    plugin: string,
+    name: string,
+    payload?: unknown,
+    options?: { timeoutMs?: number }
+  ): Promise<unknown> {
+    const mode = this.pluginClass.get(plugin)
+    if (!mode) return Promise.reject(new Error(`插件后台未运行：${plugin}`))
+    const timeoutMs = options?.timeoutMs ?? HANDLER_TIMEOUT_MS
+    if (mode !== 'on-demand') {
+      return this.dispatchHandler(mode, plugin, name, payload, timeoutMs)
+    }
+    this.clearOnDemandIdleTimer()
+    this.onDemandInflight.set(plugin, (this.onDemandInflight.get(plugin) ?? 0) + 1)
+    return this.ensureOnDemandStarted(plugin)
+      .then(() => this.dispatchHandler('on-demand', plugin, name, payload, timeoutMs))
+      .finally(() => {
+        const remaining = (this.onDemandInflight.get(plugin) ?? 1) - 1
+        if (remaining > 0) this.onDemandInflight.set(plugin, remaining)
+        else this.onDemandInflight.delete(plugin)
+        this.scheduleOnDemandIdleIfIdle()
+      })
+  }
+
+  /** 当前运行中与失败待处理的插件长任务 */
+  listTasks(): BackgroundTaskUpdate[] {
+    return [...this.lastTasks.values()]
+      .filter((task) => task.state === 'running' || task.state === 'error')
+      .map((task) => ({ ...task }))
+  }
+
+  /** 请求插件取消当前长任务，并立即向任务页标记为已取消 */
   cancelTask(name: string): void {
     const mode = this.pluginClass.get(name)
     if (!mode) return
+    if (mode === 'on-demand' && !this.isRunning(name)) return
     this.send(mode, { type: 'task-cancel', plugin: name })
     const last = this.lastTasks.get(name)
-    this.options.onTask({
-      plugin: name,
-      label: last?.label ?? '插件任务',
-      percent: last?.percent ?? null,
+    if (!last || last.state !== 'running') return
+    const cancelled: BackgroundTaskUpdate = {
+      ...last,
       message: '已取消',
       state: 'cancelled'
-    })
+    }
+    this.lastTasks.set(name, cancelled)
+    if (mode === 'on-demand') this.scheduleOnDemandIdleIfIdle()
+    this.options.onTask(cancelled)
+  }
+
+  /** 移除已结束（失败等）的任务记录；运行中任务不能关闭 */
+  dismissTask(name: string): void {
+    if (this.lastTasks.get(name)?.state === 'running') return
+    this.lastTasks.delete(name)
   }
 
   listenInfo(name: string): Array<{
@@ -268,7 +371,105 @@ export class PluginBackgroundManager {
     this.lastTasks.clear()
     for (const timer of this.scheduleTimers.values()) clearInterval(timer)
     this.scheduleTimers.clear()
+    this.clearOnDemandIdleTimer()
+    for (const pending of this.onDemandPending.values()) {
+      clearTimeout(pending.timer)
+      pending.reject(new Error('插件后台已关闭'))
+    }
+    this.onDemandPending.clear()
+    this.onDemandStarting.clear()
+    this.onDemandPlugins.clear()
+    this.onDemandActivated.clear()
+    this.onDemandInflight.clear()
     for (const mode of CLASSES) this.disposeClass(mode)
+  }
+
+  private clearOnDemandIdleTimer(): void {
+    if (this.onDemandIdleTimer) {
+      clearTimeout(this.onDemandIdleTimer)
+      this.onDemandIdleTimer = null
+    }
+  }
+
+  private onDemandBusy(): boolean {
+    for (const name of this.states['on-demand'].plugins.keys()) {
+      if ((this.onDemandInflight.get(name) ?? 0) > 0) return true
+      if (this.lastTasks.get(name)?.state === 'running') return true
+    }
+    return false
+  }
+
+  private scheduleOnDemandIdleIfIdle(): void {
+    this.clearOnDemandIdleTimer()
+    const state = this.states['on-demand']
+    if (this.disposed || state.plugins.size === 0 || this.onDemandBusy()) return
+    const timer = setTimeout(() => {
+      this.onDemandIdleTimer = null
+      if (this.onDemandBusy()) {
+        this.scheduleOnDemandIdleIfIdle()
+        return
+      }
+      this.recycleOnDemandProcess()
+    }, this.onDemandIdleMs)
+    timer.unref()
+    this.onDemandIdleTimer = timer
+  }
+
+  private recycleOnDemandProcess(): void {
+    const state = this.states['on-demand']
+    if (state.plugins.size === 0) return
+    for (const name of state.plugins.keys()) {
+      this.rejectHandlers(name, '插件后台空闲已回收')
+      this.onDemandActivated.delete(name)
+      this.onDemandInflight.delete(name)
+      this.lastTasks.delete(name)
+      this.closePluginListeners(name)
+      this.options.ws.forget(name)
+    }
+    state.plugins.clear()
+    this.disposeClass('on-demand')
+  }
+
+  private settleOnDemandActivation(name: string, error?: Error): void {
+    const pending = this.onDemandPending.get(name)
+    if (!pending) return
+    clearTimeout(pending.timer)
+    this.onDemandPending.delete(name)
+    if (error) pending.reject(error)
+    else pending.resolve()
+  }
+
+  private ensureOnDemandStarted(name: string): Promise<void> {
+    if (this.pluginClass.get(name) !== 'on-demand') return Promise.resolve()
+    if (this.onDemandActivated.has(name) && this.states['on-demand'].worker) {
+      return Promise.resolve()
+    }
+    const existing = this.onDemandStarting.get(name)
+    if (existing) return existing
+    const descriptor = this.onDemandPlugins.get(name)
+    if (!descriptor) return Promise.reject(new Error(`插件后台未运行：${name}`))
+    const state = this.states['on-demand']
+    state.plugins.set(name, descriptor)
+    this.ensureProcess('on-demand')
+    const startPromise = new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        const pending = this.onDemandPending.get(name)
+        if (!pending) return
+        this.onDemandPending.delete(name)
+        state.plugins.delete(name)
+        this.onDemandActivated.delete(name)
+        if (state.plugins.size === 0) this.disposeClass('on-demand')
+        reject(new Error(`插件后台启动超时：${name}`))
+      }, ON_DEMAND_START_TIMEOUT_MS)
+      timer.unref()
+      this.onDemandPending.set(name, { resolve, reject, timer })
+    })
+    const tracked = startPromise.finally(() => {
+      if (this.onDemandStarting.get(name) === tracked) this.onDemandStarting.delete(name)
+    })
+    this.onDemandStarting.set(name, tracked)
+    this.send('on-demand', { type: 'start', plugin: descriptor })
+    return tracked
   }
 
   private rejectHandlers(plugin: string | null, message: string): void {
@@ -339,6 +540,17 @@ export class PluginBackgroundManager {
         }
         return
       case 'activated':
+        if (mode === 'on-demand') {
+          if (
+            this.pluginClass.get(message.plugin) !== 'on-demand' ||
+            !this.states['on-demand'].plugins.has(message.plugin)
+          ) {
+            return
+          }
+          this.onDemandActivated.add(message.plugin)
+          this.settleOnDemandActivation(message.plugin)
+          return
+        }
         if (this.pluginClass.get(message.plugin) === 'job') this.stop(message.plugin)
         return
       case 'log':
@@ -348,6 +560,13 @@ export class PluginBackgroundManager {
         return
       case 'error':
         this.options.log(`[plugin-bg:${mode}][${message.plugin}] ${message.message}`)
+        if (mode === 'on-demand' && this.onDemandPending.has(message.plugin)) {
+          this.settleOnDemandActivation(message.plugin, new Error(message.message))
+          const state = this.states['on-demand']
+          state.plugins.delete(message.plugin)
+          this.onDemandActivated.delete(message.plugin)
+          if (state.plugins.size === 0) this.disposeClass('on-demand')
+        }
         return
       case 'handlers':
         this.options.log(`[plugin-bg:${mode}][${message.plugin}] handlers: ${message.names.join(', ')}`)
@@ -363,7 +582,14 @@ export class PluginBackgroundManager {
       }
       case 'task-update':
         this.lastTasks.set(message.task.plugin, message.task)
+        if (this.pluginClass.get(message.task.plugin) === 'on-demand') {
+          if (message.task.state === 'running') this.clearOnDemandIdleTimer()
+          else this.scheduleOnDemandIdleIfIdle()
+        }
         this.options.onTask(message.task)
+        return
+      case 'notice':
+        this.options.onNotice?.({ plugin: message.plugin, message: message.message })
         return
       case 'plugin-event':
         this.options.onPluginEvent({
@@ -526,8 +752,8 @@ export class PluginBackgroundManager {
       const manifest = this.options.getManifest(message.plugin)
       if (!manifest) throw new Error(`插件未注册：${message.plugin}`)
       const destructive = message.op === 'permanent-delete' || message.op === 'empty-trash'
-      const write =
-        message.op !== 'list' && message.op !== 'get' && message.op !== 'count'
+      const readOnly = message.op === 'list' || message.op === 'get' || message.op === 'get-many' || message.op === 'count'
+      const write = !readOnly
       const permission =
         message.op === 'import'
           ? 'library.import'
@@ -546,6 +772,13 @@ export class PluginBackgroundManager {
       } else if (message.op === 'get') {
         if (typeof input.id !== 'number') throw new Error('无效的媒体 id')
         value = this.options.mediaService.get(input.id)
+      } else if (message.op === 'get-many') {
+        if (!Array.isArray(input.ids) || input.ids.length === 0 || input.ids.length > 500) {
+          throw new Error('媒体 id 列表不合法（1–500 个）')
+        }
+        value = this.options.mediaService.getMany(
+          input.ids.filter((id): id is number => typeof id === 'number')
+        )
       } else if (message.op === 'count') {
         value = this.options.mediaService.count()
       } else if (message.op === 'trash') {
@@ -825,6 +1058,21 @@ export class PluginBackgroundManager {
     state.worker = null
     state.ready = false
     state.queue = []
+    if (mode === 'on-demand') {
+      this.clearOnDemandIdleTimer()
+      for (const name of state.plugins.keys()) {
+        this.rejectHandlers(name, '插件后台进程已退出')
+        this.settleOnDemandActivation(name, new Error('插件后台进程已退出'))
+        this.onDemandActivated.delete(name)
+        this.onDemandInflight.delete(name)
+        this.onDemandStarting.delete(name)
+        this.lastTasks.delete(name)
+        this.closePluginListeners(name)
+        this.options.ws.forget(name)
+      }
+      state.plugins.clear()
+      return
+    }
     for (const name of state.plugins.keys()) {
       this.rejectHandlers(name, '插件后台进程已退出')
       this.lastTasks.delete(name)

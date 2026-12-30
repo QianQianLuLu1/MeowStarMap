@@ -145,6 +145,25 @@ export function IconList(props: IconProps) {
   )
 }
 
+export function IconSparkles(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" />
+      <path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z" />
+    </Icon>
+  )
+}
+
+export function IconTask(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="5" y="3.5" width="14" height="17" rx="2" />
+      <path d="m8.5 10 2 2 4-4" />
+      <path d="M8.5 15.5h7" />
+    </Icon>
+  )
+}
+
 export function IconSettings(props: IconProps) {
   return (
     <Icon {...props}>

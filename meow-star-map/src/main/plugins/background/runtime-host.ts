@@ -72,12 +72,14 @@ interface BackgroundContext {
   events: {
     emit(name: string, payload?: unknown): void
   }
-  /** 长任务进度与取消（宿主统一展示进度浮层） */
+  /** 长任务进度与取消（宿主在侧栏「任务」页统一展示） */
   task: {
     report(update: BackgroundTaskReport): void
     onCancel(listener: () => void): void
     isCancelled(): boolean
   }
+  /** 瞬时通知（宿主轻提示，不常驻）；用于后台自动任务的开始告知 */
+  notify(message: string): void
   storage: {
     get<T = unknown>(key: string): Promise<T | null>
     set(key: string, value: unknown): Promise<void>
@@ -123,6 +125,7 @@ interface BackgroundContext {
   library: {
     list(input?: BackgroundLibraryListInput): Promise<BackgroundLibraryListResult>
     get(id: number): Promise<BackgroundLibraryItem | null>
+    getMany(ids: number[]): Promise<BackgroundLibraryItem[]>
     count(): Promise<BackgroundLibraryCount>
     /** 软删除/恢复媒体记录；需 library.write；文件本身由宿主管理 */
     trash(ids: number[]): Promise<number>
@@ -275,6 +278,7 @@ function requestLibrary(
   op:
     | 'list'
     | 'get'
+    | 'get-many'
     | 'count'
     | 'trash'
     | 'restore'
@@ -422,6 +426,12 @@ function contextFor(plugin: BackgroundPluginDescriptor): BackgroundContext {
       },
       isCancelled: () => taskState.cancelled
     },
+    notify: (message) => {
+      const text = message.trim()
+      if (!text) throw new Error('通知内容不能为空')
+      if (text.length > 200) throw new Error('通知内容不能超过 200 字')
+      post({ type: 'notice', plugin: plugin.name, message: text })
+    },
     storage: {
       get: async <T = unknown>(key: string) =>
         (await requestStorage(plugin.name, 'get', key)) as T | null,
@@ -510,6 +520,8 @@ function contextFor(plugin: BackgroundPluginDescriptor): BackgroundContext {
         (await requestLibrary(plugin.name, 'list', input)) as BackgroundLibraryListResult,
       get: async (id) =>
         (await requestLibrary(plugin.name, 'get', { id })) as BackgroundLibraryItem | null,
+      getMany: async (ids) =>
+        (await requestLibrary(plugin.name, 'get-many', { ids })) as BackgroundLibraryItem[],
       count: async () => (await requestLibrary(plugin.name, 'count')) as BackgroundLibraryCount,
       trash: async (ids) =>
         (await requestLibrary(plugin.name, 'trash', { ids })) as number,

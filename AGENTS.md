@@ -7,7 +7,7 @@
 ## 0. 先读什么
 
 - 任何任务：本文件 + `docs/DEVELOPMENT.md`（架构、命令、材质/主题、埋点）。
-- 插件相关：`docs/PLUGIN-DEVELOPMENT.md` + `meow-star-map/plugins/hello-plugin/`（renderer 示例）+ `meow-star-map/plugins/nikkisync-plugin/`（hybrid 同步参考实现）。
+- 插件相关：`docs/PLUGIN-DEVELOPMENT.md` + `meow-star-map/plugins/hello-plugin/`（renderer 示例）+ `meow-star-map/plugins/nikki-photostudio-plugin/`（hybrid 参考实现）。
 - 管理后台：独立私有仓库 `MeowStarMap-Admin`（不在本仓库）。
 - 安装器：`meow-star-map/installer/README.md`。
 
@@ -22,9 +22,10 @@
 - **宿主架构只读**：除架构开发者本人（@Utaoki-henji）外，其他人 / AI 禁止直接修改客户端宿主架构代码（`meow-star-map/src/main`、`src/preload`、`src/renderer` Shell、`src/shared` 的契约 / 插件内核 / 插件 SDK / 主题注册表，以及 `plugins-builtin/core-ui` 内置 UI）。新功能一律按 `docs/PLUGIN-DEVELOPMENT.md` 以插件形式实现（参考 `plugins/hello-plugin`）；确需宿主改动（新增插槽、契约、内核能力等）时，先向@Utaoki-henji提 issue 说明动机与方案，由@Utaoki-henji本人进行实现。
 - 分享、备份/同步、共鸣一律按插件实现，不进入宿主核心；所需插件面扩展（hybrid/主进程插件、权限契约）先按上一条提 issue。
 - 插件联网必须走主进程 `net:request`，不得放开渲染层 CSP 或让插件直连外网；域名授权、密钥与卸载清理由宿主负责。
+- 本机 AI 统一走宿主入口：插件在 manifest 声明 `ai.tasks` 与 `permissions: ["ai.infer"]`，通过 `ctx.ai` 调用；不得在插件包内携带模型权重或推理引擎（门禁拦截），模型由用户在「设置 → AI 模型」下载/选择。
 - 插件读取媒体库必须走宿主 `ctx.library`（声明 `library.read`），不得直接打开 SQLite、读取数据库文件或自行扫描图库目录；插件私有文件读写走 `ctx.files`（声明 `files.read` / `files.write`），写入不得越出宿主分配的插件目录。
 - 菜单树由宿主解析：插件只声明页面 `menu` 元数据（parent/label/order/hidden），不得在 UI 插件里写死整棵侧边栏；旧 `sidebar.entry` 仅作兼容。
-- 工具型插件的 UI 用 `media.actions` + `ui.openOverlay` + `settings.section` 接入，不占菜单、不得注入 DOM 伪造入口；需要嵌进宿主页面时用 `page.widget`（声明插槽并指定 `pageId`）；参数用 `storage` 持久化。
+- 工具型插件的 UI 用 `media.actions` + `ui.openOverlay` 接入，不占菜单、不得注入 DOM 伪造入口；需要嵌进宿主页面时用 `page.widget`（声明插槽并指定 `pageId`）；参数在 manifest `settings` 中声明设置项（宿主内置 UI 统一渲染，旧 `settings.section` 自绘界面已弃用并由宿主接管覆盖；禁止声明浮窗/自实现更新检查/主题材质设置），值存 `storage` 的 `settings` 键。
 - hybrid / main-process 后台代码只提供 `activate/deactivate` 入口，能力一律经宿主注入的 `ctx`（`handlers` / `events` / `task` / `net.serve()` / `storage` 等）暴露；不得自行 spawn 常驻进程或直接监听端口，job/scheduled/service 三类进程由宿主统一管理。
 - `docs/plans/` 是本机进度文件（已被 `.git/info/exclude` 排除，当前不存在），不要纳入 git，如涉及多人接力，请先要求用户与其他贡献者进行沟通交接后再纳入git，并在任务完成后及时提醒用户从git中删除，仅保留历史提交记录作为快照。
 - 验证、测试等非开发产生的脚本与文件禁止纳入 git。
@@ -42,7 +43,7 @@
   - `src/main/` 主进程：`logging/` 日志、`telemetry/` 埋点、数据库、扫描、媒体、更新、插件宿主；
   - `src/preload/` 桥；`src/renderer/` Shell + 内置 UI；
   - `src/shared/` 契约（zod）、插件内核、插件 SDK、主题注册表；
-  - `plugins-builtin/` 内置插件；`plugins/hello-plugin/` renderer 示例、`plugins/nikkisync-plugin/` hybrid 同步参考插件、`plugins/custom-update-source/` 更新源外部插件、`plugins/plugin-market/` 插件市场外部插件、`plugins/host-doctor/` 宿主检查外部插件、`plugins/nikki-decoder-plugin/` 离线解码插件（源码工程，已内置随包发行、不可卸载，`callOther` 参考）、`plugins/nikki-photostudio-plugin/` 大喵相机工坊（图库入口：照片工坊 = 拼图 + 信息卡/水印 + 模板推荐；视频工坊 = 视频模板逐帧合成）、`plugins/nikki-map-plugin/` 足迹地图（游戏坐标渲染）、`plugins/nikki-report-plugin/` 年度/月度报告；
+  - `plugins-builtin/` 内置插件；`plugins/hello-plugin/` renderer 示例、`plugins/custom-update-source/` 更新源外部插件、`plugins/plugin-market/` 插件市场外部插件、`plugins/host-doctor/` 宿主检查外部插件、`plugins/nikki-decoder-plugin/` 离线解码插件（源码工程，已内置随包发行、不可卸载，`callOther` 参考）、`plugins/nikki-photostudio-plugin/` 大喵相机工坊（图库入口：照片工坊 = 拼图 + 信息卡/水印 + 模板推荐；视频工坊 = 视频模板逐帧合成）、`plugins/nikki-map-plugin/` 足迹地图（游戏坐标渲染）、`plugins/nikki-report-plugin/` 年度/月度报告；
   - `installer/` 自研 Tauri v2 安装器（独立构建）。
 - `meow-star-map-admin/`：已拆分至独立私有仓库 `MeowStarMap-Admin`，本仓库不再包含。
 - `docs/DEVELOPMENT.md`：架构、材质/主题、埋点、全部脚本与 Vite 命令的集中说明。

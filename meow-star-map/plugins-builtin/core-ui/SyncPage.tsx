@@ -1,8 +1,8 @@
-// @core-change: 区分加载中与未启用同步插件的状态，让空面板也有明确反馈。
+// @core-change: 同步页改为响应式瀑布流，支持协议方卡片声明整行占用并自动回流。
 import { useBriefNotice, Feedback, MotionPresence } from './motion'
 import { useEffect, useState } from 'react'
 import type { PluginBackgroundState, PluginInfo } from '@shared/contracts/domains/plugins'
-import { invoke } from '@shared/plugin-sdk'
+import { invoke, type MenuNode } from '@shared/plugin-sdk'
 import { Button } from './components/ui'
 import { ConfirmDialog } from './gallery/ConfirmDialog'
 import { useShellChrome } from '@shared/plugin-ui/contexts'
@@ -13,11 +13,26 @@ const PERMISSION_LABEL: Record<string, string> = {
   unknown: '未询问'
 }
 
+function findPluginPage(
+  nodes: MenuNode[],
+  plugin: string
+): { pageId: string; label: string } | null {
+  for (const node of nodes) {
+    if (node.pageId && node.plugin === plugin) return { pageId: node.pageId, label: node.label }
+    if (node.children) {
+      const nested = findPluginPage(node.children, plugin)
+      if (nested) return nested
+    }
+  }
+  return null
+}
+
 export function SyncPage() {
-  const { pageWidgets } = useShellChrome()
+  const { pageWidgets, menu, openPage } = useShellChrome()
   const widgets = pageWidgets.filter((widget) => widget.pageId === 'core:sync')
   const [plugins, setPlugins] = useState<PluginInfo[] | null>(null)
   const [states, setStates] = useState<Record<string, PluginBackgroundState>>({})
+  const [statesReady, setStatesReady] = useState(false)
   const [notice, setNotice] = useBriefNotice()
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -39,7 +54,10 @@ export function SyncPage() {
 
   useEffect(() => {
     const hybrids = (plugins ?? []).filter((info) => info.type === 'hybrid')
-    if (hybrids.length === 0) return
+    if (hybrids.length === 0) {
+      if (plugins !== null) setStatesReady(true)
+      return
+    }
     let cancelled = false
     void Promise.all(
       hybrids.map(async (info) => {
@@ -55,6 +73,7 @@ export function SyncPage() {
       const next: Record<string, PluginBackgroundState> = {}
       for (const entry of entries) if (entry) next[entry[0]] = entry[1]
       setStates(next)
+      setStatesReady(true)
     })
     return () => {
       cancelled = true
@@ -87,8 +106,18 @@ export function SyncPage() {
   }
   const widgetsFor = (plugin: string): typeof widgets =>
     widgets.filter((widget) => widget.plugin === plugin)
+  // 同步页只展示声明了协议、监听或注册了同步页组件的提供方，普通后台插件不在此列
+  const syncProviders = hybrids.filter((info) => {
+    const state = states[info.name]
+    return Boolean(
+      state?.protocol ||
+        state?.listenDeclared ||
+        (state?.listeners?.length ?? 0) > 0 ||
+        widgets.some((widget) => widget.plugin === info.name)
+    )
+  })
   const orphans = widgets.filter((widget) => !claimed.has(widget.id))
-  const empty = hybrids.length === 0 && widgets.length === 0
+  const empty = syncProviders.length === 0 && widgets.length === 0
 
   return (
     <section className="h-full space-y-4 overflow-y-auto p-5">
@@ -104,17 +133,18 @@ export function SyncPage() {
 
       {error && <Feedback kind="error">{error}</Feedback>}
 
-      {plugins === null ? (
+      {plugins === null || !statesReady ? (
         <p role="status" data-msm-motion="feedback" className="msm-loading text-sm text-ink-2">加载插件状态…</p>
       ) : empty ? (
         <div role="status" className="msm-empty msm-panel p-5 text-sm text-ink-2">
           当前没有启用的同步提供方。可在「设置 → 插件管理」安装同步类插件。
         </div>
       ) : (
-        <div className="grid items-start gap-3 md:grid-cols-2">
-          {hybrids.map((info) => {
+        <div className="columns-[320px] gap-3">
+          {syncProviders.map((info) => {
             const state = states[info.name]
             const own = widgetsFor(info.name)
+            const fullWidth = own.some((widget) => widget.size === 'full')
             const listeners = state?.listeners?.length
               ? state.listeners
               : state?.listening
@@ -127,86 +157,122 @@ export function SyncPage() {
                     }
                   ]
                 : []
+            const splitColumns = fullWidth && own.length > 0
+            const pluginPage = findPluginPage(menu, info.name)
             return (
-              <section key={info.name} className="msm-panel space-y-3 p-4">
-                <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
-                  {info.name}
-                  {state?.protocol && (
-                    <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
-                      协议 {state.protocol}
-                    </span>
-                  )}
-                  {/* @core-change: 状态变化只更新内置徽标，保留扩展卡片与其焦点。 */}
-                  <span key={String(state?.running)} role="status" data-msm-motion="feedback"
-                    className="msm-feedback rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
-                    {state?.running ? '运行中' : '未运行'}
-                  </span>
-                  {state?.listenDeclared && (
-                    <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
-                      监听{PERMISSION_LABEL[state.listenPermission] ?? state.listenPermission}
-                    </span>
-                  )}
-                </div>
+              <section
+                key={info.name}
+                className="msm-panel mb-3 min-w-0 break-inside-avoid p-4"
+                style={fullWidth ? { columnSpan: 'all' } : undefined}
+              >
+                <div
+                  className={
+                    splitColumns
+                      ? 'grid items-start gap-3 lg:grid-cols-[minmax(250px,300px)_minmax(0,1fr)]'
+                      : 'space-y-3'
+                  }
+                >
+                  <div className="min-w-0 space-y-3">
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink">
+                      {info.name}
+                      {state?.protocol && (
+                        <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
+                          协议 {state.protocol}
+                        </span>
+                      )}
+                      {/* @core-change: 状态变化只更新内置徽标，保留扩展卡片与其焦点。 */}
+                      <span key={String(state?.running)} role="status" data-msm-motion="feedback"
+                        className="msm-feedback rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
+                        {state?.running ? '运行中' : '未运行'}
+                      </span>
+                      {state?.listenDeclared && (
+                        <span className="rounded bg-hover-strong px-2 py-0.5 text-xs text-ink-2">
+                          监听{PERMISSION_LABEL[state.listenPermission] ?? state.listenPermission}
+                        </span>
+                      )}
+                    </div>
 
-                {listeners.length > 0 ? (
-                  <div className="space-y-2 text-xs text-ink-3">
-                    {listeners.map((listener) => (
-                      <div key={listener.listenerId} className="space-y-1">
-                        <div className="font-medium text-ink-2">
-                          {listener.listenerId} · {listener.tls === 'browser' ? '浏览器证书' : '同步证书'}
-                        </div>
-                        {listener.addresses.length > 0 ? (
-                          listener.addresses.map((address) => (
-                            <div key={address} className="font-mono text-ink-2">
-                              https://{address}:{listener.port}
+                    {own.length === 0 && info.description && (
+                      <p className="text-xs leading-relaxed text-ink-2">{info.description}</p>
+                    )}
+
+                    {listeners.length > 0 ? (
+                      <div className="min-w-0 space-y-2 rounded-lg border border-line bg-[var(--hover-bg)] px-3 py-2.5 text-[11px] leading-relaxed text-ink-3">
+                        {listeners.map((listener) => (
+                          <div key={listener.listenerId} className="space-y-1">
+                            <div className="font-medium text-ink-2">
+                              {listener.listenerId} · {listener.tls === 'browser' ? '浏览器证书' : '同步证书'}
                             </div>
-                          ))
-                        ) : (
-                          <div>未检测到监听地址</div>
-                        )}
-                        <div className="break-all">
-                          指纹 <span className="font-mono">{listener.fingerprintSha256}</span>
-                        </div>
+                            {listener.addresses.length > 0 ? (
+                              <div className="space-y-0.5">
+                                {listener.addresses.map((address) => (
+                                  <div key={address} className="break-all font-mono text-ink-2">
+                                    https://{address}:{listener.port}
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <div>未检测到监听地址</div>
+                            )}
+                            <div className="break-all">
+                              指纹 <span className="font-mono">{listener.fingerprintSha256}</span>
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-xs text-ink-3">
-                    {state?.listenDeclared ? '尚未开始监听' : '该插件未声明监听'}
-                  </div>
-                )}
+                    ) : state?.listenDeclared ? (
+                      <div className="text-xs text-ink-3">尚未开始监听</div>
+                    ) : null}
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={busy !== null}
-                    aria-busy={busy === info.name}
-                    onClick={() => void refresh(info.name)}
-                  >
-                    刷新状态
-                  </Button>
-                  {state?.listenDeclared && state.listenPermission !== 'unknown' && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={busy !== null}
-                      onClick={() => setResetTarget(info)}
-                      className="text-danger hover:text-danger"
+                    <div className="flex flex-wrap items-center gap-2">
+                      {pluginPage && (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => openPage(pluginPage.pageId)}
+                        >
+                          打开「{pluginPage.label}」
+                        </Button>
+                      )}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy !== null}
+                        aria-busy={busy === info.name}
+                        onClick={() => void refresh(info.name)}
+                      >
+                        刷新状态
+                      </Button>
+                      {state?.listenDeclared && state.listenPermission !== 'unknown' && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={busy !== null}
+                          onClick={() => setResetTarget(info)}
+                          className="text-danger hover:text-danger"
+                        >
+                          重新授权
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+
+                  {own.length > 0 && (
+                    <div
+                      data-msm-extension=""
+                      className={
+                        splitColumns
+                          ? 'min-w-0 space-y-3 border-t border-line pt-3 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0'
+                          : 'space-y-3 border-t border-line pt-3'
+                      }
                     >
-                      重新授权
-                    </Button>
+                      {own.map((widget) => {
+                        const Widget = widget.component
+                        return <Widget key={widget.id} />
+                      })}
+                    </div>
                   )}
                 </div>
-
-                {own.length > 0 && (
-                  <div data-msm-extension="" className="space-y-3 border-t border-line pt-3">
-                    {own.map((widget) => {
-                      const Widget = widget.component
-                      return <Widget key={widget.id} />
-                    })}
-                  </div>
-                )}
               </section>
             )
           })}
@@ -214,7 +280,12 @@ export function SyncPage() {
           {orphans.map((widget) => {
             const Widget = widget.component
             return (
-              <section key={widget.id} data-msm-extension="" className="msm-panel space-y-3 p-4">
+              <section
+                key={widget.id}
+                data-msm-extension=""
+                className="msm-panel mb-3 min-w-0 space-y-3 break-inside-avoid p-4"
+                style={widget.size === 'full' ? { columnSpan: 'all' } : undefined}
+              >
                 <div className="text-xs font-medium text-ink-3">{widget.plugin}</div>
                 <Widget />
               </section>

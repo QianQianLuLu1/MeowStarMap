@@ -10,7 +10,13 @@ export const appSettingsSchema = z.object({
   /** 导出默认目录；空串表示每次询问 */
   exportDir: z.string().max(4096),
   exportNamingPattern: z.string().max(120),
-  fontSize: z.enum(['small', 'normal', 'large', 'xlarge'])
+  fontSize: z.enum(['small', 'normal', 'large', 'xlarge']),
+  /** 首页样式：大屏沉浸轮播 / 工作台（账号与大地图数据） */
+  homeMode: z.enum(['bigscreen', 'workspace']),
+  /** 大屏模式轮播图来源 */
+  heroSource: z.enum(['default', 'random', 'custom']),
+  /** 自定义轮播图媒体 id（最多 8 张） */
+  heroCustomIds: z.array(z.number().int().positive()).max(8)
 })
 
 export type AppSettings = z.infer<typeof appSettingsSchema>
@@ -21,7 +27,10 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   incrementalScan: true,
   exportDir: '',
   exportNamingPattern: '{name}{ext}',
-  fontSize: 'normal'
+  fontSize: 'normal',
+  homeMode: 'bigscreen',
+  heroSource: 'default',
+  heroCustomIds: []
 }
 
 const SETTINGS_KEYS: Record<keyof AppSettings, string> = {
@@ -30,7 +39,10 @@ const SETTINGS_KEYS: Record<keyof AppSettings, string> = {
   incrementalScan: 'scan.incremental',
   exportDir: 'export.defaultDir',
   exportNamingPattern: 'export.namingPattern',
-  fontSize: 'appearance.fontSize'
+  fontSize: 'appearance.fontSize',
+  homeMode: 'home.mode',
+  heroSource: 'home.heroSource',
+  heroCustomIds: 'home.heroCustomIds'
 }
 
 export function settingsKey(key: keyof AppSettings): string {

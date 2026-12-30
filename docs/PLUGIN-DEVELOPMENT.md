@@ -4,7 +4,7 @@
 
 > 当前为 3.0 首个版本，支持**渲染层扩展插件**（`type: renderer`）、**hybrid 插件**（渲染层 UI + 后台入口）与**纯主进程插件**（`type: main-process`）。插件后台可注册 `main.handlers` 供渲染层 RPC 调用，并可上报长任务进度/取消；插件包支持 Ed25519 作者签名与市场签名离线校验。见文末「能力现状」。 宿主能力的完整清单（契约/插槽/SDK/权限/限额）见 [`docs/HOST-CAPABILITIES.md`](HOST-CAPABILITIES.md)。
 >
-> 可直接构建/打包/安装的示例工程：[`meow-star-map/plugins/hello-plugin`](../meow-star-map/plugins/hello-plugin/) —— 页面 + 侧边栏 + 图库视图 + 契约调用；hybrid 完整参考：[`meow-star-map/plugins/nikkisync-plugin`](../meow-star-map/plugins/nikkisync-plugin/) —— 监听、TLS、只读媒体库、配对与鉴权、媒体流与 JPEG 导出；工具型 UI 参考（独立仓库）：[`QianQianLuLu1/MeowStar-Map-Plugin`](https://github.com/QianQianLuLu1/MeowStar-Map-Plugin) —— `media.actions` + `ui.openOverlay` 的模板匹配示例；本仓库另有大喵相机工坊（`plugins/nikki-photostudio-plugin`，图库入口「照片工坊 / 视频工坊」，拼图 + 信息卡 + 视频模板）、数据报告（`plugins/nikki-report-plugin`）与离线解码器（`plugins/nikki-decoder-plugin`，内置随客户端发行、不可卸载，可作 `callOther` 跨插件调用参考）。
+> 可直接构建/打包/安装的示例工程：[`meow-star-map/plugins/hello-plugin`](../meow-star-map/plugins/hello-plugin/) —— 页面 + 侧边栏入口 + 图库视图 + 契约调用；hybrid 参考：[`meow-star-map/plugins/meow-editor`](../meow-star-map/plugins/meow-editor/)；宿主本机 AI 接入参考：[`meow-star-map/plugins/nikki-photostudio-plugin`](../meow-star-map/plugins/nikki-photostudio-plugin/) —— 通过 `ctx.ai` 使用宿主统一端侧 AI；工具型 UI 参考（独立仓库）：[`QianQianLuLu1/MeowStar-Map-Plugin`](https://github.com/QianQianLuLu1/MeowStar-Map-Plugin) —— `media.actions` + `ui.openOverlay` 的模板匹配示例；本仓库另有大喵相机工坊（`plugins/nikki-photostudio-plugin`，图库入口「照片工坊 / 视频工坊」，拼图 + 信息卡 + 视频模板）、数据报告（`plugins/nikki-report-plugin`）与离线解码器（`plugins/nikki-decoder-plugin`，内置随客户端发行、不可卸载，可作 `callOther` 跨插件调用参考）。
 
 ## 加载模型：走注册，不做目录发现
 
@@ -53,6 +53,22 @@ hello-plugin.zip
   "entry": "dist/index.js",
   "icon": "assets/icon.png",
   "slots": ["page"],
+  "settings": {
+    "title": "示例设置",
+    "items": [
+      { "type": "switch", "key": "autoStart", "label": "自动开始", "default": true },
+      {
+        "type": "select",
+        "key": "mode",
+        "label": "模式",
+        "options": [
+          { "value": "fast", "label": "快速" },
+          { "value": "full", "label": "完整" }
+        ],
+        "default": "fast"
+      }
+    ]
+  },
   "updateProviders": [
     {
       "id": "github",
@@ -81,10 +97,12 @@ hello-plugin.zip
 | `entry` | 否 | 包内相对路径，默认 `index.js`；拒绝绝对路径、盘符、`\`、`.`、`..` |
 | `icon` | 否 | 插件图标，包内相对路径，支持 png/jpg/webp/gif/svg，≤ 512KB；声明后文件必须存在。未声明或读取失败时插件管理页显示默认图标 |
 | `slots` | 否 | 声明需要的插槽，默认 `[]`；`main.handlers` 仅 hybrid / main-process 可声明 |
-| `permissions` | 否 | 权限声明，默认 `[]`；声明 `net.request` 时必须同时提供 `network`，网络请求会校验该权限；hybrid 调用入站监听必须声明 `net.listen`，读取媒体库必须声明 `library.read`，软删除/恢复/重命名/移动必须声明 `library.write`，物理删除必须声明 `library.delete`，从插件暂存目录导入图库必须声明 `library.import`，插件文件能力必须声明 `files.read` / `files.write`；受管 WSS 必须声明 `net.ws` 且 `network.ws: true`，网络探测需 `net.probe`，点对点传输需 `net.p2p`；每插件 Ed25519 身份固定可用（无需权限） |
+| `permissions` | 否 | 权限声明，默认 `[]`；声明 `net.request` 时必须同时提供 `network`，网络请求会校验该权限；hybrid 调用入站监听必须声明 `net.listen`，读取媒体库必须声明 `library.read`，软删除/恢复/重命名/移动必须声明 `library.write`，物理删除必须声明 `library.delete`，从插件暂存目录导入图库必须声明 `library.import`，插件文件能力必须声明 `files.read` / `files.write`；受管 WSS 必须声明 `net.ws` 且 `network.ws: true`，网络探测需 `net.probe`，点对点传输需 `net.p2p`；使用宿主本机 AI 必须声明 `ai.infer` 并在 `ai.tasks` 中列出任务；每插件 Ed25519 身份固定可用（无需权限） |
+| `ai` | 否 | 本机 AI 任务声明 `{ tasks: ['segment' | 'inpaint' | 'upscale'] }`；须同时声明 `ai.infer` 权限，首次使用由宿主弹窗授权。模型不随插件分发，由用户在宿主「设置 → AI 模型」下载/选择；插件不能内置模型权重或推理引擎（打包门禁拦截） |
 | `listeners` | 否 | 声明入站 Listener：`{ id, transport:'https', bind?, port?, strictPort?, tls:'sync'\|'browser', origins?, discoverable? }`；最多 8 个，id/端口不能重复；声明后运行时必须用相同 id 调用 `ctx.net.serve` |
 | `network` | 否 | 网络能力声明：`hosts`（固定域名）、`methods`、`ws`（允许 `ctx.net.ws` 连接 `hosts` 内的 `wss://` 地址）、`userEndpoint`（用户配置端点）、`probe`（只读探测路径）；详见「网络权限」 |
-| `background` | hybrid / main-process 必填 | `{ entry, mode, protocol?, schedule? }`；`entry` 为包内后台入口（默认 `background.js`），`mode` 为 `job` / `scheduled` / `service`，`protocol` 为对端互通协议标识（如 `NikkiSync v1`，展示在「同步」页卡片），`schedule.intervalMinutes` 仅供 `scheduled` 使用 |
+| `background` | hybrid / main-process 必填 | `{ entry, mode, protocol?, schedule?, afterScan? }`；`entry` 为包内后台入口（默认 `background.js`），`mode` 为 `job` / `scheduled` / `service` / `on-demand`，`protocol` 为对端互通协议标识（如 `NikkiSync v1`，展示在「同步」页卡片），`schedule.intervalMinutes` 仅供 `scheduled` 使用；`afterScan` 为扫描完成后宿主自动调用的 handler 名（需声明 `main.handlers`，传入 `{ success, found, saved }`；可在 handler 内用 `ctx.task.report` 在侧栏「任务」页展示进度）；`on-demand` 仅用于 handler RPC（必须声明 `main.handlers`，不支持 `listeners` / `net.listen` / `protocol`） |
+| `settings` | 否 | 声明式设置项：`{ title?, description?, order?, items }`，由宿主内置 UI 统一渲染到「设置 → 插件设置」。仅允许 `switch` / `select` / `text` / `number`；禁止声明浮窗、更新检查、主题材质等类型（运行时丢弃并告警，打包门禁直接失败）。详见「声明式设置项」 |
 | `updateProviders` | 否 | 更新源声明（最多 5 个）：`{ id, label, feedUrl?, configurable? }`；`id` 为小写字母/数字/`.`/`-`（2–32），不得占用内置 `atomgit`；`feedUrl` 必须为 `https://`，返回 electron-updater 兼容的 `latest.yml`（或等价 JSON：`version` + `files[0].url/sha512(base64)/size`）。`configurable: true` 允许不声明地址，由用户在「关于」页填写（https，持久化覆盖初始值） |
 | `signatures.author` | 否 | 作者 Ed25519 签名（`msm1:author:公钥:签名`）；安装时校验，公钥指纹按插件名固定 |
 | `signatures.marketplace` | 否 | 市场 Ed25519 签名（`msm1:market:kid:签名`）；用构建期内置公钥校验，未配置公钥时拒绝 |
@@ -176,6 +194,76 @@ function MyUpdatePanel() {
 - 更新源域名需在清单 `network` 声明并由用户授权；也可复用官方市场。
 - 组件只在插件已启用时挂载；禁用状态的插件无法通过自身 widget 更新，需先启用或手动安装。
 - 同名插件换作者签名公钥会被客户端拒绝；自行托管时务必长期保存作者私钥。
+
+## 声明式设置项
+
+插件设置只允许声明参数，界面统一由宿主内置 UI 渲染，保证与宿主风格一致；插件不得自行实现设置界面，也不能在设置中声明浮窗、自实现更新检查或主题/材质设置（这些只能跟随宿主内置 UI）。
+
+```json
+{
+  "settings": {
+    "title": "解码器",
+    "description": "解码与导出参数",
+    "order": 100,
+    "items": [
+      { "type": "switch", "key": "autoDecode", "label": "自动解码", "default": true },
+      {
+        "type": "select",
+        "key": "quality",
+        "label": "导出质量",
+        "options": [
+          { "value": "original", "label": "原图" },
+          { "value": "high", "label": "高质量" }
+        ],
+        "default": "original"
+      },
+      { "type": "text", "key": "prefix", "label": "文件名前缀", "placeholder": "可选", "maxLength": 40 },
+      { "type": "number", "key": "limit", "label": "单次上限", "default": 20, "min": 1, "max": 100, "step": 1, "unit": "张" }
+    ]
+  }
+}
+```
+
+| 类型 | 字段 |
+| --- | --- |
+| `switch` | `key`、`label`、`description?`、`default`（默认 `false`） |
+| `select` | `key`、`label`、`description?`、`options: [{ value, label }]`（2–20 个，value 不重复）、`default?`（必须是选项之一） |
+| `text` | `key`、`label`、`description?`、`default?`（默认 `""`）、`placeholder?`、`maxLength?`（≤ 2000） |
+| `number` | `key`、`label`、`description?`、`default?`、`min?`、`max?`、`step?`、`unit?` |
+
+- 每个设置项 `key` 在插件内唯一；`settings.title` / `description` / `order` 控制「插件设置」页中的分组标题与排序。
+- 值统一保存在插件命名空间 `ctx.storage` 的 `settings` 键下（对象 `{ [key]: value }`），宿主界面修改即时写入：
+
+```js
+const saved = (await ctx.storage.get('settings')) ?? {}
+const limit = typeof saved.limit === 'number' ? saved.limit : 20
+```
+
+- 禁止声明浮窗（`overlay` / `float` / `window` 等）、自实现更新检查（`update` / `updater` / `check-update` 等）与主题材质设置（`theme` / `material` / `appearance` / `motion` / `style` 等）：运行时宿主丢弃这些项、把其余合法项交给设置页并记录弃用警告；打包门禁校验 `manifest.settings` 时直接失败。
+- 旧插件通过 `ctx.registerSettingsSection({ component })` 自绘的设置界面在过渡期已被宿主接管覆盖：宿主不再渲染旧组件，仅保留分组标题/描述占位并提示更新插件；`registerSettingsSection` 已标记 `@deprecated`。
+
+## 本机 AI（宿主统一入口）
+
+插件不能自带端侧模型或推理运行时（打包门禁会拒绝 `.onnx` / `.pt` / `.safetensors` / `.gguf` / `.tflite` 等模型文件与推理引擎依赖）。需要本机 AI 时，在清单声明任务与权限，并调用宿主统一入口：
+
+```json
+{
+  "permissions": ["ai.infer"],
+  "ai": { "tasks": ["segment", "inpaint"] }
+}
+```
+
+```js
+const result = await ctx.ai.run('segment', {
+  image: canvas.toDataURL('image/jpeg', 0.92)
+})
+// result.dataUrl 为 PNG/JPEG/WebP data URL；segment 返回同尺寸灰度蒙版，inpaint/upscale 返回图片
+```
+
+- 支持任务：`segment`（主体分割，输入 `{ image }`，返回蒙版 data URL）、`inpaint`（图像消除，输入 `{ image, mask }`，mask 白色为待修复区域，返回图片 data URL）、`upscale`（图像超分，输入 `{ image, scale?: 2 | 4 }`）。
+- 首次调用时宿主按插件版本 + 任务列表弹窗授权；用户拒绝后可在「设置 → 插件管理」重置 AI 授权。模型由宿主在「设置 → AI 模型」中下载并校验 SHA-256，用户可按任务选择模型；缺模型时调用会征得用户同意后下载，否则返回可操作提示。
+- 插件只处理任务级输入输出，不接触模型文件、模型名或推理后端；宿主通过独立计算进程运行模型。模型不随安装包内置。
+- 详细限制与实现见 [`HOST-CAPABILITIES.md`](HOST-CAPABILITIES.md)。
 
 ## 网络权限
 
@@ -349,14 +437,15 @@ export function activate(ctx) {
 | 字段 | 说明 |
 | --- | --- |
 | `manifest` | 已校验的完整清单 |
+| `ai` | `ctx.ai.run(task, input)`：宿主统一本机 AI 入口（`segment` / `inpaint` / `upscale`）；需 manifest `ai.tasks` + `ai.infer`，模型由宿主下载、选择与运行 |
 | `registerPage(page)` | `{ id, title, component, edgeToEdge?, menu? }`；id 不得以保留前缀 `core:` 开头。`edgeToEdge: true` 表示页面自行铺满窗口（沉浸首屏类页面），壳层不再注入顶栏/侧边栏内边距。`menu: { parent?, label?, icon?, order?, hidden? }` 只声明导航元数据，菜单树由宿主解析；`icon` 取宿主内置图标名（`chart` / `map` / `store` / `shield` 等），未知名称回落默认图标 |
 | `registerSidebarEntry(entry)` | **旧兼容路径**：叶子 `{ pageId, label, order? }` 或分组；新插件不要在 UI 里拼整棵菜单树，改用 `registerPage` 的 `menu` 元数据，宿主会合并旧入口 |
 | `registerGalleryView(view)` | `{ id, label, component, order? }`；需在清单 `slots` 中声明 `gallery.view`；id 不得以 `core:` 开头。`component` 接收 `{ files, onOpen, onToggleFavorite, onLoadMore, loadingMore, density?, selection? }`，只负责渲染，数据与分页由宿主提供：`density` 为卡片密度（`sm`/`md`/`lg`），`selection` 为批量选择模式（不支持可忽略）。示例实现见 [`HelloGalleryView`](../meow-star-map/plugins/hello-plugin/src/index.jsx) |
 | `registerTheme(theme)` | `{ id, label, description?, isDark? }` 注册主题（`isDark` 表示夜间主题）。注册只交付元信息，样式由插件在 `activate` 中注入（如 `document.head.append` 一个 `<style>`，渲染层 CSP 允许内联样式）。**主题切换由宿主接管**：宿主统一写 `html[data-theme]`，因此插件**必须提供日间与夜间两套样式**——默认态一套、`html[data-theme='night']`（或 `html[data-theme='<id>']`）一套，只做一套会在用户切主题时失效；令牌写法可参考内置 `night` 主题。用户从未在「外观」里选过主题时，安装插件后默认继承该插件注册的第一套主题，卸载后回落内置「日间 · 暖暖」 |
 | `invoke(channel, input)` | 契约调用，见下节 |
-| `registerSettingsSection(section)` | `{ id, title, component, order?, description? }`；宿主聚合到「设置 → 插件设置」，不占主菜单 |
+| `registerSettingsSection(section)` | **@deprecated**：设置项改在 manifest `settings` 中声明，由宿主内置 UI 渲染；旧自绘组件已被宿主接管覆盖并记录弃用警告，仅保留元信息占位 |
 | `registerMediaAction(action)` | `{ id, label, order?, when?, run(files) }`；宿主注入详情浮层等媒体上下文，不占菜单 |
-| `registerPageWidget(widget)` | `{ id, pageId, component, order? }`；把组件挂到指定宿主页面（`core:sync`、`core:settings.plugins`），需在清单 `slots` 声明 `page.widget`；id 不得以 `core:` 开头，页面按自己的布局渲染该插槽 |
+| `registerPageWidget(widget)` | `{ id, pageId, component, order?, size? }`；把组件挂到指定宿主页面（`core:sync`、`core:settings.plugins`、`core:settings.diagnostics`），需在清单 `slots` 声明 `page.widget`；id 不得以 `core:` 开头。`size` 为卡片占用尺寸：`'auto'`（默认，按内容自适应）或 `'full'`（横向占满整行；当前由同步页响应式卡片流消费） |
 | `storage.get/set/remove(key)` | 插件命名空间 JSON 存储，宿主持久化、限额、卸载清理 |
 | `ui.openOverlay(descriptor)` / `ui.closeOverlay(id?)` | 宿主浮层；用于解码器这类没有菜单入口的工具 UI |
 | `ui.openMediaDetail(mediaId)` | 打开宿主图库的全屏媒体详情预览（与双击图库照片一致，含照片工坊等媒体动作） |
@@ -437,15 +526,19 @@ export async function activate(ctx) {
 export async function deactivate() {}
 ```
 
-- 宿主按 `mode` 把插件加载进 **job / scheduled / service** 三类共享后台进程；同一进程可承载多个插件，卸载/停用会调用 `deactivate`。
-- 生命周期：`service` 启动后常驻；`job` 在 `activate` 完成后由宿主停用（一次性任务需在 `activate` 内 await 完成）；`scheduled` 可在清单声明 `background.schedule.intervalMinutes`（1–1440），宿主按间隔停用/重启插件，未声明则只启动一次。
-- 后台能力当前提供 `ctx.storage`、`ctx.log`、`ctx.handlers`、`ctx.events`、`ctx.task`、`ctx.tls.identity()`、`ctx.net.serve()`、`ctx.net.ws`、`ctx.net.probe`、`ctx.identity` 与 `ctx.files`；TLS 私钥由宿主持有，插件只拿到 `{ fingerprintSha256, certificatePem }`，用于配对二维码/证书固定。
+- 宿主按 `mode` 把插件加载进 **job / scheduled / service / on-demand** 四类共享后台进程；同一进程可承载多个插件，卸载/停用会调用 `deactivate`。
+- 生命周期：`service` 启动后常驻（会显示托盘并关闭窗口隐藏节流）；`job` 在 `activate` 完成后由宿主停用（一次性任务需在 `activate` 内 await 完成）；`scheduled` 在清单声明 `background.schedule.intervalMinutes`（1–1440），宿主按间隔停用/重启插件；`on-demand` 仅用于 handler 型插件，首次 `ctx.handlers.call` 时才拉起共享后台进程，无进行中的 handler 调用且无 `ctx.task.report({ state: 'running' })` 长任务约 5 分钟后回收进程，下次调用按需重启。
+- 扫描后任务：清单声明 `background.afterScan` 的已启用后台插件，会在每次自动/手动扫描成功完成后被宿主调用对应 handler（同一插件上一轮未结束时跳过）；宿主的 `ctx.task` 进度统一显示在侧栏「任务」页（不弹浮层），插件可用 `ctx.notify(message)` 发一条自动消失的轻提示告知开始（例如「开始解码 N 张照片」）。
+- 兼容说明：旧清单若使用 `scheduled` 但未声明 `schedule`，且仅声明 `main.handlers`（无 `listeners` / `protocol`），运行时会按 `on-demand` 处理并记录提示；新插件请直接声明 `mode: "on-demand"`，`scheduled` 必须提供 `schedule.intervalMinutes`。
+- 后台能力当前提供 `ctx.storage`、`ctx.log`、`ctx.handlers`、`ctx.events`、`ctx.task`、`ctx.notify`、`ctx.tls.identity()`、`ctx.net.serve()`、`ctx.net.ws`、`ctx.net.probe`、`ctx.identity` 与 `ctx.files`；TLS 私钥由宿主持有，插件只拿到 `{ fingerprintSha256, certificatePem }`，用于配对二维码/证书固定。
+- 只读媒体库（`ctx.library`，需 `library.read`）：`list` / `get` / `getMany` / `count`；其中 `getMany(ids)` 一次最多 500 个 id，适合批量任务减少逐条 RPC 开销。
 - **受管 WSS（`ctx.net.ws`）**：后台不能自行建 WebSocket，统一用 `ctx.net.ws.open(url)` 拿到连接 id，再 `send/close`，事件经 `onEvent` 订阅 `open/message/close/error`；地址必须落在 `network.hosts` 且 `network.ws: true`，并已获域名授权（与 `net.request` 共用授权记录，`net.ws` 插件无需声明 `net.request`），未授权时提示到插件管理页补授权（渲染层 CSP 不透传 `wss`）。宿主负责退避重连（1s×2ⁿ 至 30s）、单插件最多 2 条连接、单条消息 ≤ 1MB。
 - **网络探测（`ctx.net.probe({ force? })`）**：只读、带缓存，返回 NAT 映射类型、出口与网络路径、IPv6 可用性、UDP 可达性、置信度、上行预算与今日/本月用量；失败时返回降级结果而非抛错。
 - **插件身份（`ctx.identity`）**：`.summary()` 返回 `{ publicKey, fingerprint }`（32B Ed25519 公钥与 SHA-256 指纹，base64url）；`.sign(purpose, dataBase64)` 用不可导出的私钥签名，签名消息为 `purpose + "\0" + data`，`purpose` 限 `[A-Za-z0-9._-]{1,64}`、数据 ≤ 64KB。私钥按插件名持久化在 `{userData}/plugins/identities/`，卸载插件时由宿主清除。
-- **handler RPC（`main.handlers`）**：后台 `activate` 中调用 `ctx.handlers.register(name, fn)` 注册处理器（需在清单 `slots` 声明 `main.handlers`）；渲染层用 `ctx.handlers.call(name, payload)` 直接调用，`await` 得到返回值。handler 名限 `[a-zA-Z0-9._-]`，入参与返回值须可 JSON 序列化且不超过 1MB（大对象走 storage/files），宿主 30s 超时；插件停止/后台退出会让进行中的调用 reject。参考实现：`plugins/nikkisync-plugin` 的 `command` handler。
+- **handler RPC（`main.handlers`）**：后台 `activate` 中调用 `ctx.handlers.register(name, fn)` 注册处理器（需在清单 `slots` 声明 `main.handlers`）；渲染层用 `ctx.handlers.call(name, payload)` 直接调用，`await` 得到返回值。handler 名限 `[a-zA-Z0-9._-]`，入参与返回值须可 JSON 序列化且不超过 1MB（大对象走 storage/files），宿主 30s 超时；插件停止/后台退出会让进行中的调用 reject。参考实现：`plugins/nikki-decoder-plugin` 的后台 handler。
 - **后台→渲染层事件（`ctx.events`）**：后台 `ctx.events.emit(name, payload)` 推送给本插件的渲染层（同插件的多个窗口都会收到），渲染层用 `ctx.events.on(name, listener)` 订阅；事件名限 `[a-zA-Z0-9._-]`，payload 须可 JSON 序列化且不超过 256KB。跨插件不互通。
-- **长任务（`ctx.task`）**：后台调用 `ctx.task.report({ label, percent, message, state })` 上报进度，宿主在窗口右下角统一展示进度浮层与「取消」按钮；`state` 为 `running` 时更新，`done`/`cancelled` 自动收起，`error` 保留并显示关闭按钮。用户取消时宿主发送取消信号，插件用 `ctx.task.onCancel(fn)` 监听或 `ctx.task.isCancelled()` 轮询，自行停止并上报 `cancelled`。
+- **长任务（`ctx.task`）**：后台调用 `ctx.task.report({ label, percent, message, state })` 上报各自的长任务，宿主在侧栏「任务」页与宿主扫描任务一起展示进度与「取消」按钮；`state` 为 `running` 时更新，`done`/`cancelled` 移出列表，`error` 保留并显示「关闭」按钮。用户取消时宿主发送取消信号，插件用 `ctx.task.onCancel(fn)` 监听或 `ctx.task.isCancelled()` 轮询，自行停止并上报 `cancelled`。
+- **瞬时通知（`ctx.notify(message)`）**：后台向宿主发一条自动消失的轻提示（≤ 200 字），用于自动任务开始等告知；与 `ctx.task` 独立，不显示取消按钮。
 - **纯主进程插件（`type: main-process`）**：无渲染层入口，只需要 `background`（entry/mode 同 hybrid），适合只提供 handler/监听/定时任务的插件；可被其他插件通过 `callOther` 调用（调用方需 `handlers.call` 权限）。`service` 模式同样会驻留托盘。
 - 推荐在 manifest 先声明 Listener，运行时只绑定 handler：
 
@@ -552,13 +645,13 @@ await ctx.net.serve({
 - `GET /v1/media/:id` 返回 `{ file }`，Range、路径校验和实际文件读取由宿主完成；插件需给 `content-type`。
 - Phase 1 浏览/读取已可用；软删除/恢复、重命名、移动、物理删除/清空回收站与路径式导入已提供（`library.write` / `library.delete` / `library.import`）。批量改写已入库文件内容仍待宿主补齐。
   - Windows 打包环境若未找到放行规则，授权窗提供「允许并添加防火墙规则」（UAC 提权，仅放行专用/私有网络的入站）；用户取消 UAC 不影响监听，只是局域网设备可能无法连接。
-  - 内置 UI 的「同步」一级页面按提供方分卡：每张卡展示运行状态、监听地址/端口与证书指纹，并可「重新授权」；插件可经 `page.widget` 在所属卡片内嵌入配对/设备等界面，便于同时接入多个同步平台。
+  - 内置 UI 的「同步」一级页面按提供方分卡，以响应式卡片流排列：每张卡展示运行状态、监听地址/端口与证书指纹，并可「重新授权」；插件可经 `page.widget` 在所属卡片内嵌入配对/设备等界面，并可用 `size: 'full'` 声明卡片横向占满整行（默认按内容自适应），便于同时接入多个同步平台。 未注册 `page.widget` 的提供方会在卡内展示清单 `description`，若提供方声明了可见菜单页面则附带「打开」直达按钮。
   - 请求体上限 1MB：超限立即返回 413 和明确错误，不自动重试/放大；插件应减少分页或批量参数。`onRequest` 返回 `{ status, headers?, body?, bodyEncoding?, file?, thumbnail? }`。
   - 缩略图由宿主托管：返回 `{ thumbnail: { mediaId, quality?: 'low'|'standard'|'high' } }`，宿主校验媒体后按“原生缩略图 → 内存映射 → 磁盘 hash 缓存 → 生成”查找，命中不调用 sharp；插件不需要也不应该返回缩略图路径。`file` 与 `thumbnail` 输出都要求清单声明 `library.read`。
   - `file` 必须是已入库媒体路径，宿主负责读取校验与 `Range`/206；JPEG 转码后续补。
   - WebSocket 只传字符串消息，连接/关闭由宿主管理。
   - 每个 `id` 对应一个 Listener；同一插件可运行多个，不同插件也可同时监听，端口冲突由宿主直接报错。
-- `ctx.registerPageWidget({ id, pageId, component })` 可把插件 UI 嵌进宿主页面（需 `page.widget` 插槽）；例如同步插件把配对二维码与设备管理挂到内置「同步」页（`core:sync`），不再占用独立菜单或设置分区。
+- `ctx.registerPageWidget({ id, pageId, component, size? })` 可把插件 UI 嵌进宿主页面（需 `page.widget` 插槽）；例如同步插件把配对二维码与设备管理挂到内置「同步」页（`core:sync`），不再占用独立菜单或设置分区。同步页卡片流支持 `size: 'full'` 让宿主卡片横向占满整行，不声明则按内容自适应。
 - `ctx.library` 提供媒体库访问（读需 `library.read`，写需 `library.write`）：
   - `list({ cursor?, limit?, includeDeleted? })`：按有效更新时间（`updated_at`，缺失时回退 `modified_at`）+ id 稳定分页，默认 200、最大 500；返回 `nextCursor`，默认排除回收站，`includeDeleted` 可取删除墓碑。
   - `get(id)`：单条记录；`count()`：总数与回收站数量。
@@ -602,22 +695,17 @@ ctx.registerMediaAction({
   }
 })
 
-ctx.registerSettingsSection({
-  id: 'decoder.settings',
-  title: '解码器',
-  component: DecoderSettings,
-  order: 100
-})
-
-await ctx.storage.set('decoder.options', { outputDir: '...' })
+// 设置项在 manifest.json 的 settings 中声明，值存于插件 storage 的 'settings' 键
+await ctx.storage.set('settings', { outputDir: '...' })
 ```
 
 - 动作用 `media.actions` 声明；宿主在单图详情浮层与图库多选栏注入，按 `when.fileTypes/minFiles/maxFiles` 过滤。批量动作需显式声明 `minFiles`（可大于 1）和足够的 `maxFiles`；`run(files)` 会收到全部选中媒体，未声明 `maxFiles` 时默认 1，不会出现在多选栏。图库视图组件（包括插件注册的布局）会收到 `selection` 属性，可复用宿主的选择状态；插件自身不需要再实现一套多选。
 - UI 用 `ctx.ui.openOverlay` 显示；层级、遮罩、关闭、ESC 由宿主处理。
-- 插件生成的图片用 `ctx.invoke('media:save-image', { suggestedName, mimeType, dataBase64 })` 保存：不带 `targetDir` 时宿主弹保存框；批量导出先经 `import:pick-directory` 选目录，再带 `targetDir` 逐张写入（重名自动加序号）。单张上限 48MB，PNG/JPEG/WebP。`import:pick-directory` 由网页/插件在后台触发时，宿主会先把主窗口临时带到前台再弹目录选择框，取消、完成或异常后恢复原本的隐藏/最小化/置顶/焦点状态。
-- 视频叠加合成用 `ctx.invoke('tools:ffmpeg:status')` 检查 FFmpeg（首次用 `tools:ffmpeg:install` 触发下载到用户目录，不随安装包分发），再用 `ctx.invoke('media:render-video', { id, overlayBase64, width, height, suggestedName })` 把透明 PNG 逐帧合进视频并另存 MP4（保留原声）。`overlayBase64` 不超过 48MB；FFmpeg 未就绪时返回 `message` 而不抛错。
+- 插件生成的图片用 `ctx.invoke('media:save-image', { suggestedName, mimeType, dataBase64 })` 保存：不带 `targetDir` 时宿主弹保存框；批量导出先经 `import:pick-directory` 选目录，再带 `targetDir` 逐张写入（重名自动加序号）。单张上限 48MB，PNG/JPEG/WebP/GIF。`import:pick-directory` 由网页/插件在后台触发时，宿主会先把主窗口临时带到前台再弹目录选择框，取消、完成或异常后恢复原本的隐藏/最小化/置顶/焦点状态。
+- 视频叠加合成用 `ctx.invoke('tools:ffmpeg:status')` 检查 FFmpeg（首次用 `tools:ffmpeg:install` 触发下载到用户目录，不随安装包分发），再用 `ctx.invoke('media:render-video', { id, overlayBase64, width, height, suggestedName, startMs?, endMs?, outputHeight?, crf?, audio? })` 把透明 PNG 逐帧合进视频并另存 MP4（可选裁剪范围、720/1080/4K 高度限制、CRF 与保留原声）。`overlayBase64` 不超过 48MB；FFmpeg 未就绪时返回 `message` 而不抛错。
+- 多片段/字幕/配乐视频用 `ctx.invoke('media:render-timeline', { width, height, fps: 30, fit, crf, audio, clips, layers?, music?, suggestedName })`：`clips` 为主轨素材（`mediaId/startMs/durationMs/rate/transition/overlapMs`），`layers` 为指定 `startMs..endMs` 的透明 PNG 图层（字幕等，base64 单个 ≤ 16MB），`music` 为可选 base64 配乐（mp3/wav/m4a/flac，支持音量/淡入淡出/循环）；同样依赖 FFmpeg，返回 `{cancelled, path?, message?}`。
 - 需要本机字体（水印、字幕等）时用 `system:fonts:list` 取字体族列表；`system:fonts:install` 让用户选 TTF/OTF/TTC 并安装到当前用户字库（复制到 `%LOCALAPPDATA%\Microsoft\Windows\Fonts` + 写 HKCU 注册表，不需要管理员权限）；`system:fonts:read` 只读字体目录内的文件，供 `FontFace` 立即预览新导入字体。安装仅对当前用户生效。
-- 设置用 `settings.section` 挂到设置页，不进入主菜单。
+- 设置项用 manifest `settings` 声明（见「声明式设置项」），由宿主内置 UI 统一渲染；旧 `registerSettingsSection` 自绘界面已弃用并被宿主接管。
 - 参数、最近目录等用 `ctx.storage` 持久化；卸载插件会清空该插件的存储。
 - 不得通过 DOM 注入伪造工具栏入口。
 
@@ -678,6 +766,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | `ctx.registerSidebarEntry` | `registerPage` 的 `menu` 元数据 | 弃用中，触发 `[MeowStarMap][deprecated]` 警告 |
 | manifest `slots: ["sidebar.entry"]` | 不需要声明；页面菜单由 `registerPage.menu` 决定 | 弃用中，激活时警告 |
 | 未声明 manifest `listeners`、直接用 `ctx.net.serve({ port, browser, ... })` | manifest `listeners` 声明 + `ctx.net.serve({ id })` | 兼容路径，首次 serve 时写 warn 日志 |
+| `ctx.registerSettingsSection({ component })` 自绘设置界面 | manifest `settings` 声明设置项，宿主统一渲染 | 过渡期宿主接管覆盖（旧组件不渲染，仅占位），激活时写 deprecation 警告；违规设置项运行时丢弃并告警、打包门禁失败 |
 
 警告只用于提示迁移，不会阻断运行；新插件请直接使用替代方案。
 
@@ -700,14 +789,17 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | `gallery.view` 插槽（图库布局切换） | 已支持 |
 | 更新源声明（`updateProviders`，核心仅内置 AtomGit） | 已支持（注册/选择/检查/下载校验/安装；`configurable` 源支持用户自定义地址） |
 | 主题注册（`ctx.registerTheme`） | 已支持（注册 / 进入外观列表 / 未选过主题时默认继承 / 停用后回落日间；样式由插件注入，**须同时覆盖日间与夜间**，切换由宿主接管） |
-| `settings.section` 设置分区 | 已支持（宿主聚合到设置页） |
-| `page.widget` 页面小组件 | 已支持（按 `pageId` 挂到宿主页面；同步页按提供方分卡嵌入，插件管理页可挂自托管更新入口） |
+| `settings.section` 设置分区 | **@deprecated**：自绘设置界面已由宿主接管覆盖；新插件改用 manifest `settings` 声明设置项（宿主内置 UI 统一渲染） |
+| `page.widget` 页面小组件 | 已支持（按 `pageId` 挂到宿主页面；同步页按提供方分卡并支持 `size: 'full'` 整行声明，插件管理页可挂自托管更新入口，诊断页按插件折叠） |
 | `media.actions` 媒体动作 | 已支持（单图详情浮层 + 图库多选栏） |
 | 宿主浮层 `ui.openOverlay` | 已支持（单层，ESC/遮罩关闭） |
 | 媒体详情 `ui.openMediaDetail` | 已支持（复用图库全屏详情页，按媒体 id 打开） |
 | 插件存储 `ctx.storage` | 已支持（JSON、限额、卸载清理） |
 | `main.handlers` 插槽 | 已支持：后台注册 handler，渲染层 `ctx.handlers.call` 直调；跨插件 `callOther` 需 `handlers.call` 权限 |
-| 长任务进度/取消 `ctx.task` | 已支持：宿主右下角进度浮层、取消信号、取消监听 |
+| 长任务进度/取消 `ctx.task` | 已支持：侧栏「任务」页统一展示进度、取消信号、取消监听、失败关闭 |
+| 扫描后任务 `background.afterScan` | 已支持：扫描完成后自动调用指定 handler（需 `main.handlers`），可配合 `ctx.task`/`ctx.notify` |
+| 瞬时通知 `ctx.notify` | 已支持：≤ 200 字、自动消失，不显示取消按钮 |
+| 宿主本机 AI `ctx.ai` | 已支持：`ai.infer` + `manifest.ai.tasks`，插件授权、模型下载/选择、统一推理；插件不得自带模型 |
 | 后台→渲染层事件 `ctx.events` | 已支持：同一插件内推送，256KB 上限，按事件名订阅 |
 | 纯主进程插件 `type: main-process` | 已支持：无渲染入口，后台常驻/定时/一次性运行，可暴露 handler |
 | `permissions` 声明与强制 | `net.request` / `net.listen` / `library.read` / `library.write` / `library.delete` / `library.import` / `files.read` / `files.write` / `handlers.call` 已强制；其余仅记录 |
@@ -715,7 +807,7 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 | 宿主托管密钥（`ctx.secrets`） | 已支持：safeStorage 加密、只写不读、请求时注入 |
 | 插件卸载 | 已支持：删除插件文件、网络/监听授权、密钥与存储（整窗重载生效） |
 | 作者签名 / 市场签名校验（离线 Ed25519） | 已支持：安装时校验；作者公钥首次记录，市场公钥构建期内置 |
-| hybrid 插件（渲染层 + 后台入口） | 已支持：service 常驻、job 一次性、scheduled 支持 intervalMinutes 周期重启 |
+| hybrid 插件（渲染层 + 后台入口） | 已支持：service 常驻、job 一次性、scheduled 支持 intervalMinutes 周期重启、on-demand 按需拉起并空闲回收 |
 | 后台 TLS 身份 `ctx.tls.identity()` | 已支持（宿主生成/持久化自签证书，插件只拿指纹与证书） |
 | 入站 HTTPS/WS `ctx.net.serve()` | 已支持（多 Listener、`id`/`bind`、端口回退、HTTP/WS 桥、局域网地址） |
 | 浏览器本地服务 `web serve` | 已支持（`browser: true` 本地 CA 可信证书、CurrentUser 根信任、独立浏览器授权；CORS/PNA/鉴权仍归插件） |
@@ -731,5 +823,5 @@ npm run pack      # 构建并压成 release/<name>-<version>.zip
 ### 插件化规划
 
 - 分享、备份/同步、共鸣计划以扩展插件提供，不并入宿主核心。
-- 网络、权限校验、宿主托管密钥、插件存储、插件文件目录、设置分区、页面小组件、媒体动作、宿主浮层、hybrid 后台进程与 job/scheduled 调度、TLS 身份、入站 HTTPS/WS、监听授权、局域网地址、Windows 防火墙授权、托盘驻留、只读媒体库与已入库文件 Range 流已经提供；媒体转码/导出归插件实现（参考插件已自带 JPEG/EXIF），宿主不另做通用转码。后台进程按既定设计共享（不做每插件 worker 隔离，插件代码非安全沙箱）。
+- 网络、权限校验、宿主托管密钥、插件存储、插件文件目录、设置分区、页面小组件、媒体动作、宿主浮层、hybrid 后台进程与 job/scheduled/on-demand 调度、TLS 身份、入站 HTTPS/WS、监听授权、局域网地址、Windows 防火墙授权、托盘驻留、只读媒体库与已入库文件 Range 流已经提供；媒体转码/导出归插件实现（参考插件已自带 JPEG/EXIF），宿主不另做通用转码。后台进程按既定设计共享（不做每插件 worker 隔离，插件代码非安全沙箱）。
 - 在剩余能力面就绪前，核心不内置这些功能，避免把文件权限直接塞进宿主。

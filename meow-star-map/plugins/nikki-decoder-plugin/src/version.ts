@@ -5,6 +5,7 @@ export const UPSTREAM_COMMIT = '0abcca1136a104a5134313be5d8f15ddbdd0b4c1'
 export const CAPABILITIES = [
   'photo-decode',
   'photo-decode-many',
+  'photo-decode-cached',
   'share-code-parse',
   'params-export',
   'params-import',

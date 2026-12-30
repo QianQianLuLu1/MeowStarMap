@@ -50,6 +50,7 @@ const STYLES = `
 .mk-badge{display:inline-flex;align-items:center;padding:2px 8px;border:1px solid var(--divider);border-radius:var(--radius-pill);font-size:10px;color:var(--text-tertiary);white-space:nowrap}
 .mk-badge-installed{border-color:color-mix(in srgb,var(--success) 45%,transparent);background:var(--success-bg);color:var(--success)}
 .mk-badge-update{border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:var(--accent-soft);color:var(--accent)}
+.mk-badge-unavailable{border-color:color-mix(in srgb,var(--warning) 45%,transparent);color:var(--warning-text)}
 .mk-notice{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px;padding:10px 12px;border:1px solid var(--divider);border-radius:var(--radius-sm);background:var(--bg-secondary);font-size:12px;line-height:1.6;color:var(--text-secondary)}
 .mk-notice-ok{border-color:color-mix(in srgb,var(--success) 40%,transparent);background:var(--success-bg);color:var(--success)}
 .mk-notice-error{border-color:color-mix(in srgb,var(--danger) 40%,transparent);background:var(--danger-bg);color:var(--danger)}
@@ -175,10 +176,17 @@ function apiError(res: NetResponse): string {
   return `请求失败（HTTP ${res.status}）`
 }
 
-function StatusBadge({ todo }: { todo: 'install' | 'update' | 'installed' | 'builtin' }) {
+function StatusBadge({
+  todo
+}: {
+  todo: 'install' | 'update' | 'installed' | 'builtin' | 'unavailable'
+}) {
   if (todo === 'builtin') return <span className="mk-badge">内置</span>
   if (todo === 'installed') return <span className="mk-badge mk-badge-installed">已安装</span>
   if (todo === 'update') return <span className="mk-badge mk-badge-update">可更新</span>
+  if (todo === 'unavailable') {
+    return <span className="mk-badge mk-badge-unavailable">已下架</span>
+  }
   return null
 }
 
@@ -264,6 +272,13 @@ function MarketPage({ ctx }: { ctx: MarketContext }) {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   async function install(plugin: MarketPlugin) {
+    if (!plugin.latestVersion) {
+      setNotice({
+        tone: 'error',
+        text: `${plugin.displayName} 已下架，暂无可用版本`
+      })
+      return
+    }
     if (!ctx.install) {
       setNotice({
         tone: 'error',
@@ -407,8 +422,17 @@ function MarketPage({ ctx }: { ctx: MarketContext }) {
             const info = installed.get(plugin.name)
             const latest = plugin.versions.find((version) => version.version === plugin.latestVersion)
             const isBuiltin = Boolean(info?.builtin)
-            const upToDate = Boolean(info && info.version === plugin.latestVersion)
-            const todo = isBuiltin ? 'builtin' : upToDate ? 'installed' : info ? 'update' : 'install'
+            const hasRelease = Boolean(plugin.latestVersion)
+            const upToDate = Boolean(info && hasRelease && info.version === plugin.latestVersion)
+            const todo = isBuiltin
+              ? 'builtin'
+              : !hasRelease
+                ? 'unavailable'
+                : upToDate
+                  ? 'installed'
+                  : info
+                    ? 'update'
+                    : 'install'
             const isOpen = expanded === plugin.name
             const working = busy === plugin.name
             return (
@@ -448,22 +472,24 @@ function MarketPage({ ctx }: { ctx: MarketContext }) {
                     <button
                       type="button"
                       className={
-                        todo === 'installed' || todo === 'builtin'
+                        todo === 'installed' || todo === 'builtin' || todo === 'unavailable'
                           ? 'mk-btn mk-btn-sm'
                           : 'mk-btn mk-btn-primary'
                       }
                       onClick={() => void install(plugin)}
-                      disabled={busy !== null || isBuiltin}
+                      disabled={busy !== null || isBuiltin || !hasRelease}
                     >
                       {working
                         ? '下载中…'
                         : todo === 'builtin'
                           ? '内置插件'
-                          : todo === 'installed'
-                            ? '重新安装'
-                            : info
-                              ? `更新到 v${plugin.latestVersion}`
-                              : '安装'}
+                          : todo === 'unavailable'
+                            ? '已下架'
+                            : todo === 'installed'
+                              ? '重新安装'
+                              : info
+                                ? `更新到 v${plugin.latestVersion}`
+                                : '安装'}
                     </button>
                   </div>
                 </div>

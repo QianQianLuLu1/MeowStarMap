@@ -249,7 +249,7 @@ export const mediaChannels = {
   'media:save-image': {
     input: z.object({
       suggestedName: z.string().trim().min(1).max(180),
-      mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']),
+      mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif']),
       /** base64 载荷上限对应约 48MB 图片 */
       dataBase64: z.string().min(1).max(64 * 1024 * 1024),
       /** 指定目录时跳过保存框直接批量写入（插件批量导出用） */
@@ -264,6 +264,62 @@ export const mediaChannels = {
       overlayBase64: z.string().min(1).max(64 * 1024 * 1024),
       width: z.number().int().min(16).max(7680),
       height: z.number().int().min(16).max(4320),
+      suggestedName: z.string().trim().min(1).max(180),
+      /** 可选剪辑与压缩参数（毫秒 / 输出高度 / CRF / 音轨） */
+      startMs: z.number().int().min(0).max(86400000).optional(),
+      endMs: z.number().int().min(1).max(86400000).optional(),
+      outputHeight: z.union([z.literal(0), z.literal(720), z.literal(1080), z.literal(2160)]).optional(),
+      crf: z.number().int().min(18).max(35).optional(),
+      audio: z.boolean().optional()
+    }),
+    output: z.object({
+      cancelled: z.boolean(),
+      path: z.string().optional(),
+      message: z.string().optional()
+    })
+  },
+  /** 多轨/时间线视频导出：主轨片段（照片或视频）+ 定时透明图层（字幕/水印）+ 配乐，由宿主 FFmpeg 合成 */
+  'media:render-timeline': {
+    input: z.object({
+      width: z.number().int().min(16).max(7680),
+      height: z.number().int().min(16).max(4320),
+      fps: z.literal(30),
+      fit: z.enum(['contain', 'cover']),
+      crf: z.number().int().min(18).max(35),
+      audio: z.boolean(),
+      clips: z
+        .array(
+          z.object({
+            mediaId: positiveId,
+            startMs: z.number().int().min(0).max(86400000),
+            durationMs: z.number().int().min(100).max(3600000),
+            rate: z.number().min(0.25).max(4),
+            transition: z.enum(['cut', 'fade', 'black', 'dip', 'slide', 'push', 'wipe', 'zoom']),
+            overlapMs: z.number().int().min(0).max(5000)
+          })
+        )
+        .min(1)
+        .max(72),
+      layers: z
+        .array(
+          z.object({
+            dataBase64: z.string().min(1).max(16 * 1024 * 1024),
+            startMs: z.number().int().min(0).max(86400000),
+            endMs: z.number().int().min(1).max(86400000)
+          })
+        )
+        .max(48)
+        .optional(),
+      music: z
+        .object({
+          dataBase64: z.string().min(1).max(180 * 1024 * 1024),
+          ext: z.enum(['mp3', 'wav', 'm4a', 'flac']),
+          volume: z.number().min(0).max(100),
+          fadeInMs: z.number().int().min(0).max(60000),
+          fadeOutMs: z.number().int().min(0).max(60000),
+          loop: z.boolean()
+        })
+        .optional(),
       suggestedName: z.string().trim().min(1).max(180)
     }),
     output: z.object({

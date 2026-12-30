@@ -19,7 +19,7 @@
 | `src/shared/plugin-ui/` | `liquid-glass.tsx` | 在渲染组件内部复用法线贴图、分片生成和异步编码，公开接口不变 |
 | `src/shared/plugin-sdk/` | `index.ts` | 新增只读 `ui.motion` 类型（`PluginMotionApi` / `PluginMotionState` / 分组与档位） |
 | `src/renderer/src/` | `main.tsx`、`App.tsx`、`plugin-host/motion.ts`（新增） | 首帧前解析设置。接入 Provider、菜单、页面切换和状态栏，保留首页与画廊实例；向插件 ctx 注入动效偏好桥接 |
-| `src/renderer/src/shell/` | `PluginErrorBoundary.tsx`、`ScrollIndicator.tsx`、`TaskOverlay.tsx` | 宿主错误、滚动指示、并发任务、未知进度与结果 |
+| `src/renderer/src/shell/` | `PluginErrorBoundary.tsx`、`ScrollIndicator.tsx`、`NoticeOverlay.tsx` | 宿主错误、滚动指示、并发任务、未知进度与结果 |
 | 同上 | `overlay-host.tsx`、`media-detail-host.tsx` | 扩展共用浮层、媒体预览、退场和焦点归还 |
 | `plugins-builtin/core-ui/components/` | `MotionSettings.tsx`（新增）、`ui.tsx`、`Segmented.tsx`、`Select.tsx` | 四档五组、预览、默认值、原生交互、键盘选择与下拉退场 |
 
@@ -62,8 +62,6 @@ npm run dev
 
 ```powershell
 npm --prefix plugins/hello-plugin run build
-npm --prefix plugins/nikkisync-plugin run typecheck
-npm --prefix plugins/nikkisync-plugin run smoke
 ```
 
 ## 连续交互核查

@@ -29,6 +29,10 @@ import type { MediaMetadataService } from './media/metadata-service'
 import type { MediaFileService } from './media/file-operations'
 import type { HealthMonitor } from './plugins/health'
 import type { PluginBackgroundManager } from './plugins/background/manager'
+import type { TaskCenter } from './tasks/task-center'
+import type { AiService } from './ai/ai-service'
+import type { PaperService } from './nuanpaper/paper-service'
+import type { PaperProfile } from '../shared/contracts/domains/paper'
 import type { PluginHost } from './plugins/host'
 import type { PluginNetworkService } from './plugins/network'
 import type { PluginStorageStore } from './plugins/plugin-storage'
@@ -77,7 +81,10 @@ function readAppSettings(settings: SettingsRepository): AppSettings {
       settingsKey('exportNamingPattern'),
       DEFAULT_APP_SETTINGS.exportNamingPattern
     ),
-    fontSize: settings.get(settingsKey('fontSize'), DEFAULT_APP_SETTINGS.fontSize)
+    fontSize: settings.get(settingsKey('fontSize'), DEFAULT_APP_SETTINGS.fontSize),
+    homeMode: settings.get(settingsKey('homeMode'), DEFAULT_APP_SETTINGS.homeMode),
+    heroSource: settings.get(settingsKey('heroSource'), DEFAULT_APP_SETTINGS.heroSource),
+    heroCustomIds: settings.get(settingsKey('heroCustomIds'), DEFAULT_APP_SETTINGS.heroCustomIds)
   }
 }
 
@@ -99,6 +106,9 @@ export interface IpcDeps {
   network: PluginNetworkService
   pluginStorage: PluginStorageStore
   background: PluginBackgroundManager
+  tasks: TaskCenter
+  ai: AiService
+  paper: PaperService
   data: DataServices
   /** 主进程日志（冒烟模式据此观察 ui-ready） */
   log: (message: string) => void
@@ -135,8 +145,6 @@ export interface IpcDeps {
     name: string
     payload?: unknown
   }): Promise<unknown>
-  /** 取消插件当前长任务 */
-  cancelTask: (name: string) => void
   /** P2P 首次使用授权 + STUN 配置 + 预算状态 */
   p2pConfig: (name: string) => Promise<{
     approved: boolean
@@ -280,9 +288,46 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
       }
       return { value: await deps.callHandler({ target: plugin, caller, name, payload }) }
     }
-    case 'plugins:task-cancel': {
-      const { name } = input as ParsedInput<'plugins:task-cancel'>
-      deps.cancelTask(name)
+    case 'ai:models':
+      return deps.ai.state()
+    case 'ai:model-select': {
+      const { task, modelId } = input as ParsedInput<'ai:model-select'>
+      return deps.ai.select(task, modelId)
+    }
+    case 'ai:model-download': {
+      const { modelId } = input as ParsedInput<'ai:model-download'>
+      return deps.ai.download(modelId)
+    }
+    case 'ai:model-remove': {
+      const { modelId } = input as ParsedInput<'ai:model-remove'>
+      return deps.ai.remove(modelId)
+    }
+    case 'ai:grants':
+      return deps.ai.grants()
+    case 'ai:grant-revoke': {
+      const { plugin } = input as ParsedInput<'ai:grant-revoke'>
+      deps.ai.revoke(plugin)
+      return { ok: true as const }
+    }
+    case 'ai:run': {
+      const { plugin, task, image, mask, scale } = input as ParsedInput<'ai:run'>
+      return deps.ai.run(plugin, {
+        task,
+        image,
+        ...(mask ? { mask } : {}),
+        ...(scale ? { scale } : {})
+      })
+    }
+    case 'tasks:list':
+      return deps.tasks.list()
+    case 'tasks:cancel': {
+      const { plugin } = input as ParsedInput<'tasks:cancel'>
+      deps.tasks.cancel(plugin)
+      return { ok: true as const }
+    }
+    case 'tasks:dismiss': {
+      const { plugin } = input as ParsedInput<'tasks:dismiss'>
+      deps.tasks.dismiss(plugin)
       return { ok: true as const }
     }
     case 'net:request':
@@ -392,7 +437,7 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
       let target: string | null
       if (targetDir) {
         const dir = path.resolve(targetDir)
-        const ext = mimeType === 'image/jpeg' ? 'jpg' : mimeType === 'image/webp' ? 'webp' : 'png'
+        const ext = mimeType === 'image/jpeg' ? 'jpg' : mimeType === 'image/webp' ? 'webp' : mimeType === 'image/gif' ? 'gif' : 'png'
         const baseName = path.basename(suggestedName).replace(/\.[^.]+$/, '') || '喵星图导出'
         let candidate = path.join(dir, `${baseName}.${ext}`)
         for (let index = 2; existsSync(candidate); index += 1) {
@@ -408,8 +453,18 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
       return { cancelled: false, path: target }
     }
     case 'media:render-video': {
-      const { id, overlayBase64, width, height, suggestedName } =
-        input as ParsedInput<'media:render-video'>
+      const {
+        id,
+        overlayBase64,
+        width,
+        height,
+        suggestedName,
+        startMs = 0,
+        endMs,
+        outputHeight = 0,
+        crf = 20,
+        audio = true
+      } = input as ParsedInput<'media:render-video'>
       const file = deps.data.media.get(id)
       if (!file || file.fileType !== 'video') throw new Error('目标不是视频')
       if (deps.ffmpeg.getStatus().state !== 'ready') {
@@ -421,14 +476,22 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
       const picked = await deps.pickSavePath(path.basename(suggestedName), 'video/mp4')
       if (!picked) return { cancelled: true }
       const target = picked.toLowerCase().endsWith('.mp4') ? picked : `${picked}.mp4`
+      if (endMs !== undefined && endMs <= startMs) throw new Error('视频结束时间必须晚于开始时间')
       const tempDir = await fsp.mkdtemp(path.join(app.getPath('temp'), 'msm-video-'))
       try {
         const overlayPath = path.join(tempDir, 'overlay.png')
         await fsp.writeFile(overlayPath, overlay)
-        const filter = `[1:v]scale=${width}:${height}[ov];[0:v][ov]overlay=0:0:format=auto[v]`
+        const scaleTail = outputHeight
+          ? `,scale=-2:trunc(min(ih\\,${outputHeight})/2)*2:flags=lanczos`
+          : ''
+        const filter = `[1:v]scale=${width}:${height}[ov];[0:v][ov]overlay=0:0:format=auto${scaleTail}[v]`
+        const trimArgs: string[] = []
+        if (startMs > 0) trimArgs.push('-ss', (startMs / 1000).toFixed(3))
+        if (endMs !== undefined) trimArgs.push('-t', ((endMs - startMs) / 1000).toFixed(3))
         const result = await deps.ffmpeg.run([
           '-y',
           '-hide_banner',
+          ...trimArgs,
           '-i',
           file.filePath,
           '-i',
@@ -437,20 +500,17 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
           filter,
           '-map',
           '[v]',
-          '-map',
-          '0:a?',
+          ...(audio
+            ? ['-map', '0:a?', '-c:a', 'aac', '-b:a', '192k']
+            : ['-an']),
           '-c:v',
           'libx264',
           '-preset',
           'veryfast',
           '-crf',
-          '20',
+          String(crf),
           '-pix_fmt',
           'yuv420p',
-          '-c:a',
-          'aac',
-          '-b:a',
-          '192k',
           '-shortest',
           '-movflags',
           '+faststart',
@@ -459,6 +519,200 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
         if (result.code !== 0) {
           const tail = result.stderr.trim().split(/\r?\n/).slice(-3).join(' ')
           deps.log(`[ffmpeg] 合成失败 code=${result.code} ${tail}`)
+          return { cancelled: false, message: `视频合成失败：${tail || `退出码 ${result.code}`}` }
+        }
+        return { cancelled: false, path: target }
+      } finally {
+        await fsp.rm(tempDir, { recursive: true, force: true }).catch(() => {})
+      }
+    }
+    case 'media:render-timeline': {
+      const { width, height, fit, crf, audio, clips, layers = [], music, suggestedName } =
+        input as ParsedInput<'media:render-timeline'>
+      if (deps.ffmpeg.getStatus().state !== 'ready') {
+        return { cancelled: false, message: 'FFmpeg 尚未就绪，请先在工坊中下载' }
+      }
+      const tempDir = await fsp.mkdtemp(path.join(app.getPath('temp'), 'msm-timeline-'))
+      try {
+        type TimelineClip = (typeof clips)[number] & {
+          filePath: string
+          video: boolean
+          outputStartMs: number
+          transitionDurationMs: number
+        }
+        const resolved: TimelineClip[] = []
+        for (const clip of clips) {
+          const file = deps.data.media.get(clip.mediaId)
+          if (!file) throw new Error('时间线引用的素材已不存在')
+          resolved.push({
+            ...clip,
+            filePath: file.filePath,
+            video: file.fileType === 'video',
+            outputStartMs: 0,
+            transitionDurationMs: 0
+          })
+        }
+        const firstClip = resolved[0]
+        if (!firstClip) throw new Error('时间线至少需要一个片段')
+        let totalMs = firstClip.durationMs
+        for (let i = 1; i < resolved.length; i++) {
+          const prev = resolved[i - 1]!
+          const clip = resolved[i]!
+          const transitionDur =
+            prev.transition === 'cut'
+              ? 0
+              : Math.min(prev.overlapMs, prev.durationMs / 2, clip.durationMs / 2)
+          prev.transitionDurationMs = transitionDur
+          clip.outputStartMs = totalMs - transitionDur
+          totalMs = clip.outputStartMs + clip.durationMs
+        }
+        if (totalMs > 86400000) throw new Error('时间线总时长超过限制')
+        const totalSec = totalMs / 1000
+        const args: string[] = ['-y', '-hide_banner']
+        for (const clip of resolved) {
+          if (clip.video) {
+            if (clip.startMs > 0) args.push('-ss', (clip.startMs / 1000).toFixed(3))
+            args.push('-t', ((clip.durationMs * clip.rate) / 1000).toFixed(3), '-i', clip.filePath)
+          } else {
+            args.push('-loop', '1', '-framerate', '30', '-t', (clip.durationMs / 1000).toFixed(3), '-i', clip.filePath)
+          }
+        }
+        const layerInputs: Array<{ index: number; startMs: number; endMs: number }> = []
+        for (const [i, layer] of layers.entries()) {
+          const bytes = Buffer.from(layer.dataBase64, 'base64')
+          if (bytes.byteLength === 0 || bytes.byteLength > 16 * 1024 * 1024) throw new Error('定时图层大小无效')
+          const layerPath = path.join(tempDir, `layer-${i}.png`)
+          await fsp.writeFile(layerPath, bytes)
+          const index = resolved.length + layerInputs.length
+          args.push('-loop', '1', '-framerate', '30', '-t', totalSec.toFixed(3), '-i', layerPath)
+          layerInputs.push({ index, startMs: layer.startMs, endMs: Math.min(layer.endMs, totalMs) })
+        }
+        const musicIndex = resolved.length + layerInputs.length
+        if (music) {
+          const bytes = Buffer.from(music.dataBase64, 'base64')
+          if (bytes.byteLength === 0) throw new Error('配乐数据为空')
+          const musicPath = path.join(tempDir, `music.${music.ext}`)
+          await fsp.writeFile(musicPath, bytes)
+          if (music.loop) args.push('-stream_loop', '-1')
+          args.push('-i', musicPath)
+        }
+        const filters: string[] = []
+        const scaleFit =
+          fit === 'cover'
+            ? `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height}`
+            : `scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=black`
+        resolved.forEach((clip, i) => {
+          const dur = (clip.durationMs / 1000).toFixed(3)
+          const speed = clip.video && clip.rate !== 1 ? `setpts=(PTS-STARTPTS)/${clip.rate},` : ''
+          filters.push(
+            `[${i}:v]${speed}fps=30,trim=duration=${dur},setpts=PTS-STARTPTS,${scaleFit},setsar=1,format=yuv420p,settb=AVTB[v${i}]`
+          )
+        })
+        const xfadeMap: Record<string, string> = {
+          fade: 'fade',
+          black: 'fadeblack',
+          dip: 'fadewhite',
+          slide: 'slideleft',
+          push: 'smoothleft',
+          wipe: 'wipeleft',
+          zoom: 'zoomin'
+        }
+        let currentLabel = 'v0'
+        let currentDurationMs = firstClip.durationMs
+        for (let i = 1; i < resolved.length; i++) {
+          const prev = resolved[i - 1]!
+          const clip = resolved[i]!
+          const out = `vc${i}`
+          const transitionMs = prev.transitionDurationMs
+          if (prev.transition === 'cut' || transitionMs <= 0) {
+            filters.push(`[${currentLabel}][v${i}]concat=n=2:v=1:a=0[${out}]`)
+          } else {
+            const offset = Math.max(0, (currentDurationMs - transitionMs) / 1000)
+            filters.push(
+              `[${currentLabel}][v${i}]xfade=transition=${xfadeMap[prev.transition] ?? 'fade'}:duration=${(transitionMs / 1000).toFixed(3)}:offset=${offset.toFixed(3)}[${out}]`
+            )
+          }
+          currentLabel = out
+          currentDurationMs = clip.outputStartMs + clip.durationMs
+        }
+        layerInputs.forEach((layer, i) => {
+          const out = `vl${i}`
+          const startSec = (layer.startMs / 1000).toFixed(3)
+          const endSec = (layer.endMs / 1000).toFixed(3)
+          filters.push(
+            `[${currentLabel}][${layer.index}:v]overlay=0:0:enable='between(t,${startSec},${endSec})'[${out}]`
+          )
+          currentLabel = out
+        })
+        filters.push(`[${currentLabel}]null[vout]`)
+        const audioLabels: string[] = []
+        resolved.forEach((clip, i) => {
+          if (!clip.video || !audio) return
+          const sourceDur = ((clip.durationMs * clip.rate) / 1000).toFixed(3)
+          const outputDur = (clip.durationMs / 1000).toFixed(3)
+          let rate = clip.rate
+          const tempo: string[] = []
+          while (rate > 2) {
+            tempo.push('atempo=2')
+            rate /= 2
+          }
+          while (rate < 0.5) {
+            tempo.push('atempo=0.5')
+            rate /= 0.5
+          }
+          if (Math.abs(rate - 1) > 0.001) tempo.push(`atempo=${rate.toFixed(3)}`)
+          const delay = Math.max(0, Math.round(clip.outputStartMs))
+          filters.push(
+            `[${i}:a]atrim=duration=${sourceDur},asetpts=PTS-STARTPTS${tempo.length ? ',' + tempo.join(',') : ''},atrim=duration=${outputDur},adelay=${delay}|${delay}[a${i}]`
+          )
+          audioLabels.push(`a${i}`)
+        })
+        if (music) {
+          const fadeIn = Math.min(music.fadeInMs / 1000, totalSec)
+          const fadeOut = Math.min(music.fadeOutMs / 1000, totalSec)
+          const musicFilters = [
+            `[${musicIndex}:a]volume=${(music.volume / 100).toFixed(3)}`,
+            ...(fadeIn > 0 ? [`afade=t=in:st=0:d=${fadeIn.toFixed(3)}`] : []),
+            ...(fadeOut > 0 ? [`afade=t=out:st=${Math.max(0, totalSec - fadeOut).toFixed(3)}:d=${fadeOut.toFixed(3)}`] : []),
+            `atrim=duration=${totalSec.toFixed(3)}`
+          ]
+          filters.push(`${musicFilters.join(',')}[am]`)
+          audioLabels.push('am')
+        }
+        if (audioLabels.length === 1) {
+          filters.push(`[${audioLabels[0]}]anull[aout]`)
+        } else if (audioLabels.length > 1) {
+          filters.push(
+            `[${audioLabels.map((label) => `[${label}]`).join('')}]amix=inputs=${audioLabels.length}:duration=longest:normalize=0,atrim=duration=${totalSec.toFixed(3)}[aout]`
+          )
+        }
+        const picked = await deps.pickSavePath(path.basename(suggestedName), 'video/mp4')
+        if (!picked) return { cancelled: true }
+        const target = picked.toLowerCase().endsWith('.mp4') ? picked : `${picked}.mp4`
+        args.push(
+          '-filter_complex',
+          filters.join(';'),
+          '-map',
+          '[vout]',
+          ...(audioLabels.length ? ['-map', '[aout]', '-c:a', 'aac', '-b:a', '192k'] : ['-an']),
+          '-c:v',
+          'libx264',
+          '-preset',
+          'veryfast',
+          '-crf',
+          String(crf),
+          '-pix_fmt',
+          'yuv420p',
+          '-t',
+          totalSec.toFixed(3),
+          '-movflags',
+          '+faststart',
+          target
+        )
+        const result = await deps.ffmpeg.run(args)
+        if (result.code !== 0) {
+          const tail = result.stderr.trim().split(/\r?\n/).slice(-3).join(' ')
+          deps.log(`[ffmpeg] 时间线合成失败 code=${result.code} ${tail}`)
           return { cancelled: false, message: `视频合成失败：${tail || `退出码 ${result.code}`}` }
         }
         return { cancelled: false, path: target }
@@ -502,8 +756,8 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
     case 'profiles:list':
       return { profiles: deps.data.profiles.list() }
     case 'profiles:upsert': {
-      const { uid, nickname } = input as ParsedInput<'profiles:upsert'>
-      await deps.data.profiles.upsert(uid, nickname)
+      const { uid, nickname, level } = input as ParsedInput<'profiles:upsert'>
+      await deps.data.profiles.upsert(uid, nickname, level)
       return { updated: true as const }
     }
     case 'profiles:remove': {
@@ -609,6 +863,25 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
       await deps.data.importRoots.setDisabled(normalizeRootPath(rootPath), !enabled)
       return { updated: true as const }
     }
+    case 'paper:status': {
+      const result = await deps.paper.status()
+      await rememberPaperProfile(deps, result.profile)
+      return result
+    }
+    case 'paper:login': {
+      const result = await deps.paper.login()
+      if (result.ok) await rememberPaperProfile(deps, result.profile)
+      return result
+    }
+    case 'paper:logout':
+      return deps.paper.logout()
+    case 'map:overview': {
+      const result = await deps.paper.overview((input as ParsedInput<'map:overview'>) ?? {})
+      await rememberPaperProfile(deps, result.profile)
+      return result
+    }
+    case 'map:sync':
+      return deps.paper.sync()
     case 'app:get-info':
       return deps.appInfo
     case 'app:diagnostics':
@@ -626,7 +899,9 @@ async function run(deps: IpcDeps, channel: ChannelName, input: unknown): Promise
       if (patch.launchAtLogin !== undefined && app.isPackaged) {
         app.setLoginItemSettings({ openAtLogin: patch.launchAtLogin })
       }
-      return readAppSettings(deps.data.settings)
+      const updated = readAppSettings(deps.data.settings)
+      deps.notify('settings:changed', updated)
+      return updated
     }
     case 'update:get-config':
       return {
@@ -698,6 +973,14 @@ async function runCategoryAction<T>(action: () => Promise<T>): Promise<T> {
  * 统一契约通道：入参/出参均按契约表校验后才送达实现。
  * 校验失败或实现抛错时 invoke 端收到 rejected Promise。
  */
+/** 叠纸账号登录后把 UID 与昵称补进游戏档案，弥补照片解析拿不到昵称的问题 */
+async function rememberPaperProfile(deps: IpcDeps, profile: PaperProfile | null | undefined): Promise<void> {
+  const uid = profile?.uid.trim()
+  const nickname = profile?.nickname.trim()
+  if (!uid || !nickname) return
+  await deps.data.profiles.upsert(uid, nickname.slice(0, 32), profile?.level ?? null)
+}
+
 export function registerContractHandlers(deps: IpcDeps): void {
   ipcMain.handle(CONTRACT_CALL, async (_event, channel: unknown, input: unknown) => {
     if (typeof channel !== 'string' || !isKnownChannel(channel)) {

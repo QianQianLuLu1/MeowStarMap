@@ -1,0 +1,16 @@
+.me-welcome{display:flex;flex:none;align-items:center;justify-content:center;gap:10px;padding:6px 14px;background:var(--me-soft);color:var(--me-text);font-size:12px}
+.me-welcome span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.me-welcome .me-text-btn,.me-welcome svg{flex:none}
+.me-modal-layer .me-dialog.me-guide{position:relative;width:min(496px,94%);display:flex;flex-direction:column;gap:16px}
+.me-guide .me-row{flex-wrap:wrap}
+.me-guide .me-row[role=group] button{flex:1;justify-content:center;white-space:nowrap;padding:7px 9px;font-size:12px}
+.me-guide button[aria-pressed=true]{background:var(--me-soft);color:var(--me-accent)}
+.me-guide h3,.me-guide .me-text-btn{display:flex;gap:8px;align-items:center}
+.me-guide .me-text-btn{font-size:13px;color:var(--me-accent);background:transparent;border:none;cursor:pointer}
+.me-guide h3{font-size:16px;margin:0 0 8px}
+.me-guide section{padding:18px;background:var(--me-soft);border-radius:12px}
+.me-guide section p{color:var(--me-text);font-size:13px;line-height:1.75}
+.me-guide details{font-size:13px}
+.me-guide summary{cursor:pointer}
+.me-guide small{margin-right:auto;color:var(--me-muted)}
+.me-guide kbd{background:var(--me-surface);padding:3px 9px;border-radius:5px;border:1px solid var(--me-line)}

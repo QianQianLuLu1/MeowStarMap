@@ -3,10 +3,13 @@ import {
   formatDate,
   sourceHeight,
   sourceWidth,
+  type DecodedPhoto,
   type MediaFile,
+  type PhotoExif,
   type PhotoSource
 } from './shared'
 import { renderPolaroid, drawPaw } from './infocard'
+import { GAME_TEMPLATES, renderGameCard, type GameCaption } from './game-templates'
 
 type Aspect = 'landscape' | 'portrait' | 'square'
 
@@ -99,12 +102,19 @@ export interface TemplateDef {
   rules: TemplateRules
   /** 需要的照片张数（多格模板）；缺省为 1 */
   slots?: number
+  /** 张数必须与所需张数完全一致才参与推荐与套用 */
+  exactSlots?: boolean
+  /** 模板分组（来自工坊的游戏摄影卡） */
+  group?: string
+  /** 使用 meow-editor 工坊移植的整页画布渲染（自带多格排版与题字） */
+  game?: boolean
 }
 
 const TEMPLATES: TemplateDef[] = [
   {
     id: 'daylight',
     name: '晴日留白',
+    group: '边框装饰',
     tagline: '奶油底色 + 大留白，适合明亮、竖幅的日常与穿搭',
     frame: { background: '#f7f3ec', pad: 0.075, radius: 0.03, color: '#4a463f' },
     rules: {
@@ -118,6 +128,7 @@ const TEMPLATES: TemplateDef[] = [
   {
     id: 'golden',
     name: '暮色金边',
+    group: '边框装饰',
     tagline: '暖金细边，适合黄昏与逆光场景',
     frame: {
       background: '#2a1e15',
@@ -137,6 +148,7 @@ const TEMPLATES: TemplateDef[] = [
   {
     id: 'night',
     name: '夜色黑卡',
+    group: '边框装饰',
     tagline: '深色卡纸收边，适合夜景、灯光与暗调照片',
     frame: { background: '#0b0d12', pad: 0.055, radius: 0.025, color: '#eef1f7', caption: 'NIGHT' },
     rules: {
@@ -149,6 +161,7 @@ const TEMPLATES: TemplateDef[] = [
   {
     id: 'magazine',
     name: '杂志横版',
+    group: '时尚杂志',
     tagline: '白色宽边 + 横向构图，适合高清横幅与杂志照',
     frame: { background: '#ffffff', pad: 0.095, radius: 0.004, color: '#151515', caption: 'MEOW MAGAZINE' },
     rules: {
@@ -161,6 +174,7 @@ const TEMPLATES: TemplateDef[] = [
   {
     id: 'polaroid',
     name: '拍立得',
+    group: '边框装饰',
     tagline: '偏白卡纸与手写边距，适合合影、纪念与收藏',
     frame: { background: '#fffdf8', pad: 0.03, radius: 0.01, color: '#3b3b3b' },
     rules: {
@@ -173,6 +187,7 @@ const TEMPLATES: TemplateDef[] = [
   {
     id: 'post',
     name: '社交动态',
+    group: '社交卡片',
     tagline: '白色帖子卡 + 模糊底图，适合头像、自拍与分享',
     frame: { background: '#eef4ff', pad: 0.03, radius: 0.01, color: '#ff8fb3' },
     rules: {
@@ -185,6 +200,7 @@ const TEMPLATES: TemplateDef[] = [
   {
     id: 'story',
     name: '纸间三联',
+    group: '多图拼排',
     tagline: '米色纸页 + 金色三联框，像手账一样串起三张照片',
     frame: { background: '#f5f0e7', pad: 0.04, radius: 0.004, color: '#b88a3e' },
     slots: 3,
@@ -198,6 +214,7 @@ const TEMPLATES: TemplateDef[] = [
   {
     id: 'duo',
     name: '并肩画报',
+    group: '多图拼排',
     tagline: '两张照片左右并排，暖纸留白，适合双人合影',
     frame: { background: '#f5efe4', pad: 0.05, radius: 0.006, color: '#b9a888' },
     slots: 2,
@@ -210,6 +227,7 @@ const TEMPLATES: TemplateDef[] = [
   {
     id: 'duoStack',
     name: '上下双联',
+    group: '多图拼排',
     tagline: '上下两格纸页排版，适合前后对比与连续故事',
     frame: { background: '#efe8dc', pad: 0.05, radius: 0.006, color: '#b88a3e' },
     slots: 2,
@@ -222,6 +240,7 @@ const TEMPLATES: TemplateDef[] = [
   {
     id: 'viewfinder',
     name: '相机取景',
+    group: '社交卡片',
     tagline: '暖暖相机取景框：取景框角、拍摄参数与爪印快门',
     frame: { background: '#f5c84a', pad: 0.03, radius: 0.02, color: '#fff7e0' },
     rules: {
@@ -234,6 +253,7 @@ const TEMPLATES: TemplateDef[] = [
   {
     id: 'ink',
     name: '墨迹相纸',
+    group: '边框装饰',
     tagline: '深墨质感与毛边相纸，适合故事感与旧照片',
     frame: { background: '#d6e9f6', pad: 0.03, radius: 0.01, color: '#12232e' },
     rules: {
@@ -245,6 +265,7 @@ const TEMPLATES: TemplateDef[] = [
   {
     id: 'cloud',
     name: '云朵相框',
+    group: '边框装饰',
     tagline: '淡紫渐变与云朵星星边角，适合自拍与日常',
     frame: { background: '#e9e4ff', pad: 0.03, radius: 0.02, color: '#ffffff' },
     rules: {
@@ -256,6 +277,7 @@ const TEMPLATES: TemplateDef[] = [
   {
     id: 'original',
     name: '游戏原画',
+    group: '边框装饰',
     tagline: '暗色窄边突出画面，适合游戏截图与高清原片',
     frame: {
       background: '#0f1418',
@@ -274,6 +296,7 @@ const TEMPLATES: TemplateDef[] = [
   {
     id: 'memo',
     name: '手帐便签',
+    group: '社交卡片',
     tagline: '暖纸色便签边，适合旧照片与回忆向内容',
     frame: { background: '#fbf3df', pad: 0.065, radius: 0.008, color: '#6b5a3e', caption: 'MEMO' },
     rules: {
@@ -284,10 +307,22 @@ const TEMPLATES: TemplateDef[] = [
   {
     id: 'clip',
     name: '视频封面',
+    group: '社交卡片',
     tagline: '播放器样式：居中播放键、标题与日期，可直接当视频封面',
     frame: { background: '#141414', pad: 0.035, radius: 0.02, color: '#f5f5f5', caption: '' },
     rules: { aspects: ['landscape', 'portrait'], minWidth: 1200 }
-  }
+  },
+  ...GAME_TEMPLATES.map((item): TemplateDef => ({
+    id: item.id,
+    name: item.name,
+    tagline: item.tagline,
+    frame: { background: '#0b0d12', pad: 0, radius: 0, color: '#ffffff' },
+    rules: {},
+    slots: item.slots,
+    exactSlots: true,
+    group: item.group,
+    game: true
+  }))
 ]
 
 export function templateById(id: string): TemplateDef {
@@ -350,6 +385,7 @@ function scoreTemplate(
 ): TemplateMatch | null {
   const slots = template.slots ?? 1
   if (slots > count) return null
+  if (template.exactSlots && count !== slots) return null
   const rules = template.rules
   // 多图时决定观感的是拼图合成后的画布比例，而不是单张原图
   const aspect = canvas ? aspectOfRatio(canvas.width, canvas.height) : aspectOf(media)
@@ -411,12 +447,15 @@ function scoreTemplate(
   }
 
   const score = Math.min(99, Math.max(5, Math.round(32 + points)))
+  if (reasons.length === 0) {
+    reasons.push({ delta: 0, reason: slots > 1 ? `多图排版（${slots} 张）` : '可直接套用' })
+  }
   return {
     template,
     score,
     reasons: reasons
       .sort((a, b) => b.delta - a.delta)
-      .slice(0, 4)
+      .slice(0, 2)
       .map((entry) => entry.reason)
   }
 }
@@ -1188,14 +1227,32 @@ function renderCloudFrame(image: PhotoSource): HTMLCanvasElement {
   return canvas
 }
 
+function isLightFrame(background: string): boolean {
+  const match = /^#([0-9a-f]{6})$/i.exec(background)
+  if (!match) return false
+  const value = parseInt(match[1], 16)
+  const r = (value >> 16) & 255
+  const g = (value >> 8) & 255
+  const b = value & 255
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 216
+}
+
+export interface RenderTemplateOptions {
+  gameText?: Partial<GameCaption>
+  exif?: PhotoExif | null
+  decoded?: DecodedPhoto | null
+}
+
 export function renderTemplateCard(
   images: PhotoSource[],
   files: MediaFile[],
-  template: TemplateDef
+  template: TemplateDef,
+  options: RenderTemplateOptions = {}
 ): HTMLCanvasElement {
   const first = images[0]
   const file = files[0]
   if (!first || !file) throw new Error('没有可用的照片')
+  if (template.game) return renderGameCard(images, template.id, files, options)
   if (template.id === 'story') return renderStoryPage(images)
   if (template.id === 'duo') return renderDuoPage(images)
   if (template.id === 'duoStack') return renderDuoStack(images)
@@ -1206,7 +1263,7 @@ export function renderTemplateCard(
     return renderPolaroid(
       first,
       file,
-      { date: formatDate(file.createdAt), location: '', camera: '', device: '' },
+      { date: formatDate(file.createdAt), location: '', camera: '', device: '', weather: '' },
       'light'
     )
   }
@@ -1222,10 +1279,12 @@ export function renderTemplateCard(
   const pad = Math.round(photoW * template.frame.pad)
   const radius = Math.round(photoW * template.frame.radius)
   const captionH = template.frame.caption ? Math.round(photoW * 0.075) : 0
+  const lightFrame = isLightFrame(template.frame.background)
+  const bottom = lightFrame ? Math.max(pad, Math.round(photoW * 0.22)) : pad
   canvas.width = photoW + pad * 2
-  canvas.height = photoH + pad * 2 + captionH
+  canvas.height = photoH + pad + bottom + captionH
 
-  ctx.fillStyle = template.frame.background
+  ctx.fillStyle = lightFrame ? '#ffffff' : template.frame.background
   ctx.fillRect(0, 0, canvas.width, canvas.height)
 
   const px = pad
@@ -1262,7 +1321,7 @@ export function renderTemplateCard(
         photoW * 0.005
       )}px`
     }
-    ctx.fillText(template.frame.caption, canvas.width / 2, py + photoH + pad + captionH / 2)
+    ctx.fillText(template.frame.caption, canvas.width / 2, py + photoH + bottom + captionH / 2)
     ctx.restore()
   }
 

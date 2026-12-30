@@ -577,7 +577,7 @@ function MapPage({ ctx }: { ctx: PluginContext }) {
           let processed = 0
           for (let offset = 0; offset < candidates.length && !cancelled; offset += BATCH) {
             const ids = candidates.slice(offset, offset + BATCH)
-            const result = (await ctx.handlers.callOther('nikki.decoder', 'decode-many', {
+            const result = (await ctx.handlers.callOther('nikki.decoder', 'decode-cached', {
               ids
             })) as {
               results?: Array<{

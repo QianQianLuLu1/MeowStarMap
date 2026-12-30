@@ -1,70 +1,82 @@
 import { useCallback, useEffect, useMemo, useState, type ComponentType } from 'react'
 
 /**
- * 宿主检查插件：只读诊断，不修改宿主配置。
- * 首版：UI 异常检测 + 插件状态 + 官方网络连通性。
+ * 宿主检查插件：通过 page.widget 嵌入「设置 → 诊断」，只读诊断，不修改宿主配置。
+ * 覆盖系统与宿主完整性、UI 异常、插件状态与官方网络连通性。
  */
 
 const STYLE_ID = 'msm-host-doctor-style'
 const NETWORK_URL = 'https://api.qianqianlulu.cn/api/plugins/stats'
 
 const STYLES = `
-.hd-page{display:flex;height:100%;flex-direction:column;overflow:hidden;color:var(--text-primary)}
-.hd-header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--divider)}
-.hd-title{margin:0;font-size:18px;font-weight:600}
-.hd-subtitle{margin:4px 0 0;font-size:12px;line-height:1.6;color:var(--text-secondary)}
+.hd-root{display:flex;flex-direction:column;gap:14px;color:var(--text-primary)}
+.hd-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 12px}
+.hd-subtitle{margin:0;max-width:62ch;font-size:12px;line-height:1.65;color:var(--text-secondary)}
 .hd-actions{display:flex;flex-wrap:wrap;gap:8px}
-.hd-btn{height:32px;padding:0 14px;border:1px solid var(--divider);border-radius:var(--radius-sm);background:transparent;font:inherit;font-size:12px;color:var(--text-primary);cursor:pointer;transition:background-color 150ms,opacity 150ms}
+.hd-btn{height:32px;padding:0 14px;border:1px solid var(--border-strong,var(--divider));border-radius:var(--radius-sm);background:var(--bg-secondary);font:inherit;font-size:12px;font-weight:500;color:var(--text-primary);cursor:pointer;transition:background-color 150ms,border-color 150ms,opacity 150ms,box-shadow 150ms}
 .hd-btn:hover:not(:disabled){background:var(--hover-bg)}
-.hd-btn:disabled{cursor:default;opacity:.6}
-.hd-btn-primary{border-color:transparent;background:var(--accent);color:#fff}
-.hd-body{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:16px}
-.hd-summary{display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:16px;border:1px solid var(--divider);border-radius:var(--radius-md);background:var(--bg-secondary)}
-.hd-summary-main{display:flex;flex-direction:column;gap:4px;min-width:180px}
-.hd-summary-label{font-size:11px;color:var(--text-tertiary)}
-.hd-summary-value{font-size:20px;font-weight:700}
-.hd-summary-meta{display:flex;flex-wrap:wrap;gap:14px;font-size:11px;color:var(--text-tertiary)}
-.hd-status{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600}
-.hd-dot{width:8px;height:8px;border-radius:999px;background:var(--text-tertiary)}
-.hd-pass .hd-dot{background:var(--success)}
-.hd-warn .hd-dot{background:var(--warning)}
-.hd-fail .hd-dot{background:var(--danger)}
-.hd-info .hd-dot{background:var(--accent)}
-.hd-pass .hd-summary-value{color:var(--success)}
-.hd-warn .hd-summary-value{color:var(--warning-text)}
-.hd-fail .hd-summary-value{color:var(--danger)}
-.hd-section{display:flex;flex-direction:column;gap:8px}
-.hd-section-title{margin:0;font-size:13px;font-weight:600;color:var(--text-primary)}
-.hd-list{display:flex;flex-direction:column;gap:8px}
-.hd-item{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border:1px solid var(--divider);border-radius:var(--radius-md);background:var(--bg-secondary)}
-.hd-item-body{min-width:0;flex:1}
-.hd-item-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.hd-item-title{font-size:12px;font-weight:600;color:var(--text-primary)}
-.hd-item-detail{margin-top:4px;font-size:11px;line-height:1.6;color:var(--text-secondary);white-space:pre-wrap;word-break:break-word}
-.hd-item-solution{margin:6px 0 0;padding:8px 10px;border-left:2px solid var(--accent);border-radius:0 var(--radius-sm) var(--radius-sm) 0;background:var(--hover-bg);font-size:11px;line-height:1.6;color:var(--text-secondary);white-space:pre-wrap;word-break:break-word}
-.hd-item-solution b{color:var(--text-primary)}
-.hd-plan-open{margin-left:auto}
-.hd-modal-backdrop{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(10,8,16,.52)}
-.hd-modal{display:flex;flex-direction:column;width:min(680px,100%);max-height:min(80vh,640px);overflow:hidden;border:1px solid var(--divider);border-radius:var(--radius-lg);background:var(--bg-secondary);color:var(--text-primary);box-shadow:var(--shadow-lg)}
-.hd-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid var(--divider)}
-.hd-modal-title{margin:0;font-size:16px;font-weight:600}
-.hd-modal-sub{margin:4px 0 0;font-size:11px;line-height:1.6;color:var(--text-secondary)}
-.hd-modal-body{display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding:16px 20px}
-.hd-plan-item{padding:12px 14px;border:1px solid var(--divider);border-radius:var(--radius-md);background:var(--bg-primary)}
-.hd-plan-item-head{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:13px}
-@media (max-width:720px){.hd-plan-open{margin-left:0}}
-.hd-badge{padding:1px 7px;border:1px solid var(--divider);border-radius:var(--radius-pill);font-size:10px;color:var(--text-tertiary);white-space:nowrap}
-.hd-badge-pass{border-color:color-mix(in srgb,var(--success) 45%,transparent);color:var(--success)}
-.hd-badge-warn{border-color:color-mix(in srgb,var(--warning) 45%,transparent);color:var(--warning-text)}
-.hd-badge-fail{border-color:color-mix(in srgb,var(--danger) 45%,transparent);color:var(--danger)}
-.hd-badge-info{border-color:color-mix(in srgb,var(--accent) 45%,transparent);color:var(--accent)}
-.hd-progress{height:3px;border-radius:999px;background:var(--hover-bg);overflow:hidden}
-.hd-progress-bar{height:100%;background:var(--accent);transition:width 180ms ease-out}
-.hd-notice{padding:9px 12px;border:1px solid var(--divider);border-radius:var(--radius-sm);background:var(--bg-secondary);font-size:11px;line-height:1.6;color:var(--text-secondary)}
-.hd-notice-ok{border-color:color-mix(in srgb,var(--success) 40%,transparent);background:var(--success-bg);color:var(--success)}
-.hd-notice-error{border-color:color-mix(in srgb,var(--danger) 40%,transparent);background:var(--danger-bg);color:var(--danger)}
-.hd-empty{padding:48px 0;text-align:center;font-size:12px;color:var(--text-tertiary)}
-.hd-footnote{margin-top:auto;font-size:10px;line-height:1.7;color:var(--text-tertiary)}
+.hd-btn:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+.hd-btn:disabled{cursor:default;opacity:.5}
+.hd-btn-primary{border-color:transparent;background:var(--accent);color:var(--text-on-accent,#fff);box-shadow:0 6px 16px color-mix(in srgb,var(--accent) 26%,transparent)}
+.hd-btn-primary:hover:not(:disabled){background:color-mix(in srgb,var(--accent) 88%,#000)}
+.hd-progress{height:2px;border-radius:999px;background:var(--hover-bg);overflow:hidden}
+.hd-progress-bar{height:100%;border-radius:999px;background:var(--accent);transition:width 180ms ease-out}
+.hd-notice{display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--border-subtle);border-radius:var(--radius-sm);background:var(--bg-secondary);font-size:11px;line-height:1.55;color:var(--text-secondary)}
+.hd-notice-ok{border-color:color-mix(in srgb,var(--success) 32%,transparent);background:var(--success-bg);color:var(--success-deep)}
+.hd-notice-error{border-color:color-mix(in srgb,var(--danger) 32%,transparent);background:var(--danger-bg);color:var(--danger)}
+.hd-summary{position:relative;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;overflow:hidden;padding:14px 16px;border:1px solid var(--border-subtle);border-radius:var(--radius-lg);background:linear-gradient(120deg,color-mix(in srgb,var(--hd-tone,var(--accent)) 9%,transparent),transparent 42%),var(--bg-secondary);box-shadow:var(--shadow-sm)}
+.hd-summary::before{position:absolute;inset:0 auto 0 0;width:3px;background:var(--hd-tone,var(--accent));content:''}
+.hd-tone-pass{--hd-tone:var(--success)}
+.hd-tone-warn{--hd-tone:var(--warning)}
+.hd-tone-fail{--hd-tone:var(--danger)}
+.hd-tone-info{--hd-tone:var(--accent)}
+.hd-summary-main{display:flex;align-items:center;gap:11px;min-width:0}
+.hd-summary-icon{display:inline-flex;width:34px;height:34px;flex:none;align-items:center;justify-content:center;border-radius:50%;background:color-mix(in srgb,var(--hd-tone,var(--accent)) 14%,transparent);color:var(--hd-tone,var(--accent))}
+.hd-summary-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hd-summary-label{font-size:10px;font-weight:600;letter-spacing:.08em;color:var(--text-tertiary)}
+.hd-summary-value{font-size:15px;font-weight:650;line-height:1.3;color:var(--text-primary)}
+.hd-summary-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:11px;line-height:1.5;color:var(--text-tertiary)}
+.hd-summary-meta b{font-weight:650}
+.hd-num-pass{color:var(--success-deep)}
+.hd-num-warn{color:var(--warning-text)}
+.hd-num-fail{color:var(--danger)}
+.hd-num-info{color:var(--accent)}
+.hd-meta-sep{width:1px;height:10px;background:var(--divider)}
+.hd-empty{padding:38px 16px;border:1px dashed var(--border-strong,var(--divider));border-radius:var(--radius-lg);text-align:center;font-size:12px;line-height:1.6;color:var(--text-tertiary)}
+.hd-results{display:flex;flex-direction:column;gap:14px}
+.hd-results-bar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.hd-results-title{font-size:12px;font-weight:600;color:var(--text-secondary)}
+.hd-filter{height:26px;padding:0 10px;border:1px solid var(--border-subtle);border-radius:var(--radius-pill);background:transparent;font:inherit;font-size:11px;color:var(--text-secondary);cursor:pointer;transition:background-color 150ms,color 150ms,border-color 150ms}
+.hd-filter:hover{background:var(--hover-bg);color:var(--text-primary)}
+.hd-filter:focus-visible{outline:none;box-shadow:var(--focus-ring)}
+.hd-filter.is-active{border-color:color-mix(in srgb,var(--accent) 32%,transparent);background:var(--accent-soft);color:var(--accent-deep)}
+.hd-group{display:flex;flex-direction:column;gap:8px}
+.hd-group-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;padding:0 2px}
+.hd-group-title{margin:0;font-size:12px;font-weight:600;color:var(--text-primary)}
+.hd-group-desc{font-size:11px;color:var(--text-tertiary)}
+.hd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
+@media (max-width:760px){.hd-grid{grid-template-columns:minmax(0,1fr)}}
+.hd-card{display:flex;min-width:0;flex-direction:column;gap:7px;padding:12px 14px;border:1px solid var(--border-subtle);border-radius:var(--radius-md);background:var(--bg-secondary)}
+.hd-card-warn{border-color:color-mix(in srgb,var(--warning) 32%,var(--border-subtle));background:linear-gradient(140deg,color-mix(in srgb,var(--warning) 6%,transparent),transparent 58%),var(--bg-secondary)}
+.hd-card-fail{border-color:color-mix(in srgb,var(--danger) 32%,var(--border-subtle));background:linear-gradient(140deg,color-mix(in srgb,var(--danger) 6%,transparent),transparent 58%),var(--bg-secondary)}
+.hd-card-info{border-color:color-mix(in srgb,var(--accent) 20%,var(--border-subtle))}
+.hd-card-head{display:flex;align-items:center;gap:7px;min-width:0}
+.hd-card-icon{display:inline-flex;flex:none;color:var(--text-tertiary)}
+.hd-card-pass .hd-card-icon{color:var(--success)}
+.hd-card-warn .hd-card-icon{color:var(--warning)}
+.hd-card-fail .hd-card-icon{color:var(--danger)}
+.hd-card-info .hd-card-icon{color:var(--accent)}
+.hd-card-title{min-width:0;overflow:hidden;font-size:12.5px;font-weight:600;color:var(--text-primary);text-overflow:ellipsis;white-space:nowrap}
+.hd-badge{display:inline-flex;flex:none;align-items:center;margin-left:auto;padding:1px 7px;border-radius:var(--radius-pill);background:var(--hover-bg);font-size:10px;font-weight:600;line-height:1.5;color:var(--text-secondary);white-space:nowrap}
+.hd-badge-pass{background:var(--success-bg);color:var(--success-deep)}
+.hd-badge-warn{background:var(--warning-bg);color:var(--warning-text)}
+.hd-badge-fail{background:var(--danger-bg);color:var(--danger)}
+.hd-badge-info{background:var(--accent-soft);color:var(--accent-deep)}
+.hd-detail{margin:0;font-size:11.5px;line-height:1.65;color:var(--text-secondary);white-space:pre-wrap;word-break:break-word}
+.hd-card-warn .hd-detail,.hd-card-fail .hd-detail{color:var(--text-primary)}
+.hd-solution{margin:1px 0 0;padding:8px 10px;border-radius:8px;background:var(--hover-bg);font-size:11px;line-height:1.6;color:var(--text-secondary);white-space:pre-wrap;word-break:break-word}
+.hd-solution-label{display:block;margin-bottom:2px;font-size:10px;font-weight:600;letter-spacing:.04em;color:var(--text-tertiary)}
+.hd-footnote{margin:0;font-size:10.5px;line-height:1.65;color:var(--text-tertiary)}
 `
 
 type CheckStatus = 'pass' | 'warn' | 'fail' | 'info'
@@ -129,15 +141,50 @@ interface NetResponse {
   truncated: boolean
 }
 
+interface DoctorSettings {
+  autoRun: boolean
+  checkNetwork: boolean
+  networkTimeout: number
+  slowThreshold: number
+}
+
+const DEFAULT_SETTINGS: DoctorSettings = {
+  autoRun: true,
+  checkNetwork: true,
+  networkTimeout: 8,
+  slowThreshold: 4
+}
+
+function normalizeSettings(raw: unknown): DoctorSettings {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return DEFAULT_SETTINGS
+  const record = raw as Record<string, unknown>
+  const numberIn = (value: unknown, fallback: number, min: number, max: number): number =>
+    typeof value === 'number' && Number.isFinite(value)
+      ? Math.min(max, Math.max(min, value))
+      : fallback
+  return {
+    autoRun: typeof record.autoRun === 'boolean' ? record.autoRun : DEFAULT_SETTINGS.autoRun,
+    checkNetwork:
+      typeof record.checkNetwork === 'boolean'
+        ? record.checkNetwork
+        : DEFAULT_SETTINGS.checkNetwork,
+    networkTimeout: numberIn(record.networkTimeout, DEFAULT_SETTINGS.networkTimeout, 2, 30),
+    slowThreshold: numberIn(record.slowThreshold, DEFAULT_SETTINGS.slowThreshold, 1, 30)
+  }
+}
+
 interface DoctorContext {
   manifest: { name: string; version: string }
-  registerPage(page: {
+  registerPageWidget(widget: {
     id: string
-    title: string
-    component: ComponentType
-    menu?: { label?: string; icon?: string; order?: number; hidden?: boolean; parent?: string }
+    pageId: string
+    component: ComponentType<Record<string, unknown>>
+    order?: number
   }): void
   invoke<T = unknown>(channel: string, input?: unknown): Promise<T>
+  storage: {
+    get<T = unknown>(key: string): Promise<T | null>
+  }
   net: {
     request(input: {
       url: string
@@ -145,6 +192,14 @@ interface DoctorContext {
       responseType?: 'json' | 'text' | 'base64'
       timeoutMs?: number
     }): Promise<NetResponse>
+  }
+}
+
+async function loadSettings(ctx: DoctorContext): Promise<DoctorSettings> {
+  try {
+    return normalizeSettings(await ctx.storage.get('settings'))
+  } catch {
+    return DEFAULT_SETTINGS
   }
 }
 
@@ -526,14 +581,18 @@ async function checkPlugins(ctx: DoctorContext): Promise<CheckResult> {
   }
 }
 
-async function checkNetwork(ctx: DoctorContext): Promise<CheckResult> {
+async function checkNetwork(
+  ctx: DoctorContext,
+  settings: DoctorSettings
+): Promise<CheckResult> {
   const started = performance.now()
+  const slowMs = settings.slowThreshold * 1000
   try {
     const response = await ctx.net.request({
       url: NETWORK_URL,
       method: 'GET',
       responseType: 'json',
-      timeoutMs: 8000
+      timeoutMs: settings.networkTimeout * 1000
     })
     const elapsed = Math.round(performance.now() - started)
     if (response.status !== 200) {
@@ -559,9 +618,9 @@ async function checkNetwork(ctx: DoctorContext): Promise<CheckResult> {
     return {
       id: 'network',
       title: '官方网络',
-      status: elapsed > 4000 ? 'warn' : 'pass',
-      detail: `官方 API 可达，HTTP 200，耗时 ${elapsed}ms。${elapsed > 4000 ? '响应偏慢。' : ''}`,
-      solution: elapsed > 4000 ? '检查网络或代理延迟；官方服务较慢不影响本地图库功能，可稍后重试。' : undefined
+      status: elapsed > slowMs ? 'warn' : 'pass',
+      detail: `官方 API 可达，HTTP 200，耗时 ${elapsed}ms。${elapsed > slowMs ? '响应偏慢。' : ''}`,
+      solution: elapsed > slowMs ? '检查网络或代理延迟；官方服务较慢不影响本地图库功能，可稍后重试。' : undefined
     }
   } catch (error) {
     return {
@@ -608,21 +667,105 @@ function buildReport(ctx: DoctorContext, appInfo: AppInfo | null, results: Check
   return lines.join('\n')
 }
 
-function DoctorPage({ ctx }: { ctx: DoctorContext }) {
+function StatusGlyph({ status, size = 16 }: { status: CheckStatus; size?: number }) {
+  const common = {
+    width: size,
+    height: size,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 2,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true
+  }
+  if (status === 'pass') {
+    return (
+      <svg {...common}>
+        <path d="M20 6 9 17l-5-5" />
+      </svg>
+    )
+  }
+  if (status === 'warn') {
+    return (
+      <svg {...common}>
+        <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
+        <path d="M12 9v4" />
+        <path d="M12 17h.01" />
+      </svg>
+    )
+  }
+  if (status === 'fail') {
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="9" />
+        <path d="m15 9-6 6" />
+        <path d="m9 9 6 6" />
+      </svg>
+    )
+  }
+  return (
+    <svg {...common}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5" />
+      <path d="M12 8h.01" />
+    </svg>
+  )
+}
+
+type CheckGroupId = 'system' | 'ui' | 'runtime'
+
+const CHECK_GROUPS: Array<{ id: CheckGroupId; title: string; description: string }> = [
+  { id: 'system', title: '系统与宿主', description: '系统版本、激活状态与安装包完整性' },
+  { id: 'ui', title: '界面与渲染', description: '根节点、语义令牌、视口、玻璃效果与可见 UI 异常' },
+  { id: 'runtime', title: '插件与网络', description: '插件装配与签名、官方 API 连通性' }
+]
+
+const GROUP_BY_CHECK: Record<string, CheckGroupId> = {
+  os: 'system',
+  activation: 'system',
+  integrity: 'system',
+  root: 'ui',
+  tokens: 'ui',
+  viewport: 'ui',
+  glass: 'ui',
+  sidebar: 'ui',
+  'blank-overlays': 'ui',
+  images: 'ui',
+  overflow: 'ui',
+  plugins: 'runtime',
+  network: 'runtime'
+}
+
+function DoctorSection({ ctx }: { ctx: DoctorContext }) {
   const [results, setResults] = useState<CheckResult[]>([])
   const [running, setRunning] = useState(false)
   const [progress, setProgress] = useState(0)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null)
-  const [planOpen, setPlanOpen] = useState(false)
+  const [issuesOnly, setIssuesOnly] = useState(false)
 
-  const summaryStatus = useMemo(() => finalStatus(results), [results])
+  const hasResults = results.length > 0
+  const summaryStatus = useMemo<CheckStatus>(() => {
+    if (running || !hasResults) return 'info'
+    return finalStatus(results)
+  }, [hasResults, results, running])
+  const summaryLabel = running
+    ? '正在检查…'
+    : !hasResults
+      ? '等待检查'
+      : summaryStatus === 'pass'
+        ? '全部正常'
+        : summaryStatus === 'warn'
+          ? '发现需要关注的项'
+          : '发现异常项'
   const counts = useMemo(
     () => ({
       pass: results.filter((result) => result.status === 'pass').length,
       warn: results.filter((result) => result.status === 'warn').length,
-      fail: results.filter((result) => result.status === 'fail').length
+      fail: results.filter((result) => result.status === 'fail').length,
+      info: results.filter((result) => result.status === 'info').length
     }),
     [results]
   )
@@ -630,25 +773,21 @@ function DoctorPage({ ctx }: { ctx: DoctorContext }) {
     () => results.filter((result) => result.status === 'fail' || result.status === 'warn'),
     [results]
   )
-
-  useEffect(() => {
-    if (!planOpen) return
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setPlanOpen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [planOpen])
+  const showingIssuesOnly = issuesOnly && actionable.length > 0
 
   const run = useCallback(async () => {
     if (running) return
     setRunning(true)
     setError('')
     setNotice('')
+    setIssuesOnly(false)
     setResults([])
     setProgress(0)
     try {
-      const info = await ctx.invoke<AppInfo>('app:get-info')
+      const [info, settings] = await Promise.all([
+        ctx.invoke<AppInfo>('app:get-info'),
+        loadSettings(ctx)
+      ])
       setAppInfo(info)
       let diagnostics: AppDiagnostics | null = null
       try {
@@ -669,7 +808,9 @@ function DoctorPage({ ctx }: { ctx: DoctorContext }) {
         { title: '图片解码', run: async () => checkBrokenImages() },
         { title: '页面横向溢出', run: async () => checkOverflow() },
         { title: '插件状态', run: () => checkPlugins(ctx) },
-        { title: '官方网络', run: () => checkNetwork(ctx) }
+        ...(settings.checkNetwork
+          ? [{ title: '官方网络', run: () => checkNetwork(ctx, settings) }]
+          : [])
       ]
       for (const [index, check] of checks.entries()) {
         setProgress(Math.round((index / checks.length) * 100))
@@ -698,8 +839,16 @@ function DoctorPage({ ctx }: { ctx: DoctorContext }) {
   }, [ctx, running])
 
   useEffect(() => {
-    void run()
-    // 只在首次挂载自动检查一次，重新检查由按钮触发
+    let cancelled = false
+    void (async () => {
+      const settings = await loadSettings(ctx)
+      if (cancelled || !settings.autoRun) return
+      void run()
+    })()
+    return () => {
+      cancelled = true
+    }
+    // 只在首次挂载按设置自动检查一次，重新检查由按钮触发
   }, [])
 
   async function copyReport(): Promise<void> {
@@ -725,149 +874,151 @@ function DoctorPage({ ctx }: { ctx: DoctorContext }) {
   }
 
   return (
-    <section className="hd-page">
-      <header className="hd-header">
-        <div>
-          <h1 className="hd-title">宿主检查</h1>
-          <p className="hd-subtitle">
-            只读诊断 UI 渲染、布局、插件状态与官方网络；不会修改任何配置。
-          </p>
-        </div>
+    <section className="hd-root">
+      <header className="hd-head">
+        <p className="hd-subtitle">
+          检查系统、宿主完整性、界面渲染、插件状态与官方网络；只读诊断，不会修改任何配置。
+        </p>
         <div className="hd-actions">
-          <button type="button" className="hd-btn hd-btn-primary" onClick={() => void run()} disabled={running}>
-            {running ? '检查中…' : '重新检查'}
-          </button>
-          <button type="button" className="hd-btn" onClick={() => void copyReport()} disabled={results.length === 0}>
+          <button
+            type="button"
+            className="hd-btn"
+            onClick={() => void copyReport()}
+            disabled={results.length === 0}
+          >
             复制报告
+          </button>
+          <button
+            type="button"
+            className="hd-btn hd-btn-primary"
+            onClick={() => void run()}
+            disabled={running}
+          >
+            {running ? '检查中…' : '重新检查'}
           </button>
         </div>
       </header>
 
-      <div className="hd-body">
-        {running && (
-          <div className="hd-progress">
-            <div className="hd-progress-bar" style={{ width: `${progress}%` }} />
-          </div>
-        )}
-        {notice && (
-          <div className={`hd-notice ${notice.startsWith('报告已复制') ? 'hd-notice-ok' : 'hd-notice-error'}`}>
-            {notice}
-          </div>
-        )}
-        {error && <div className="hd-notice hd-notice-error">检查启动失败：{error}</div>}
-
-        <div className={`hd-summary hd-${summaryStatus}`}>
-          <div className="hd-summary-main">
-            <span className="hd-summary-label">最终结果</span>
-            <span className="hd-status">
-              <span className="hd-dot" />
-              <span className="hd-summary-value">{results.length === 0 ? '等待检查' : statusText(summaryStatus)}</span>
-            </span>
-          </div>
-          <div className="hd-summary-meta">
-            <span>通过 {counts.pass}</span>
-            <span>警告 {counts.warn}</span>
-            <span>异常 {counts.fail}</span>
-            <span>应用 {appInfo ? `v${appInfo.version} · ${appInfo.platform} ${appInfo.arch}` : '读取中…'}</span>
-            <span>插件 v{ctx.manifest.version}</span>
-          </div>
-          {actionable.length > 0 && (
-            <button
-              type="button"
-              className="hd-btn hd-btn-primary hd-plan-open"
-              onClick={() => setPlanOpen(true)}
-            >
-              前往解决
-            </button>
-          )}
-        </div>
-
-        {results.length === 0 && !running && !error && <p className="hd-empty">尚未执行检查</p>}
-
-        <div className="hd-list">
-          {results.map((result) => (
-            <article key={result.id} className="hd-item">
-              <div className={`hd-status hd-${result.status}`}>
-                <span className="hd-dot" />
-              </div>
-              <div className="hd-item-body">
-                <div className="hd-item-head">
-                  <span className="hd-item-title">{result.title}</span>
-                  <span className={`hd-badge hd-badge-${result.status}`}>{statusText(result.status)}</span>
-                </div>
-                <p className="hd-item-detail">{result.detail}</p>
-                {result.meta && <p className="hd-item-detail">{result.meta}</p>}
-                {result.solution && (
-                  <p className="hd-item-solution">
-                    <b>解决方案：</b>
-                    {result.solution}
-                  </p>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
-
-        <p className="hd-footnote">
-          检查结果只代表当前窗口状态。若怀疑是旧版本或环境问题，请同时附上应用版本、构建时间和报告文本。
-        </p>
-      </div>
-
-      {planOpen && (
-        <div
-          className="hd-modal-backdrop"
-          role="presentation"
-          onClick={() => setPlanOpen(false)}
-        >
-          <div
-            className="hd-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="hd-plan-title"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="hd-modal-head">
-              <div>
-                <h2 id="hd-plan-title" className="hd-modal-title">解决方案</h2>
-                <p className="hd-modal-sub">
-                  共 {actionable.length} 项待处理，处理完成后可重新检查确认。
-                </p>
-              </div>
-              <button type="button" className="hd-btn" onClick={() => setPlanOpen(false)}>
-                关闭
-              </button>
-            </div>
-            <div className="hd-modal-body">
-              {actionable.map((result) => (
-                <section key={result.id} className="hd-plan-item">
-                  <div className="hd-plan-item-head">
-                    <span className={`hd-badge hd-badge-${result.status}`}>
-                      {statusText(result.status)}
-                    </span>
-                    <strong>{result.title}</strong>
-                  </div>
-                  <p className="hd-item-detail">{result.detail}</p>
-                  <p className="hd-item-solution">
-                    <b>解决方案：</b>
-                    {result.solution ?? '请根据上方详情排查，处理后重新检查。'}
-                  </p>
-                </section>
-              ))}
-            </div>
-          </div>
+      {running && (
+        <div className="hd-progress" aria-hidden="true">
+          <div className="hd-progress-bar" style={{ width: `${Math.max(4, progress)}%` }} />
         </div>
       )}
+      {notice && (
+        <div
+          className={`hd-notice ${notice.startsWith('报告已复制') ? 'hd-notice-ok' : 'hd-notice-error'}`}
+          role="status"
+        >
+          {notice}
+        </div>
+      )}
+      {error && (
+        <div className="hd-notice hd-notice-error" role="alert">
+          检查启动失败：{error}
+        </div>
+      )}
+
+      <div className={`hd-summary hd-tone-${summaryStatus}`} aria-live="polite">
+        <div className="hd-summary-main">
+          <span className="hd-summary-icon">
+            <StatusGlyph status={summaryStatus} size={18} />
+          </span>
+          <div className="hd-summary-copy">
+            <span className="hd-summary-label">当前状态</span>
+            <span className="hd-summary-value">{summaryLabel}</span>
+          </div>
+        </div>
+        <div className="hd-summary-meta">
+          {hasResults && (
+            <>
+              <span><b className="hd-num-pass">{counts.pass}</b> 正常</span>
+              <span><b className="hd-num-warn">{counts.warn}</b> 警告</span>
+              <span><b className="hd-num-fail">{counts.fail}</b> 异常</span>
+              {counts.info > 0 && <span><b className="hd-num-info">{counts.info}</b> 提示</span>}
+              <span className="hd-meta-sep" aria-hidden="true" />
+            </>
+          )}
+          <span>
+            {appInfo ? `应用 v${appInfo.version} · ${appInfo.platform} ${appInfo.arch}` : '应用信息读取中…'}
+          </span>
+        </div>
+      </div>
+
+      {!hasResults && !running && !error && (
+        <p className="hd-empty">
+          尚未执行检查。点击「重新检查」开始；自动检查可在「插件设置 → 宿主检查」中开启。
+        </p>
+      )}
+
+      {hasResults && (
+        <div className="hd-results">
+          <div className="hd-results-bar">
+            <span className="hd-results-title">检查结果</span>
+            {actionable.length > 0 && (
+              <button
+                type="button"
+                className={`hd-filter ${showingIssuesOnly ? 'is-active' : ''}`}
+                onClick={() => setIssuesOnly((value) => !value)}
+              >
+                {showingIssuesOnly ? '查看全部' : `只看待处理（${actionable.length}）`}
+              </button>
+            )}
+          </div>
+
+          {CHECK_GROUPS.map((group) => {
+            const groupResults = (showingIssuesOnly ? actionable : results).filter(
+              (result) => (GROUP_BY_CHECK[result.id] ?? 'runtime') === group.id
+            )
+            if (groupResults.length === 0) return null
+            return (
+              <section key={group.id} className="hd-group">
+                <div className="hd-group-head">
+                  <h3 className="hd-group-title">{group.title}</h3>
+                  <span className="hd-group-desc">{group.description}</span>
+                </div>
+                <div className="hd-grid">
+                  {groupResults.map((result) => (
+                    <article key={result.id} className={`hd-card hd-card-${result.status}`}>
+                      <div className="hd-card-head">
+                        <span className="hd-card-icon">
+                          <StatusGlyph status={result.status} size={15} />
+                        </span>
+                        <span className="hd-card-title">{result.title}</span>
+                        <span className={`hd-badge hd-badge-${result.status}`}>
+                          {statusText(result.status)}
+                        </span>
+                      </div>
+                      <p className="hd-detail">{result.detail}</p>
+                      {result.meta && <p className="hd-detail">{result.meta}</p>}
+                      {result.solution && result.status !== 'pass' && (
+                        <p className="hd-solution">
+                          <span className="hd-solution-label">处理建议</span>
+                          {result.solution}
+                        </p>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )
+          })}
+        </div>
+      )}
+
+      <p className="hd-footnote">
+        检查结果只对应当前窗口状态；反馈问题时请附上应用版本与「复制报告」内容。
+      </p>
     </section>
   )
 }
 
 export function activate(ctx: DoctorContext): void {
   injectStyles()
-  const BoundDoctorPage = () => <DoctorPage ctx={ctx} />
-  ctx.registerPage({
-    id: 'host-doctor:main',
-    title: '宿主检查',
-    component: BoundDoctorPage,
-    menu: { label: '宿主检查', order: 900, icon: 'shield' }
+  const BoundDoctorSection = () => <DoctorSection ctx={ctx} />
+  ctx.registerPageWidget({
+    id: 'host-doctor:section',
+    pageId: 'core:settings.diagnostics',
+    component: BoundDoctorSection,
+    order: 10
   })
 }

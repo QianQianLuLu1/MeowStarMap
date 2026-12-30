@@ -4,7 +4,7 @@ import { ALBUM_KEYS, albumLabel } from '@shared/media/album-types'
 import type { CategoryDto } from '@shared/contracts/domains/categories'
 import { useGalleryViews } from '@shared/plugin-ui/contexts'
 import type { GalleryDensity } from '@shared/plugin-sdk'
-import { IconCheck, IconRefresh, IconScan, IconStar } from '@shared/plugin-ui/icons'
+import { IconCheck, IconRefresh, IconScan, IconShield, IconStar } from '@shared/plugin-ui/icons'
 import { MotionPresence } from '@plugins/core-ui/motion'
 import { ScanDialog } from './ScanDialog'
 import type { GalleryQuery } from './use-gallery-media'
@@ -262,6 +262,8 @@ interface GalleryViewControlsProps {
   onRefresh(): void
   density: GalleryDensity
   onDensityChange(density: GalleryDensity): void
+  /** 已安装的相册查重入口；从详情页操作栏收进悬浮工具条 */
+  dedupe?: { label: string; onOpen(): void }
 }
 
 /** 扫描/刷新/视图/大小的控件内容（状态栏行与悬浮胶囊共用） */
@@ -270,7 +272,8 @@ export function GalleryViewCapsule({
   onRefresh,
   refreshing,
   density,
-  onDensityChange
+  onDensityChange,
+  dedupe
 }: GalleryViewControlsProps) {
   const { views, activeViewId, setActiveViewId } = useGalleryViews()
   const [, startViewTransition] = useTransition()
@@ -300,6 +303,17 @@ export function GalleryViewCapsule({
             className={refreshing ? 'text-accent-deep [html[data-motion-feedback=full]_&]:animate-spin' : ''}
           />
         </button>
+        {dedupe && (
+          <button
+            type="button"
+            title={dedupe.label}
+            onClick={dedupe.onOpen}
+            className="flex h-9 items-center gap-1.5 rounded-full bg-[var(--hover-bg)] px-3.5 text-xs text-ink transition-colors hover:bg-[var(--hover-bg-strong)]"
+          >
+            <IconShield size={14} />
+            {dedupe.label}
+          </button>
+        )}
         {views.length > 1 &&
           views.map((view) => (
             <button
