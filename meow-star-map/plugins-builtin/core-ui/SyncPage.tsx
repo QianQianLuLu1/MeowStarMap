@@ -1,4 +1,4 @@
-// @core-change: 同步页改为响应式卡片流，支持协议方卡片声明整行占用并自动回流。
+// @core-change: 同步页改为响应式瀑布流，支持协议方卡片声明整行占用并自动回流。
 import { useBriefNotice, Feedback, MotionPresence } from './motion'
 import { useEffect, useState } from 'react'
 import type { PluginBackgroundState, PluginInfo } from '@shared/contracts/domains/plugins'
@@ -140,10 +140,7 @@ export function SyncPage() {
           当前没有启用的同步提供方。可在「设置 → 插件管理」安装同步类插件。
         </div>
       ) : (
-        <div
-          className="grid grid-cols-1 items-start gap-3 [grid-auto-flow:dense]"
-          style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))' }}
-        >
+        <div className="columns-[320px] gap-3">
           {syncProviders.map((info) => {
             const state = states[info.name]
             const own = widgetsFor(info.name)
@@ -165,8 +162,8 @@ export function SyncPage() {
             return (
               <section
                 key={info.name}
-                className="msm-panel min-w-0 p-4"
-                style={fullWidth ? { gridColumn: '1 / -1' } : undefined}
+                className="msm-panel mb-3 min-w-0 break-inside-avoid p-4"
+                style={fullWidth ? { columnSpan: 'all' } : undefined}
               >
                 <div
                   className={
@@ -286,8 +283,8 @@ export function SyncPage() {
               <section
                 key={widget.id}
                 data-msm-extension=""
-                className="msm-panel min-w-0 space-y-3 p-4"
-                style={widget.size === 'full' ? { gridColumn: '1 / -1' } : undefined}
+                className="msm-panel mb-3 min-w-0 space-y-3 break-inside-avoid p-4"
+                style={widget.size === 'full' ? { columnSpan: 'all' } : undefined}
               >
                 <div className="text-xs font-medium text-ink-3">{widget.plugin}</div>
                 <Widget />
