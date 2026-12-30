@@ -1,10 +1,37 @@
-// @core-change: 档案增删复用行补位，保留其余档案的编辑状态。
+// @core-change: 档案页改为响应式卡片网格，索引卡片内折叠改名/删除确认，避免整页拉成长列表。
 import { useBriefNotice, Feedback } from './motion'
 import { useListMotion } from './motion/use-list-motion'
 import { useState } from 'react'
 import { invoke } from '@shared/plugin-sdk'
+import { IconFolder, IconPencil, IconTrash } from '@shared/plugin-ui/icons'
 import { Button, TextInput } from './components/ui'
 import { useProfiles } from './use-profiles'
+
+function avatarHue(uid: string): number {
+  let hash = 0
+  for (let i = 0; i < uid.length; i++) hash = (hash * 31 + uid.charCodeAt(i)) % 360
+  return Math.abs(hash) % 360
+}
+
+function ProfileAvatar({ uid, nickname }: { uid: string; nickname: string }) {
+  const trimmedNickname = nickname.trim()
+  const source = trimmedNickname && trimmedNickname !== uid ? trimmedNickname : uid
+  const label =
+    (/^\d+$/.test(source) ? source.slice(-2) : [...source].slice(0, 1).join('')).toUpperCase() || '?'
+  const hue = avatarHue(uid)
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-sm font-semibold text-ink"
+      style={{
+        background: `linear-gradient(135deg, hsl(${hue} 65% 62% / 0.32), hsl(${(hue + 46) % 360} 70% 60% / 0.16))`,
+        border: `1px solid hsl(${hue} 55% 55% / 0.28)`
+      }}
+    >
+      {label}
+    </span>
+  )
+}
 
 export function ProfilesPage() {
   const { profiles, reload, loading, error: loadError } = useProfiles()
@@ -59,122 +86,226 @@ export function ProfilesPage() {
   }
 
   return (
-    <section className="flex h-full flex-col gap-4 overflow-y-auto p-5">
-      <header>
-        <div className="flex items-center gap-3">
-          <h1 className="text-lg font-semibold text-ink">游戏档案</h1>
-          {notice && !error && <Feedback kind="success">{notice}</Feedback>}
-        </div>
-        <p className="mt-1 text-xs text-ink-2">
-          按游戏内 UID 分档；这里只管理昵称与分档，不移动磁盘文件。图库工具栏可按账号筛选。
-        </p>
-      </header>
-
-      {(error ?? loadError) && (
-        <Feedback kind="error" className="rounded-md bg-[var(--danger-bg)] px-3 py-2">{error ?? loadError}</Feedback>
-      )}
-
-      <div className="flex flex-wrap items-end gap-2 rounded-xl border border-line bg-surface p-3">
-        <label className="text-[11px] text-ink-3">
-          UID
-          <TextInput
-            size="sm"
-            value={uid}
-            onChange={(event) => setUid(event.target.value)}
-            placeholder="如 10086"
-            className="mt-1 block w-40"
-          />
-        </label>
-        <label className="text-[11px] text-ink-3">
-          昵称
-          <TextInput
-            size="sm"
-            value={nickname}
-            onChange={(event) => setNickname(event.target.value)}
-            placeholder="可选"
-            className="mt-1 block w-40"
-          />
-        </label>
-        <Button variant="primary" size="sm" disabled={saving || !uid.trim()} aria-busy={saving} onClick={add}>
-          添加/保存
-        </Button>
-      </div>
-
-      {loading && <Feedback kind="info">正在读取档案…</Feedback>}
-      {!loading && !loadError && !profiles.length && <Feedback kind="info">还没有游戏档案。</Feedback>}
-      <div ref={list} className="relative divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
-        {profiles.map((profile) => (
-          <div key={profile.uid} className="flex flex-wrap items-center gap-3 px-3 py-2 text-xs">
-            <div className="min-w-0 flex-1">
-              <p className="text-ink">
-                {profile.nickname || profile.uid}
-                <span className="ml-2 text-[11px] text-ink-3">{profile.uid}</span>
-              </p>
-              <p className="mt-0.5 text-[11px] text-ink-3">{profile.mediaCount} 项媒体</p>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setEditingUid(profile.uid)
-                setEditNickname(profile.nickname)
-              }}
-            >
-              改名
-            </Button>
-            {confirmUid === profile.uid ? (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void remove(profile.uid)}
-                  className="text-danger hover:text-danger"
-                >
-                  确认删除昵称
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setConfirmUid(null)}>
-                  取消
-                </Button>
-              </>
-            ) : (
-              <Button variant="outline" size="sm" onClick={() => setConfirmUid(profile.uid)}>
-                删除
-              </Button>
-            )}
-            {editingUid === profile.uid && (
-              <div className="flex w-full items-center gap-2 border-t border-line pt-2">
-                <TextInput
-                  autoFocus
-                  size="sm"
-                  value={editNickname}
-                  onChange={(event) => setEditNickname(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                      void save(profile.uid, editNickname.trim()).then(ok => { if (ok) setEditingUid(null) })
-                    } else if (event.key === 'Escape') {
-                      setEditingUid(null)
-                    }
-                  }}
-                  className="flex-1"
-                />
-                <Button
-                  variant="primary"
-                  aria-busy={saving}
-                  disabled={saving}
-                  size="sm"
-                  onClick={() => {
-                    void save(profile.uid, editNickname.trim()).then(ok => { if (ok) setEditingUid(null) })
-                  }}
-                >
-                  保存
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => setEditingUid(null)}>
-                  取消
-                </Button>
+    <section className="flex h-full flex-col overflow-y-auto p-5 md:p-6">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+        <header className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent-deep">
+              <IconFolder size={20} />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-semibold tracking-tight text-ink">游戏档案</h1>
+                <span className="rounded-full bg-hover-strong px-2.5 py-0.5 text-[11px] tabular-nums text-ink-2">
+                  {profiles.length} 个档案
+                </span>
               </div>
-            )}
+              <p className="mt-1 text-sm leading-relaxed text-ink-2">
+                按游戏内 UID 分档；这里只管理昵称与分档，不移动磁盘文件。图库工具栏可按账号筛选。
+              </p>
+            </div>
           </div>
-        ))}
+          {notice && !error && <Feedback kind="success">{notice}</Feedback>}
+        </header>
+
+        {(error ?? loadError) && (
+          <Feedback kind="error" className="rounded-xl bg-[var(--danger-bg)] px-3.5 py-2.5">
+            {error ?? loadError}
+          </Feedback>
+        )}
+
+        <div className="msm-panel p-4 md:p-5">
+          <label className="text-xs font-medium text-ink-2" htmlFor="profile-add-uid">
+            添加或修改档案
+          </label>
+          <div className="mt-2.5 flex flex-col gap-2 md:flex-row md:items-center">
+            <TextInput
+              id="profile-add-uid"
+              size="lg"
+              value={uid}
+              onChange={(event) => setUid(event.target.value)}
+              placeholder="游戏内 UID，如 10086"
+              aria-label="游戏内 UID"
+              className="md:w-56"
+            />
+            <TextInput
+              size="lg"
+              value={nickname}
+              onChange={(event) => setNickname(event.target.value)}
+              placeholder="昵称（可选）"
+              aria-label="昵称"
+              className="flex-1"
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && !event.nativeEvent.isComposing) add()
+              }}
+            />
+            <Button
+              variant="primary"
+              size="lg"
+              disabled={saving || !uid.trim()}
+              aria-busy={saving}
+              onClick={add}
+            >
+              {saving ? '保存中…' : '添加 / 保存'}
+            </Button>
+          </div>
+          <p className="mt-2 text-[11px] text-ink-3">
+            已有 UID 会更新昵称；新 UID 会创建档案，同名账号的照片与视频会归入该档案。
+          </p>
+        </div>
+
+        {loading && !profiles.length && (
+          <div className="msm-panel flex items-center justify-center p-8">
+            <Feedback kind="info">正在读取档案…</Feedback>
+          </div>
+        )}
+        {!loading && !loadError && !profiles.length && (
+          <div className="msm-panel msm-empty flex flex-col items-center justify-center gap-3 p-10 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-hover text-ink-3">
+              <IconFolder size={20} />
+            </span>
+            <p className="text-sm font-medium text-ink-2">还没有游戏档案</p>
+            <p className="max-w-xs text-xs leading-relaxed text-ink-3">
+              在上方输入游戏内 UID 创建第一个档案，之后可以在图库按账号筛选。
+            </p>
+          </div>
+        )}
+
+        <div
+          ref={list}
+          aria-busy={loading}
+          inert={loading}
+          className="relative grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3"
+        >
+          {profiles.map((profile) => {
+            const editing = editingUid === profile.uid
+            const confirming = confirmUid === profile.uid
+            const title = profile.nickname || profile.uid
+            const isDefault = profile.uid === 'default'
+            return (
+              <article
+                key={profile.uid}
+                className={`msm-panel flex min-w-0 flex-col gap-3 p-4 transition-colors ${
+                  editing || confirming ? 'border-[var(--border-strong)]' : ''
+                }`}
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  <ProfileAvatar uid={profile.uid} nickname={profile.nickname} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <p className="truncate text-sm font-medium text-ink" title={title}>
+                        {title}
+                      </p>
+                      {profile.level !== null && (
+                        <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium tabular-nums text-accent-deep">
+                          Lv.{profile.level}
+                        </span>
+                      )}
+                      {isDefault && (
+                        <span className="shrink-0 rounded-full bg-hover-strong px-2 py-0.5 text-[10px] text-ink-3">
+                          默认
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 truncate font-mono text-[11px] tabular-nums text-ink-3">
+                      UID {profile.uid}
+                    </p>
+                    <p className="mt-1.5">
+                      <span className="inline-flex items-center rounded-full bg-hover px-2.5 py-0.5 text-[11px] tabular-nums text-ink-2">
+                        {profile.mediaCount} 项媒体
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                {editing ? (
+                  <div className="flex flex-col gap-2 border-t border-line pt-3">
+                    <TextInput
+                      autoFocus
+                      size="sm"
+                      value={editNickname}
+                      aria-label={`${title} 的昵称`}
+                      maxLength={32}
+                      placeholder="留空则仅显示 UID"
+                      onChange={(event) => setEditNickname(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                          void save(profile.uid, editNickname.trim()).then(ok => {
+                            if (ok) setEditingUid(null)
+                          })
+                        } else if (event.key === 'Escape') {
+                          setEditingUid(null)
+                        }
+                      }}
+                    />
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="primary"
+                        aria-busy={saving}
+                        disabled={saving}
+                        size="sm"
+                        onClick={() => {
+                          void save(profile.uid, editNickname.trim()).then(ok => {
+                            if (ok) setEditingUid(null)
+                          })
+                        }}
+                      >
+                        保存
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => setEditingUid(null)}>
+                        取消
+                      </Button>
+                    </div>
+                  </div>
+                ) : confirming ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+                    <span className="text-[11px] text-ink-3">删除昵称后，该档案会退回显示 UID。</span>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={() => void remove(profile.uid)}
+                        className="text-danger hover:text-danger"
+                      >
+                        确认删除昵称
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => setConfirmUid(null)}>
+                        取消
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-auto flex items-center gap-1.5 border-t border-line pt-3">
+                    <Button
+                      variant="tonal"
+                      size="sm"
+                      onClick={() => {
+                        setConfirmUid(null)
+                        setEditingUid(profile.uid)
+                        setEditNickname(profile.nickname)
+                      }}
+                    >
+                      <IconPencil size={13} />
+                      改名
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setEditingUid(null)
+                        setConfirmUid(profile.uid)
+                      }}
+                      className="ml-auto text-ink-3 hover:text-danger"
+                    >
+                      <IconTrash size={13} />
+                      删除
+                    </Button>
+                  </div>
+                )}
+              </article>
+            )
+          })}
+        </div>
       </div>
     </section>
   )

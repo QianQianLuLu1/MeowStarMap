@@ -54,6 +54,7 @@ import {
   IconRestore,
   IconSettings,
   IconSidebar,
+  IconSparkles,
   IconStar,
   IconTag,
   IconTask,
@@ -199,6 +200,10 @@ async function activatePlugins(): Promise<ActivatedShell> {
           requestPackage: (packageBase64) =>
             invoke('plugins:install-package', { package: packageBase64 })
         },
+        ai: {
+          run: (task, input) =>
+            invoke('ai:run', { plugin: plugin.manifest.name, task, ...input })
+        },
         net: {
           request: (request) =>
             invoke('net:request', { ...request, plugin: plugin.manifest.name }),
@@ -286,14 +291,22 @@ async function activatePlugins(): Promise<ActivatedShell> {
   }
 }
 
-function PageContent({ page, children }: { page: RegisteredPage; children: ReactNode }) {
+function PageContent({
+  page,
+  edgeToEdge = page.edgeToEdge,
+  children
+}: {
+  page: RegisteredPage
+  edgeToEdge?: boolean
+  children: ReactNode
+}) {
   const ref = useRef<HTMLDivElement>(null)
   const previous = useRef<string | null>(null)
   const animation = useRef<Animation | null>(null)
   const level = useMotionSettings().level('navigation')
   const builtin = page.plugin === 'meow-star-map.core-ui'
   const id = page.id === 'core:home' ? 'core:gallery' : page.id
-  const move = builtin && !page.edgeToEdge && level === 'full'
+  const move = builtin && !edgeToEdge && level === 'full'
 
   useLayoutEffect(() => {
     const node = ref.current
@@ -325,7 +338,7 @@ function PageContent({ page, children }: { page: RegisteredPage; children: React
       duration: level === 'full' ? motionMs.switch : 100,
       easing: replay ? 'linear' : 'cubic-bezier(0.2,0,0,1)'
     })
-  }, [id, level, move, builtin])
+  }, [id, level, move, builtin, edgeToEdge])
   useLayoutEffect(() => () => animation.current?.cancel(), [])
 
   return (
@@ -360,6 +373,7 @@ function entryIcon(pageId: string): ReactNode {
   if (pageId === 'core:about') return <IconInfo size={20} />
   if (pageId === 'core:settings.plugins') return <IconList size={20} />
   if (pageId === 'core:settings.appearance') return <IconPalette size={20} />
+  if (pageId === 'core:settings.ai') return <IconSparkles size={20} />
   if (pageId.startsWith('extension:')) return <IconStar size={20} />
   return <IconList size={20} />
 }
@@ -493,6 +507,8 @@ function StatusBar({ left, right }: { left: string; right: string }) {
 interface SidebarProps {
   menu: MenuNode[]
   activePageId: string | null
+  /** 大屏首页使用悬浮球形态；工作台模式按普通页面显示完整/图标栏 */
+  homeImmersive: boolean
   expanded: boolean
   onToggleExpanded(): void
   onOpenPage(pageId: string): void
@@ -501,13 +517,14 @@ interface SidebarProps {
 function Sidebar({
   menu,
   activePageId,
+  homeImmersive,
   expanded,
   onToggleExpanded,
   onOpenPage
 }: SidebarProps) {
   const [collapsedGroups, setCollapsedGroups] = useState<string[]>([])
   const asideRef = useRef<HTMLElement | null>(null)
-  const home = activePageId === 'core:home'
+  const home = homeImmersive && activePageId === 'core:home'
   const showBall = home && !expanded
   const iconOnly = !home && !expanded
   const toggleGroup = (key: string): void => {
@@ -813,27 +830,48 @@ function Sidebar({
 
 export default function App() {
   const [state, setState] = useState<ShellState>(INITIAL_STATE)
+  const [homeMode, setHomeMode] = useState<'bigscreen' | 'workspace'>('bigscreen')
+  const homeModeRef = useRef(homeMode)
+  homeModeRef.current = homeMode
   const [sidebarExpanded, setSidebarExpanded] = useState(false)
-  // 只有进入首页才重置层级：首页展示悬浮球；从首页带三级离开则保持三级
+  // 只有进入大屏沉浸首页才重置层级：首页展示悬浮球；工作台按普通页面保留侧栏状态
   useEffect(() => {
-    if (state.activePageId === 'core:home') setSidebarExpanded(false)
-  }, [state.activePageId])
+    if (state.activePageId === 'core:home' && homeMode === 'bigscreen') setSidebarExpanded(false)
+  }, [state.activePageId, homeMode])
   const [chromeRevealed, setChromeRevealed] = useState(false)
-  // 非首页直接展开壳层；首页的沉浸隐藏由 openPage 复位，下滑后由 GalleryPage 展开
+  // 非首页与工作台首页直接展开壳层；大屏首页的沉浸隐藏由 openPage 复位，下滑后由 GalleryPage 展开
   useEffect(() => {
     if (!state.activePageId) return
-    if (shouldRevealChrome(state.activePageId)) setChromeRevealed(true)
-  }, [state.activePageId])
+    if (shouldRevealChrome(state.activePageId, homeMode)) setChromeRevealed(true)
+  }, [state.activePageId, homeMode])
   const [maximized, setMaximized] = useState(false)
   const booted = useRef(false)
 
   // 窗口最大化状态：挂载时读一次，之后跟随主进程事件（拖拽区双击最大化也能同步图标）
   useEffect(() => {
+    let cancelled = false
+    const applySettings = (value: { fontSize?: string; homeMode?: string }): void => {
+      if (value.fontSize) document.documentElement.dataset.fontSize = value.fontSize
+      if (value.homeMode === 'bigscreen' || value.homeMode === 'workspace') setHomeMode(value.homeMode)
+    }
     invoke('settings:get', undefined)
       .then((value) => {
-        document.documentElement.dataset.fontSize = value.fontSize
+        if (!cancelled) applySettings(value)
       })
       .catch(() => {})
+    // 开发态热更新可能短暂出现旧 preload 不认识新事件，订阅失败不应影响界面
+    let off: (() => void) | undefined
+    try {
+      off = window.msm?.on('settings:changed', (payload) => {
+        if (payload && typeof payload === 'object') applySettings(payload as { fontSize?: string; homeMode?: string })
+      })
+    } catch {
+      off = undefined
+    }
+    return () => {
+      cancelled = true
+      off?.()
+    }
   }, [])
 
   useEffect(() => {
@@ -855,7 +893,9 @@ export default function App() {
   }, [])
 
   const openPage = useCallback((pageId: string, options?: { fromScroll?: boolean }) => {
-    if (pageId === 'core:home' && !options?.fromScroll) setChromeRevealed(false)
+    if (pageId === 'core:home' && !options?.fromScroll && homeModeRef.current !== 'workspace') {
+      setChromeRevealed(false)
+    }
     setState(prev => prev.activePageId === pageId ? prev : { ...prev, activePageId: pageId })
   }, [])
   const revealChrome = useCallback(() => setChromeRevealed(true), [])
@@ -950,7 +990,7 @@ export default function App() {
                     plugin={activePage.plugin}
                     onError={handlePluginError}
                   >
-                    {activePage.edgeToEdge ? (
+                    {activePage.edgeToEdge && !(homeMode === 'workspace' && activePage.id === 'core:home') ? (
                       <PageContent page={activePage}><ActiveComponent /></PageContent>
                     ) : (
                       <div data-msm-inset="" className="flex h-full flex-col gap-2 pb-11 pl-[calc(var(--msm-local-inset,0px)+12px)] pr-3 pt-[60px]">
@@ -976,7 +1016,12 @@ export default function App() {
                           </nav>
                         )}
                         <div className="msm-surface-glass min-h-0 flex-1 overflow-hidden rounded-[22px]">
-                          <PageContent page={activePage}><ActiveComponent /></PageContent>
+                          <PageContent
+                            page={activePage}
+                            edgeToEdge={activePage.edgeToEdge && !(homeMode === 'workspace' && activePage.id === 'core:home')}
+                          >
+                            <ActiveComponent />
+                          </PageContent>
                         </div>
                       </div>
                     )}
@@ -1010,6 +1055,7 @@ export default function App() {
             <Sidebar
               menu={state.menu.filter((entry) => entry.id !== 'group:settings')}
               activePageId={state.activePageId}
+              homeImmersive={homeMode !== 'workspace'}
               expanded={sidebarExpanded}
               onToggleExpanded={toggleSidebarExpanded}
               onOpenPage={openPage}

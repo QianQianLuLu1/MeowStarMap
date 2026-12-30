@@ -34,9 +34,14 @@ describe('启动落点与壳层可见性', () => {
     expect(resolveStartupPageId(missing, buildMenu(missing, []))).toBe('core:home')
   })
 
-  it('非首页展开壳层，首页保持沉浸隐藏', () => {
+  it('非首页展开壳层，大屏首页保持沉浸隐藏', () => {
     expect(shouldRevealChrome(null)).toBe(false)
     expect(shouldRevealChrome('core:home')).toBe(false)
     expect(shouldRevealChrome('core:gallery')).toBe(true)
+  })
+
+  it('工作台模式的首页按普通页面展开壳层', () => {
+    expect(shouldRevealChrome('core:home', 'workspace')).toBe(true)
+    expect(shouldRevealChrome('core:gallery', 'workspace')).toBe(true)
   })
 })

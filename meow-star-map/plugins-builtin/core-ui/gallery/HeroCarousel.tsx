@@ -6,6 +6,7 @@ import { GlassTag } from './GlassControls'
 import { isHeroAtTop } from './gallery-scroll'
 import { IconChevronDown, IconPause, IconPlay } from '@shared/plugin-ui/icons'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
+import { invoke } from '@shared/plugin-sdk'
 import { photoUrl, thumbnailUrl } from '@shared/media/media-url'
 import hero01 from '../assets/hero/hero-01.jpg'
 import hero02 from '../assets/hero/hero-02.jpg'
@@ -104,28 +105,65 @@ function regionLuminance(img: HTMLImageElement, box: ToneBox): number | null {
   return sum / (data.length / 4)
 }
 
-export function HeroCarousel({ files, scrollRef }: {
+export function HeroCarousel({ files, scrollRef, source = 'default', customIds = [] }: {
   files: MediaFileDto[]
   scrollRef: RefObject<HTMLDivElement | null>
+  source?: 'default' | 'random' | 'custom'
+  customIds?: number[]
 }) {
+  const [customFiles, setCustomFiles] = useState<MediaFileDto[]>([])
+  const customKey = customIds.join(',')
+
+  useEffect(() => {
+    if (source !== 'custom' || customIds.length === 0) {
+      setCustomFiles([])
+      return
+    }
+    let cancelled = false
+    Promise.all(customIds.map((id) => invoke('media:get', { id }).catch(() => null)))
+      .then((rows) => {
+        if (cancelled) return
+        setCustomFiles(rows.filter((row): row is MediaFileDto => Boolean(row && !row.isMissing)))
+      })
+      .catch(() => {
+        if (!cancelled) setCustomFiles([])
+      })
+    return () => {
+      cancelled = true
+    }
+    // customKey 代表同一组 id，避免数组引用变化引起重复请求
+  }, [source, customKey])
+
   const slides = useMemo<Slide[]>(() => {
+    const toSlide = (file: MediaFileDto): Slide => ({
+      key: `media-${file.id}`,
+      kind: file.fileType === 'video' ? 'video' : 'image',
+      src: photoUrl(file.filePath),
+      poster: thumbnailUrl(file.filePath, 'high')
+    })
+    if (source === 'custom' && customFiles.length > 0) {
+      return customFiles.slice(0, MAX_SLIDES).map(toSlide)
+    }
+    const usableAll = files.filter((file) => !file.isMissing)
+    if (source === 'random' && usableAll.length > 0) {
+      const pool = usableAll.slice(0, 200)
+      for (let index = pool.length - 1; index > 0; index--) {
+        const swap = Math.floor(Math.random() * (index + 1))
+        ;[pool[index], pool[swap]] = [pool[swap]!, pool[index]!]
+      }
+      return pool.slice(0, MAX_SLIDES).map(toSlide)
+    }
     const favorites: MediaFileDto[] = []
     const others: MediaFileDto[] = []
-    for (const file of files) {
-      if (file.isMissing) continue
+    for (const file of usableAll) {
       if (file.isFavorite) favorites.push(file)
       else if (others.length < MAX_SLIDES) others.push(file)
       if (favorites.length === MAX_SLIDES) break
     }
     const usable = [...favorites, ...others].slice(0, MAX_SLIDES)
     if (usable.length === 0) return ARTWORK
-    return usable.map((file) => ({
-      key: `media-${file.id}`,
-      kind: file.fileType === 'video' ? 'video' : 'image',
-      src: photoUrl(file.filePath),
-      poster: thumbnailUrl(file.filePath, 'high')
-    }))
-  }, [files])
+    return usable.map(toSlide)
+  }, [files, source, customFiles])
 
   const full = useMotionSettings().level('gallery') === 'full'
   const [paused, setPaused] = useState(false)

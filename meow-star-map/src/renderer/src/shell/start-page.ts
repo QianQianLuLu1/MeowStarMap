@@ -16,7 +16,12 @@ export function resolveStartupPageId(
   return firstPageId(menu) ?? pages[0]?.id ?? null
 }
 
-/** 壳层可见性由当前页决定：画廊等页面展开，进入首页恢复沉浸隐藏，下滑后再由滚动展开 */
-export function shouldRevealChrome(pageId: string | null): boolean {
-  return pageId !== null && pageId !== 'core:home'
+/** 壳层可见性由当前页决定：画廊等页面展开，大屏首页恢复沉浸隐藏，下滑后再由滚动展开 */
+export function shouldRevealChrome(
+  pageId: string | null,
+  homeMode: 'bigscreen' | 'workspace' = 'bigscreen'
+): boolean {
+  if (pageId === null) return false
+  if (pageId === 'core:home') return homeMode === 'workspace'
+  return true
 }

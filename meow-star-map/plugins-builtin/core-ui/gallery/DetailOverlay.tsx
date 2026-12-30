@@ -221,7 +221,10 @@ function DetailContent({
     return 1 >= min && 1 <= max
   })
   const isRatingAction = (action: RegisteredMediaAction): boolean => action.id === 'flashgaze:score'
-  const barActions = applicableActions.filter((action) => !isRatingAction(action))
+  // 相册查重已收进图库悬浮工具条，不再占用详情页右上角操作栏
+  const isDedupeAction = (action: RegisteredMediaAction): boolean =>
+    action.plugin === 'meow.album-dedupe' || action.id === 'meow.album-dedupe.compare'
+  const barActions = applicableActions.filter((action) => !isRatingAction(action) && !isDedupeAction(action))
   const ratingActions = applicableActions.filter(isRatingAction)
   const [renameDraft, setRenameDraft] = useState(file.fileName)
   const [fileBusy, setFileBusy] = useState(false)
