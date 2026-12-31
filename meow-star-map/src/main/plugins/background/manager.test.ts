@@ -67,7 +67,7 @@ function manifest() {
   })
 }
 
-function createManager(idleMs = 30, onTask = vi.fn()) {
+function createManager(idleMs = 30, onTask = vi.fn(), extra: Record<string, unknown> = {}) {
   return new PluginBackgroundManager({
     workerPath: 'runtime.js',
     resolveEntry: (_name: string, entry: string) => entry,
@@ -76,7 +76,8 @@ function createManager(idleMs = 30, onTask = vi.fn()) {
     onPluginEvent: vi.fn(),
     log: vi.fn(),
     onDemandIdleMs: idleMs,
-    ws: { forget: vi.fn() }
+    ws: { forget: vi.fn() },
+    ...extra
   } as never)
 }
 
@@ -235,6 +236,76 @@ describe('长任务列表与取消', () => {
       percent: 10,
       message: '已取消',
       state: 'cancelled'
+    })
+    manager.dispose()
+  })
+})
+
+describe('paper 宿主代查', () => {
+  function paperManifest(permissions: string[] = ['paper.read']) {
+    return validateManifest({
+      name: 'local.archive-plugin',
+      version: '1.0.0',
+      kind: 'extension',
+      type: 'main-process',
+      engines: { meowStarMap: '^3.0.0' },
+      slots: ['main.handlers'],
+      permissions,
+      background: { mode: 'on-demand' }
+    })
+  }
+
+  it('校验 paper.read 权限并把宿主结果回传给插件', async () => {
+    const notebook = vi.fn(async () => ({ loggedIn: true, status: 200, bodyBase64: 'Zm9v' }))
+    const suitList = vi.fn(async () => ({ loggedIn: true, status: 200, bodyText: '{}' }))
+    const target = paperManifest()
+    const manager = createManager(500, vi.fn(), {
+      getManifest: (name: string) => (name === target.name ? target : undefined),
+      paper: { notebook, suitList }
+    })
+    manager.start(target)
+    await manager.callHandler(target.name, 'ping')
+    const worker = state.workers[0]!
+
+    worker.emit({ type: 'paper-request', id: 7, plugin: target.name, op: 'notebook' })
+    await sleep(10)
+    worker.emit({ type: 'paper-request', id: 8, plugin: target.name, op: 'suit-list' })
+    await sleep(10)
+
+    expect(notebook).toHaveBeenCalledTimes(1)
+    expect(suitList).toHaveBeenCalledTimes(1)
+    expect(worker.messages).toContainEqual({
+      type: 'paper-result',
+      id: 7,
+      value: { loggedIn: true, status: 200, bodyBase64: 'Zm9v' }
+    })
+    expect(worker.messages).toContainEqual({
+      type: 'paper-result',
+      id: 8,
+      value: { loggedIn: true, status: 200, bodyText: '{}' }
+    })
+    manager.dispose()
+  })
+
+  it('未声明 paper.read 时拒绝且不调用宿主账号服务', async () => {
+    const notebook = vi.fn(async () => ({ loggedIn: true }))
+    const target = paperManifest([])
+    const manager = createManager(500, vi.fn(), {
+      getManifest: (name: string) => (name === target.name ? target : undefined),
+      paper: { notebook, suitList: vi.fn(async () => ({ loggedIn: true })) }
+    })
+    manager.start(target)
+    await manager.callHandler(target.name, 'ping')
+    const worker = state.workers[0]!
+
+    worker.emit({ type: 'paper-request', id: 9, plugin: target.name, op: 'notebook' })
+    await sleep(10)
+
+    expect(notebook).not.toHaveBeenCalled()
+    expect(worker.messages).toContainEqual({
+      type: 'paper-result',
+      id: 9,
+      error: '插件未声明 paper.read 权限'
     })
     manager.dispose()
   })

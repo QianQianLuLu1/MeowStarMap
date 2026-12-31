@@ -1,3 +1,4 @@
+// @core-change: 后台插件管理器接入叠纸账号查询代理，供暖暖档案插件使用宿主令牌。
 import fs from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -605,6 +606,16 @@ if (primaryInstance) app.whenReady().then(async () => {
     identity: pluginIdentity,
     ws: pluginWs,
     probe: pluginProbe,
+    paper: {
+      notebook: async () => {
+        if (!paperServiceRef) throw new Error('叠纸账号服务尚未就绪')
+        return paperServiceRef.notebook()
+      },
+      suitList: async () => {
+        if (!paperServiceRef) throw new Error('叠纸账号服务尚未就绪')
+        return paperServiceRef.suitList()
+      }
+    },
     isMediaPath: (filePath) => Boolean(isMediaPathStmt.get(filePath)),
     getManifest: (name) => resolveManifest(name),
     resolveEntry,

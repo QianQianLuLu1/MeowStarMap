@@ -30,7 +30,7 @@
 | `sidebar.entry` | 旧侧边栏入口（兼容路径） | **@deprecated**：可用但弃用中，宿主输出警告 |
 | `gallery.view` | 图库布局切换（`{ id, label, component }`） | 已支持 |
 | `settings.section` | 旧设置分区（自绘组件） | **@deprecated**：自绘设置界面由宿主接管覆盖；设置项改用 manifest `settings` 声明，宿主内置 UI 统一渲染 |
-| `page.widget` | 嵌入指定宿主页面（`core:sync`、`core:settings.plugins`、`core:settings.diagnostics`）；同步页卡片流支持 `size: 'auto' \| 'full'` | 已支持 |
+| `page.widget` | 嵌入指定宿主页面（`core:sync`、`core:settings.plugins`、`core:settings.diagnostics`、`core:profiles`）；同步页卡片流支持 `size: 'auto' \| 'full'`；`core:profiles` 在账号详情中渲染并传入 `profile: { uid, nickname, level, mediaCount }`、`avatar`、`onBack`（有该页小组件时宿主不再重复渲染账号头部） | 已支持 |
 | `media.actions` | 照片详情/媒体上下文动作 | 已支持（单图详情浮层 + 图库多选栏；批量动作需声明 `minFiles`/`maxFiles`，图库视图会收到 `selection`） |
 | `main.handlers` | 后台注册 handler 供渲染层 RPC | 已支持 |
 
@@ -80,6 +80,8 @@
 | `library.import({ items, removeSource? })` | 已支持 | 把 plugin-files 暂存文件迁入图库：宿主重算 sha256 去重、重名加序号、解析图片宽高、可写标签/相册/来源，默认移走暂存文件；单次 ≤ 50 项，需 `library.import` |
 | `library.permanentDelete(ids)` / `emptyTrash()` | 已支持 | 宿主物理删除/清空回收站，需 `library.delete`；带失败熔断与记录保留 |
 | `files.list/stat/readBase64/writeBase64/appendBase64/remove` | 已支持 | 插件私有目录；读取 ≤ 16MB，单次写入/追加 ≤ 8MB，暂存文件 ≤ 2GB；需 `files.read` / `files.write` |
+| `paper.notebook()` | 已支持 | 用宿主已保存的叠纸账号会话查询奇想手账，返回原始 Snappy/JSON 响应 base64；需 `paper.read`，令牌不出主进程 |
+| `paper.suitList()` | 已支持 | 用宿主已保存的叠纸账号会话读取官方套装列表 `main/suit/list`，返回原始 JSON 文本；需 `paper.read`，令牌不出主进程 |
 
 ## 5. 权限
 
@@ -96,6 +98,7 @@
 | `library.import` | 是 | 把插件暂存文件迁入图库（写库 + 移出插件目录） |
 | `files.read` / `files.write` | 是 | 插件私有文件目录 |
 | `handlers.call` | 是 | 跨插件 handler 调用 |
+| `paper.read` | 是 | 使用宿主已保存的叠纸账号会话代查奇想手账；令牌由宿主保管，不暴露给插件 |
 | 其他声明 | 否 | 仅记录，不代表能力存在；权限不是安全沙箱 |
 
 ## 6. 契约通道（`contract:call`）
@@ -112,7 +115,7 @@
 | import | 导入根列表/添加/移除/启用；`import:pick-directory` | 已支持；后台触发时宿主先把主窗口带到前台，取消/完成/异常后恢复原隐藏、最小化、置顶与焦点状态 |
 | system | `system:fonts:list` / `system:fonts:install` / `system:fonts:read` | 已支持；字体族列表、当前用户字库安装（写 `%LOCALAPPDATA%\Microsoft\Windows\Fonts` + HKCU，无需管理员）、读取字体文件供 `FontFace` 预览 |
 | settings | 通用设置读写（含首页样式 `homeMode`、大屏轮播来源 `heroSource` 与自定义轮播媒体 `heroCustomIds`） | 已支持 |
-| paper / map | `paper:status/login/logout`、`map:overview/sync` | 已支持；登录在独立弹窗打开叠纸账号授权页面（`myl.nuanpaper.com`），令牌只保存在主进程持久分区并由主进程调用 `myl-api.nuanpaper.com`；工作台读取登录后的账号信息（昵称/等级/头像）与收集进度，支持发起游戏数据同步 |
+| paper / map | `paper:status/login/logout`、`map:overview/sync` | 已支持；登录在独立弹窗打开叠纸账号授权页面（`myl.nuanpaper.com`），令牌只保存在主进程持久分区并由主进程调用 `myl-api.nuanpaper.com`；工作台读取登录后的账号信息（昵称/等级/头像）与收集进度，支持发起游戏数据同步；已安装的暖暖档案插件可经后台 `paper.read` 代查奇想手账/套装列表，增强工作台档案卡并在游戏档案账号详情展示套装抽数（插件缺失时静默隐藏） |
 | history | 操作历史与撤销 | 已支持 |
 | diagnostics | 日志/崩溃目录与清理 | 已支持 |
 | update | 更新源配置、检查、下载安装 | 已支持 |

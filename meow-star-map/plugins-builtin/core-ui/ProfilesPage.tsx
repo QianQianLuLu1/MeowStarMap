@@ -1,11 +1,19 @@
 // @core-change: 档案页改为响应式卡片网格，索引卡片内折叠改名/删除确认，避免整页拉成长列表。
+// @core-change: 档案页支持点击账号进入详情，并渲染 core:profiles 页面小组件承载插件增强数据。
 import { useBriefNotice, Feedback } from './motion'
 import { useListMotion } from './motion/use-list-motion'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { invoke } from '@shared/plugin-sdk'
-import { IconFolder, IconPencil, IconTrash } from '@shared/plugin-ui/icons'
+import {
+  IconChevronLeft,
+  IconChevronRight,
+  IconFolder,
+  IconPencil,
+  IconTrash
+} from '@shared/plugin-ui/icons'
 import { Button, TextInput } from './components/ui'
 import { useProfiles } from './use-profiles'
+import { useShellChrome } from '@shared/plugin-ui/contexts'
 
 function avatarHue(uid: string): number {
   let hash = 0
@@ -13,7 +21,28 @@ function avatarHue(uid: string): number {
   return Math.abs(hash) % 360
 }
 
-function ProfileAvatar({ uid, nickname }: { uid: string; nickname: string }) {
+function ProfileAvatar({
+  uid,
+  nickname,
+  avatar,
+  className = 'h-11 w-11 rounded-2xl border border-line'
+}: {
+  uid: string
+  nickname: string
+  avatar?: string | null
+  className?: string
+}) {
+  const [failed, setFailed] = useState(false)
+  if (avatar && !failed) {
+    return (
+      <img
+        src={avatar}
+        alt=""
+        className={`${className} shrink-0 object-cover`}
+        onError={() => setFailed(true)}
+      />
+    )
+  }
   const trimmedNickname = nickname.trim()
   const source = trimmedNickname && trimmedNickname !== uid ? trimmedNickname : uid
   const label =
@@ -22,10 +51,10 @@ function ProfileAvatar({ uid, nickname }: { uid: string; nickname: string }) {
   return (
     <span
       aria-hidden="true"
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-sm font-semibold text-ink"
+      className={`${className} flex shrink-0 items-center justify-center text-sm font-semibold text-ink`}
       style={{
         background: `linear-gradient(135deg, hsl(${hue} 65% 62% / 0.32), hsl(${(hue + 46) % 360} 70% 60% / 0.16))`,
-        border: `1px solid hsl(${hue} 55% 55% / 0.28)`
+        border: '1px solid hsl(${hue} 55% 55% / 0.28)'
       }}
     >
       {label}
@@ -34,6 +63,7 @@ function ProfileAvatar({ uid, nickname }: { uid: string; nickname: string }) {
 }
 
 export function ProfilesPage() {
+  const { pageWidgets } = useShellChrome()
   const { profiles, reload, loading, error: loadError } = useProfiles()
   const list = useListMotion<HTMLDivElement>(profiles)
   const [saving, setSaving] = useState(false)
@@ -44,6 +74,30 @@ export function ProfilesPage() {
   const [confirmUid, setConfirmUid] = useState<string | null>(null)
   const [editingUid, setEditingUid] = useState<string | null>(null)
   const [editNickname, setEditNickname] = useState('')
+  const [selectedUid, setSelectedUid] = useState<string | null>(null)
+  const [paperAvatar, setPaperAvatar] = useState<{ uid: string; avatar: string | null } | null>(null)
+  const profileWidgets = pageWidgets.filter((widget) => widget.pageId === 'core:profiles')
+  useEffect(() => {
+    let cancelled = false
+    invoke('paper:status', undefined)
+      .then((status) => {
+        if (cancelled) return
+        if (status.loggedIn && status.profile) {
+          setPaperAvatar({ uid: status.profile.uid, avatar: status.profile.avatar })
+        }
+      })
+      .catch(() => {
+        // 叠纸账号状态读取失败不影响游戏档案页
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  const avatarFor = (uid: string): string | null =>
+    paperAvatar && paperAvatar.uid === uid ? paperAvatar.avatar : null
+  const selectedProfile = selectedUid
+    ? (profiles.find((profile) => profile.uid === selectedUid) ?? null)
+    : null
 
   const save = async (targetUid: string, targetNickname: string): Promise<boolean> => {
     if (saving) return false
@@ -78,11 +132,101 @@ export function ProfilesPage() {
     try {
       await invoke('profiles:remove', { uid: target })
       setConfirmUid(null)
+      if (selectedUid === target) setSelectedUid(null)
       setNotice('昵称已删除')
       reload()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     }
+  }
+
+  if (selectedUid && selectedProfile) {
+    const detailTitle = selectedProfile.nickname || selectedProfile.uid
+    const detailDefault = selectedProfile.uid === 'default'
+    return (
+      <section className="flex h-full flex-col overflow-y-auto p-5 md:p-6">
+        <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+          {profileWidgets.length > 0 ? (
+            profileWidgets.map((widget) => {
+              const WidgetComponent = widget.component
+              return (
+                <div key={widget.id} data-msm-extension="" className="min-w-0">
+                  <WidgetComponent
+                    profile={{
+                      uid: selectedProfile.uid,
+                      nickname: selectedProfile.nickname,
+                      level: selectedProfile.level,
+                      mediaCount: selectedProfile.mediaCount
+                    }}
+                    avatar={avatarFor(selectedProfile.uid)}
+                    onBack={() => setSelectedUid(null)}
+                  />
+                </div>
+              )
+            })
+          ) : (
+            <>
+          <header className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-3">
+              <Button
+                variant="outline"
+                size="md"
+                square
+                className="mt-1"
+                aria-label="返回游戏档案"
+                title="返回游戏档案"
+                onClick={() => setSelectedUid(null)}
+              >
+                <IconChevronLeft size={16} />
+              </Button>
+              <span className="relative mt-0.5 block shrink-0">
+                <ProfileAvatar
+                  uid={selectedProfile.uid}
+                  nickname={selectedProfile.nickname}
+                  avatar={avatarFor(selectedProfile.uid)}
+                  className="h-12 w-12 rounded-full border-2 border-[var(--avatar-frame)]"
+                />
+                {selectedProfile.level !== null && (
+                  <span className="absolute -bottom-1 -right-1 rounded-full border border-[var(--avatar-frame)] bg-[var(--bg-tertiary)] px-1.5 text-[9px] font-semibold leading-4 tabular-nums text-ink-2">
+                    {selectedProfile.level}
+                  </span>
+                )}
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1
+                    className="truncate text-2xl font-semibold tracking-tight text-ink"
+                    title={detailTitle}
+                  >
+                    {detailTitle}
+                  </h1>
+                  {detailDefault && (
+                    <span className="shrink-0 rounded-full bg-hover-strong px-2 py-0.5 text-[10px] text-ink-3">
+                      默认
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 font-mono text-[11px] tabular-nums text-ink-3">
+                  UID {selectedProfile.uid} · {selectedProfile.mediaCount} 项媒体
+                </p>
+              </div>
+            </div>
+          </header>
+
+            <section className="msm-panel msm-empty flex flex-col items-center justify-center gap-3 p-10 text-center">
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-hover text-ink-3">
+                <IconFolder size={20} />
+              </span>
+              <p className="text-sm font-medium text-ink-2">暂无扩展档案数据</p>
+              <p className="max-w-sm text-xs leading-relaxed text-ink-3">
+                安装「暖暖档案」等插件后，可以在账号详情中查看套装、抽数与收集记录。
+              </p>
+            </section>
+            </>
+          )}
+        </div>
+      </section>
+    )
   }
 
   return (
@@ -185,12 +329,21 @@ export function ProfilesPage() {
             return (
               <article
                 key={profile.uid}
-                className={`msm-panel flex min-w-0 flex-col gap-3 p-4 transition-colors ${
+                className={`msm-panel flex min-w-0 flex-col gap-3 p-4 transition-colors hover:border-[var(--border-strong)] ${
                   editing || confirming ? 'border-[var(--border-strong)]' : ''
                 }`}
               >
-                <div className="flex min-w-0 items-start gap-3">
-                  <ProfileAvatar uid={profile.uid} nickname={profile.nickname} />
+                <button
+                  type="button"
+                  onClick={() => setSelectedUid(profile.uid)}
+                  className="flex min-w-0 items-start gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40"
+                  aria-label={`查看 ${title} 的档案`}
+                >
+                  <ProfileAvatar
+                    uid={profile.uid}
+                    nickname={profile.nickname}
+                    avatar={avatarFor(profile.uid)}
+                  />
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-center gap-2">
                       <p className="truncate text-sm font-medium text-ink" title={title}>
@@ -216,7 +369,8 @@ export function ProfilesPage() {
                       </span>
                     </p>
                   </div>
-                </div>
+                  <IconChevronRight size={16} className="mt-0.5 shrink-0 text-ink-3" />
+                </button>
 
                 {editing ? (
                   <div className="flex flex-col gap-2 border-t border-line pt-3">
