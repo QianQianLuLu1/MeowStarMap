@@ -13,7 +13,7 @@
 | hybrid 插件 | `manifest.type = "hybrid"` + `background` | 已支持 | 渲染 UI + 共享 utilityProcess 后台 |
 | 纯主进程插件 | `manifest.type = "main-process"` + `background` | 已支持 | 无渲染入口，可暴露 handler/监听/定时任务 |
 | 后台进程类别 | `background.mode` | 已支持 | `job` 一次性 / `scheduled`（`intervalMinutes`）/ `service` 常驻 / `on-demand` 首次 handler 调用拉起、空闲回收（仅 `main.handlers`，不支持监听/protocol）；`background.afterScan` 声明扫描完成后的自动 handler（配 `ctx.notify` 轻提示，进度在任务页显示） |
-| 本机 AI | manifest `ai.tasks` + `permissions: ["ai.infer"]` | 已支持 | 安装包不携带模型；用户可在「设置 → AI 模型」下载/选择模型，插件只通过 `ctx.ai.run` 提交图片并获取结果，不能读取模型文件或直接运行推理引擎 |
+| 本机 AI | manifest `ai.tasks` + `permissions: ["ai.infer"]` | 已支持 | 安装包不携带模型；用户可在「设置 → AI 模型」下载/选择模型（主体分割 IS-Net / U²-NetP，图像消除 MI-GAN / LaMa，图像超分 Real-ESRGAN x4plus / Anime 6B），插件只通过 `ctx.ai.run` 提交图片并获取结果，不能读取模型文件或直接运行推理引擎 |
 | 安装 / 卸载 / 启停 | 客户端「设置 → 插件管理」 | 已支持 | 注册制，不做目录扫描；启停需整窗重载 |
 | 健康监测 | 20s `ui-ready` + 心跳 | 已支持 | 超时/异常自动禁用扩展插件，默认 UI 回滚 |
 | 热卸载 | — | 不支持 | 采用整窗重载 |
