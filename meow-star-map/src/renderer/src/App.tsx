@@ -965,6 +965,12 @@ export default function App() {
       onOpenPage={openPage}
       activePageId={state.activePageId}
       menu={state.menu}
+      pages={state.pages.map((page) => ({
+        id: page.id,
+        title: page.title,
+        plugin: page.plugin,
+        ...(page.menu?.icon ? { icon: page.menu.icon } : {})
+      }))}
       settingsSections={state.settingsSections}
       mediaActions={state.mediaActions}
       pageWidgets={state.pageWidgets}

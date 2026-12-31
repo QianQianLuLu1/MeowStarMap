@@ -2,11 +2,22 @@
 import { useBriefNotice, Feedback, MotionSurface } from './motion'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { invoke } from '@shared/plugin-sdk'
+import { useShellChrome } from '@shared/plugin-ui/contexts'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
+import {
+  DEFAULT_WORKSPACE_SHORTCUTS,
+  type WorkspaceShortcutId
+} from '@shared/contracts/domains/settings'
 import { thumbnailUrl } from '@shared/media/media-url'
-import { IconGallery, IconHome, IconMapPin, IconSparkles } from '@shared/plugin-ui/icons'
+import { IconChevronLeft, IconClose, IconGallery, IconHome, IconMapPin, IconSparkles } from '@shared/plugin-ui/icons'
 import { Button, SelectField, Switch, TextInput } from './components/ui'
 import { DialogLayer, DialogPortal } from './gallery/DialogPortal'
+import {
+  WORKSPACE_SHORTCUT_OPTIONS,
+  getPluginWorkspaceShortcutOptions,
+  getAllWorkspaceShortcutOptions,
+  type WorkspaceShortcutOption
+} from './workspace-shortcuts'
 
 type FontSize = 'small' | 'normal' | 'large' | 'xlarge'
 
@@ -20,6 +31,7 @@ interface Settings {
   homeMode: 'bigscreen' | 'workspace'
   heroSource: 'default' | 'random' | 'custom'
   heroCustomIds: number[]
+  workspaceShortcuts: WorkspaceShortcutId[]
 }
 
 const FONT_OPTIONS: Array<{ value: FontSize; label: string }> = [
@@ -50,6 +62,7 @@ function Row({
 }
 
 export function SettingsPage() {
+  const { menu, pages } = useShellChrome()
   const [settings, setSettings] = useState<Settings | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useBriefNotice()
@@ -156,12 +169,60 @@ export function SettingsPage() {
     })
   }
 
+  const toggleWorkspaceShortcut = (id: WorkspaceShortcutId): void => {
+    if (!settings) return
+    const selected = settings.workspaceShortcuts
+    if (selected.includes(id)) {
+      update({ workspaceShortcuts: selected.filter((item) => item !== id) })
+    } else if (selected.length < 8) {
+      update({ workspaceShortcuts: [...selected, id] })
+    }
+  }
+
+  const moveWorkspaceShortcut = (id: WorkspaceShortcutId, delta: -1 | 1): void => {
+    if (!settings) return
+    const selected = [...settings.workspaceShortcuts]
+    const index = selected.indexOf(id)
+    const target = index + delta
+    if (index < 0 || target < 0 || target >= selected.length) return
+    ;[selected[index], selected[target]] = [selected[target]!, selected[index]!]
+    update({ workspaceShortcuts: selected })
+  }
+
   if (!settings) {
     return (
       <section className="p-5 text-xs text-ink-3">
         {error ? <Feedback kind="error">{error}</Feedback>
           : <span data-msm-motion="feedback" role="status" className="msm-loading">读取设置中…</span>}
       </section>
+    )
+  }
+
+  const pluginShortcutOptions = getPluginWorkspaceShortcutOptions(pages, menu)
+  const shortcutById = new Map(
+    getAllWorkspaceShortcutOptions(pages, menu).map((option) => [option.id, option])
+  )
+  const renderShortcutToggle = ({ id, label, Icon }: WorkspaceShortcutOption) => {
+    const active = settings.workspaceShortcuts.includes(id)
+    const full = !active && settings.workspaceShortcuts.length >= 8
+    return (
+      <button
+        key={id}
+        type="button"
+        aria-pressed={active}
+        disabled={full}
+        onClick={() => toggleWorkspaceShortcut(id)}
+        className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-xs transition-colors ${
+          active
+            ? 'bg-accent text-white'
+            : full
+              ? 'cursor-not-allowed bg-surface text-ink-3 opacity-45'
+              : 'bg-surface text-ink-2 hover:bg-hover-strong'
+        }`}
+      >
+        <Icon size={13} />
+        {label}
+      </button>
     )
   }
 
@@ -301,9 +362,84 @@ export function SettingsPage() {
           </div>
         )}
         {settings.homeMode === 'workspace' && (
-          <div className="mt-3 flex items-center gap-2 rounded-2xl border border-line bg-hover/40 px-3.5 py-2.5 text-[11px] leading-relaxed text-ink-3">
-            <IconMapPin size={14} className="shrink-0 text-accent-deep" />
-            工作台可登录叠纸账号并同步游戏收集进度；登录在官方页面完成。
+          <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-line bg-hover/40 p-3.5">
+            <div className="flex items-start gap-2 text-[11px] leading-relaxed text-ink-3">
+              <IconMapPin size={14} className="mt-0.5 shrink-0 text-accent-deep" />
+              <span>工作台可登录叠纸账号并同步游戏收集进度；登录在官方页面完成。</span>
+            </div>
+            <div className="border-t border-line pt-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs font-medium text-ink">快捷入口</p>
+                  <p className="mt-0.5 text-[11px] text-ink-3">
+                    选择工作台显示的入口（最多 8 个），可调整显示顺序。
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="text-[11px] text-accent-deep hover:underline"
+                  onClick={() => update({ workspaceShortcuts: [...DEFAULT_WORKSPACE_SHORTCUTS] })}
+                >
+                  恢复默认
+                </button>
+              </div>
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {WORKSPACE_SHORTCUT_OPTIONS.map(renderShortcutToggle)}
+              </div>
+              {pluginShortcutOptions.length > 0 && (
+                <>
+                  <p className="mt-3 text-[11px] text-ink-3">插件页面</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {pluginShortcutOptions.map(renderShortcutToggle)}
+                  </div>
+                </>
+              )}
+              {settings.workspaceShortcuts.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-[11px] text-ink-3">显示顺序</span>
+                  {settings.workspaceShortcuts.map((id, index) => {
+                    const label = shortcutById.get(id)?.label ?? id
+                    return (
+                      <span
+                        key={id}
+                        className="inline-flex items-center gap-0.5 rounded-full border border-line bg-surface py-0.5 pl-2.5 pr-1 text-[11px] text-ink-2"
+                      >
+                        {label}
+                        <button
+                          type="button"
+                          title="上移"
+                          aria-label={`上移 ${label}`}
+                          disabled={index === 0}
+                          onClick={() => moveWorkspaceShortcut(id, -1)}
+                          className="flex h-5 w-5 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent"
+                        >
+                          <IconChevronLeft size={11} className="rotate-90" />
+                        </button>
+                        <button
+                          type="button"
+                          title="下移"
+                          aria-label={`下移 ${label}`}
+                          disabled={index === settings.workspaceShortcuts.length - 1}
+                          onClick={() => moveWorkspaceShortcut(id, 1)}
+                          className="flex h-5 w-5 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent"
+                        >
+                          <IconChevronLeft size={11} className="-rotate-90" />
+                        </button>
+                        <button
+                          type="button"
+                          title="移除"
+                          aria-label={`移除 ${label}`}
+                          onClick={() => toggleWorkspaceShortcut(id)}
+                          className="flex h-5 w-5 items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+                        >
+                          <IconClose size={10} />
+                        </button>
+                      </span>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </div>

@@ -5,6 +5,7 @@
   initial-value: 0px;
 }
 
+/* @core-change: 补充叠纸头像金色描边令牌，用于游戏档案头像框。 */
 /* ============================================
    设计令牌（默认：简约浅色）
    与旧版 CSS 变量口径一致；主题通过 html[data-theme=*] 覆写。
@@ -23,6 +24,7 @@
   --accent-light: #f2a7c3;
   --accent-deep: #a63a68;
   --accent-soft: rgba(204, 77, 131, 0.13);
+  --avatar-frame: #efd19d;
   --divider: rgba(20, 20, 23, 0.07);
   --hover-bg: rgba(20, 20, 23, 0.05);
   --hover-bg-strong: rgba(20, 20, 23, 0.09);

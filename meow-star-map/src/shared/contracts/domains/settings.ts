@@ -1,5 +1,27 @@
 import { z } from 'zod'
 
+export const WORKSPACE_SHORTCUT_IDS = [
+  'core:gallery',
+  'core:categories',
+  'core:settings.profiles',
+  'core:tasks',
+  'core:sync',
+  'core:trash',
+  'core:settings.history',
+  'core:settings.diagnostics',
+  'core:settings.ai'
+] as const
+
+export const workspaceShortcutIdSchema = z.string().trim().min(1).max(128)
+export type WorkspaceShortcutId = z.infer<typeof workspaceShortcutIdSchema>
+
+export const DEFAULT_WORKSPACE_SHORTCUTS: WorkspaceShortcutId[] = [
+  'core:gallery',
+  'core:categories',
+  'core:settings.profiles',
+  'core:tasks'
+]
+
 /** 3.0 通用设置（存 app_settings；渲染层只认这一份结构） */
 export const appSettingsSchema = z.object({
   autoScanOnLaunch: z.boolean(),
@@ -16,7 +38,9 @@ export const appSettingsSchema = z.object({
   /** 大屏模式轮播图来源 */
   heroSource: z.enum(['default', 'random', 'custom']),
   /** 自定义轮播图媒体 id（最多 8 张） */
-  heroCustomIds: z.array(z.number().int().positive()).max(8)
+  heroCustomIds: z.array(z.number().int().positive()).max(8),
+  /** 工作台快捷入口（最多 8 个，按数组顺序显示） */
+  workspaceShortcuts: z.array(workspaceShortcutIdSchema).max(8)
 })
 
 export type AppSettings = z.infer<typeof appSettingsSchema>
@@ -30,7 +54,8 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   fontSize: 'normal',
   homeMode: 'bigscreen',
   heroSource: 'default',
-  heroCustomIds: []
+  heroCustomIds: [],
+  workspaceShortcuts: DEFAULT_WORKSPACE_SHORTCUTS
 }
 
 const SETTINGS_KEYS: Record<keyof AppSettings, string> = {
@@ -42,7 +67,8 @@ const SETTINGS_KEYS: Record<keyof AppSettings, string> = {
   fontSize: 'appearance.fontSize',
   homeMode: 'home.mode',
   heroSource: 'home.heroSource',
-  heroCustomIds: 'home.heroCustomIds'
+  heroCustomIds: 'home.heroCustomIds',
+  workspaceShortcuts: 'home.workspaceShortcuts'
 }
 
 export function settingsKey(key: keyof AppSettings): string {

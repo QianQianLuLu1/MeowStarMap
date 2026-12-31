@@ -51,6 +51,7 @@ const MAX_IMAGE_PIXELS = 16_000_000
 const MAX_INPUT_DIMENSION = 4096
 const MAX_DATA_URL_BYTES = 18 * 1024 * 1024
 const INPAINT_MAX_EDGE = 512
+const LAMA_EDGE = 512
 
 const nativeImport = new Function('specifier', 'return import(specifier)') as (
   specifier: string
@@ -198,7 +199,7 @@ async function runSegment(
   return bufferToDataUrl(maskPng)
 }
 
-async function runInpaint(
+async function runInpaintMigan(
   modelPath: string,
   runtimeDir: string,
   imageDataUrl: string,
@@ -296,12 +297,184 @@ async function runInpaint(
   return bufferToDataUrl(png)
 }
 
+async function runInpaintLama(
+  modelPath: string,
+  runtimeDir: string,
+  imageDataUrl: string,
+  maskDataUrl: string | undefined
+): Promise<string> {
+  if (!maskDataUrl) throw new Error('图像消除需要提供蒙版')
+  const imageBuffer = dataUrlToBuffer(imageDataUrl)
+  const maskBuffer = dataUrlToBuffer(maskDataUrl)
+  const { width, height } = await validateImage(imageBuffer)
+  const n = LAMA_EDGE * LAMA_EDGE
+  const rgb = await sharp(imageBuffer, { failOn: 'error' })
+    .flatten({ background: '#000' })
+    .removeAlpha()
+    .resize(LAMA_EDGE, LAMA_EDGE, { fit: 'fill' })
+    .raw()
+    .toBuffer()
+  if (rgb.length !== 3 * n) throw new Error('图像消除输入预处理失败')
+  let maskRaw: Buffer
+  try {
+    maskRaw = await sharp(maskBuffer, { failOn: 'error' })
+      .resize(LAMA_EDGE, LAMA_EDGE, { fit: 'fill', kernel: 'nearest' })
+      .removeAlpha()
+      .greyscale()
+      .raw()
+      .toBuffer()
+  } catch {
+    throw new Error('蒙版数据无效')
+  }
+  if (maskRaw.length !== n) throw new Error('蒙版尺寸与图片不一致')
+  const imageInput = new Float32Array(3 * n)
+  const maskInput = new Float32Array(n)
+  let unknown = 0
+  for (let i = 0; i < n; i += 1) {
+    const covered = (maskRaw[i] ?? 0) >= 128
+    maskInput[i] = covered ? 1 : 0
+    if (covered) unknown += 1
+    for (let c = 0; c < 3; c += 1) {
+      imageInput[c * n + i] = (rgb[i * 3 + c] ?? 0) / 255
+    }
+  }
+  if (unknown === 0) throw new Error('选区太小，请扩大画笔')
+  if (unknown === n) throw new Error('请在选区周围保留部分背景')
+  const { session, ort } = await modelSession(modelPath, runtimeDir)
+  const imageName = session.inputNames.includes('image') ? 'image' : session.inputNames[0] ?? 'image'
+  const maskName =
+    session.inputNames.includes('mask')
+      ? 'mask'
+      : session.inputNames.find((name) => name !== imageName) ?? 'mask'
+  const output = await session.run({
+    [imageName]: new ort.Tensor('float32', imageInput, [1, 3, LAMA_EDGE, LAMA_EDGE]),
+    [maskName]: new ort.Tensor('float32', maskInput, [1, 1, LAMA_EDGE, LAMA_EDGE])
+  })
+  const tensor = output.output ?? output[session.outputNames[0] ?? ''] ?? Object.values(output)[0]
+  if (!tensor?.data || tensor.data.length !== 3 * n) throw new Error('图像修复模型输出异常')
+  const rgbOut = Buffer.alloc(3 * n)
+  for (let i = 0; i < rgbOut.length; i += 1) {
+    rgbOut[i] = Math.round(Math.max(0, Math.min(255, tensor.data[i] ?? 0)))
+  }
+  let outputRaw = rgbOut
+  if (width !== LAMA_EDGE || height !== LAMA_EDGE) {
+    outputRaw = await sharp(rgbOut, {
+      raw: { width: LAMA_EDGE, height: LAMA_EDGE, channels: 3 }
+    })
+      .resize(width, height, { fit: 'fill' })
+      .raw()
+      .toBuffer()
+  }
+  const png = await sharp(outputRaw, { raw: { width, height, channels: 3 } }).png().toBuffer()
+  return bufferToDataUrl(png)
+}
+
+async function runUpscale(
+  modelPath: string,
+  runtimeDir: string,
+  adapter: Extract<AiModelAdapter, { kind: 'upscale' }>,
+  imageDataUrl: string,
+  requestedScale: number | undefined
+): Promise<string> {
+  const image = dataUrlToBuffer(imageDataUrl)
+  const { width, height } = await validateImage(image)
+  const outWidth = width * 4
+  const outHeight = height * 4
+  if (
+    outWidth > MAX_INPUT_DIMENSION ||
+    outHeight > MAX_INPUT_DIMENSION ||
+    outWidth * outHeight > MAX_IMAGE_PIXELS
+  ) {
+    throw new Error('图片尺寸过大，无法进行 4× 超分（输出上限 4096px / 1600 万像素）')
+  }
+  const rgb = await sharp(image, { failOn: 'error' })
+    .flatten({ background: '#000' })
+    .removeAlpha()
+    .raw()
+    .toBuffer()
+  if (rgb.length !== width * height * 3) throw new Error('图像超分输入预处理失败')
+  const tile = adapter.tileSize
+  const overlap = adapter.overlap
+  if (tile < 16 || overlap < 0 || overlap * 2 >= tile) throw new Error('超分模型分块参数无效')
+  const core = tile - overlap * 2
+  const tileOut = tile * 4
+  const { session, ort } = await modelSession(modelPath, runtimeDir)
+  const inputName = session.inputNames[0] ?? 'input'
+  const outputName = session.outputNames[0]
+  const tileInput = new Float32Array(3 * tile * tile)
+  const tilePlane = tile * tile
+  const upscaled = Buffer.alloc(outWidth * outHeight * 3)
+  for (let cy = 0; cy < height; cy += core) {
+    const coreHeight = Math.min(core, height - cy)
+    for (let cx = 0; cx < width; cx += core) {
+      const coreWidth = Math.min(core, width - cx)
+      for (let ty = 0; ty < tile; ty += 1) {
+        const sy = Math.max(0, Math.min(height - 1, cy - overlap + ty))
+        for (let tx = 0; tx < tile; tx += 1) {
+          const sx = Math.max(0, Math.min(width - 1, cx - overlap + tx))
+          const source = (sy * width + sx) * 3
+          const target = ty * tile + tx
+          tileInput[target] = (rgb[source] ?? 0) / 255
+          tileInput[tilePlane + target] = (rgb[source + 1] ?? 0) / 255
+          tileInput[2 * tilePlane + target] = (rgb[source + 2] ?? 0) / 255
+        }
+      }
+      const output = await session.run({
+        [inputName]: new ort.Tensor('float32', tileInput, [1, 3, tile, tile])
+      })
+      const tensor = (outputName ? output[outputName] : undefined) ?? Object.values(output)[0]
+      const data = tensor?.data
+      if (!data || data.length !== 3 * tileOut * tileOut) throw new Error('图像超分模型输出异常')
+      const tileOutPlane = tileOut * tileOut
+      const sourceOffset = overlap * 4
+      for (let row = 0; row < coreHeight * 4; row += 1) {
+        const tileRow = sourceOffset + row
+        const outRow = (cy * 4 + row) * outWidth + cx * 4
+        for (let col = 0; col < coreWidth * 4; col += 1) {
+          const tileIndex = tileRow * tileOut + sourceOffset + col
+          const target = (outRow + col) * 3
+          upscaled[target] = Math.max(0, Math.min(255, Math.round((data[tileIndex] ?? 0) * 255)))
+          upscaled[target + 1] = Math.max(0, Math.min(255, Math.round((data[tileOutPlane + tileIndex] ?? 0) * 255)))
+          upscaled[target + 2] = Math.max(0, Math.min(255, Math.round((data[2 * tileOutPlane + tileIndex] ?? 0) * 255)))
+        }
+      }
+    }
+  }
+  const targetWidth = requestedScale === 2 ? width * 2 : outWidth
+  const targetHeight = requestedScale === 2 ? height * 2 : outHeight
+  let finalRaw = upscaled
+  if (targetWidth !== outWidth || targetHeight !== outHeight) {
+    finalRaw = await sharp(upscaled, { raw: { width: outWidth, height: outHeight, channels: 3 } })
+      .resize(targetWidth, targetHeight, { fit: 'fill' })
+      .raw()
+      .toBuffer()
+  }
+  const png = await sharp(finalRaw, {
+    raw: { width: targetWidth, height: targetHeight, channels: 3 }
+  })
+    .png()
+    .toBuffer()
+  return bufferToDataUrl(png)
+}
+
 async function handleRequest(request: AiWorkerRequest): Promise<string> {
   if (request.adapter.kind === 'segment') {
     return runSegment(request.modelPath, request.runtimeDir, request.adapter, request.image)
   }
   if (request.adapter.kind === 'inpaint') {
-    return runInpaint(request.modelPath, request.runtimeDir, request.image, request.mask)
+    if (request.adapter.engine === 'lama') {
+      return runInpaintLama(request.modelPath, request.runtimeDir, request.image, request.mask)
+    }
+    return runInpaintMigan(request.modelPath, request.runtimeDir, request.image, request.mask)
+  }
+  if (request.adapter.kind === 'upscale') {
+    return runUpscale(
+      request.modelPath,
+      request.runtimeDir,
+      request.adapter,
+      request.image,
+      request.scale
+    )
   }
   throw new Error('暂不支持该 AI 任务')
 }

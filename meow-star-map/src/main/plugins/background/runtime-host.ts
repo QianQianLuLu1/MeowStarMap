@@ -1,3 +1,4 @@
+// @core-change: 后台插件上下文注入宿主 paper.notebook()，令牌留在主进程。
 /**
  * hybrid 插件后台运行时（utilityProcess 入口）。
  * 进程由宿主按 job/scheduled/service 三类启动；插件代码直接加载到进程内，
@@ -21,6 +22,8 @@ import type {
   BackgroundPluginDescriptor,
   BackgroundPluginFile,
   BackgroundPluginFileStat,
+  BackgroundPaperNotebookResult,
+  BackgroundPaperSuitListResult,
   BackgroundProbeSummary,
   BackgroundWsEvent,
   HostToRuntimeMessage,
@@ -140,6 +143,13 @@ interface BackgroundContext {
     permanentDelete(ids: number[], skipSystemTrash?: boolean): Promise<unknown>
     emptyTrash(skipSystemTrash?: boolean): Promise<unknown>
   }
+  /** 宿主代查叠纸账号数据（需 paper.read；令牌不出主进程） */
+  paper: {
+    /** 用宿主已保存的登录会话读取奇想手账原始响应 */
+    notebook(): Promise<BackgroundPaperNotebookResult>
+    /** 用宿主已保存的登录会话读取官方套装列表（用于套装抽数计算） */
+    suitList(): Promise<BackgroundPaperSuitListResult>
+  }
   /** 插件私有文件目录（宿主管控，需 files.read/files.write 权限） */
   files: {
     list(path?: string): Promise<BackgroundPluginFile[]>
@@ -187,6 +197,10 @@ const identityPending = new Map<
   { resolve: (value: unknown) => void; reject: (error: Error) => void }
 >()
 const probePending = new Map<
+  number,
+  { resolve: (value: unknown) => void; reject: (error: Error) => void }
+>()
+const paperPending = new Map<
   number,
   { resolve: (value: unknown) => void; reject: (error: Error) => void }
 >()
@@ -314,6 +328,14 @@ function requestProbe(plugin: string, force: boolean): Promise<unknown> {
   return new Promise((resolve, reject) => {
     probePending.set(id, { resolve, reject })
     post({ type: 'probe-request', id, plugin, force })
+  })
+}
+
+function requestPaper(plugin: string, op: 'notebook' | 'suit-list'): Promise<unknown> {
+  const id = ++requestSeq
+  return new Promise((resolve, reject) => {
+    paperPending.set(id, { resolve, reject })
+    post({ type: 'paper-request', id, plugin, op })
   })
 }
 
@@ -537,6 +559,12 @@ function contextFor(plugin: BackgroundPluginDescriptor): BackgroundContext {
         await requestLibrary(plugin.name, 'permanent-delete', { ids, skipSystemTrash }),
       emptyTrash: async (skipSystemTrash = false) =>
         await requestLibrary(plugin.name, 'empty-trash', { skipSystemTrash })
+    },
+    paper: {
+      notebook: async () =>
+        (await requestPaper(plugin.name, 'notebook')) as BackgroundPaperNotebookResult,
+      suitList: async () =>
+        (await requestPaper(plugin.name, 'suit-list')) as BackgroundPaperSuitListResult
     },
     files: {
       list: async (pathValue) =>
@@ -787,6 +815,14 @@ process.parentPort?.on('message', (event: { data: unknown }) => {
       probePending.delete(message.id)
       if (message.error) pending.reject(new Error(message.error))
       else pending.resolve(message.summary)
+      return
+    }
+    case 'paper-result': {
+      const pending = paperPending.get(message.id)
+      if (!pending) return
+      paperPending.delete(message.id)
+      if (message.error) pending.reject(new Error(message.error))
+      else pending.resolve(message.value)
       return
     }
     case 'ws-open-result': {

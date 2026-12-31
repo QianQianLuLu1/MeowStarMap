@@ -82,7 +82,7 @@ export function GalleryPage() {
 
   if (activePageId === 'core:home') {
     if (!settingsLoaded) return <section className="h-full" aria-busy="true" />
-    if (settings?.homeMode === 'workspace') return <HomeWorkspace />
+    if (settings?.homeMode === 'workspace') return <HomeWorkspace shortcuts={settings.workspaceShortcuts} />
   }
   return (
     <GalleryContent

@@ -1,3 +1,4 @@
+// @core-change: 后台插件新增宿主代查叠纸账号数据（paper.read）的消息协议。
 import type { PluginManifest } from '../../../shared/plugin-kernel/manifest'
 
 export type BackgroundClass = 'job' | 'scheduled' | 'service' | 'on-demand'
@@ -204,6 +205,23 @@ export interface BackgroundProbeSummary {
   reasons: string[]
 }
 
+export interface BackgroundPaperNotebookResult {
+  loggedIn: boolean
+  status?: number
+  contentType?: string
+  /** 原始响应体（可能是 JSON，也可能是 Snappy 压缩 JSON） */
+  bodyBase64?: string
+  error?: string
+}
+
+export interface BackgroundPaperSuitListResult {
+  loggedIn: boolean
+  status?: number
+  /** 奇想手账套装列表接口原始 JSON 响应体 */
+  bodyText?: string
+  error?: string
+}
+
 export interface BackgroundTaskUpdate {
   plugin: string
   label: string
@@ -242,6 +260,12 @@ export type HostToRuntimeMessage =
       error?: string
     }
   | { type: 'probe-result'; id: number; summary?: BackgroundProbeSummary; error?: string }
+  | {
+      type: 'paper-result'
+      id: number
+      value?: BackgroundPaperNotebookResult | BackgroundPaperSuitListResult
+      error?: string
+    }
   | { type: 'ws-open-result'; id: number; connectionId?: number; error?: string }
   | { type: 'ws-op-result'; id: number; error?: string }
   | { type: 'ws-event'; plugin: string; event: BackgroundWsEvent }
@@ -334,6 +358,7 @@ export type RuntimeToHostMessage =
       dataBase64?: string
     }
   | { type: 'probe-request'; id: number; plugin: string; force: boolean }
+  | { type: 'paper-request'; id: number; plugin: string; op: 'notebook' | 'suit-list' }
   | { type: 'ws-open-request'; id: number; plugin: string; url: string }
   | { type: 'ws-send-request'; id: number; plugin: string; connectionId: number; data: string }
   | { type: 'ws-close-request'; id: number; plugin: string; connectionId: number }

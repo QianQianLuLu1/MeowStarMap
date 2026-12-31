@@ -55,6 +55,7 @@ import {
   outputToSource,
   rasterBrushMask,
   rasterLocalMask,
+  rasterMatteMatte,
   rasterPolygonMask,
   referenceSize,
   sourceToOutput,
@@ -1859,6 +1860,46 @@ export function Workbench({
         if (editTab !== 'crop') {
           const strokeWidth = Math.max(2, Math.round(Math.min(width, height) / 320))
           if (editTab === 'mask') {
+            const subject = activeEdit.subject
+            if (subject?.matte) {
+              const matte = rasterMatteMatte(
+                subject.matte,
+                subject.basis,
+                previewEdit,
+                width,
+                height,
+                subject.size
+              )
+              paintMask(matte, [255, 56, 98], 0.26)
+              const edge = new Uint8Array(matte.length)
+              const radius = Math.max(1, Math.round(Math.min(width, height) / 640))
+              for (let y = 0; y < height; y += 1) {
+                const row = y * width
+                for (let x = 0; x < width; x += 1) {
+                  const index = row + x
+                  if (matte[index] < 128) continue
+                  let border = false
+                  for (let dy = -radius; dy <= radius && !border; dy += 1) {
+                    const ny = y + dy
+                    for (let dx = -radius; dx <= radius; dx += 1) {
+                      const nx = x + dx
+                      if (
+                        nx < 0 ||
+                        nx >= width ||
+                        ny < 0 ||
+                        ny >= height ||
+                        matte[ny * width + nx] < 128
+                      ) {
+                        border = true
+                        break
+                      }
+                    }
+                  }
+                  if (border) edge[index] = 255
+                }
+              }
+              paintMask(edge, [255, 56, 98], 0.96)
+            }
             const protectOn = maskTool?.kind === 'protect'
             if (activeEdit.protect.length >= 6) {
               const mask = rasterPolygonMask(activeEdit.protect, previewEdit, width, height)

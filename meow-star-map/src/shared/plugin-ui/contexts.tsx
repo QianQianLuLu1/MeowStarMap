@@ -89,6 +89,13 @@ export function useShellStatus(status: ShellStatusUpdate): void {
   }, [left, right, publish])
 }
 
+export interface ShellPageEntry {
+  id: string
+  title: string
+  plugin: string
+  icon?: string
+}
+
 interface ShellChromeValue {
   /** 菜单/顶栏/状态栏是否已展开（启动后由页面首次触发，本会话常驻） */
   revealed: boolean
@@ -99,6 +106,8 @@ interface ShellChromeValue {
   activePageId: string | null
   /** 宿主解析后的菜单树；UI 插件只渲染，不再自行拼树 */
   menu: MenuNode[]
+  /** 全部已注册页面（含未进侧栏/隐藏入口），用于快捷入口等自选配置 */
+  pages: ShellPageEntry[]
   /** 插件设置分区：由宿主聚合到设置页 */
   settingsSections: RegisteredSettingsSection[]
   /** 插件媒体动作：由宿主注入详情/批量操作区 */
@@ -115,6 +124,7 @@ export function ShellChromeProvider({
   onOpenPage,
   activePageId,
   menu,
+  pages,
   settingsSections,
   mediaActions,
   pageWidgets,
@@ -125,6 +135,7 @@ export function ShellChromeProvider({
   onOpenPage(pageId: string, options?: { fromScroll?: boolean }): void
   activePageId: string | null
   menu: MenuNode[]
+  pages: ShellPageEntry[]
   settingsSections: RegisteredSettingsSection[]
   mediaActions: RegisteredMediaAction[]
   pageWidgets: RegisteredPageWidget[]
@@ -137,6 +148,7 @@ export function ShellChromeProvider({
       openPage: onOpenPage,
       activePageId,
       menu,
+      pages,
       settingsSections,
       mediaActions,
       pageWidgets
@@ -147,6 +159,7 @@ export function ShellChromeProvider({
       onOpenPage,
       activePageId,
       menu,
+      pages,
       settingsSections,
       mediaActions,
       pageWidgets

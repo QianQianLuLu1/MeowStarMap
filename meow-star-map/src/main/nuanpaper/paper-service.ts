@@ -1,3 +1,4 @@
+// @core-change: 新增供后台插件令牌代理查询的奇想手账接口，令牌与请求留在主进程。
 import { BrowserWindow, session, type Cookie } from 'electron'
 import type {
   MapOverview,
@@ -117,17 +118,61 @@ async function apiPost<T>(path: string, body: Record<string, unknown>, timeoutMs
   return (await response.json()) as ApiEnvelope<T>
 }
 
+function sniffImageMime(buffer: Buffer, declared: string): string | null {
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return 'image/jpeg'
+  }
+  if (
+    buffer.length >= 8 &&
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a
+  ) {
+    return 'image/png'
+  }
+  if (buffer.length >= 6) {
+    const head = buffer.toString('ascii', 0, 6)
+    if (head === 'GIF87a' || head === 'GIF89a') return 'image/gif'
+  }
+  if (
+    buffer.length >= 12 &&
+    buffer.toString('ascii', 0, 4) === 'RIFF' &&
+    buffer.toString('ascii', 8, 12) === 'WEBP'
+  ) {
+    return 'image/webp'
+  }
+  if (
+    buffer.length >= 12 &&
+    buffer.toString('ascii', 4, 8) === 'ftyp' &&
+    ['avif', 'avis'].includes(buffer.toString('ascii', 8, 12))
+  ) {
+    return 'image/avif'
+  }
+  const mime = (declared.split(';')[0] ?? '').trim().toLowerCase()
+  if (mime === 'image/jpg') return 'image/jpeg'
+  if (['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'].includes(mime)) {
+    return mime
+  }
+  return null
+}
+
 async function fetchAvatarDataUrl(url: string): Promise<string | null> {
   if (!url) return null
   if (url.startsWith('data:')) return url.startsWith('data:image/') ? url : null
   try {
-    if (!/^https?:\/\//i.test(url)) return null
-    const response = await fetch(url, { signal: AbortSignal.timeout(8000) })
+    const normalized = url.trim().startsWith('//') ? `https:${url.trim()}` : url.trim()
+    if (!/^https?:\/\//i.test(normalized)) return null
+    const response = await fetch(normalized, { signal: AbortSignal.timeout(8000) })
     if (!response.ok) return null
     const buffer = Buffer.from(await response.arrayBuffer())
     if (!buffer.length || buffer.length > 2 * 1024 * 1024) return null
-    const mime = (response.headers.get('content-type') ?? 'image/png').split(';')[0]?.trim() || 'image/png'
-    if (!mime.startsWith('image/')) return null
+    const mime = sniffImageMime(buffer, response.headers.get('content-type') ?? '')
+    if (!mime) return null
     return `data:${mime};base64,${buffer.toString('base64')}`
   } catch {
     return null
@@ -137,6 +182,23 @@ async function fetchAvatarDataUrl(url: string): Promise<string | null> {
 export interface PaperServiceOptions {
   parentWindow(): BrowserWindow | null
   log(message: string): void
+}
+
+export interface PaperNotebookResult {
+  loggedIn: boolean
+  status?: number
+  contentType?: string
+  /** 奇想手账接口原始响应体（JSON 或 Snappy 压缩 JSON），供插件自行解码 */
+  bodyBase64?: string
+  error?: string
+}
+
+export interface PaperSuitListResult {
+  loggedIn: boolean
+  status?: number
+  /** 官方套装列表接口原始 JSON 文本 */
+  bodyText?: string
+  error?: string
 }
 
 export class PaperService {
@@ -217,6 +279,79 @@ export class PaperService {
     if (!profile) return { loggedIn: false, profile: null }
     this.profileCache = { profile, at: now }
     return { loggedIn: true, profile }
+  }
+
+  /** 用宿主已保存的会话查询奇想手账；令牌不返回给插件，由插件解码返回体 */
+  async notebook(timeoutMs = 20_000): Promise<PaperNotebookResult> {
+    const tokens = await this.readStoredTokens()
+    if (!tokens) return { loggedIn: false }
+    try {
+      const response = await fetch(`${API_BASE}/v1/strategy/user/note/book/info`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          Origin: 'https://myl.nuanpaper.com',
+          Referer: PAPER_SITE
+        },
+        body: JSON.stringify({
+          client_id: CLIENT_ID,
+          token: tokens.token,
+          openid: tokens.nid
+        }),
+        signal: AbortSignal.timeout(timeoutMs)
+      })
+      const buffer = Buffer.from(await response.arrayBuffer())
+      if (!response.ok) {
+        return { loggedIn: true, status: response.status, error: `请求失败（HTTP ${response.status}）` }
+      }
+      if (buffer.length > 4 * 1024 * 1024) {
+        return { loggedIn: true, status: response.status, error: '奇想手账响应超过 4MB 上限' }
+      }
+      return {
+        loggedIn: true,
+        status: response.status,
+        contentType: response.headers.get('content-type') ?? '',
+        bodyBase64: buffer.toString('base64')
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      this.options.log(`[paper] 读取奇想手账失败: ${message}`)
+      return { loggedIn: true, error: message }
+    }
+  }
+
+  /** 用宿主会话读取官方套装列表（套装名称、卡池、部件与抽卡记录合并用） */
+  async suitList(timeoutMs = 20_000): Promise<PaperSuitListResult> {
+    const tokens = await this.readStoredTokens()
+    if (!tokens) return { loggedIn: false }
+    try {
+      const response = await fetch(`${API_BASE}/v1/strategy/main/suit/list`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          Origin: 'https://myl.nuanpaper.com',
+          Referer: 'https://myl.nuanpaper.com/tools/journal'
+        },
+        body: JSON.stringify({
+          client_id: CLIENT_ID,
+          token: tokens.token,
+          openid: tokens.nid
+        }),
+        signal: AbortSignal.timeout(timeoutMs)
+      })
+      const text = await response.text()
+      if (!response.ok) {
+        return { loggedIn: true, status: response.status, error: `请求失败（HTTP ${response.status}）` }
+      }
+      if (Buffer.byteLength(text, 'utf8') > 4 * 1024 * 1024) {
+        return { loggedIn: true, status: response.status, error: '套装列表响应超过 4MB 上限' }
+      }
+      return { loggedIn: true, status: response.status, bodyText: text }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      this.options.log(`[paper] 读取套装列表失败: ${message}`)
+      return { loggedIn: true, error: message }
+    }
   }
 
   async login(): Promise<{ ok: boolean; cancelled?: boolean; profile?: PaperProfile; error?: string }> {

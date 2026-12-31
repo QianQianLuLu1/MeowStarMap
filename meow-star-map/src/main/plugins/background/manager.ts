@@ -1,3 +1,4 @@
+// @core-change: 后台插件管理器转发 paper.read 查询到宿主主进程令牌服务。
 import { utilityProcess, type UtilityProcess } from 'electron'
 import type { PluginManifest } from '../../../shared/plugin-kernel/manifest'
 import { listLanAddresses } from '../../sync/lan-addresses'
@@ -17,6 +18,8 @@ import type {
   BackgroundClass,
   BackgroundLibraryImportInput,
   BackgroundLibraryListInput,
+  BackgroundPaperNotebookResult,
+  BackgroundPaperSuitListResult,
   BackgroundPluginDescriptor,
   BackgroundTaskUpdate,
   HostToRuntimeMessage,
@@ -43,6 +46,11 @@ interface ManagerOptions {
   identity: PluginIdentityService
   ws: PluginWsClientService
   probe: NetworkProbeService
+  /** 宿主叠纸账号服务：为后台插件代查数据，不向插件暴露令牌 */
+  paper: {
+    notebook(): Promise<BackgroundPaperNotebookResult>
+    suitList(): Promise<BackgroundPaperSuitListResult>
+  }
   isMediaPath(filePath: string): boolean
   getManifest(name: string): PluginManifest | undefined
   resolveEntry(name: string, entry: string): string
@@ -619,6 +627,9 @@ export class PluginBackgroundManager {
       case 'probe-request':
         void this.handleProbe(mode, message)
         return
+      case 'paper-request':
+        void this.handlePaperRequest(mode, message)
+        return
       case 'ws-open-request':
         void this.handleWsOpen(mode, message)
         return
@@ -897,6 +908,34 @@ export class PluginBackgroundManager {
     } catch (error) {
       state.worker?.postMessage({
         type: 'identity-result',
+        id: message.id,
+        error: error instanceof Error ? error.message : String(error)
+      } satisfies HostToRuntimeMessage)
+    }
+  }
+
+  private async handlePaperRequest(
+    mode: BackgroundClass,
+    message: Extract<RuntimeToHostMessage, { type: 'paper-request' }>
+  ): Promise<void> {
+    const state = this.states[mode]
+    try {
+      const manifest = this.requireManifest(message.plugin)
+      if (!manifest.permissions.includes('paper.read')) {
+        throw new Error('插件未声明 paper.read 权限')
+      }
+      let value: BackgroundPaperNotebookResult | BackgroundPaperSuitListResult
+      if (message.op === 'notebook') value = await this.options.paper.notebook()
+      else if (message.op === 'suit-list') value = await this.options.paper.suitList()
+      else throw new Error(`不支持的账号查询：${String(message.op)}`)
+      state.worker?.postMessage({
+        type: 'paper-result',
+        id: message.id,
+        value
+      } satisfies HostToRuntimeMessage)
+    } catch (error) {
+      state.worker?.postMessage({
+        type: 'paper-result',
         id: message.id,
         error: error instanceof Error ? error.message : String(error)
       } satisfies HostToRuntimeMessage)

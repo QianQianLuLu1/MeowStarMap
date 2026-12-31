@@ -84,7 +84,11 @@ function readAppSettings(settings: SettingsRepository): AppSettings {
     fontSize: settings.get(settingsKey('fontSize'), DEFAULT_APP_SETTINGS.fontSize),
     homeMode: settings.get(settingsKey('homeMode'), DEFAULT_APP_SETTINGS.homeMode),
     heroSource: settings.get(settingsKey('heroSource'), DEFAULT_APP_SETTINGS.heroSource),
-    heroCustomIds: settings.get(settingsKey('heroCustomIds'), DEFAULT_APP_SETTINGS.heroCustomIds)
+    heroCustomIds: settings.get(settingsKey('heroCustomIds'), DEFAULT_APP_SETTINGS.heroCustomIds),
+    workspaceShortcuts: settings.get(
+      settingsKey('workspaceShortcuts'),
+      DEFAULT_APP_SETTINGS.workspaceShortcuts
+    )
   }
 }
 
