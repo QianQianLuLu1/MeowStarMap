@@ -1,22 +1,19 @@
 // @core-change: 工作台模式首页：叠纸账号登录、收集进度同步与图库快捷入口。
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { MediaFileDto } from '@shared/contracts/domains/media'
 import type { MapOverview, PaperProfile } from '@shared/contracts/domains/paper'
+import {
+  DEFAULT_WORKSPACE_SHORTCUTS,
+  type WorkspaceShortcutId
+} from '@shared/contracts/domains/settings'
 import { invoke } from '@shared/plugin-sdk'
 import { useShellChrome } from '@shared/plugin-ui/contexts'
-import {
-  IconGallery,
-  IconRefresh,
-  IconSettings,
-  IconSparkles,
-  IconTask,
-  IconFolder,
-  IconTag
-} from '@shared/plugin-ui/icons'
+import { IconRefresh, IconSettings, IconSparkles } from '@shared/plugin-ui/icons'
 import { Button } from './components/ui'
 import { ConfirmDialog } from './gallery/ConfirmDialog'
 import { Feedback, MotionPresence } from './motion'
 import { thumbnailUrl } from '@shared/media/media-url'
+import { getAllWorkspaceShortcutOptions } from './workspace-shortcuts'
 
 interface RecentMedia {
   files: MediaFileDto[]
@@ -60,8 +57,12 @@ function ProfileAvatar({ profile }: { profile: PaperProfile }) {
   )
 }
 
-export function HomeWorkspace() {
-  const { openPage } = useShellChrome()
+export function HomeWorkspace({
+  shortcuts = DEFAULT_WORKSPACE_SHORTCUTS
+}: {
+  shortcuts?: WorkspaceShortcutId[]
+}) {
+  const { openPage, menu, pages } = useShellChrome()
   const [overview, setOverview] = useState<MapOverview | null>(null)
   const [recent, setRecent] = useState<RecentMedia | null>(null)
   const [loading, setLoading] = useState(true)
@@ -173,6 +174,12 @@ export function HomeWorkspace() {
 
   const profile = overview?.loggedIn ? overview.profile : null
   const tracked = overview?.tracked ?? []
+  const shortcutItems = useMemo(() => {
+    const byId = new Map(getAllWorkspaceShortcutOptions(pages, menu).map((option) => [option.id, option]))
+    return shortcuts
+      .map((id) => byId.get(id))
+      .filter((item): item is NonNullable<typeof item> => Boolean(item))
+  }, [shortcuts, pages, menu])
 
   return (
     <section className="h-full overflow-y-auto p-5 md:p-6">
@@ -308,29 +315,29 @@ export function HomeWorkspace() {
             <section className="msm-panel p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-ink-2">快捷入口</span>
+                <Button variant="ghost" size="xs" onClick={() => openPage('core:settings.general')}>
+                  自定义
+                </Button>
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                {(
-                  [
-                    ['core:gallery', '图库', IconGallery],
-                    ['core:categories', '分类', IconTag],
-                    ['core:settings.profiles', '游戏档案', IconFolder],
-                    ['core:tasks', '任务', IconTask]
-                  ] as Array<[string, string, typeof IconGallery]>
-                ).map(([pageId, label, Icon]) => (
-                  <button
-                    key={pageId}
-                    type="button"
-                    onClick={() => openPage(pageId)}
-                    className="flex items-center gap-2.5 rounded-2xl border border-line bg-surface px-3.5 py-3 text-left text-xs font-medium text-ink transition-colors hover:bg-hover"
-                  >
-                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent-deep">
-                      <Icon size={15} />
-                    </span>
-                    {label}
-                  </button>
-                ))}
-              </div>
+              {shortcutItems.length > 0 ? (
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  {shortcutItems.map(({ id, label, Icon }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => openPage(id)}
+                      className="flex items-center gap-2.5 rounded-2xl border border-line bg-surface px-3.5 py-3 text-left text-xs font-medium text-ink transition-colors hover:bg-hover"
+                    >
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent-soft text-accent-deep">
+                        <Icon size={15} />
+                      </span>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-3 text-xs text-ink-3">还没有添加快捷入口，可以在首页样式设置中配置。</p>
+              )}
             </section>
 
             <section className="msm-panel p-4">
