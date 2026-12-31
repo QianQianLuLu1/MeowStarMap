@@ -7,7 +7,8 @@ export type AiModelAdapter =
       mean: [number, number, number]
       std: [number, number, number]
     }
-  | { kind: 'inpaint' }
+  | { kind: 'inpaint'; engine: 'migan' | 'lama' }
+  | { kind: 'upscale'; tileSize: number; overlap: number }
 
 export interface AiModelDefinition {
   id: string
@@ -76,7 +77,49 @@ export const DEFAULT_AI_MODELS: AiModelDefinition[] = [
     sha256: '6f1f3530a1a2324b19752018ce756088b07973cda8d7d890034ace5c8a48c40b',
     fileName: 'migan_pipeline_v2.onnx',
     recommended: true,
-    adapter: { kind: 'inpaint' }
+    adapter: { kind: 'inpaint', engine: 'migan' }
+  },
+  {
+    id: 'inpaint-lama',
+    task: 'inpaint',
+    name: 'LaMa 高质量消除',
+    description: '大面积物体与复杂背景修复更自然（约 208 MB）。',
+    version: '1.0',
+    sizeBytes: 208044816,
+    license: 'Apache-2.0',
+    url: 'https://huggingface.co/Carve/LaMa-ONNX/resolve/c3c0c9e468934d62e79c329e35d82dd09ff8c444/lama_fp32.onnx',
+    sha256: '1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6',
+    fileName: 'lama_fp32.onnx',
+    recommended: false,
+    adapter: { kind: 'inpaint', engine: 'lama' }
+  },
+  {
+    id: 'upscale-realesrgan-x4plus',
+    task: 'upscale',
+    name: 'Real-ESRGAN x4plus 通用',
+    description: '4× 放大，细节增强并抑制噪点，适合真实质感画面（约 64 MB）。',
+    version: '1.0',
+    sizeBytes: 67160311,
+    license: 'BSD-3-Clause',
+    url: 'https://huggingface.co/bukuroo/RealESRGAN-ONNX/resolve/e45e9be5844c286aefee70aeabf99917cef1c9f2/realesrgan_x4plus-128.onnx',
+    sha256: '6a6f4a3d58553d40fdd443d9e5f4b2deb9b52bef1ec2947700fc2167ac876c7d',
+    fileName: 'realesrgan_x4plus_128.onnx',
+    recommended: true,
+    adapter: { kind: 'upscale', tileSize: 128, overlap: 16 }
+  },
+  {
+    id: 'upscale-realesrgan-anime',
+    task: 'upscale',
+    name: 'Real-ESRGAN Anime 6B',
+    description: '4× 放大，线条更干净，适合二次元与游戏风格画面（约 18 MB）。',
+    version: '1.0',
+    sizeBytes: 18352469,
+    license: 'BSD-3-Clause',
+    url: 'https://huggingface.co/RekluzLabs/realesrgan_anime6b.onnx/resolve/d5377ec6204295bca15f0a7967579dc5e25e2ae6/realesrgan_anime6b.onnx',
+    sha256: '45bd54934aeabe8df744c8fdacb9e8846c9b55cb4e60c499db77405d1625a667',
+    fileName: 'realesrgan_anime6b.onnx',
+    recommended: false,
+    adapter: { kind: 'upscale', tileSize: 128, overlap: 16 }
   }
 ]
 

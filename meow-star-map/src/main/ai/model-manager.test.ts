@@ -30,7 +30,7 @@ function fakeModel(id: string, task: 'segment' | 'inpaint', data: Buffer, recomm
     recommended,
     adapter: task === 'segment'
       ? { kind: 'segment', inputSize: 320, mean: [0, 0, 0], std: [1, 1, 1] }
-      : { kind: 'inpaint' }
+      : { kind: 'inpaint', engine: 'migan' }
   }
 }
 
